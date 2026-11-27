@@ -3540,15 +3540,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.4.4"
-  video_thumbnail:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: "9c77dc064391320fd5911bacda29fa1fcbfba2d9"
-      resolved-ref: "9c77dc064391320fd5911bacda29fa1fcbfba2d9"
-      url: "https://gitcode.com/CPF-Flutter/fluttertpc_video_thumbnail.git"
-    source: git
-    version: "0.5.6"
   visibility_detector:
     dependency: "direct main"
     description:

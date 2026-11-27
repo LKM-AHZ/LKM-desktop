@@ -14,7 +14,7 @@ _SnAccount _$SnAccountFromJson(Map<String, dynamic> json) => _SnAccount(
   region: json['region'] as String? ?? "",
   isSuperuser: json['is_superuser'] as bool,
   automatedId: json['automated_id'] as String?,
-  profile: SnAccountProfile.fromJson(json['profile'] as Map<String, dynamic>),
+  profile: _accountProfileFromJson(json['profile']),
   perkSubscription: json['perk_subscription'] == null
       ? null
       : SnWalletSubscriptionRef.fromJson(
@@ -262,7 +262,7 @@ _SnAccountBadge _$SnAccountBadgeFromJson(Map<String, dynamic> json) =>
       type: json['type'] as String,
       label: json['label'] as String?,
       caption: json['caption'] as String?,
-      meta: json['meta'] as Map<String, dynamic>,
+      meta: json['meta'] as Map<String, dynamic>? ?? const {},
       expiredAt: json['expired_at'] == null
           ? null
           : DateTime.parse(json['expired_at'] as String),

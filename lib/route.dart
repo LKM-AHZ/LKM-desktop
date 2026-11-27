@@ -170,6 +170,7 @@ class AppRouter extends RootStackRouter {
             AutoRoute(page: AccountBoardEditRoute.page, path: 'me/board'),
             AutoRoute(page: LevelingRoute.page, path: 'me/leveling'),
             AutoRoute(page: AccountSettingsRoute.page, path: 'me/settings'),
+            AutoRoute(page: PulsarManageRoute.page, path: 'me/pulsar'),
             AutoRoute(page: AccountQrRoute.page, path: 'me/qr'),
             AutoRoute(page: ActionLogsRoute.page, path: 'me/action-logs'),
             AutoRoute(

@@ -15,32 +15,6 @@
   "feedTypeQa": "Q&A",
   "feedTypeProject": "Project",
   "feedTypeBlog": "Blog",
-  "notifications": "Notifications",
-  "notificationEmpty": "No notifications",
-  "notificationMarkAllRead": "Mark all read",
-  "notificationTypeContentLiked": "liked your post",
-  "notificationTypeContentCommented": "commented on your post",
-  "notificationTypeCommentReplied": "replied to your comment",
-  "notificationTypeQaAccepted": "accepted your answer",
-  "notificationTypeReviewDigest": "Review digest",
-  "notificationTypeSubscriptionNewPost": "posted in a board you follow",
-  "notificationTypePostWatchActivity": "new activity on a post you watch",
-  "notificationTypeProjectInvited": "invited you to a project",
-  "notificationTypeProjectJoinApproved": "approved your project request",
-  "notificationTypeProjectJoinRejected": "rejected your project request",
-  "notificationTypeProjectMemberRemoved": "removed you from a project",
-  "feedSearchHint": "Search posts, articles, files…",
-  "feedSearchEmpty": "Type a keyword to search",
-  "contentDetail": "Content",
-  "contentNotFound": "This content does not exist or was deleted",
-  "contentComments": "Comments",
-  "contentCommentHint": "Write a comment…",
-  "contentNoComments": "No comments yet",
-  "contentLoginToComment": "Sign in to comment",
-  "contentCommentSend": "Send",
-  "lkmFollowingEmpty": "You are not following anyone yet",
-  "lkmSignOutConfirm": "Sign out of this account?",
-  "userNotFound": "User not found",
   "twoWeeks": "2 Weeks",
   "activeGoals": "Active Goals",
   "taskProgress": "Progress",
@@ -2441,6 +2415,31 @@
   "notificationSubscriptionsDescription": "Manage push notification subscriptions across your devices",
   "notificationSubscriptionsEmpty": "No push subscriptions found",
   "notifications": "Notifications",
+  "notificationEmpty": "No notifications",
+  "notificationMarkAllRead": "Mark all read",
+  "notificationTypeContentLiked": "liked your post",
+  "notificationTypeContentCommented": "commented on your post",
+  "notificationTypeCommentReplied": "replied to your comment",
+  "notificationTypeQaAccepted": "accepted your answer",
+  "notificationTypeReviewDigest": "Review digest",
+  "notificationTypeSubscriptionNewPost": "posted in a board you follow",
+  "notificationTypePostWatchActivity": "new activity on a post you watch",
+  "notificationTypeProjectInvited": "invited you to a project",
+  "notificationTypeProjectJoinApproved": "approved your project request",
+  "notificationTypeProjectJoinRejected": "rejected your project request",
+  "notificationTypeProjectMemberRemoved": "removed you from a project",
+  "feedSearchHint": "Search posts, articles, files…",
+  "feedSearchEmpty": "Type a keyword to search",
+  "contentDetail": "Content",
+  "contentNotFound": "This content does not exist or was deleted",
+  "contentComments": "Comments",
+  "contentCommentHint": "Write a comment…",
+  "contentNoComments": "No comments yet",
+  "contentLoginToComment": "Sign in to comment",
+  "contentCommentSend": "Send",
+  "lkmFollowingEmpty": "You are not following anyone yet",
+  "lkmSignOutConfirm": "Sign out of this account?",
+  "userNotFound": "User not found",
   "notificationsDescription": "See what's happended related to you recently.",
   "notificationsDisabled": "Notifications disabled",
   "notificationsEnabled": "Notifications enabled",
@@ -3624,6 +3623,14 @@
   "signInOverWebHint": "Continue in your browser with the Solar Network console. It handles every provider, passkeys and QR approval, then brings you back signed in.",
   "signInOverWebTimedOut": "The browser did not come back in time. Try again.",
   "signInOverWebUnavailable": "Could not open a local port for the sign-in callback.",
+  "signInOverWebDeviceCodeTitle": "Sign in over web",
+  "signInOverWebDeviceCodeInstruction": "Open the sign-in page on any device and enter this code to finish signing in here.",
+  "signInOverWebDeviceCodeWaiting": "Waiting for you to approve the code…",
+  "signInOverWebDeviceCodeOpen": "Open sign-in page",
+  "signInOverWebDeviceCodeFailed": "The sign-in service returned no code (HTTP {}).",
+  "signInOverWebDeviceCodeExpired": "The sign-in code expired before it was approved. Try again.",
+  "signInOverWebDeviceCodeDeclined": "The sign-in was declined.",
+  "appleSignInFailed": "Sign in with Apple did not return a usable credential. Try again.",
   "shopping": "Shopping",
   "showActiveFiles": "Show Active Files",
   "showBalance": "Show Balance",
@@ -5736,14 +5743,26 @@
         "name": "Newcomer",
         "description": "Complete the onboarding tutorial"
       },
-      "a2": { "name": "First Post", "description": "Publish your first post" },
-      "a3": { "name": "Ten Posts", "description": "Publish 10 posts in total" },
-      "a4": { "name": "Featured Author", "description": "Get a post featured" },
+      "a2": {
+        "name": "First Post",
+        "description": "Publish your first post"
+      },
+      "a3": {
+        "name": "Ten Posts",
+        "description": "Publish 10 posts in total"
+      },
+      "a4": {
+        "name": "Featured Author",
+        "description": "Get a post featured"
+      },
       "a5": {
         "name": "Century Posts",
         "description": "Publish 100 posts in total"
       },
-      "a6": { "name": "Helpful", "description": "Get 5 answers accepted" },
+      "a6": {
+        "name": "Helpful",
+        "description": "Get 5 answers accepted"
+      },
       "a7": {
         "name": "Hardcore Answerer",
         "description": "Get 20 answers accepted"
@@ -5760,7 +5779,10 @@
         "name": "30-Day Streak",
         "description": "Check in for 30 consecutive days"
       },
-      "a11": { "name": "Project Pioneer", "description": "Join 3 projects" },
+      "a11": {
+        "name": "Project Pioneer",
+        "description": "Join 3 projects"
+      },
       "a12": {
         "name": "Column Author",
         "description": "Publish 5 column articles"
@@ -5788,7 +5810,10 @@
       }
     },
     "tasks": {
-      "t1": { "title": "Daily check-in", "description": "Come check in today" },
+      "t1": {
+        "title": "Daily check-in",
+        "description": "Come check in today"
+      },
       "t2": {
         "title": "Post 1 article",
         "description": "Share your knowledge and insights"
@@ -5797,7 +5822,10 @@
         "title": "Answer 3 questions",
         "description": "Help others solve problems"
       },
-      "t4": { "title": "Like 10 posts", "description": "Like quality content" },
+      "t4": {
+        "title": "Like 10 posts",
+        "description": "Like quality content"
+      },
       "t5": {
         "title": "Upload 1 file",
         "description": "Enrich the community resource library"
@@ -5820,8 +5848,14 @@
         "name": "LKM Custom Notebook",
         "description": "Limited-edition LKM-themed notebook"
       },
-      "e5": { "name": "LKM Physical Badge", "description": "LKM metal badge" },
-      "e6": { "name": "T-shirt Voucher", "description": "LKM-themed T-shirt" }
+      "e5": {
+        "name": "LKM Physical Badge",
+        "description": "LKM metal badge"
+      },
+      "e6": {
+        "name": "T-shirt Voucher",
+        "description": "LKM-themed T-shirt"
+      }
     }
   },
   "hub": {
@@ -6327,7 +6361,14 @@
   "legalDocument": {
     "language": "This document is provided in Simplified Chinese."
   },
-  "miniApps": {"title": "Mini apps", "empty": "No mini apps yet", "notFound": "Mini app not found", "signIn": "Sign in to use mini apps", "loadFailed": "Could not load mini apps", "retry": "Retry"},
+  "miniApps": {
+    "title": "Mini apps",
+    "empty": "No mini apps yet",
+    "notFound": "Mini app not found",
+    "signIn": "Sign in to use mini apps",
+    "loadFailed": "Could not load mini apps",
+    "retry": "Retry"
+  },
   "workbench": {
     "all": "All",
     "brand": "LKM",
@@ -6338,5 +6379,77 @@
     "discussions": "Discussions",
     "discussionHint": "Ideas and discoveries across disciplines",
     "boards": "Community boards"
-  }
+  },
+  "pulsar": "Solink",
+  "accountConnectionProviderBangumi": "Bangumi",
+  "pulsarBangumiManageHint": "Link, unlink, or re-authorize Bangumi in Account connections above.",
+  "pulsarBangumiSync": "Bangumi sync",
+  "pulsarBangumiDescription": "Mirror your Bangumi anime, book, game and video collections. Status, rating and notes move both ways.",
+  "pulsarBangumiNotConfigured": "Bangumi account linking is not configured on this server.",
+  "pulsarBangumiLink": "Link Bangumi",
+  "pulsarBangumiUnlink": "Unlink",
+  "pulsarBangumiSyncNow": "Sync now",
+  "pulsarBangumiSyncEnabled": "Background sync",
+  "pulsarBangumiConflictPolicy": "When both sides changed",
+  "pulsarBangumiConflictRemote": "Bangumi wins",
+  "pulsarBangumiConflictLocal": "Solink wins",
+  "pulsarBangumiConflictNewest": "Newest wins",
+  "pulsarBangumiLastSynced": "Last synced",
+  "pulsarBangumiNeverSynced": "Never synced",
+  "pulsarBangumiLinkHint": "Finish linking in your browser, then pull to refresh.",
+  "pulsarBangumiLinkedSuccess": "Bangumi linked",
+  "pulsarBangumiSyncDone": "Bangumi sync finished",
+  "pulsarBangumiSyncFailed": "Bangumi sync failed",
+  "pulsarBangumiUnlinkConfirm": "Unlink Bangumi? The collections already mirrored in Solink will stay.",
+  "pulsarBangumiCollections": "Mirrored collections",
+  "pulsarProgressChapters": "Chapters",
+  "pulsarProgressVolumes": "Volumes",
+  "pulsarNowPlaying": "Now Playing",
+  "pulsarStats": "Media Stats",
+  "pulsarStatsEmpty": "No media activity recorded yet.",
+  "pulsarTotalScrobbles": "Plays",
+  "pulsarTotalTime": "Time",
+  "pulsarDaysActive": "Active Days",
+  "pulsarTopWorks": "Top Works",
+  "pulsarTopCreators": "Top Creators",
+  "pulsarFavorites": "Favorites",
+  "pulsarFavoritesEmpty": "No favorites in this domain yet.",
+  "pulsarAddFavorite": "Add to Favorites",
+  "pulsarRemoveFavorite": "Remove from Favorites",
+  "pulsarAddedToFavorites": "Added to favorites",
+  "pulsarWorkStatuses": "Work Statuses",
+  "pulsarWorkStatusesEmpty": "No tracked works yet.",
+  "pulsarTrackWork": "Track Work",
+  "pulsarHistory": "Recent History",
+  "pulsarHistoryEmpty": "No recent history.",
+  "pulsarDomain": "Domain",
+  "pulsarDomainMusic": "Music",
+  "pulsarDomainGaming": "Gaming",
+  "pulsarDomainVideo": "Video",
+  "pulsarDomainAnime": "Anime",
+  "pulsarDomainBook": "Book",
+  "pulsarDomainCustom": "Custom",
+  "pulsarStatus": "Status",
+  "pulsarStatusWatching": "In Progress",
+  "pulsarStatusPlanToWatch": "Plan to Watch",
+  "pulsarStatusCompleted": "Completed",
+  "pulsarStatusOnHold": "On Hold",
+  "pulsarStatusDropped": "Dropped",
+  "pulsarStatusNone": "Untracked",
+  "pulsarCollection": "Collection",
+  "pulsarAutoCreateWatchlist": "Create default watchlist",
+  "pulsarWorkTitle": "Title",
+  "pulsarWorkSubtitle": "Creator / Subtitle",
+  "pulsarRating": "Rating",
+  "pulsarNote": "Note",
+  "pulsarManualScrobble": "Log Activity / Scrobble",
+  "pulsarWorkCaption": "Episode / Chapter / Progress",
+  "pulsarDurationMinutes": "Duration (minutes)",
+  "pulsarFavKindTrack": "Track",
+  "pulsarFavKindAlbum": "Album",
+  "pulsarFavKindPlaylist": "Playlist",
+  "pulsarShowMore": "Show more",
+  "pulsarSearchMetadata": "Search Solink metadata",
+  "pulsarSearchHint": "Search title, artist, anime, game, book...",
+  "pulsarNoResults": "No matching metadata found"
 }

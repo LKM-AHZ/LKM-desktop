@@ -6,6 +6,7 @@ import 'package:island/accounts/check_in.dart';
 import 'package:island/accounts/screens/check_in.dart';
 import 'package:island/core/check_in_debug.dart';
 import 'package:island/core/config.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
@@ -56,7 +57,10 @@ Future<void> _mount(
             builder: (context) => MaterialApp(
               locale: const Locale('en', 'US'),
               supportedLocales: const [Locale('en', 'US')],
-              localizationsDelegates: context.localizationDelegates,
+              localizationsDelegates: [
+                ...context.localizationDelegates,
+                ...mui.GlobalMaterialLocalizations.delegates,
+              ],
               home: Scaffold(body: CheckInScreen(debugOptions: debugOptions)),
             ),
           ),

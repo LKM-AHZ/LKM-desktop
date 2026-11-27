@@ -53,7 +53,6 @@ dependencies:
   gal: ^3.0.1
   image: ^4.10.1
   native_exif: ^0.8.0
-  video_thumbnail: ^0.5.6
   flutter_image_compress: ^2.5.1
   media_kit: ^1.2.6
   pointycastle: ^4.0.0

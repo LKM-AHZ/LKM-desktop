@@ -4,7 +4,9 @@ These packages were imported from **[Socommon](https://github.com/LKM-AHZ/LKM-so
 the LKM fork of [Solsynth's Socommon](https://src.solsynth.dev/SoSYS/Socommon) — at commit
 `2f3b2b4`, with the Socommon upstream sync at
 `f135d75c228ff7bfc597faea254f7f8696201a42` (Island Editor, HTML/clipboard bridges,
-markdown export fixes and shared generated models) applied on 2026-11-20.
+markdown export fixes and shared generated models) applied on 2026-11-20, followed by
+`e8a048ce2989ce8b5fdaf6b30d4cdb6df489485f` (sheet drag handle, libmpv video probe,
+tolerant account profile parsing) applied on 2026-11-27.
 
 They are ordinary path dependencies (`packages/<name>`), so `flutter pub get` works without
 any submodule checkout. The packages depend on each other through relative `../<name>` paths,

@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:io' show HandshakeException;
 
 import 'dart:math' as math;
@@ -14,6 +15,53 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
+
+/// Coarse pixel buckets for [CachedNetworkImage]'s `memCacheWidth` /
+/// `memCacheHeight`.
+///
+/// Using exact layout pixel sizes makes every 1px resize (such as a window
+/// resize or sidebar animation) generate a brand-new `ResizeImage` cache key,
+/// causing a memory-cache miss, async re-decode, and visible flash on every
+/// frame. Snapping up to these buckets keeps the cache key stable across small
+/// layout changes while still capping decoded RGBA texture memory.
+const List<int> _kImageCacheSizeBuckets = <int>[
+  64,
+  128,
+  256,
+  384,
+  512,
+  768,
+  1024,
+  1536,
+  2048,
+];
+
+/// Resolves a logical dimension into a bucketed physical-pixel decode size.
+@visibleForTesting
+int? resolveImageCacheDimension(double? logicalSize, double dpr, double maxPx) {
+  if (logicalSize == null || !logicalSize.isFinite || logicalSize <= 0) {
+    return null;
+  }
+  final maxCap = maxPx.round().clamp(1, _kImageCacheSizeBuckets.last);
+  final rawPx = (logicalSize * dpr).round().clamp(1, maxCap);
+  for (final bucket in _kImageCacheSizeBuckets) {
+    if (bucket >= rawPx) {
+      return bucket > maxCap ? maxCap : bucket;
+    }
+  }
+  return maxCap;
+}
+
+const int _kMaxKnownCachedImageUris = 512;
+final LinkedHashSet<String> _knownCachedImageUris = LinkedHashSet<String>();
+
+void _rememberCachedImageUri(String uri) {
+  _knownCachedImageUris.remove(uri);
+  _knownCachedImageUris.add(uri);
+  if (_knownCachedImageUris.length > _kMaxKnownCachedImageUris) {
+    _knownCachedImageUris.remove(_knownCachedImageUris.first);
+  }
+}
 
 class UniversalImage extends HookConsumerWidget {
   final String uri;
@@ -61,7 +109,9 @@ class UniversalImage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loaded = useState(false);
     final loadingCompletionScheduled = useRef(false);
-    final isCached = useState<bool?>(null);
+    final isCached = useState<bool?>(
+      _knownCachedImageUris.contains(uri) ? true : null,
+    );
     final parsedUri = Uri.tryParse(uri);
     final hasHost = parsedUri?.host.isNotEmpty == true;
     final isSvgImage =
@@ -103,6 +153,7 @@ class UniversalImage extends HookConsumerWidget {
           .getFileFromCache(uri)
           .then(
             (fileInfo) {
+              if (fileInfo != null) _rememberCachedImageUri(uri);
               if (active && context.mounted) isCached.value = fileInfo != null;
             },
             onError: (Object _) {
@@ -142,26 +193,35 @@ class UniversalImage extends HookConsumerWidget {
       );
     }
 
-    int? cacheWidth;
-    int? cacheHeight;
-    if (width != null && height != null && !noCacheOptimization) {
-      final devicePixelRatio = MediaQuery.of(context).devicePixelRatio;
-      cacheWidth = width != null ? (width! * devicePixelRatio).round() : null;
-      cacheHeight = height != null
-          ? (height! * devicePixelRatio).round()
-          : null;
-    }
+    Widget buildImage({int? cacheWidth, int? cacheHeight}) {
+      // Pass only a single target dimension to ResizeImage so Flutter preserves
+      // the source image's natural aspect ratio while still capping decoded
+      // RGBA texture memory.
+      int? memCacheWidth;
+      int? memCacheHeight;
+      if (!noCacheOptimization) {
+        if (cacheWidth != null && cacheHeight != null) {
+          if (cacheWidth >= cacheHeight) {
+            memCacheWidth = cacheWidth;
+          } else {
+            memCacheHeight = cacheHeight;
+          }
+        } else {
+          memCacheWidth = cacheWidth;
+          memCacheHeight = cacheHeight;
+        }
+      }
 
-    return SizedBox(
-      width: width,
-      height: height ?? 200,
-      child: Stack(
+      final showBlurHash =
+          !loaded.value &&
+          blurHash != null &&
+          blurHash!.isNotEmpty &&
+          _isValidBlurHash(blurHash!);
+
+      return Stack(
         fit: StackFit.expand,
         children: [
-          if (blurHash != null &&
-              blurHash!.isNotEmpty &&
-              _isValidBlurHash(blurHash!))
-            BlurHash(hash: blurHash!),
+          if (showBlurHash) BlurHash(hash: blurHash!),
           if (isCached.value == null)
             loadingIndicatorBuilder?.call(context, null) ??
                 Center(
@@ -179,18 +239,25 @@ class UniversalImage extends HookConsumerWidget {
               fit: fit,
               width: width,
               height: height,
-              memCacheHeight: cacheHeight,
-              memCacheWidth: cacheWidth,
-              imageBuilder: (context, imageProvider) => Image(
-                image: ResizeImage.resizeIfNeeded(
-                  cacheWidth,
-                  cacheHeight,
-                  imageProvider,
-                ),
-                fit: fit,
-                width: width,
-                height: height,
-              ),
+              memCacheHeight: memCacheHeight,
+              memCacheWidth: memCacheWidth,
+              fadeInDuration: Duration.zero,
+              fadeOutDuration: Duration.zero,
+              imageBuilder: (context, imageProvider) {
+                if (!loaded.value && !loadingCompletionScheduled.value) {
+                  loadingCompletionScheduled.value = true;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (context.mounted) loaded.value = true;
+                  });
+                }
+                return Image(
+                  image: imageProvider,
+                  fit: fit,
+                  width: width,
+                  height: height,
+                  gaplessPlayback: true,
+                );
+              },
               errorWidget: (context, url, error) =>
                   errorBuilder?.call(context, error) ??
                   CachedImageErrorWidget(
@@ -209,8 +276,8 @@ class UniversalImage extends HookConsumerWidget {
               fit: fit,
               width: width,
               height: height,
-              memCacheHeight: cacheHeight,
-              memCacheWidth: cacheWidth,
+              memCacheHeight: memCacheHeight,
+              memCacheWidth: memCacheWidth,
               progressIndicatorBuilder: (context, url, progress) {
                 return loadingIndicatorBuilder?.call(
                       context,
@@ -225,13 +292,18 @@ class UniversalImage extends HookConsumerWidget {
                     );
               },
               imageBuilder: (context, imageProvider) {
-                if (loadingIndicatorBuilder != null &&
-                    !loaded.value &&
-                    !loadingCompletionScheduled.value) {
+                _rememberCachedImageUri(uri);
+                if (!loaded.value && !loadingCompletionScheduled.value) {
                   loadingCompletionScheduled.value = true;
-                  Future.delayed(const Duration(milliseconds: 100), () {
-                    if (context.mounted) loaded.value = true;
-                  });
+                  if (loadingIndicatorBuilder != null) {
+                    Future.delayed(const Duration(milliseconds: 100), () {
+                      if (context.mounted) loaded.value = true;
+                    });
+                  } else {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) loaded.value = true;
+                    });
+                  }
                 }
 
                 return Stack(
@@ -245,14 +317,11 @@ class UniversalImage extends HookConsumerWidget {
                           ? const Duration(milliseconds: 300)
                           : const Duration(milliseconds: 180),
                       child: Image(
-                        image: ResizeImage.resizeIfNeeded(
-                          cacheWidth,
-                          cacheHeight,
-                          imageProvider,
-                        ),
+                        image: imageProvider,
                         fit: fit,
                         width: width,
                         height: height,
+                        gaplessPlayback: true,
                       ),
                     ),
                     if (loadingIndicatorBuilder != null && !loaded.value)
@@ -271,6 +340,50 @@ class UniversalImage extends HookConsumerWidget {
                   ),
             ),
         ],
+      );
+    }
+
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final screenMaxPx = (MediaQuery.sizeOf(context).longestSide * dpr).clamp(
+      512.0,
+      2048.0,
+    );
+
+    if (noCacheOptimization || (width != null && height != null)) {
+      return SizedBox(
+        width: width,
+        height: height ?? 200,
+        child: buildImage(
+          cacheWidth: resolveImageCacheDimension(width, dpr, screenMaxPx),
+          cacheHeight: resolveImageCacheDimension(height, dpr, screenMaxPx),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: width,
+      height: height ?? 200,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final resolvedWidth =
+              width ??
+              (constraints.hasBoundedWidth ? constraints.maxWidth : null);
+          final resolvedHeight =
+              height ??
+              (constraints.hasBoundedHeight ? constraints.maxHeight : null);
+          return buildImage(
+            cacheWidth: resolveImageCacheDimension(
+              resolvedWidth,
+              dpr,
+              screenMaxPx,
+            ),
+            cacheHeight: resolveImageCacheDimension(
+              resolvedHeight,
+              dpr,
+              screenMaxPx,
+            ),
+          );
+        },
       ),
     );
   }

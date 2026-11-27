@@ -23,11 +23,9 @@ import 'package:file_saver/file_saver.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:gal/gal.dart';
 import 'package:http_parser/http_parser.dart';
-import '../media_kit_init.dart';
-import 'package:media_kit/media_kit.dart';
+import '../media/video_probe.dart';
 import 'package:image/image.dart' as img;
 import 'client_image_compressor.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:pointycastle/export.dart' as pc;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:path/path.dart' show basenameWithoutExtension, extension, join;
@@ -59,28 +57,6 @@ const int driveS3DirectUploadMaxFileSizeBytes = 5 * 1024 * 1024 * 1024;
 /// a single presigned `PUT`: parts upload in parallel and a failed part only
 /// needs that part re-sent. Smaller files keep the simpler single-PUT path.
 const int driveS3DirectMultipartMinFileSizeBytes = 100 * 1024 * 1024;
-
-Future<void> _localProbeQueue = Future<void>.value();
-Player? _localProbePlayer;
-
-Future<T> _withSerializedLocalMediaProbe<T>(
-  Future<T> Function(Player player) operation,
-) {
-  final previous = _localProbeQueue;
-  final release = Completer<void>();
-  _localProbeQueue = release.future;
-  return previous.then((_) async {
-    try {
-      if (!ensureMediaKitInitialized()) {
-        throw StateError('bundled media player is unavailable');
-      }
-      final player = _localProbePlayer ??= Player();
-      return await operation(player);
-    } finally {
-      if (!release.isCompleted) release.complete();
-    }
-  });
-}
 
 class _ClientMediaUpload {
   final Map<String, dynamic> analysis;
@@ -1052,24 +1028,21 @@ class FileUploader {
       return null;
     }
     if (normalizedType.startsWith('video/')) {
-      Uint8List? thumbnail;
-      try {
-        thumbnail = await VideoThumbnail.thumbnailData(
-          video: fileData.path,
-          imageFormat: ImageFormat.JPEG,
-          maxWidth: 320,
-          quality: 50,
-        );
-      } catch (_) {}
-      final analysis = await _inspectLocalVideo(fileData.path);
-      // A failed probe must not discard a thumbnail that was generated fine.
-      // The server re-derives metadata in the background, but a missing
-      // derivative forces a full source re-read at completion.
-      if (analysis.isEmpty && thumbnail == null) return null;
-      return _ClientMediaUpload(analysis: analysis, thumbnail: thumbnail);
+      // metadata and thumbnail come from one decode pass; a null probe means
+      // the bundled player is unavailable, and an empty probe means the file
+      // has no decodable stream worth pre-uploading for.
+      final probe = await probeLocalVideo(fileData.path, thumbnailQuality: 50);
+      if (probe == null ||
+          (probe.analysis.isEmpty && probe.thumbnail == null)) {
+        return null;
+      }
+      return _ClientMediaUpload(
+        analysis: probe.analysis,
+        thumbnail: probe.thumbnail,
+      );
     }
     if (normalizedType.startsWith('audio/')) {
-      final analysis = await _inspectLocalAudio(fileData.path);
+      final analysis = await probeLocalAudio(fileData.path);
       if (analysis.isEmpty) return null;
       return _ClientMediaUpload(analysis: analysis);
     }
@@ -1139,98 +1112,6 @@ class FileUploader {
       compression: compressed.bytes,
       compressionMimeType: compressed.mimeType,
     );
-  }
-
-  Future<Map<String, dynamic>> _inspectLocalAudio(String path) async {
-    try {
-      return await _withSerializedLocalMediaProbe((player) async {
-        try {
-          final durationFuture = player.stream.duration
-              .firstWhere((duration) => duration > Duration.zero)
-              .timeout(const Duration(seconds: 8));
-          final paramsFuture = player.stream.audioParams
-              .firstWhere(
-                (params) =>
-                    (params.sampleRate ?? 0) > 0 ||
-                    (params.channelCount ?? 0) > 0,
-              )
-              .timeout(const Duration(seconds: 8));
-          // If opening hangs (no native backend, e.g. under `flutter test`),
-          // these two waits time out with nobody listening yet, which surfaces
-          // as an uncaught async error. Keep the errors on the futures.
-          durationFuture.ignore();
-          paramsFuture.ignore();
-          await player.open(
-            Media(path),
-            play: false,
-          ).timeout(const Duration(seconds: 8));
-          final duration = await durationFuture;
-          final params = await paramsFuture;
-          final metadata = <String, dynamic>{
-            'duration_ms': duration.inMilliseconds,
-          };
-          if ((params.sampleRate ?? 0) > 0) {
-            metadata['sample_rate'] = params.sampleRate;
-          }
-          if ((params.channelCount ?? 0) > 0) {
-            metadata['channels'] = params.channelCount;
-          }
-          return metadata;
-        } finally {
-          await player.stop();
-        }
-      });
-    } catch (_) {
-      return const {};
-    }
-  }
-
-  Future<Map<String, dynamic>> _inspectLocalVideo(String path) async {
-    try {
-      return await _withSerializedLocalMediaProbe((player) async {
-        try {
-          final paramsFuture = player.stream.videoParams
-              .firstWhere(
-                (params) => (params.w ?? 0) > 0 && (params.h ?? 0) > 0,
-              )
-              .timeout(const Duration(seconds: 8));
-          final durationFuture = player.stream.duration
-              .firstWhere((duration) => duration > Duration.zero)
-              .timeout(const Duration(seconds: 8));
-          await player.open(Media(path), play: false);
-          final params = await paramsFuture;
-          final duration = await durationFuture;
-          final metadata = <String, dynamic>{};
-          if (params.w != null && params.w! > 0) metadata['width'] = params.w;
-          if (params.h != null && params.h! > 0) metadata['height'] = params.h;
-          if (duration > Duration.zero) {
-            metadata['duration_ms'] = duration.inMilliseconds;
-          }
-          if (params.rotate != null) metadata['rotation'] = params.rotate;
-          final width = params.w ?? 0;
-          final height = params.h ?? 0;
-          if (width > 0 && height > 0) {
-            final divisor = _greatestCommonDivisor(width, height);
-            metadata['aspect_ratio'] =
-                '${width ~/ divisor}:${height ~/ divisor}';
-          }
-          return metadata;
-        } finally {
-          await player.stop();
-        }
-      });
-    } catch (_) {
-      return const {};
-    }
-  }
-
-  int _greatestCommonDivisor(int left, int right) {
-    while (right != 0) {
-      final next = left % right;
-      left = right;
-      right = next;
-    }
-    return left == 0 ? 1 : left;
   }
 
   Future<void> _putClientDerivative(

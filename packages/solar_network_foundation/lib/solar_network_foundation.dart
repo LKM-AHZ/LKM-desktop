@@ -15,6 +15,9 @@ export 'src/markdown.dart';
 export 'src/markdown_content.dart';
 export 'src/media_kit_init.dart';
 
+// Local media (libmpv-backed metadata probing and thumbnails).
+export 'src/media/video_probe.dart';
+
 // Authentication.
 export 'src/auth/auth_factor_widgets.dart';
 export 'src/auth/auth_form_widgets.dart';

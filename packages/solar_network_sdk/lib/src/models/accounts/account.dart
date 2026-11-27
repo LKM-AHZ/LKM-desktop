@@ -39,6 +39,28 @@ Object? _readStatusType(Map<dynamic, dynamic> json, String key) {
 int _statusTypeFromJson(Object? value) =>
     (value as num?)?.toInt() ?? SnAccountStatusType.defaultType;
 
+SnAccountProfile _accountProfileFromJson(Object? json) {
+  if (json is Map<String, dynamic>) {
+    return SnAccountProfile.fromJson(json);
+  }
+  if (json is Map) {
+    return SnAccountProfile.fromJson(Map<String, dynamic>.from(json));
+  }
+  final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+  return SnAccountProfile(
+    id: '',
+    experience: 0,
+    level: 0,
+    levelingProgress: 0,
+    picture: null,
+    background: null,
+    verification: null,
+    createdAt: epoch,
+    updatedAt: epoch,
+    deletedAt: null,
+  );
+}
+
 @freezed
 sealed class SnAccount with _$SnAccount implements IDisplayableAccount {
   const SnAccount._();
@@ -51,6 +73,7 @@ sealed class SnAccount with _$SnAccount implements IDisplayableAccount {
     @Default("") String region,
     required bool isSuperuser,
     required String? automatedId,
+    @JsonKey(fromJson: _accountProfileFromJson)
     required SnAccountProfile profile,
     required SnWalletSubscriptionRef? perkSubscription,
     @Default([]) List<SnAccountBadge> badges,
@@ -220,7 +243,7 @@ sealed class SnAccountBadge with _$SnAccountBadge {
     required String type,
     required String? label,
     required String? caption,
-    required Map<String, dynamic> meta,
+    @Default({}) Map<String, dynamic> meta,
     required DateTime? expiredAt,
     required String accountId,
     required DateTime createdAt,

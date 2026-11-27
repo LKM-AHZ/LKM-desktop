@@ -132,12 +132,10 @@ StreamSubscription<WebSocketPacket> setupNotificationListener(
 ) {
   final ws = ref.watch(websocketProvider);
   return ws.dataStream.listen((pkt) async {
-    if (pkt.type == "notifications.new") {
-      await handleIncomingNotification(
-        context,
-        ref,
-        SnNotification.fromJson(pkt.data!),
-      );
+    if (pkt.type == "notifications.new" && pkt.data != null) {
+      final notification = parsePushedNotification(pkt.data!);
+      if (notification == null) return;
+      await handleIncomingNotification(context, ref, notification);
     }
   });
 }

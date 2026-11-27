@@ -24,6 +24,7 @@ import 'package:island/accounts/screens/me/account_activation.dart' as _i2;
 import 'package:island/accounts/screens/me/account_qr.dart' as _i6;
 import 'package:island/accounts/screens/me/account_settings.dart' as _i7;
 import 'package:island/accounts/screens/me/board_edit.dart' as _i3;
+import 'package:island/accounts/screens/me/pulsar_manage.dart' as _i90;
 import 'package:island/accounts/screens/me/profile_update.dart' as _i8;
 import 'package:island/accounts/screens/profile.dart' as _i5;
 import 'package:island/accounts/screens/progress.dart' as _i59;
@@ -236,6 +237,22 @@ class AccountQrRoute extends _i84.PageRouteInfo<void> {
     name,
     builder: (data) {
       return const _i6.AccountQrScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [_i90.PulsarManageScreen]
+class PulsarManageRoute extends _i84.PageRouteInfo<void> {
+  const PulsarManageRoute({List<_i84.PageRouteInfo>? children})
+    : super(PulsarManageRoute.name, initialChildren: children);
+
+  static const String name = 'PulsarManageRoute';
+
+  static _i84.PageInfo page = _i84.PageInfo(
+    name,
+    builder: (data) {
+      return const _i90.PulsarManageScreen();
     },
   );
 }

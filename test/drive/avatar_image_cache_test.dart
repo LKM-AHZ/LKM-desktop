@@ -74,8 +74,10 @@ void main() {
     final image = tester.widget<Image>(find.byType(Image));
     expect(image.image, isA<ResizeImage>());
     final provider = image.image as ResizeImage;
-    expect(provider.width, 80);
-    expect(provider.height, 80);
+    // Decode sizes snap up to the shared pixel buckets (80px -> 128) so small
+    // layout changes keep the same cache key; only one axis is capped.
+    expect(provider.width, 128);
+    expect(provider.height, isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => DefaultCacheManager().dispose());
   });
