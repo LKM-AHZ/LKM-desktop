@@ -56,7 +56,7 @@ class NotificationsPlugin extends SnPlugin {
         name: 'read_notifications',
         description:
             'The user\'s Solar Network notifications, newest first: replies, '
-            'mentions, reactions, wallet and subscription events. Each one '
+            'mentions and reactions. Each one '
             'says whether it has already been read. Reading this list does not '
             'mark anything read.',
         parameters: {
@@ -76,11 +76,7 @@ class NotificationsPlugin extends SnPlugin {
             // Without `unmark` this route marks the page it returns viewed, so
             // answering "what arrived?" would consume the unread count the
             // companion is asked about moments later.
-            query: {
-              'offset': 0,
-              'take': solarTake(arguments),
-              'unmark': true,
-            },
+            query: {'offset': 0, 'take': solarTake(arguments), 'unmark': true},
           );
           return {
             'notifications': [
@@ -121,16 +117,16 @@ class NotificationsPlugin extends SnPlugin {
   @override
   List<String> systemPrompt(SnPluginContext context) => const [
     'The user\'s Solar Network notification tools are loaded: '
-    'local_read_notifications, local_unread_notifications and '
-    'local_mark_all_notifications_read. They run as the signed-in user on '
-    'their own connection, and the notifications they return are the user\'s '
-    'real ones.',
+        'local_read_notifications, local_unread_notifications and '
+        'local_mark_all_notifications_read. They run as the signed-in user on '
+        'their own connection, and the notifications they return are the user\'s '
+        'real ones.',
     'When the user asks whether anything is new, the unread count is the '
-    'answer — report the number rather than paraphrasing the list. Reading '
-    'does not mark anything read: the inbox is left as it was found, and the '
-    'one write, local_mark_all_notifications_read, clears every unread '
-    'notification at once, so do it when the user asks for that rather than as '
-    'a tidy-up after reading one out.',
+        'answer — report the number rather than paraphrasing the list. Reading '
+        'does not mark anything read: the inbox is left as it was found, and the '
+        'one write, local_mark_all_notifications_read, clears every unread '
+        'notification at once, so do it when the user asks for that rather than as '
+        'a tidy-up after reading one out.',
   ];
 }
 

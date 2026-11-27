@@ -14,7 +14,7 @@ import 'package:island/core/database.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/core/widgets/content/cloud_file_lightbox.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/posts/screens/post_detail.dart';
 import 'package:island/posts/screens/publisher_profile.dart';
 import 'package:island/posts/widgets/post_link_embed.dart';

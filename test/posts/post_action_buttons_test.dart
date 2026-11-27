@@ -129,7 +129,7 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
 
-  testWidgets('rail shows live reply count and award pts', (tester) async {
+  testWidgets('rail shows live reply count', (tester) async {
     await _pump(
       tester,
       PostActionButtons(
@@ -143,7 +143,6 @@ void main() {
     expect(find.text('Forward'), findsOneWidget);
     expect(find.text('Bookmark'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
-    expect(find.text('240 pts'), findsOneWidget);
     expect(find.text('Thread'), findsOneWidget);
   });
 
@@ -158,9 +157,6 @@ void main() {
 
     expect(find.text('Reply'), findsOneWidget);
     expect(find.text('12'), findsNothing);
-    expect(find.text('240 pts'), findsNothing);
-    // The award action remains available even at zero points.
-    expect(find.text('Award'), findsOneWidget);
   });
 
   testWidgets('bookmarked post renders the selected state', (tester) async {

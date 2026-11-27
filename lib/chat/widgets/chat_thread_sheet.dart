@@ -3,7 +3,7 @@ import 'package:island/chat/backend/chat_api.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
@@ -50,9 +50,7 @@ class _ChatThreadSheetState extends ConsumerState<ChatThreadSheet> {
         .get<Map<String, dynamic>>(
           '/messager/chat/${widget.roomId}/messages/${widget.messageId}/thread',
         )
-        .then(
-          (response) => ThreadReplyListResponse.fromJson(response.data!),
-        );
+        .then((response) => ThreadReplyListResponse.fromJson(response.data!));
   }
 
   void _refresh() {
@@ -89,8 +87,9 @@ class _ChatThreadSheetState extends ConsumerState<ChatThreadSheet> {
           }
 
           final response = snapshot.data!;
-          final replies = [...response.replies]
-            ..sort((a, b) => a.message.createdAt.compareTo(b.message.createdAt));
+          final replies = [
+            ...response.replies,
+          ]..sort((a, b) => a.message.createdAt.compareTo(b.message.createdAt));
 
           return Column(
             children: [
@@ -152,9 +151,9 @@ class _RootHeader extends StatelessWidget {
                 Text(
                   senderName,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const Gap(2),
                 Text(
@@ -176,11 +175,7 @@ class ThreadReplyTile extends StatelessWidget {
   final ThreadReplyNode node;
   final void Function(String messageId) onJump;
 
-  const ThreadReplyTile({
-    super.key,
-    required this.node,
-    required this.onJump,
-  });
+  const ThreadReplyTile({super.key, required this.node, required this.onJump});
 
   @override
   Widget build(BuildContext context) {
@@ -198,9 +193,9 @@ class ThreadReplyTile extends StatelessWidget {
         ),
         title: Text(
           message.sender.account.nick,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
         subtitle: Text(
           message.content ?? '',
@@ -250,8 +245,7 @@ class ThreadRepliesChip extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (replyCount <= 0) return const SizedBox.shrink();
 
-    final chipColor =
-        color ?? Theme.of(context).colorScheme.primaryContainer;
+    final chipColor = color ?? Theme.of(context).colorScheme.primaryContainer;
 
     return Padding(
       padding: const EdgeInsets.only(top: 6),
@@ -282,10 +276,8 @@ class ThreadRepliesChip extends HookConsumerWidget {
                     Text(
                       'threadRepliesCount'.plural(replyCount),
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onPrimaryContainer,
-                          ),
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
                     ),
                   ],
                 ),

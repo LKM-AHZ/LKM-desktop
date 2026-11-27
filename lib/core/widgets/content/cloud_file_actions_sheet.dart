@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/widgets/content/file_info_sheet.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -56,7 +57,8 @@ class CloudFileActionsSheet extends ConsumerWidget {
     final rootContext = Navigator.of(context, rootNavigator: true).context;
     final serverUrl = ref.read(serverUrlProvider);
     final isMedia =
-        item.mimeType.startsWith('image/') || item.mimeType.startsWith('video/');
+        item.mimeType.startsWith('image/') ||
+        item.mimeType.startsWith('video/');
 
     String absoluteUrl(String? value) {
       if (value == null || value.isEmpty) {
@@ -92,31 +94,14 @@ class CloudFileActionsSheet extends ConsumerWidget {
               icon: isMedia ? Symbols.save : Symbols.download,
               title: (isMedia ? 'saveToGallery' : 'download').tr(),
               onTap: () => closeAndRun(
-                () => isMedia
-                    ? ref
-                          .read(driveFileDownloaderProvider)
-                          .saveToGallery(item)
-                    : ref
-                          .read(driveFileDownloaderProvider)
-                          .downloadFile(item),
+                () => ref
+                    .read(fileUploadServiceProvider)
+                    .saveFile(
+                      id: item.id,
+                      name: item.name,
+                      mimeType: item.mimeType,
+                    ),
               ),
-            ),
-          if (item is SnCloudFile)
-            _ActionTile(
-              icon: Symbols.edit,
-              title: 'rename'.tr(),
-              onTap: () async {
-                final uploader = ref.read(driveFileUploaderProvider);
-                Navigator.pop(context);
-                await Future<void>.delayed(Duration.zero);
-                if (!rootContext.mounted) return;
-                await _showRenameSheet(
-                  rootContext,
-                  uploader,
-                  item as SnCloudFile,
-                  onRenamed,
-                );
-              },
             ),
           _ActionTile(
             icon: Symbols.share,
@@ -189,105 +174,6 @@ class CloudFileActionsSheet extends ConsumerWidget {
           ),
           const Gap(16),
         ],
-      ),
-    );
-  }
-
-  static Future<void> showRenameSheet({
-    required BuildContext context,
-    required SnCloudFile file,
-    required ValueChanged<SnCloudFile>? onRenamed,
-  }) async {
-    final uploader = ProviderScope.containerOf(
-      context,
-    ).read(driveFileUploaderProvider);
-    final rootContext = Navigator.of(context, rootNavigator: true).context;
-    if (!rootContext.mounted) return;
-    await _showRenameSheet(rootContext, uploader, file, onRenamed);
-  }
-
-  static Future<void> _showRenameSheet(
-    BuildContext context,
-    FileUploader uploader,
-    SnCloudFile file,
-    ValueChanged<SnCloudFile>? onRenamed,
-  ) async {
-    final nameController = TextEditingController(text: file.name);
-    String? errorMessage;
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => SheetScaffold(
-          heightFactor: 0.4,
-          titleText: 'rename'.tr(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 24,
-                ),
-                child: TextField(
-                  controller: nameController,
-                  decoration: InputDecoration(
-                    labelText: 'fileName'.tr(),
-                    errorText: errorMessage,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text('cancel'.tr()),
-                    ),
-                    const Gap(8),
-                    TextButton(
-                      onPressed: () async {
-                        final newName = nameController.text.trim();
-                        if (newName.isEmpty) {
-                          setState(() {
-                            errorMessage = 'fieldCannotBeEmpty'.tr();
-                          });
-                          return;
-                        }
-
-                        try {
-                          showLoadingModal(context);
-                          final renamedFile = await uploader.renameFile(
-                            file.id,
-                            newName,
-                          );
-                          onRenamed?.call(renamedFile);
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            showSnackBar('fileRenamed'.tr());
-                          }
-                        } catch (err) {
-                          showErrorAlert(err);
-                        } finally {
-                          if (context.mounted) hideLoadingModal(context);
-                        }
-                      },
-                      child: Text('rename'.tr()),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

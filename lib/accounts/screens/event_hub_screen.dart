@@ -13,7 +13,7 @@ import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/accounts/screens/event_hub_schedule.dart';
 import 'package:island/accounts/widgets/account/calendar_event_creation_sheet.dart';
 import 'package:island/core/network.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/empty_state.dart';

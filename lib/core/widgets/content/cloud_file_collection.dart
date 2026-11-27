@@ -12,7 +12,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/widgets/content/cloud_file_lightbox.dart';
 import 'package:island/core/widgets/content/sensitive.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/route.gr.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
@@ -30,6 +30,7 @@ class CloudFileList extends HookConsumerWidget {
   final bool isColumn;
   final bool isFullBleed;
   final double fullBleedFraction;
+
   /// Gap between two adjacent carousel cards.
   ///
   /// `CarouselView.padding` wraps every card from outside its surface, so a
@@ -372,8 +373,7 @@ class CloudFileList extends HookConsumerWidget {
       final isImage = files.first.mimeType.startsWith('image');
       final isAudio = files.first.mimeType.startsWith('audio');
       final opensInLightbox = isLightboxMedia(files.first);
-      final opensInDetail =
-          !opensInLightbox && !files.first.isFolder;
+      final opensInDetail = !opensInLightbox && !files.first.isFolder;
       final ratio = files.first.ratio as num?;
       final widgetItem = ClipRRect(
         borderRadius: BorderRadius.all(Radius.circular(borderRadius)),
@@ -384,17 +384,6 @@ class CloudFileList extends HookConsumerWidget {
           disableZoomIn: disableZoomIn,
           sourcePost: sourcePost,
           onTap: () {
-            if (files.first.isFolder) {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) => FolderContentsSheet(
-                  folderId: files.first.id,
-                  folderName: files.first.name,
-                ),
-              );
-              return;
-            }
             if (opensInLightbox) {
               openLightbox(0);
               return;
@@ -458,10 +447,7 @@ class CloudFileList extends HookConsumerWidget {
       return Padding(
         padding: edgePadding,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: maxHeight,
-            minWidth: maxWidth,
-          ),
+          constraints: BoxConstraints(maxHeight: maxHeight, minWidth: maxWidth),
           child: AspectRatio(
             aspectRatio: calculateAspectRatio(),
             child: LayoutBuilder(
@@ -474,7 +460,8 @@ class CloudFileList extends HookConsumerWidget {
                 final itemExtent = isFullBleed
                     ? availableWidth * fullBleedFraction
                     : math.min(
-                        math.min(availableWidth * 0.75, maxWidth * 0.75)
+                        math
+                            .min(availableWidth * 0.75, maxWidth * 0.75)
                             .toDouble(),
                         640.0,
                       );
@@ -490,17 +477,6 @@ class CloudFileList extends HookConsumerWidget {
                       _buildCarouselEntry(i),
                   ],
                   onTap: (index) {
-                    if (files[index].isFolder) {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        builder: (_) => FolderContentsSheet(
-                          folderId: files[index].id,
-                          folderName: files[index].name,
-                        ),
-                      );
-                      return;
-                    }
                     if (isLightboxMedia(files[index])) {
                       openLightbox(index);
                       return;
@@ -526,9 +502,7 @@ class CloudFileList extends HookConsumerWidget {
               AspectRatio(
                 aspectRatio: files[index].ratio ?? 1.0,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(borderRadius),
-                  ),
+                  borderRadius: BorderRadius.all(Radius.circular(borderRadius)),
                   child: _CloudFileListEntry(
                     file: files[index],
                     heroTag: _heroTag(files[index].id),
@@ -940,13 +914,6 @@ class _CloudFileListEntry extends HookConsumerWidget {
           showDataSaving.value = true;
         } else if (lockedByMature) {
           showMature.value = true;
-        } else if (file.isFolder) {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            builder: (_) =>
-                FolderContentsSheet(folderId: file.id, folderName: file.name),
-          );
         } else {
           onTap?.call();
         }
@@ -970,9 +937,7 @@ class _SensitiveOverlay extends StatelessWidget {
         child: Center(
           child: _OverlayCard(
             icon: Icons.warning,
-            title: file.sensitiveMarks
-                .map(sensitiveCategoryLabel)
-                .join(' · '),
+            title: file.sensitiveMarks.map(sensitiveCategoryLabel).join(' · '),
             subtitle: 'contentWarning'.tr(),
             hint: 'tapToReveal'.tr(),
           ),

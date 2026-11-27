@@ -15,6 +15,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/utils/file_icon_utils.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
@@ -25,13 +26,16 @@ import 'package:solar_network_foundation/solar_network_foundation.dart';
 /// How a collection of cloud files lays its items out.
 enum FileListViewMode { list, columns, waterfall }
 
-final folderChildrenProvider = FutureProvider.family<List<SnCloudFile>, String>(
-  (ref, parentId) async {
-    final driveApi = ref.read(solarNetworkClientProvider).drive;
-    final result = await driveApi.listFolderChildren(parentId);
-    return result.items;
-  },
-);
+String _libraryStorageUrl(
+  WidgetRef ref, {
+  IDisplayableCloudFile? file,
+  String? id,
+}) {
+  final raw = file?.storageUrl?.trim();
+  if (raw != null && raw.isNotEmpty) return raw;
+  final fileId = file?.id ?? id ?? '';
+  return fileId.isEmpty ? '' : ref.read(filesApiProvider).previewUrl(fileId);
+}
 
 Widget _buildCloudImageLoadingIndicator(BuildContext _, double? progress) =>
     _CloudImageLoadingIndicator(progress: progress);
@@ -64,7 +68,7 @@ class CloudFileWidget extends HookConsumerWidget {
     final uri = cloudFileUrl(
       serverUrl: serverUrl,
       id: item.id,
-      storageUrl: item.storageUrl,
+      storageUrl: _libraryStorageUrl(ref, file: item),
       workspaceId: workspaceId,
     );
 
@@ -459,7 +463,7 @@ class CloudVideoWidget extends HookConsumerWidget {
     final uri = cloudFileUrl(
       serverUrl: serverUrl,
       id: item.id,
-      storageUrl: item.storageUrl,
+      storageUrl: _libraryStorageUrl(ref, file: item),
       workspaceId: workspaceId,
     );
     final rootMeta = Map<String, dynamic>.from(item.fileMeta as Map? ?? {});
@@ -654,7 +658,7 @@ class CloudImageWidget extends ConsumerWidget {
     final uri = cloudFileUrl(
       serverUrl: serverUrl,
       id: file?.id ?? fileId ?? '',
-      storageUrl: file?.storageUrl,
+      storageUrl: _libraryStorageUrl(ref, file: file, id: fileId),
       workspaceId: workspaceId,
     );
 
@@ -771,7 +775,7 @@ class ProfilePictureWidget extends ConsumerWidget {
         : cloudFileReferenceUrl(
             serverUrl: serverUrl,
             id: file?.id ?? fileId,
-            storageUrl: file?.storageUrl,
+            storageUrl: _libraryStorageUrl(ref, file: file, id: fileId),
           );
 
     final blurHash = file?.blurhash;
@@ -1174,174 +1178,6 @@ class CloudFileTile extends ConsumerWidget {
             ).padding(horizontal: 10, vertical: 6),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class FolderContentsSheet extends HookConsumerWidget {
-  final String folderId;
-  final String folderName;
-
-  const FolderContentsSheet({
-    super.key,
-    required this.folderId,
-    required this.folderName,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final folderPath = useState<List<({String name, String id})>>([
-      (name: folderName, id: folderId),
-    ]);
-    final currentFolderId = folderPath.value.last.id;
-    final children = ref.watch(folderChildrenProvider(currentFolderId));
-    final viewMode = useState<FileListViewMode>(FileListViewMode.list);
-
-    return SheetScaffold(
-      titleText: folderPath.value.last.name,
-      actions: [
-        SegmentedButton<FileListViewMode>(
-          segments: [
-            ButtonSegment<FileListViewMode>(
-              value: FileListViewMode.list,
-              icon: const Icon(Symbols.list),
-              tooltip: 'listView'.tr(),
-            ),
-            ButtonSegment<FileListViewMode>(
-              value: FileListViewMode.waterfall,
-              icon: const Icon(Symbols.view_module),
-              tooltip: 'waterfallView'.tr(),
-            ),
-          ],
-          selected: {viewMode.value},
-          onSelectionChanged: (Set<FileListViewMode> newSelection) {
-            viewMode.value = newSelection.first;
-          },
-          style: ButtonStyle(
-            visualDensity: VisualDensity.compact,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        ),
-      ],
-      child: Column(
-        children: [
-          if (folderPath.value.length > 1)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: SizedBox(
-                height: 36,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: folderPath.value.length,
-                  separatorBuilder: (_, _) =>
-                      const Icon(Symbols.chevron_right, size: 18),
-                  itemBuilder: (context, index) {
-                    final entry = folderPath.value[index];
-                    final isLast = index == folderPath.value.length - 1;
-                    return TextButton(
-                      onPressed: isLast
-                          ? null
-                          : () {
-                              folderPath.value = folderPath.value.sublist(
-                                0,
-                                index + 1,
-                              );
-                            },
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text(entry.name),
-                    );
-                  },
-                ),
-              ),
-            ),
-          Expanded(
-            child: children.when(
-              data: (items) => items.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Symbols.folder_open,
-                            size: 48,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                          const Gap(12),
-                          Text(
-                            'folder'.tr(),
-                            style: Theme.of(context).textTheme.bodyLarge,
-                          ),
-                        ],
-                      ),
-                    )
-                  : viewMode.value == FileListViewMode.list
-                  ? ListView.builder(
-                      itemCount: items.length,
-                      padding: EdgeInsets.zero,
-                      itemBuilder: (context, index) {
-                        final file = items[index];
-                        return CloudFileTile(
-                          file: file,
-                          onTap: file.isFolder
-                              ? () {
-                                  folderPath.value = [
-                                    ...folderPath.value,
-                                    (name: file.name, id: file.id),
-                                  ];
-                                }
-                              : () => context.router.push(
-                                  FileDetailRoute(id: file.id),
-                                ),
-                        );
-                      },
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: MasonryGridView.count(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        itemCount: items.length,
-                        itemBuilder: (context, index) {
-                          final file = items[index];
-                          return CloudFileTile(
-                            file: file,
-                            isWaterfall: true,
-                            onTap: file.isFolder
-                                ? () {
-                                    folderPath.value = [
-                                      ...folderPath.value,
-                                      (name: file.name, id: file.id),
-                                    ];
-                                  }
-                                : () => context.router.push(
-                                    FileDetailRoute(id: file.id),
-                                  ),
-                          );
-                        },
-                      ),
-                    ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text('Error: $err'),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

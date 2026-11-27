@@ -5,7 +5,7 @@ import 'package:island/chat/pods/call.dart';
 import 'package:island/chat/pods/call_participants.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/chat/widgets/call_participant_card.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_symbols_icons/symbols.dart';
 

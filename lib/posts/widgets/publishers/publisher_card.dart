@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/discovery/widgets/discovery_feedback_widget.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/posts/screens/publisher_profile.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';

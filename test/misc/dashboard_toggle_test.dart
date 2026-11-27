@@ -16,8 +16,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/accounts/account_pod.dart';
-import 'package:island/accounts/account_screen.dart';
-import 'package:island/accounts/screens/me/account_qr.dart';
 import 'package:island/core/config.dart';
 import 'package:island/discovery/explore.dart';
 import 'package:island/misc/dashboard/dash.dart';
@@ -27,7 +25,6 @@ import 'package:island/core/api/api_client.dart';
 import 'package:island/misc/tabs_screen.dart';
 import 'package:island/route.dart';
 import 'package:island/route.gr.dart';
-import 'package:island/wallets/wallet.dart';
 import 'package:native_glass_navbar/native_glass_navbar.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -296,9 +293,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(DashboardGrid), findsOneWidget);
     expect(find.byType(ExploreScreen), findsNothing);
-    // The dashboard is one of the ten navigation destinations.
+    // The dashboard is one of the eight navigation destinations.
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    expect(rail.destinations.length, 9);
+    expect(rail.destinations.length, 8);
 
     await _teardown(tester);
   });
@@ -314,7 +311,7 @@ void main() {
     expect(_router.currentPath, '/explore');
     // One fewer navigation destination: the dashboard is not reachable.
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    expect(rail.destinations.length, 8);
+    expect(rail.destinations.length, 7);
 
     await _teardown(tester);
   });
@@ -431,7 +428,7 @@ void main() {
 
     // Expanded: the whole reachable set, in rail order with the rest behind.
     expect(rail().extended, isTrue);
-    expect(rail().destinations.length, 8);
+    expect(rail().destinations.length, 7);
     expect(find.byType(Drawer), findsNothing);
 
     // A destination only the expanded rail offers is selectable, and picking
@@ -439,15 +436,15 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationRail),
-        matching: find.text('Wallet'),
+        matching: find.text('Creator Hub'),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(_router.currentPath, '/wallet');
+    expect(_router.currentPath, '/creators');
     expect(rail().extended, isTrue);
-    expect(rail().destinations.length, 8);
+    expect(rail().destinations.length, 7);
 
     await _teardown(tester);
     debugDefaultTargetPlatformOverride = null;
@@ -509,13 +506,13 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationDrawer),
-        matching: find.text('Wallet'),
+        matching: find.text('Creator Hub'),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(_router.currentPath, '/wallet');
+    expect(_router.currentPath, '/creators');
     expect(find.byType(NavigationDrawer), findsNothing);
 
     await _teardown(tester);
@@ -543,70 +540,17 @@ void main() {
       0,
     );
 
-    // Wallet is not carried. Selecting the first entry instead would paint
-    // Explore as the current page while the wallet is open — and that first
+    // Creators is not carried. Selecting the first entry instead would paint
+    // Explore as the current page while creators is open — and that first
     // entry is what a tap on the false selection navigates to.
     tabs.setActiveIndex(6);
     await tester.pumpAndSettle();
-    expect(_router.currentPath, '/wallet');
+    expect(_router.currentPath, '/creators');
     expect(
       tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
       isNull,
       reason: 'an uncarried tab selects no rail entry',
     );
-
-    await _teardown(tester);
-    debugDefaultTargetPlatformOverride = null;
-  });
-
-  testWidgets('opening the wallet from the account tab switches tabs', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    tester.view.physicalSize = const Size(420, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    await _pumpApp(tester, const {});
-    await tester.tap(find.byIcon(Symbols.account_circle_rounded).first);
-    await tester.pumpAndSettle();
-    expect(_router.currentPath, '/account');
-
-    openWalletFromAccount(tester.element(find.byType(AccountScreen)));
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    expect(_router.currentPath, '/wallet');
-    // Pushing the tab route would stack a second shell, and the two collide on
-    // the shared scaffold key.
-    expect(find.byType(TabsScreen), findsOneWidget);
-    expect(find.byType(WalletScreen), findsOneWidget);
-
-    await _teardown(tester);
-    debugDefaultTargetPlatformOverride = null;
-  });
-
-  testWidgets('the wallet opens from a page above the shell too', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    tester.view.physicalSize = const Size(420, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    await _pumpApp(tester, const {});
-    _router.push(ContentDetailRoute(id: 'abc'));
-    await tester.pumpAndSettle();
-
-    // No tab to switch to up here: the route is navigated, which pops back to
-    // the shell and selects the tab there.
-    openWalletFromAccount(tester.element(find.byType(Scaffold).first));
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    expect(_router.currentPath, '/wallet');
-    expect(find.byType(TabsScreen), findsOneWidget);
-    expect(_router.stack.map((p) => p.name), [TabsRoute.name]);
 
     await _teardown(tester);
     debugDefaultTargetPlatformOverride = null;
@@ -635,7 +579,7 @@ void main() {
     // `UITabBarController` that echoes the index it is given back through
     // `onTap`, so handing it a fallback index 0 does not mean "nothing
     // selected" — it means Dashboard, and the echo sent the shell there.
-    tabs.setActiveIndex(8);
+    tabs.setActiveIndex(7);
     await tester.pumpAndSettle();
     expect(_router.currentPath, '/thoughts');
     expect(

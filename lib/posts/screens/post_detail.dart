@@ -36,8 +36,6 @@ import 'package:island/core/services/responsive.dart';
 import 'package:island/posts/screens/compose_blog.dart';
 import 'package:island/posts/screens/compose_post.dart';
 import 'package:island/posts/widgets/compose/embed_view_renderer.dart';
-import 'package:island/posts/widgets/compose/post_award_history_sheet.dart';
-import 'package:island/posts/widgets/compose/post_award_sheet.dart';
 import 'package:island/posts/widgets/compose/post_chained_section.dart';
 import 'package:island/posts/widgets/compose/post_item.dart';
 import 'package:island/posts/widgets/compose/post_pin_sheet.dart';
@@ -50,7 +48,7 @@ import 'package:island/posts/widgets/article_toc.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
 import 'package:island/shared/widgets/content/markdown.dart'
     show MarkdownHeadingAnchor, MarkdownHeadingRegistry, MarkdownTextContent;
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/tickets/widgets/ticket_fire.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -517,28 +515,6 @@ class PostActionButtons extends HookConsumerWidget {
         },
       ),
       buildRailSlot(
-        icon: Symbols.emoji_events,
-        label: post.awardedScore > 0
-            ? '${formatScore(post.awardedScore)} pts'
-            : 'award'.tr(),
-        tooltip: 'award'.tr(),
-        onPressed: () {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            useRootNavigator: true,
-            builder: (context) => PostAwardSheet(post: post),
-          );
-        },
-        onLongPress: () {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            builder: (context) => PostSupportHistorySheet(postId: post.id),
-          );
-        },
-      ),
-      buildRailSlot(
         icon: isBookmarked ? Symbols.bookmark_added : Symbols.bookmark,
         label: isBookmarked ? 'unbookmark'.tr() : 'bookmark'.tr(),
         isSelected: isBookmarked,
@@ -580,28 +556,6 @@ class PostActionButtons extends HookConsumerWidget {
           PostComposeScreen.show(
             context,
             initialState: PostComposeInitialState(forwardingTo: post),
-          );
-        },
-      ),
-      buildCompactRailSlot(
-        icon: Symbols.emoji_events,
-        label: 'award'.tr(),
-        count: post.awardedScore > 0
-            ? '${formatScore(post.awardedScore)} pts'
-            : null,
-        onPressed: () {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            useRootNavigator: true,
-            builder: (context) => PostAwardSheet(post: post),
-          );
-        },
-        onLongPress: () {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            builder: (context) => PostSupportHistorySheet(postId: post.id),
           );
         },
       ),
@@ -1707,15 +1661,6 @@ class _PostActionsMenu extends HookConsumerWidget {
               }
             });
           };
-        case 'award':
-          return () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              useRootNavigator: true,
-              builder: (context) => PostAwardSheet(post: post),
-            );
-          };
         case 'boost':
           return () async {
             final client = ref.read(solarNetworkClientProvider);
@@ -1816,10 +1761,6 @@ class _PostActionsMenu extends HookConsumerWidget {
           value: 'unpin',
           child: buildMenuItem(label: 'unpinPost'.tr(), icon: Symbols.keep_off),
         ),
-      PopupMenuItem<String>(
-        value: 'award',
-        child: buildMenuItem(label: 'award'.tr(), icon: Symbols.star),
-      ),
       const PopupMenuDivider(),
       PopupMenuItem<String>(
         value: 'boost',
@@ -3520,9 +3461,7 @@ final contentItemProvider = FutureProvider.autoDispose
     });
 
 /// Postable boards for the compose sheet (`status == active` filters in UI).
-final contentBoardsProvider = FutureProvider.autoDispose<List<LkmBoard>>((
-  ref,
-) {
+final contentBoardsProvider = FutureProvider.autoDispose<List<LkmBoard>>((ref) {
   final session = ref.watch(lkmApiSessionProvider);
   return session.run(() => ref.watch(contentApiProvider).boards());
 });
@@ -3600,7 +3539,9 @@ class ContentViewerNotifier extends AsyncNotifier<ContentViewerState> {
       final count = await ref
           .read(lkmApiSessionProvider)
           .run(() => target ? api.like(item.id) : api.unlike(item.id));
-      state = AsyncData(state.value!.copyWith(likeCount: count, pending: false));
+      state = AsyncData(
+        state.value!.copyWith(likeCount: count, pending: false),
+      );
     } catch (_) {
       state = AsyncData(current.copyWith(pending: false));
       rethrow;
@@ -3852,8 +3793,7 @@ class ContentDetailScreen extends HookConsumerWidget {
             onPressed: () async {
               await Clipboard.setData(
                 ClipboardData(
-                  text:
-                      '${ref.read(lkmServerUrlProvider)}/content/posts/$id',
+                  text: '${ref.read(lkmServerUrlProvider)}/content/posts/$id',
                 ),
               );
               if (context.mounted) showSnackBar('copied'.tr());
@@ -3862,10 +3802,8 @@ class ContentDetailScreen extends HookConsumerWidget {
           ),
           IconButton(
             tooltip: 'report'.tr(),
-            onPressed: () => showAbuseReportSheet(
-              context,
-              resourceIdentifier: 'post:$id',
-            ),
+            onPressed: () =>
+                showAbuseReportSheet(context, resourceIdentifier: 'post:$id'),
             icon: const Icon(Symbols.flag),
           ),
           if (isAuthor)
@@ -4166,11 +4104,17 @@ class _ActionsRow extends HookConsumerWidget {
       );
       if (reason == null || !context.mounted) return;
       try {
-        await ref.read(lkmApiSessionProvider).run(
-          () => ref
-              .read(contentApiProvider)
-              .report(targetType: 'post', targetId: item.id, reason: reason),
-        );
+        await ref
+            .read(lkmApiSessionProvider)
+            .run(
+              () => ref
+                  .read(contentApiProvider)
+                  .report(
+                    targetType: 'post',
+                    targetId: item.id,
+                    reason: reason,
+                  ),
+            );
         if (context.mounted) showSnackBar('abuseReportSuccess'.tr());
       } catch (error) {
         if (context.mounted) showSnackBar('$error');
@@ -4230,18 +4174,18 @@ class _ActionsRow extends HookConsumerWidget {
               '${state.likeCount}',
               color: theme.colorScheme.error,
               active: state.liked,
-              onTap: busy ? null : () => requireLogin(
-                () => run(notifier.toggleLike),
-              ),
+              onTap: busy
+                  ? null
+                  : () => requireLogin(() => run(notifier.toggleLike)),
             ),
             action(
               Symbols.bookmark,
               '${state.bookmarkCount}',
               color: Colors.amber.shade700,
               active: state.favorited,
-              onTap: busy ? null : () => requireLogin(
-                () => run(notifier.toggleFavorite),
-              ),
+              onTap: busy
+                  ? null
+                  : () => requireLogin(() => run(notifier.toggleFavorite)),
             ),
             action(Symbols.share, '${state.forwardCount}', onTap: share),
             const SizedBox(width: 8),

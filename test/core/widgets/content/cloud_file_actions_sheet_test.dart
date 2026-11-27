@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/widgets/content/cloud_file_actions_sheet.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 void main() {
@@ -14,22 +14,22 @@ void main() {
       mimeType: 'image/jpeg',
       storageUrl: 'https://example.com/image.jpg',
     );
-    final downloader = _RecordingDownloader();
+    late _RecordingUploader uploader;
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           serverUrlProvider.overrideWithValue('https://example.com'),
-          driveFileDownloaderProvider.overrideWithValue(downloader),
+          fileUploadServiceProvider.overrideWith(
+            (ref) => uploader = _RecordingUploader(ref),
+          ),
         ],
         child: MaterialApp(
           home: Scaffold(
             body: Builder(
               builder: (context) => ElevatedButton(
-                onPressed: () => CloudFileActionsSheet.show(
-                  context: context,
-                  item: item,
-                ),
+                onPressed: () =>
+                    CloudFileActionsSheet.show(context: context, item: item),
                 child: const Text('open'),
               ),
             ),
@@ -43,18 +43,24 @@ void main() {
     await tester.tap(find.text('saveToGallery'));
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(downloader.savedItem, same(item));
+    expect(uploader.savedId, item.id);
+    expect(uploader.savedName, item.name);
   });
 }
 
-class _RecordingDownloader extends Fake implements FileDownloadService {
-  IDisplayableCloudFile? savedItem;
+class _RecordingUploader extends FileUploadService {
+  _RecordingUploader(super.ref);
+
+  String? savedId;
+  String? savedName;
 
   @override
-  Future<void> saveToGallery(
-    IDisplayableCloudFile item, {
-    bool useDownloadsFolder = false,
+  Future<void> saveFile({
+    required String id,
+    required String name,
+    String mimeType = 'application/octet-stream',
   }) async {
-    savedItem = item;
+    savedId = id;
+    savedName = name;
   }
 }

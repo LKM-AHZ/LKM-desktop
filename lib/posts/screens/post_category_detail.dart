@@ -7,7 +7,7 @@ import 'package:island/accounts/account_pod.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/creators/screens/publishers_form.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/posts/pods/post_list.dart';
 import 'package:island/posts/widgets/compose/post_list.dart';
 import 'package:island/posts/widgets/compose/publishers_modal.dart';

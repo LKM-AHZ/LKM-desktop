@@ -5,7 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/core/config.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/notifications/notification.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
@@ -133,18 +133,8 @@ List<TabDestination> get allTabDestinations => [
     nativeSelectedSymbol: 'person.crop.circle.fill',
   ),
   TabDestination(
-    id: 'wallet',
-    routeIndex: 6,
-    routePath: '/wallet',
-    label: 'wallet'.tr(),
-    navigationIcon: Symbols.wallet,
-    iconBuilder: (selected) => Icon(Symbols.wallet, fill: selected ? 1 : null),
-    nativeSymbol: 'creditcard',
-    nativeSelectedSymbol: 'creditcard.fill',
-  ),
-  TabDestination(
     id: 'creators',
-    routeIndex: 7,
+    routeIndex: 6,
     routePath: '/creators',
     label: 'creatorHub'.tr(),
     navigationIcon: Symbols.design_services_rounded,
@@ -155,7 +145,7 @@ List<TabDestination> get allTabDestinations => [
   ),
   TabDestination(
     id: 'thoughts',
-    routeIndex: 8,
+    routeIndex: 7,
     routePath: '/thoughts',
     label: 'thoughts'.tr(),
     navigationIcon: Symbols.robot_2_rounded,

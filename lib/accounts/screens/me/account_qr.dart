@@ -26,14 +26,13 @@ import 'package:island/core/network.dart';
 import 'package:island/core/network/api_error.dart';
 import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/core/services/event_bus.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/misc/tabs_screen.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:island/wallets/wallet.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -47,18 +46,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 Color _monoInk(ThemeData theme) {
   return theme.brightness == Brightness.dark ? Colors.white : Colors.black;
-}
-
-/// Opens the wallet tab of the tab shell the account pages live in.
-///
-/// Pushing a tab route stacks a second `TabsScreen` — from inside the shell as
-/// well as from above it — and the two collide on the shared scaffold key.
-/// This asks the shell for the tab when the caller is inside it, and otherwise
-/// navigates, which pops back to the shell and switches it there.
-/// `openTabDestination` documents the collision.
-void openWalletFromAccount(BuildContext context) {
-  if (openTabDestination(context, WalletRoute.name)) return;
-  context.router.navigate(const WalletRoute());
 }
 
 Color _monoSurface(ThemeData theme, double opacity) {
@@ -75,18 +62,15 @@ class AccountQrScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(userInfoProvider);
-    final wallet = ref.watch(walletCurrentProvider);
     final supportsPhysicalPassportScan =
         !kIsWeb &&
         (Platform.isAndroid ||
             Platform.isIOS ||
             Platform.operatingSystem == 'ohos');
     final theme = Theme.of(context);
-    final activeTransferRequest = useState<WalletTransferRequestData?>(null);
     final selectedSection = useState<_QrSectionId?>(_QrSectionId.profile);
-    final modeController = useMaterialTabController(initialLength: 3);
+    final modeController = useMaterialTabController(initialLength: 2);
     final profileQrShot = useMemoized(ScreenshotController.new);
-    final transferQrShot = useMemoized(ScreenshotController.new);
 
     if (user.value == null) {
       return AppScaffold(
@@ -99,95 +83,6 @@ class AccountQrScreen extends HookConsumerWidget {
     final profileUrl = DeeplinkService().siteOrigin
         .replace(pathSegments: ['accounts', account.name])
         .toString();
-    final transferWallet = wallet.value;
-    final requestData = activeTransferRequest.value;
-    final transferQrData = requestData != null
-        ? buildWalletTransferRequestShareUrl(requestData.id)
-        : transferWallet?.publicId != null
-        ? buildWalletTransferQrData(
-            publicId: transferWallet!.publicId!,
-            displayName: account.nick,
-          )
-        : null;
-    final transferShareLink = requestData != null
-        ? buildWalletTransferRequestShareUrl(requestData.id)
-        : transferWallet?.publicId != null
-        ? buildWalletTransferQrData(
-            publicId: transferWallet!.publicId!,
-            displayName: account.nick,
-          )
-        : null;
-
-    Future<void> startTransferFromRequest(String requestId) async {
-      try {
-        showLoadingModal(context);
-        if (context.mounted) hideLoadingModal(context);
-        await handleWalletTransferRequestDeepLink(
-          context: context,
-          ref: ref,
-          requestId: requestId,
-        );
-      } catch (err) {
-        if (context.mounted) hideLoadingModal(context);
-        showErrorAlert(err);
-      }
-    }
-
-    Future<void> enableWalletId(String walletId) async {
-      try {
-        showLoadingModal(context);
-        await ref
-            .read(solarNetworkClientProvider)
-            .wallet
-            .enablePublicId(walletId);
-        ref.invalidate(walletCurrentProvider);
-        ref.invalidate(walletListProvider);
-        if (context.mounted) {
-          hideLoadingModal(context);
-          showSnackBar('walletPublicIdEnabled'.tr());
-        }
-      } catch (err) {
-        if (context.mounted) hideLoadingModal(context);
-        showErrorAlert(err);
-      }
-    }
-
-    Future<void> createTransferRequestFlow(SnWallet wallet) async {
-      final draft = await showModalBottomSheet<_TransferRequestDraft>(
-        context: context,
-        useRootNavigator: true,
-        isScrollControlled: true,
-        builder: (context) => _TransferRequestSheet(
-          walletId: wallet.id,
-          walletPublicId: wallet.publicId!,
-        ),
-      );
-      if (draft == null) return;
-
-      try {
-        if (!context.mounted) return;
-        showLoadingModal(context);
-        final request = await createWalletTransferRequest(
-          ref,
-          amount: draft.amount,
-          currency: draft.currency,
-          walletId: wallet.id,
-          remark: draft.remark,
-          expirationHours: draft.expirationHours,
-          freeze: draft.freeze,
-          requireConfirmation: draft.requireConfirmation,
-        );
-        activeTransferRequest.value = request;
-        if (context.mounted) {
-          hideLoadingModal(context);
-          showSnackBar('accountQrRequestCreated'.tr());
-        }
-      } catch (err) {
-        if (context.mounted) hideLoadingModal(context);
-        showErrorAlert(err);
-      }
-    }
-
     Future<Uint8List?> captureQrCard(ScreenshotController controller) async {
       return await controller.capture(
         pixelRatio: MediaQuery.of(context).devicePixelRatio,
@@ -252,22 +147,6 @@ class AccountQrScreen extends HookConsumerWidget {
           context: context,
           ref: ref,
           qrChallengeId: qrChallengeId,
-        );
-        return;
-      }
-
-      final requestId = parseWalletTransferRequestId(value);
-      if (requestId != null) {
-        await startTransferFromRequest(requestId);
-        return;
-      }
-
-      final transferPayload = parseWalletTransferQrPayload(value);
-      if (transferPayload != null) {
-        await handleWalletTransferPayloadDeepLink(
-          context: context,
-          ref: ref,
-          payload: transferPayload,
         );
         return;
       }
@@ -355,92 +234,8 @@ class AccountQrScreen extends HookConsumerWidget {
       );
     }
 
-    Widget buildTransferMode() {
-      return Screenshot(
-        controller: transferQrShot,
-        child: wallet.when(
-          data: (currentWallet) {
-            if (currentWallet == null) {
-              return _TransferUnavailableCard(
-                theme: theme,
-                onOpenWallet: () => openWalletFromAccount(context),
-                messageKey: 'accountQrWalletUnavailable',
-              );
-            }
-            if (currentWallet.publicId == null) {
-              return _TransferUnavailableCard(
-                theme: theme,
-                onOpenWallet: () => openWalletFromAccount(context),
-                onEnableWalletId: () => enableWalletId(currentWallet.id),
-                messageKey: 'accountQrTransferUnavailable',
-              );
-            }
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (transferQrData != null)
-                  _QrPanel(
-                    data: transferQrData,
-                    theme: theme,
-                    embedImage: const AssetImage('assets/icons/icon.webp'),
-                  ),
-                const Gap(16),
-                _QrDataStrip(
-                  label: activeTransferRequest.value != null
-                      ? 'accountQrTransferRequestLabel'.tr()
-                      : 'walletPublicId'.tr(),
-                  value: activeTransferRequest.value != null
-                      ? transferShareLink!
-                      : currentWallet.publicId!,
-                  detail: activeTransferRequest.value != null
-                      ? 'accountQrTransferRequestSummary'.tr(
-                          namedArgs: {
-                            'amount': activeTransferRequest.value!.amount
-                                .toStringAsFixed(2),
-                            'currency': activeTransferRequest.value!.currency,
-                            'expiry': DateFormat.yMd().add_Hm().format(
-                              activeTransferRequest.value!.expiresAt,
-                            ),
-                          },
-                        )
-                      : null,
-                ),
-                const Gap(16),
-                FilledButton.icon(
-                  onPressed: () => createTransferRequestFlow(currentWallet),
-                  icon: const Icon(Symbols.request_quote),
-                  label: Text(
-                    activeTransferRequest.value != null
-                        ? 'accountQrRequestRefresh'.tr()
-                        : 'accountQrRequestCreate'.tr(),
-                  ),
-                ),
-                if (activeTransferRequest.value != null)
-                  OutlinedButton.icon(
-                    onPressed: () => activeTransferRequest.value = null,
-                    icon: const Icon(Symbols.qr_code_2),
-                    label: Text('accountQrRequestClear').tr(),
-                  ).padding(top: 12),
-              ],
-            );
-          },
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(child: CircularProgressIndicator.adaptive()),
-          ),
-          error: (_, _) => _TransferUnavailableCard(
-            theme: theme,
-            onOpenWallet: () => openWalletFromAccount(context),
-            messageKey: 'accountQrTransferUnavailable',
-          ),
-        ),
-      );
-    }
-
     final modeContent = switch (selectedSection.value) {
       _QrSectionId.profile => buildProfileMode(),
-      _QrSectionId.transfer => buildTransferMode(),
       _QrSectionId.deviceAuth => const _DeviceAuthSection(),
       null => buildProfileMode(),
     };
@@ -475,9 +270,6 @@ class AccountQrScreen extends HookConsumerWidget {
           const Gap(20),
           _QrModeTabBar(
             controller: modeController,
-            transferLabel: activeTransferRequest.value != null
-                ? 'accountQrTransferRequestSectionTitle'.tr()
-                : 'accountQrTransferSectionTitle'.tr(),
             onTap: (index) {
               selectedSection.value = _QrSectionId.values[index];
             },
@@ -492,20 +284,12 @@ class AccountQrScreen extends HookConsumerWidget {
               child: _QrContentFrame(
                 title: switch (selectedSection.value) {
                   _QrSectionId.profile => 'accountQrProfileSectionTitle'.tr(),
-                  _QrSectionId.transfer =>
-                    activeTransferRequest.value != null
-                        ? 'accountQrTransferRequestSectionTitle'.tr()
-                        : 'accountQrTransferSectionTitle'.tr(),
                   _QrSectionId.deviceAuth =>
                     'accountQrDeviceAuthSectionTitle'.tr(),
                   null => 'accountQrProfileSectionTitle'.tr(),
                 },
                 subtitle: switch (selectedSection.value) {
                   _QrSectionId.profile => 'accountQrCodeHint'.tr(),
-                  _QrSectionId.transfer =>
-                    activeTransferRequest.value != null
-                        ? 'accountQrTransferRequestHint'.tr()
-                        : 'accountQrTransferHint'.tr(),
                   _QrSectionId.deviceAuth => 'accountQrDeviceAuthHint'.tr(),
                   null => 'accountQrCodeHint'.tr(),
                 },
@@ -662,14 +446,9 @@ class _QrIdentityHero extends StatelessWidget {
 
 class _QrModeTabBar extends StatelessWidget {
   final TabController controller;
-  final String transferLabel;
   final ValueChanged<int> onTap;
 
-  const _QrModeTabBar({
-    required this.controller,
-    required this.transferLabel,
-    required this.onTap,
-  });
+  const _QrModeTabBar({required this.controller, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -699,10 +478,6 @@ class _QrModeTabBar extends StatelessWidget {
           Tab(
             icon: const Icon(Symbols.person, size: 18),
             text: 'accountQrProfileSectionTitle'.tr(),
-          ),
-          Tab(
-            icon: const Icon(Symbols.swap_horiz, size: 18),
-            text: transferLabel,
           ),
           Tab(
             icon: const Icon(Symbols.phonelink_lock, size: 18),
@@ -849,296 +624,7 @@ class _QrPanel extends StatelessWidget {
   }
 }
 
-enum _QrSectionId { profile, transfer, deviceAuth }
-
-class _TransferUnavailableCard extends StatelessWidget {
-  final ThemeData theme;
-  final VoidCallback onOpenWallet;
-  final VoidCallback? onEnableWalletId;
-  final String messageKey;
-
-  const _TransferUnavailableCard({
-    required this.theme,
-    required this.onOpenWallet,
-    required this.messageKey,
-    this.onEnableWalletId,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'accountQrTransferSectionTitle'.tr(),
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const Gap(6),
-        Text(
-          messageKey.tr(),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const Gap(20),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            if (onEnableWalletId != null)
-              FilledButton.icon(
-                onPressed: onEnableWalletId,
-                icon: const Icon(Symbols.credit_card_heart),
-                label: Text('accountQrEnableWalletId').tr(),
-              ),
-            FilledButton.tonalIcon(
-              onPressed: onOpenWallet,
-              icon: const Icon(Symbols.account_balance_wallet),
-              label: Text('accountQrOpenWallet').tr(),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _TransferRequestDraft {
-  final double amount;
-  final String currency;
-  final String? remark;
-  final int expirationHours;
-  final bool freeze;
-  final bool requireConfirmation;
-
-  const _TransferRequestDraft({
-    required this.amount,
-    required this.currency,
-    required this.expirationHours,
-    required this.freeze,
-    required this.requireConfirmation,
-    this.remark,
-  });
-}
-
-class _TransferRequestSheet extends StatefulWidget {
-  final String walletId;
-  final String walletPublicId;
-
-  const _TransferRequestSheet({
-    required this.walletId,
-    required this.walletPublicId,
-  });
-
-  @override
-  State<_TransferRequestSheet> createState() => _TransferRequestSheetState();
-}
-
-class _TransferRequestSheetState extends State<_TransferRequestSheet> {
-  final amountController = TextEditingController();
-  final remarkController = TextEditingController();
-  String selectedCurrency = 'golds';
-  int expirationHours = 24;
-  bool freeze = false;
-  bool requireConfirmation = false;
-
-  String _formatExpiryLabel(int hours) {
-    return hours == 1 ? '1 hour' : '$hours hours';
-  }
-
-  @override
-  void dispose() {
-    amountController.dispose();
-    remarkController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dropdownDecoration = InputDecoration(
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-    );
-    final dropdownButtonStyle = const FormFieldButtonStyleData(height: 24);
-    final dropdownMenuStyle = MenuItemStyleData(
-      // padding: EdgeInsets.zero,
-      overlayColor: WidgetStatePropertyAll(_monoInk(theme).withOpacity(0.08)),
-    );
-    final dropdownPopupStyle = DropdownStyleData(
-      maxHeight: 240,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-    );
-
-    return SheetScaffold(
-      titleText: 'accountQrRequestCreate'.tr(),
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [
-                  Text(
-                    'accountQrRequestSheetHint'.tr(),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  TextField(
-                    controller: amountController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d+\.?\d{0,2}'),
-                      ),
-                    ],
-                    decoration: InputDecoration(
-                      labelText: 'transferAmount'.tr(),
-                      hintText: '0.00',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  DropdownButtonFormField2<String>(
-                    isExpanded: true,
-                    valueListenable: ValueNotifier(selectedCurrency),
-                    decoration: dropdownDecoration.copyWith(
-                      labelText: 'currency'.tr(),
-                    ),
-                    items: kCurrencyIconData.keys.map((currency) {
-                      return DropdownItem(
-                        value: currency,
-                        child: Text(
-                          walletCurrencyShort(currency),
-                        ).padding(right: 8),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() => selectedCurrency = value);
-                      }
-                    },
-                    buttonStyleData: dropdownButtonStyle,
-                    menuItemStyleData: dropdownMenuStyle,
-                    dropdownStyleData: dropdownPopupStyle,
-                  ),
-                  TextField(
-                    controller: remarkController,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      alignLabelWithHint: true,
-                      labelText: 'transferRemark'.tr(),
-                      hintText: 'addRemarkForTransfer'.tr(),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  DropdownButtonFormField2<int>(
-                    isExpanded: true,
-                    valueListenable: ValueNotifier(expirationHours),
-                    decoration: dropdownDecoration.copyWith(
-                      labelText: 'accountQrRequestExpiry'.tr(),
-                    ),
-                    items: const [1, 6, 24, 72, 168].map((hours) {
-                      return DropdownItem(
-                        value: hours,
-                        child: Text(
-                          _formatExpiryLabel(hours),
-                        ).padding(right: 8),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() => expirationHours = value);
-                      }
-                    },
-                    buttonStyleData: dropdownButtonStyle,
-                    menuItemStyleData: dropdownMenuStyle,
-                    dropdownStyleData: dropdownPopupStyle,
-                  ),
-                  SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    title: Text('freezeTransfer'.tr()),
-                    subtitle: Text('freezeTransferHint'.tr()),
-                    value: freeze,
-                    onChanged: (value) {
-                      setState(() => freeze = value);
-                    },
-                  ),
-                  SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    title: Text('requireConfirmation'.tr()),
-                    subtitle: Text('requireConfirmationHint'.tr()),
-                    value: requireConfirmation,
-                    onChanged: (value) {
-                      setState(() => requireConfirmation = value);
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text('cancel'.tr()),
-                  ),
-                ),
-                const Gap(12),
-                Expanded(
-                  flex: 2,
-                  child: FilledButton(
-                    onPressed: () {
-                      final amount = double.tryParse(amountController.text);
-                      if (amount == null || amount <= 0) {
-                        showErrorAlert('invalidAmount'.tr());
-                        return;
-                      }
-
-                      Navigator.of(context).pop(
-                        _TransferRequestDraft(
-                          amount: amount,
-                          currency: selectedCurrency,
-                          remark: remarkController.text.trim().isEmpty
-                              ? null
-                              : remarkController.text.trim(),
-                          expirationHours: expirationHours,
-                          freeze: freeze,
-                          requireConfirmation: requireConfirmation,
-                        ),
-                      );
-                    },
-                    child: Text('accountQrRequestCreate').tr(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+enum _QrSectionId { profile, deviceAuth }
 
 class _AccountQrScannerSheet extends StatefulWidget {
   const _AccountQrScannerSheet();
@@ -1454,9 +940,7 @@ class _QrLoginApprovalSheet extends HookConsumerWidget {
         if (current == 2 || current == 3 || current == 4) return;
         try {
           final client = ref.read(solarNetworkClientProvider);
-          final resp = await client.dio.get(
-            '/stargate/auth/qr/$qrChallengeId',
-          );
+          final resp = await client.dio.get('/stargate/auth/qr/$qrChallengeId');
           if (settled.value) return;
           final latest = _QrLoginChallengeSnapshot.fromJson(
             Map<String, dynamic>.from(resp.data as Map),
@@ -1478,20 +962,17 @@ class _QrLoginApprovalSheet extends HookConsumerWidget {
         }
       }
 
-      final timer = Timer.periodic(
-        const Duration(seconds: 2),
-        (_) => poll(),
-      );
+      final timer = Timer.periodic(const Duration(seconds: 2), (_) => poll());
       return timer.cancel;
     }, [qrChallengeId, outcome]);
 
     final deviceName =
         challenge?.deviceName ?? snapshot.deviceName ?? 'unknownDevice'.tr();
     final platform = challenge?.platform ?? snapshot.platform;
-    final location = [challenge?.city, challenge?.country]
-        .whereType<String>()
-        .where((s) => s.isNotEmpty)
-        .join(', ');
+    final location = [
+      challenge?.city,
+      challenge?.country,
+    ].whereType<String>().where((s) => s.isNotEmpty).join(', ');
     final scopes =
         challenge?.scopes.map((scope) => scope.toString()).toList() ??
         const <String>[];
@@ -1620,11 +1101,7 @@ class _QrLoginApprovalSheet extends HookConsumerWidget {
                       const Gap(20),
                       Row(
                         children: [
-                          Icon(
-                            Symbols.shield,
-                            size: 16,
-                            color: scheme.primary,
-                          ),
+                          Icon(Symbols.shield, size: 16, color: scheme.primary),
                           const Gap(8),
                           Text(
                             'authorizeAppRequestedPermissions'.tr(),
@@ -1688,7 +1165,9 @@ class _QrLoginApprovalSheet extends HookConsumerWidget {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: isBusy.value ? null : () => resolveQrLogin(false),
+                      onPressed: isBusy.value
+                          ? null
+                          : () => resolveQrLogin(false),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
@@ -1698,7 +1177,9 @@ class _QrLoginApprovalSheet extends HookConsumerWidget {
                   const Gap(12),
                   Expanded(
                     child: FilledButton(
-                      onPressed: isBusy.value ? null : () => resolveQrLogin(true),
+                      onPressed: isBusy.value
+                          ? null
+                          : () => resolveQrLogin(true),
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
@@ -1718,39 +1199,6 @@ class _QrLoginApprovalSheet extends HookConsumerWidget {
         ),
       ),
     );
-  }
-}
-
-Future<void> handleWalletTransferRequestDeepLink({
-  required BuildContext context,
-  required WidgetRef ref,
-  required String requestId,
-}) async {
-  final request = await getWalletTransferRequest(ref, requestId);
-  if (!context.mounted) return;
-
-  final result = await showModalBottomSheet<Map<String, dynamic>>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    builder: (context) => CreateTransferSheet(
-      initialTransferRequestId: request.id,
-      initialPayeePublicId: request.payeePublicId,
-      initialCurrency: request.currency,
-      initialAmount: request.amount,
-      initialRemark: request.remark,
-      initialFreezeTransfer: request.freeze,
-      initialRequireConfirmation: request.requireConfirmation,
-      lockPayee: true,
-      lockAmount: true,
-      lockCurrency: true,
-      lockRemark: request.remark != null,
-      hideTransferOptions: true,
-    ),
-  );
-
-  if (result != null && context.mounted) {
-    await submitWalletTransfer(context, ref, result);
   }
 }
 
@@ -1963,15 +1411,9 @@ class _DeviceAuthSection extends HookConsumerWidget {
           ),
         ),
         const Gap(16),
-        _DeviceAuthStep(
-          index: 1,
-          text: 'accountQrDeviceAuthStepOpen'.tr(),
-        ),
+        _DeviceAuthStep(index: 1, text: 'accountQrDeviceAuthStepOpen'.tr()),
         const Gap(10),
-        _DeviceAuthStep(
-          index: 2,
-          text: 'accountQrDeviceAuthStepEnter'.tr(),
-        ),
+        _DeviceAuthStep(index: 2, text: 'accountQrDeviceAuthStepEnter'.tr()),
         const Gap(20),
         FilledButton.icon(
           onPressed: () => _openDeviceAuthFlow(context, ref),
@@ -2188,11 +1630,7 @@ class _DeviceAuthApprovalSheet extends HookConsumerWidget {
                       const Gap(20),
                       Row(
                         children: [
-                          Icon(
-                            Symbols.shield,
-                            size: 16,
-                            color: scheme.primary,
-                          ),
+                          Icon(Symbols.shield, size: 16, color: scheme.primary),
                           const Gap(8),
                           Text(
                             'authorizeAppRequestedPermissions'.tr(),
@@ -2270,30 +1708,6 @@ class _DeviceAuthApprovalSheet extends HookConsumerWidget {
         ),
       ),
     );
-  }
-}
-
-Future<void> handleWalletTransferPayloadDeepLink({
-  required BuildContext context,
-  required WidgetRef ref,
-  required WalletTransferQrPayload payload,
-}) async {
-  final result = await showModalBottomSheet<Map<String, dynamic>>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    builder: (context) => CreateTransferSheet(
-      initialPayeePublicId: payload.publicId,
-      initialPayeeName: payload.displayName,
-      initialCurrency: payload.currency,
-      initialAmount: payload.amount,
-      initialRemark: payload.remark,
-      lockPayee: true,
-    ),
-  );
-
-  if (result != null && context.mounted) {
-    await submitWalletTransfer(context, ref, result);
   }
 }
 

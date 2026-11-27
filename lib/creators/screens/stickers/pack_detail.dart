@@ -13,7 +13,7 @@ import 'package:island/stickers/models/sticker.dart';
 import 'package:island/core/network.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/core/widgets/content/cloud_file_picker.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -28,7 +28,10 @@ part 'pack_detail.freezed.dart';
 Future<List<SnSticker>> stickerPackContent(Ref ref, String packId) async {
   final apiClient = ref.watch(apiClientProvider);
   final resp = await apiClient.get('/sphere/stickers/$packId/content');
-  return resp.data.map<SnSticker>((e) => SnSticker.fromJson(e)).cast<SnSticker>().toList();
+  return resp.data
+      .map<SnSticker>((e) => SnSticker.fromJson(e))
+      .cast<SnSticker>()
+      .toList();
 }
 
 const List<String> _stickerSizeOptions = ['auto', 'small', 'medium', 'large'];
@@ -68,10 +71,21 @@ class StickerPackDetailContent extends HookConsumerWidget {
   final String id;
   final String pubName;
 
-  const StickerPackDetailContent({super.key, required this.id, required this.pubName});
+  const StickerPackDetailContent({
+    super.key,
+    required this.id,
+    required this.pubName,
+  });
 
-  Future<void> deleteSticker(BuildContext context, WidgetRef ref, SnSticker sticker) async {
-    final confirm = await showConfirmAlert('deleteStickerHint'.tr(), 'deleteSticker'.tr());
+  Future<void> deleteSticker(
+    BuildContext context,
+    WidgetRef ref,
+    SnSticker sticker,
+  ) async {
+    final confirm = await showConfirmAlert(
+      'deleteStickerHint'.tr(),
+      'deleteSticker'.tr(),
+    );
     if (!confirm) return;
     if (!context.mounted) return;
 
@@ -95,7 +109,10 @@ class StickerPackDetailContent extends HookConsumerWidget {
     final pendingOrder = useState<List<String>?>(null);
 
     void updatePendingOrder(int fromIdx, int toIdx) {
-      final current = pendingOrder.value ?? packContent.value?.map((s) => s.id).toList() ?? [];
+      final current =
+          pendingOrder.value ??
+          packContent.value?.map((s) => s.id).toList() ??
+          [];
       final list = [...current];
       final item = list.removeAt(fromIdx);
       list.insert(toIdx, item);
@@ -107,8 +124,15 @@ class StickerPackDetailContent extends HookConsumerWidget {
       showLoadingModal(context);
       try {
         final apiClient = ref.read(apiClientProvider);
-        final items = pendingOrder.value!.asMap().entries.map((e) => {'id': e.value, 'order': e.key}).toList();
-        await apiClient.patch('/sphere/stickers/$id/content/order', data: {'items': items});
+        final items = pendingOrder.value!
+            .asMap()
+            .entries
+            .map((e) => {'id': e.value, 'order': e.key})
+            .toList();
+        await apiClient.patch(
+          '/sphere/stickers/$id/content/order',
+          data: {'items': items},
+        );
         pendingOrder.value = null;
         ref.invalidate(stickerPackContentProvider(id));
       } catch (err) {
@@ -126,7 +150,10 @@ class StickerPackDetailContent extends HookConsumerWidget {
         isScrollControlled: true,
         builder: (context) => SheetScaffold(
           titleText: 'Batch edit stickers',
-          child: StickerBatchEditForm(packId: id, stickerIds: selectedStickerIds.value.toList()),
+          child: StickerBatchEditForm(
+            packId: id,
+            stickerIds: selectedStickerIds.value.toList(),
+          ),
         ),
       );
 
@@ -148,7 +175,10 @@ class StickerPackDetailContent extends HookConsumerWidget {
                 spacing: 4,
                 children: [
                   const Icon(Symbols.folder, size: 16),
-                  Text('${packContent.value?.length ?? 0}/24', style: GoogleFonts.robotoMono()),
+                  Text(
+                    '${packContent.value?.length ?? 0}/24',
+                    style: GoogleFonts.robotoMono(),
+                  ),
                 ],
               ).opacity(0.85),
               Row(
@@ -162,7 +192,13 @@ class StickerPackDetailContent extends HookConsumerWidget {
                 spacing: 4,
                 children: [
                   const Icon(Symbols.tag, size: 16),
-                  Flexible(child: SelectableText(pack.id, maxLines: 1, style: GoogleFonts.robotoMono())),
+                  Flexible(
+                    child: SelectableText(
+                      pack.id,
+                      maxLines: 1,
+                      style: GoogleFonts.robotoMono(),
+                    ),
+                  ),
                 ],
               ).opacity(0.85),
             ],
@@ -171,7 +207,8 @@ class StickerPackDetailContent extends HookConsumerWidget {
           Expanded(
             child: packContent.when(
               data: (stickers) => RefreshIndicator(
-                onRefresh: () => ref.refresh(stickerPackContentProvider(id).future),
+                onRefresh: () =>
+                    ref.refresh(stickerPackContentProvider(id).future),
                 child: _buildStickersTable(
                   context,
                   ref,
@@ -182,7 +219,8 @@ class StickerPackDetailContent extends HookConsumerWidget {
                   updatePendingOrder,
                 ),
               ),
-              error: (err, _) => Text('Error: $err').textAlignment(TextAlign.center).center(),
+              error: (err, _) =>
+                  Text('Error: $err').textAlignment(TextAlign.center).center(),
               loading: () => const CircularProgressIndicator().center(),
             ),
           ),
@@ -191,7 +229,11 @@ class StickerPackDetailContent extends HookConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+                border: Border(
+                  top: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
               ),
               child: SafeArea(
                 top: false,
@@ -202,7 +244,10 @@ class StickerPackDetailContent extends HookConsumerWidget {
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const Spacer(),
-                    TextButton(onPressed: () => pendingOrder.value = null, child: const Text('Reset')),
+                    TextButton(
+                      onPressed: () => pendingOrder.value = null,
+                      child: const Text('Reset'),
+                    ),
                     const Gap(8),
                     FilledButton.icon(
                       onPressed: savePendingOrder,
@@ -218,7 +263,11 @@ class StickerPackDetailContent extends HookConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+                border: Border(
+                  top: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
               ),
               child: SafeArea(
                 top: false,
@@ -229,7 +278,10 @@ class StickerPackDetailContent extends HookConsumerWidget {
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const Spacer(),
-                    TextButton(onPressed: () => selectedStickerIds.value = {}, child: const Text('Clear')),
+                    TextButton(
+                      onPressed: () => selectedStickerIds.value = {},
+                      child: const Text('Clear'),
+                    ),
                     const Gap(8),
                     FilledButton.icon(
                       onPressed: openBatchEditSheet,
@@ -242,7 +294,8 @@ class StickerPackDetailContent extends HookConsumerWidget {
             ),
         ],
       ),
-      error: (err, _) => Text('Error: $err').textAlignment(TextAlign.center).center(),
+      error: (err, _) =>
+          Text('Error: $err').textAlignment(TextAlign.center).center(),
       loading: () => const CircularProgressIndicator().center(),
     );
   }
@@ -270,7 +323,9 @@ class StickerPackDetailContent extends HookConsumerWidget {
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: constraints.maxWidth),
               child: DataTable(
-                headingRowColor: WidgetStateProperty.all(Theme.of(context).colorScheme.surfaceContainerHigh),
+                headingRowColor: WidgetStateProperty.all(
+                  Theme.of(context).colorScheme.surfaceContainerHigh,
+                ),
                 dataRowMinHeight: 48,
                 dataRowMaxHeight: 56,
                 columnSpacing: 20,
@@ -278,7 +333,10 @@ class StickerPackDetailContent extends HookConsumerWidget {
                 headingRowHeight: 40,
                 columns: const [
                   DataColumn(
-                    label: _TableHeaderIcon(icon: Symbols.image, label: 'Preview'),
+                    label: _TableHeaderIcon(
+                      icon: Symbols.image,
+                      label: 'Preview',
+                    ),
                   ),
                   DataColumn(
                     label: _TableHeaderIcon(icon: Symbols.title, label: 'Name'),
@@ -290,7 +348,10 @@ class StickerPackDetailContent extends HookConsumerWidget {
                     label: _TableHeaderIcon(icon: Icons.tag, label: 'Code'),
                   ),
                   DataColumn(
-                    label: _TableHeaderIcon(icon: Symbols.zoom_out_map, label: 'Size'),
+                    label: _TableHeaderIcon(
+                      icon: Symbols.zoom_out_map,
+                      label: 'Size',
+                    ),
                   ),
                   DataColumn(
                     label: _TableHeaderIcon(icon: Symbols.mood, label: 'Mode'),
@@ -300,12 +361,16 @@ class StickerPackDetailContent extends HookConsumerWidget {
                 rows: (() {
                   final orderedIds = pendingOrder.value;
                   final displayList = orderedIds != null
-                      ? orderedIds.map((id) => stickers.firstWhere((s) => s.id == id)).toList()
+                      ? orderedIds
+                            .map((id) => stickers.firstWhere((s) => s.id == id))
+                            .toList()
                       : stickers;
                   return displayList.asMap().entries.map((entry) {
                     final idx = entry.key;
                     final sticker = entry.value;
-                    final isSelected = selectedStickerIds.value.contains(sticker.id);
+                    final isSelected = selectedStickerIds.value.contains(
+                      sticker.id,
+                    );
                     return DataRow(
                       selected: isSelected,
                       onSelectChanged: (value) {
@@ -326,10 +391,16 @@ class StickerPackDetailContent extends HookConsumerWidget {
                               borderRadius: BorderRadius.circular(4),
                               child: Container(
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.surfaceContainer,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainer,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: CloudImageWidget(file: sticker.image, fit: BoxFit.contain, noBlurhash: true),
+                                child: CloudImageWidget(
+                                  file: sticker.image,
+                                  fit: BoxFit.contain,
+                                  noBlurhash: true,
+                                ),
                               ),
                             ),
                           ),
@@ -338,7 +409,9 @@ class StickerPackDetailContent extends HookConsumerWidget {
                           SizedBox(
                             width: 140,
                             child: Text(
-                              sticker.name?.trim().isNotEmpty == true ? sticker.name! : '-',
+                              sticker.name?.trim().isNotEmpty == true
+                                  ? sticker.name!
+                                  : '-',
                               overflow: TextOverflow.ellipsis,
                               maxLines: 1,
                             ),
@@ -355,31 +428,58 @@ class StickerPackDetailContent extends HookConsumerWidget {
                             ),
                           ),
                         ),
-                        DataCell(Text(':$prefix+${sticker.slug}:', style: GoogleFonts.robotoMono(fontSize: 11))),
-                        DataCell(Text(_stickerSizeLabel(sticker.size), style: GoogleFonts.robotoMono(fontSize: 11))),
-                        DataCell(Text(_stickerModeLabel(sticker.mode), style: GoogleFonts.robotoMono(fontSize: 11))),
+                        DataCell(
+                          Text(
+                            ':$prefix+${sticker.slug}:',
+                            style: GoogleFonts.robotoMono(fontSize: 11),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            _stickerSizeLabel(sticker.size),
+                            style: GoogleFonts.robotoMono(fontSize: 11),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            _stickerModeLabel(sticker.mode),
+                            style: GoogleFonts.robotoMono(fontSize: 11),
+                          ),
+                        ),
                         DataCell(
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (idx > 0)
                                 IconButton(
-                                  icon: const Icon(Symbols.arrow_upward, size: 16),
-                                  onPressed: () => updatePendingOrder(idx, idx - 1),
+                                  icon: const Icon(
+                                    Symbols.arrow_upward,
+                                    size: 16,
+                                  ),
+                                  onPressed: () =>
+                                      updatePendingOrder(idx, idx - 1),
                                   tooltip: 'Move up',
                                   visualDensity: VisualDensity.compact,
                                 ),
                               if (idx < displayList.length - 1)
                                 IconButton(
-                                  icon: const Icon(Symbols.arrow_downward, size: 16),
-                                  onPressed: () => updatePendingOrder(idx, idx + 1),
+                                  icon: const Icon(
+                                    Symbols.arrow_downward,
+                                    size: 16,
+                                  ),
+                                  onPressed: () =>
+                                      updatePendingOrder(idx, idx + 1),
                                   tooltip: 'Move down',
                                   visualDensity: VisualDensity.compact,
                                 ),
                               IconButton(
                                 icon: const Icon(Icons.copy, size: 16),
                                 onPressed: () {
-                                  Clipboard.setData(ClipboardData(text: ':$prefix+${sticker.slug}:'));
+                                  Clipboard.setData(
+                                    ClipboardData(
+                                      text: ':$prefix+${sticker.slug}:',
+                                    ),
+                                  );
                                 },
                                 tooltip: 'copy'.tr(),
                                 visualDensity: VisualDensity.compact,
@@ -392,11 +492,16 @@ class StickerPackDetailContent extends HookConsumerWidget {
                                     isScrollControlled: true,
                                     builder: (context) => SheetScaffold(
                                       titleText: 'editSticker'.tr(),
-                                      child: StickerForm(packId: id, id: sticker.id),
+                                      child: StickerForm(
+                                        packId: id,
+                                        id: sticker.id,
+                                      ),
                                     ),
                                   ).then((value) {
                                     if (value != null) {
-                                      ref.invalidate(stickerPackContentProvider(id));
+                                      ref.invalidate(
+                                        stickerPackContentProvider(id),
+                                      );
                                     }
                                   });
                                 },
@@ -404,8 +509,13 @@ class StickerPackDetailContent extends HookConsumerWidget {
                                 visualDensity: VisualDensity.compact,
                               ),
                               IconButton(
-                                icon: const Icon(Symbols.delete, size: 16, color: Colors.red),
-                                onPressed: () => deleteSticker(context, ref, sticker),
+                                icon: const Icon(
+                                  Symbols.delete,
+                                  size: 16,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () =>
+                                    deleteSticker(context, ref, sticker),
                                 tooltip: 'delete'.tr(),
                                 visualDensity: VisualDensity.compact,
                               ),
@@ -449,7 +559,12 @@ class StickerPackActionMenu extends HookConsumerWidget {
   final String packId;
   final Shadow iconShadow;
 
-  const StickerPackActionMenu({super.key, required this.pubName, required this.packId, required this.iconShadow});
+  const StickerPackActionMenu({
+    super.key,
+    required this.pubName,
+    required this.packId,
+    required this.iconShadow,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -473,7 +588,10 @@ class StickerPackActionMenu extends HookConsumerWidget {
           },
           child: Row(
             children: [
-              Icon(Icons.edit, color: Theme.of(context).colorScheme.onSecondaryContainer),
+              Icon(
+                Icons.edit,
+                color: Theme.of(context).colorScheme.onSecondaryContainer,
+              ),
               const Gap(12),
               const Text('editStickerPack').tr(),
             ],
@@ -484,11 +602,18 @@ class StickerPackActionMenu extends HookConsumerWidget {
             children: [
               const Icon(Icons.delete, color: Colors.red),
               const Gap(12),
-              const Text('deleteStickerPack', style: TextStyle(color: Colors.red)).tr(),
+              const Text(
+                'deleteStickerPack',
+                style: TextStyle(color: Colors.red),
+              ).tr(),
             ],
           ),
           onTap: () {
-            showConfirmAlert('deleteStickerPackHint'.tr(), 'deleteStickerPack'.tr(), isDanger: true).then((confirm) {
+            showConfirmAlert(
+              'deleteStickerPackHint'.tr(),
+              'deleteStickerPack'.tr(),
+              isDanger: true,
+            ).then((confirm) {
               if (confirm) {
                 final client = ref.watch(apiClientProvider);
                 client.delete('/sphere/stickers/$packId');
@@ -512,14 +637,20 @@ class StickerForm extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sticker = ref.watch(
-      stickerPackStickerProvider(id == null ? null : StickerWithPackQuery(packId: packId, id: id!)),
+      stickerPackStickerProvider(
+        id == null ? null : StickerWithPackQuery(packId: packId, id: id!),
+      ),
     );
 
     final formKey = useMemoized(() => GlobalKey<FormState>(), []);
 
     final image = useState<String?>(id == null ? '' : sticker.value?.image.id);
-    final nameController = useTextEditingController(text: id == null ? '' : sticker.value?.name);
-    final slugController = useTextEditingController(text: id == null ? '' : sticker.value?.slug);
+    final nameController = useTextEditingController(
+      text: id == null ? '' : sticker.value?.name,
+    );
+    final slugController = useTextEditingController(
+      text: id == null ? '' : sticker.value?.slug,
+    );
     final size = useState<int>(0);
     final mode = useState<int>(0);
 
@@ -560,7 +691,9 @@ class StickerForm extends HookConsumerWidget {
         }
 
         final resp = await apiClient.request(
-          id == null ? '/sphere/stickers/$packId/content' : '/sphere/stickers/$packId/content/$id',
+          id == null
+              ? '/sphere/stickers/$packId/content'
+              : '/sphere/stickers/$packId/content/$id',
           data: data,
           options: Options(method: id == null ? 'POST' : 'PATCH'),
         );
@@ -608,7 +741,9 @@ class StickerForm extends HookConsumerWidget {
                   ),
                 ).then((value) {
                   if (value == null) return;
-                  final files = value is List ? value.cast<SnCloudFile>() : [value];
+                  final files = value is List
+                      ? value.cast<SnCloudFile>()
+                      : [value];
                   image.value = files[0].id;
                 });
               },
@@ -629,23 +764,33 @@ class StickerForm extends HookConsumerWidget {
                   labelText: 'Name',
                   helperText: 'Optional descriptive name for autocomplete.',
                 ),
-                onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
               ),
               TextFormField(
                 controller: slugController,
-                decoration: InputDecoration(labelText: 'stickerSlug'.tr(), helperText: 'stickerSlugHint'.tr()),
+                decoration: InputDecoration(
+                  labelText: 'stickerSlug'.tr(),
+                  helperText: 'stickerSlugHint'.tr(),
+                ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'fieldCannotBeEmpty'.tr();
                   }
                   return null;
                 },
-                onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
               ),
               DropdownButtonFormField<String>(
                 initialValue: _stickerSizeOption(size.value),
                 decoration: const InputDecoration(labelText: 'Size'),
-                items: _stickerSizeOptions.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+                items: _stickerSizeOptions
+                    .map(
+                      (value) =>
+                          DropdownMenuItem(value: value, child: Text(value)),
+                    )
+                    .toList(),
                 onChanged: submitting.value
                     ? null
                     : (value) {
@@ -657,7 +802,12 @@ class StickerForm extends HookConsumerWidget {
               DropdownButtonFormField<String>(
                 initialValue: _stickerModeOption(mode.value),
                 decoration: const InputDecoration(labelText: 'Mode'),
-                items: _stickerModeOptions.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+                items: _stickerModeOptions
+                    .map(
+                      (value) =>
+                          DropdownMenuItem(value: value, child: Text(value)),
+                    )
+                    .toList(),
                 onChanged: submitting.value
                     ? null
                     : (value) {
@@ -687,7 +837,11 @@ class StickerBatchEditForm extends HookConsumerWidget {
   final String packId;
   final List<String> stickerIds;
 
-  const StickerBatchEditForm({super.key, required this.packId, required this.stickerIds});
+  const StickerBatchEditForm({
+    super.key,
+    required this.packId,
+    required this.stickerIds,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -710,7 +864,10 @@ class StickerBatchEditForm extends HookConsumerWidget {
         if (applySize.value) data['size'] = size.value;
         if (applyMode.value) data['mode'] = mode.value;
 
-        await apiClient.patch('/sphere/stickers/$packId/content/batch/rendering-settings', data: data);
+        await apiClient.patch(
+          '/sphere/stickers/$packId/content/batch/rendering-settings',
+          data: data,
+        );
 
         if (!context.mounted) return;
         showSnackBar('Batch sticker settings updated.');
@@ -730,13 +887,19 @@ class StickerBatchEditForm extends HookConsumerWidget {
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           value: applySize.value,
-          onChanged: submitting.value ? null : (value) => applySize.value = value ?? false,
+          onChanged: submitting.value
+              ? null
+              : (value) => applySize.value = value ?? false,
           title: const Text('Update size'),
         ),
         DropdownButtonFormField<String>(
           initialValue: _stickerSizeOption(size.value),
           decoration: const InputDecoration(labelText: 'Size'),
-          items: _stickerSizeOptions.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+          items: _stickerSizeOptions
+              .map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              )
+              .toList(),
           onChanged: !applySize.value || submitting.value
               ? null
               : (value) {
@@ -747,13 +910,19 @@ class StickerBatchEditForm extends HookConsumerWidget {
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           value: applyMode.value,
-          onChanged: submitting.value ? null : (value) => applyMode.value = value ?? false,
+          onChanged: submitting.value
+              ? null
+              : (value) => applyMode.value = value ?? false,
           title: const Text('Update mode'),
         ),
         DropdownButtonFormField<String>(
           initialValue: _stickerModeOption(mode.value),
           decoration: const InputDecoration(labelText: 'Mode'),
-          items: _stickerModeOptions.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+          items: _stickerModeOptions
+              .map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              )
+              .toList(),
           onChanged: !applyMode.value || submitting.value
               ? null
               : (value) {
@@ -776,14 +945,22 @@ class StickerBatchEditForm extends HookConsumerWidget {
 
 @freezed
 sealed class StickerWithPackQuery with _$StickerWithPackQuery {
-  const factory StickerWithPackQuery({required String packId, required String id}) = _StickerWithPackQuery;
+  const factory StickerWithPackQuery({
+    required String packId,
+    required String id,
+  }) = _StickerWithPackQuery;
 }
 
 @riverpod
-Future<SnSticker?> stickerPackSticker(Ref ref, StickerWithPackQuery? query) async {
+Future<SnSticker?> stickerPackSticker(
+  Ref ref,
+  StickerWithPackQuery? query,
+) async {
   if (query == null) return null;
   final apiClient = ref.watch(apiClientProvider);
-  final resp = await apiClient.get('/sphere/stickers/${query.packId}/content/${query.id}');
+  final resp = await apiClient.get(
+    '/sphere/stickers/${query.packId}/content/${query.id}',
+  );
   if (resp.data == null) return null;
   return SnSticker.fromJson(resp.data);
 }

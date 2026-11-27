@@ -6,11 +6,12 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/network.dart';
 import 'package:island/shared/widgets/content/audio.dart';
 import 'package:island/shared/widgets/content/video.native.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/empty_state.dart';
 import 'package:island/core/widgets/content/exif_info_overlay.dart';
 import 'package:island/core/widgets/content/file_info_sheet.dart';
@@ -296,11 +297,11 @@ class GenericFileContent extends HookConsumerWidget {
         children: [
           FilledButton.icon(
             onPressed: () => ref
-                .read(driveFileDownloaderProvider)
-                .downloadFile(
-                  item,
-                  useDownloadsFolder:
-                      HardwareKeyboard.instance.isShiftPressed,
+                .read(fileUploadServiceProvider)
+                .saveFile(
+                  id: item.id,
+                  name: item.name,
+                  mimeType: item.mimeType,
                 ),
             icon: const Icon(Symbols.download),
             label: Text('download').tr(),

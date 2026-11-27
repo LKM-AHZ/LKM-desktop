@@ -6,7 +6,7 @@ import 'package:gap/gap.dart';
 import 'package:island/accounts/widgets/account/handle_chip.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/responsive.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/posts/widgets/compose/post_item.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
 import 'package:island/route.gr.dart';

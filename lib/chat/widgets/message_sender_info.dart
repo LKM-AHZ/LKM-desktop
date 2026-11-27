@@ -6,7 +6,7 @@ import 'package:island/accounts/relationship_pod.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/chat/widgets/chat_room_member_card.dart';
 import 'package:island/chat/widgets/online_avatar_badge.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/realms/widgets/realm_label.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';
@@ -55,10 +55,10 @@ class MessageSenderInfo extends HookConsumerWidget {
     final displayName = (s.nick?.isNotEmpty == true)
         ? s.nick!
         : (s.realmNick?.isNotEmpty == true)
-            ? s.realmNick!
-            : (alias != null && alias.isNotEmpty)
-                ? alias
-                : s.account.nick;
+        ? s.realmNick!
+        : (alias != null && alias.isNotEmpty)
+        ? alias
+        : s.account.nick;
 
     final timestamp = DateTime.now().difference(createdAt).inDays > 365
         ? DateFormat('yyyy/MM/dd HH:mm').format(createdAt.toLocal())

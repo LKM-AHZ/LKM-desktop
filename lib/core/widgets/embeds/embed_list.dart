@@ -13,8 +13,7 @@ import 'package:island/core/api/calendar_api.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/creators/screens/survey/survey_list.dart';
 import 'package:island/core/widgets/embeds/link.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
-import 'package:island/wallets/widgets/fund_envelope.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:latlong2/latlong.dart';
@@ -139,16 +138,6 @@ class _EmbedListWidgetState extends ConsumerState<EmbedListWidget>
               ),
               isInteractive: widget.isInteractive,
             ),
-            'fund' =>
-              embedData['id'] == null
-                  ? const Text('Fund envelope was unavailable...')
-                  : FundEnvelopeWidget(
-                      fundId: embedData['id'],
-                      margin: EdgeInsets.symmetric(
-                        horizontal: widget.renderingPadding.left,
-                        vertical: 8,
-                      ),
-                    ),
             'location' => _LocationEmbedCard(
               name: embedData['name']?.toString(),
               address: embedData['address']?.toString(),

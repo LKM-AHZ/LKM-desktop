@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:island/discovery/models/autocomplete_response.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/stickers/models/sticker.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
@@ -95,7 +95,12 @@ class BlockMentionAutocomplete {
     final node = _editorState.getNodeAtPath(selection.start.path)!;
     final end = _tokenEnd();
     final transaction = _editorState.transaction
-      ..replaceText(node, trigger.index, end - trigger.index, suggestion.keyword);
+      ..replaceText(
+        node,
+        trigger.index,
+        end - trigger.index,
+        suggestion.keyword,
+      );
     _editorState.apply(transaction);
     close();
   }

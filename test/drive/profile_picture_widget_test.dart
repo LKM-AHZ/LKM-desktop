@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/content/image.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 const _serverUrl = 'https://api.example.com';
+const _libraryFileUrl = 'http://127.0.0.1:8000/api/v1/files/file-1/preview';
 
 Future<void> _pumpAvatar(
   WidgetTester tester,
@@ -64,18 +65,18 @@ void main() {
       expect(image.uri, 'https://files.mastodon.social/a.png');
     });
 
-    testWidgets('loads a local avatar from the drive endpoint', (tester) async {
+    testWidgets('loads a local avatar from the file library', (tester) async {
       await _pumpAvatar(tester, const SnCloudFileReference(id: 'file-1'));
 
       final image = tester.widget<UniversalImage>(find.byType(UniversalImage));
-      expect(image.uri, '$_serverUrl/drive/files/file-1');
+      expect(image.uri, _libraryFileUrl);
     });
 
     testWidgets('loads a local avatar over a blank storage url', (
       tester,
     ) async {
-      // A blank storage url is not an address. Falling through to the drive
-      // endpoint is what keeps the avatar visible instead of failing with
+      // A blank storage url is not an address. Falling through to the file
+      // library is what keeps the avatar visible instead of failing with
       // "No host specified in URI".
       await _pumpAvatar(
         tester,
@@ -83,7 +84,7 @@ void main() {
       );
 
       final image = tester.widget<UniversalImage>(find.byType(UniversalImage));
-      expect(image.uri, '$_serverUrl/drive/files/file-1');
+      expect(image.uri, _libraryFileUrl);
     });
 
     testWidgets('falls back when the reference has no image', (tester) async {

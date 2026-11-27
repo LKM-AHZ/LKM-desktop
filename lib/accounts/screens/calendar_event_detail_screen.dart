@@ -14,7 +14,7 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/calendar_api.dart';
 import 'package:island/core/utils/share_utils.dart';
 import 'package:island/core/widgets/embeds/embed_list.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -48,8 +48,7 @@ class CalendarEventDetailScreen extends ConsumerWidget {
           final isOwner =
               currentUserId != null && event.accountId == currentUserId;
           final isPublic = event.visibility == 200;
-          final canSubscribe =
-              currentUserId != null && !isOwner && isPublic;
+          final canSubscribe = currentUserId != null && !isOwner && isPublic;
 
           return _CalendarEventDetailContent(
             event: event,

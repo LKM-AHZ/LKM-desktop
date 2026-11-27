@@ -8,7 +8,7 @@ import 'package:island/core/network.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/core/widgets/content/image_picker_editor.dart';
 import 'package:island/discovery/widgets/explore_card.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/empty_state.dart';

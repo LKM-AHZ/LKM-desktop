@@ -5,7 +5,7 @@ import 'package:island/accounts/widgets/friend_status_toast.dart';
 import 'package:island/core/notification.dart';
 import 'package:island/route.dart';
 import 'package:island/core/services/deeplink_service.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:styled_widget/styled_widget.dart';
 

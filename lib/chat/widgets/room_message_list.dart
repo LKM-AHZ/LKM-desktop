@@ -13,7 +13,7 @@ import 'package:island/chat/widgets/message_item.dart';
 import 'package:island/chat/widgets/sticky_avatar_box.dart';
 import 'package:island/core/config.dart';
 import 'package:island/data/message.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 

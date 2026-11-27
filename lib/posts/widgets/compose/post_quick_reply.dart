@@ -14,7 +14,7 @@ import 'package:island/posts/widgets/compose/publishers_modal.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/glass_effects.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';

@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
@@ -53,14 +53,8 @@ class AccountStatusInline extends StatelessWidget {
     );
 
     final mood = switch (attitude) {
-      0 => (
-        icon: Symbols.sunny_rounded,
-        label: 'attitudePositive'.tr(),
-      ),
-      2 => (
-        icon: Symbols.rainy_rounded,
-        label: 'attitudeNegative'.tr(),
-      ),
+      0 => (icon: Symbols.sunny_rounded, label: 'attitudePositive'.tr()),
+      2 => (icon: Symbols.rainy_rounded, label: 'attitudeNegative'.tr()),
       _ => null,
     };
 
@@ -77,26 +71,27 @@ class AccountStatusInline extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(left: 6),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.amber.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
                     'idle'.tr(),
-                    style:
-                        TextStyle(fontSize: 11, color: Colors.amber.shade700),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.amber.shade700,
+                    ),
                   ),
                 ),
               ),
             ),
           if (meta?.isNotEmpty ?? false) ...[
             const TextSpan(text: ' '),
-            TextSpan(
-              text: meta!,
-              style: mutedStyle,
-            ),
+            TextSpan(text: meta!, style: mutedStyle),
           ],
         ],
       ),

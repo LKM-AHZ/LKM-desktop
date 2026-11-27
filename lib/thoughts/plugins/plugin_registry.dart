@@ -35,7 +35,6 @@ import 'package:island/thoughts/plugins/plugin.dart';
 import 'package:island/thoughts/plugins/profile_plugin.dart';
 import 'package:island/thoughts/plugins/ritual_plugin.dart';
 import 'package:island/thoughts/plugins/social_plugin.dart';
-import 'package:island/thoughts/plugins/wallet_plugin.dart';
 import 'package:island/thoughts/plugins/web_tools_plugin.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:island/core/config.dart';
@@ -64,7 +63,6 @@ const List<SnPlugin> kBuiltInPlugins = [
   AgendaPlugin(),
   RitualPlugin(),
   ProfilePlugin(),
-  WalletPlugin(),
   MailPlugin(),
   BoardsPlugin(),
 ];

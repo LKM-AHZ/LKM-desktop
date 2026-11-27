@@ -99,21 +99,6 @@ final List<RouteItem> kAvailableRoutes = [
     icon: Symbols.feed,
   ),
   RouteItem(
-    name: 'wallet'.tr(),
-    path: '/account/wallet',
-    description: 'walletDescription'.tr(),
-    searchableAliases: [
-      'wallet',
-      'balance',
-      'money',
-      'source points',
-      'gold points',
-      'nsp',
-      'shd',
-    ],
-    icon: Symbols.account_balance_wallet,
-  ),
-  RouteItem(
     name: 'relationships'.tr(),
     path: '/account/relationships',
     description: 'relationshipsDescription'.tr(),

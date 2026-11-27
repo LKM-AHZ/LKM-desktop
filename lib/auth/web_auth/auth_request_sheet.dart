@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/auth/web_auth/web_auth_app_info.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:styled_widget/styled_widget.dart';
@@ -102,11 +102,8 @@ class AuthRequestSheet extends ConsumerWidget {
                                           .developer
                                           .publisher
                                           ?.picture,
-                                      fallbackName: app
-                                          .project
-                                          .developer
-                                          .publisher
-                                          ?.nick,
+                                      fallbackName:
+                                          app.project.developer.publisher?.nick,
                                       radius: 8,
                                     ),
                                     Text(app.project.developer.publisher!.nick),

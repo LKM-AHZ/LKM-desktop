@@ -1,3 +1,4 @@
+import 'package:island/core/api/file_upload_service.dart';
 import 'dart:io';
 
 import 'package:cross_file/cross_file.dart';
@@ -12,7 +13,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:island/shared/widgets/alert.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/core/widgets/content/sensitive.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -105,8 +106,9 @@ class SensitiveMarksSelectorState extends State<SensitiveMarksSelector> {
                         color: selected
                             ? colorScheme.onPrimaryContainer
                             : colorScheme.onSurface,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.normal,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.normal,
                       ),
                     ),
                   ),
@@ -205,13 +207,11 @@ class AttachmentPreview extends HookConsumerWidget {
     if (item.isOnCloud) {
       try {
         showLoadingModal(context);
-        final uploader = ref.read(driveFileUploaderProvider);
+        final uploader = ref.read(fileUploadServiceProvider);
         await uploader.renameFile(item.data.id, newName);
         final newData = item.data;
         newData.name = newName;
-        onUpdate?.call(
-          item.copyWith(data: newData, displayName: newName),
-        );
+        onUpdate?.call(item.copyWith(data: newData, displayName: newName));
         if (context.mounted) Navigator.pop(context);
       } catch (err) {
         showErrorAlert(err);
@@ -242,8 +242,10 @@ class AttachmentPreview extends HookConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 24,
+                ),
                 child: TextField(
                   controller: nameController,
                   autofocus: true,
@@ -318,7 +320,7 @@ class AttachmentPreview extends HookConsumerWidget {
                   onPressed: () async {
                     try {
                       showLoadingModal(context);
-                      final uploader = ref.read(driveFileUploaderProvider);
+                      final uploader = ref.read(fileUploadServiceProvider);
                       await uploader.updateSensitiveMarks(
                         cloudFile.id,
                         selected,
@@ -536,7 +538,7 @@ class AttachmentPreview extends HookConsumerWidget {
               _ => Symbols.insert_drive_file_rounded,
             };
 
-            final mimeType = FileUploader.getMimeType(item);
+            final mimeType = FileUploadService.mimeTypeOf(item);
 
             if (item.isOnCloud) {
               return CloudFileWidget(item: item.data);
@@ -582,8 +584,7 @@ class AttachmentPreview extends HookConsumerWidget {
                                   child: Container(
                                     padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
-                                      color: colorScheme
-                                          .surfaceContainerHighest
+                                      color: colorScheme.surfaceContainerHighest
                                           .withValues(alpha: 0.85),
                                       shape: BoxShape.circle,
                                     ),
@@ -640,16 +641,18 @@ class AttachmentPreview extends HookConsumerWidget {
                   FutureBuilder<int>(
                     future: file.length(),
                     builder: (context, snapshot) {
-                      final sizeText =
-                          snapshot.hasData ? formatFileSize(snapshot.data!) : null;
+                      final sizeText = snapshot.hasData
+                          ? formatFileSize(snapshot.data!)
+                          : null;
                       return Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.6),
+                          color: colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.6,
+                          ),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
@@ -718,8 +721,9 @@ class AttachmentPreview extends HookConsumerWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.6),
+                          color: colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.6,
+                          ),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
@@ -769,11 +773,14 @@ class AttachmentPreview extends HookConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               child: Center(
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.92),
+                    color: colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.92,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
@@ -803,14 +810,14 @@ class AttachmentPreview extends HookConsumerWidget {
                                   curve: Curves.easeInOut,
                                   builder: (context, value, child) =>
                                       LinearProgressIndicator(
-                                    value: value,
-                                    backgroundColor:
-                                        colorScheme.surfaceContainerHigh,
-                                    valueColor: AlwaysStoppedAnimation(
-                                      colorScheme.primary,
-                                    ),
-                                    minHeight: 6,
-                                  ),
+                                        value: value,
+                                        backgroundColor:
+                                            colorScheme.surfaceContainerHigh,
+                                        valueColor: AlwaysStoppedAnimation(
+                                          colorScheme.primary,
+                                        ),
+                                        minHeight: 6,
+                                      ),
                                 )
                               : LinearProgressIndicator(
                                   value: null,
@@ -864,8 +871,9 @@ class AttachmentPreview extends HookConsumerWidget {
                   if (hasActionButtons)
                     Container(
                       decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.92),
+                        color: colorScheme.surfaceContainerHighest.withValues(
+                          alpha: 0.92,
+                        ),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       padding: const EdgeInsets.all(2),
@@ -880,8 +888,9 @@ class AttachmentPreview extends HookConsumerWidget {
                                   : Symbols.delete_rounded,
                               tooltip: 'delete'.tr(),
                               color: colorScheme.error,
-                              hoverColor: colorScheme.errorContainer
-                                  .withValues(alpha: 0.4),
+                              hoverColor: colorScheme.errorContainer.withValues(
+                                alpha: 0.4,
+                              ),
                               onTap: () => _handleDelete(context),
                             ),
                           if (onMove != null) ...[
@@ -922,11 +931,14 @@ class AttachmentPreview extends HookConsumerWidget {
                 bottom: 8,
                 left: 8,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
-                    color: colorScheme.tertiaryContainer
-                        .withValues(alpha: 0.94),
+                    color: colorScheme.tertiaryContainer.withValues(
+                      alpha: 0.94,
+                    ),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -955,11 +967,12 @@ class AttachmentPreview extends HookConsumerWidget {
                 bottom: 8,
                 right: 8,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer
-                        .withValues(alpha: 0.94),
+                    color: colorScheme.primaryContainer.withValues(alpha: 0.94),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(

@@ -12,7 +12,7 @@ import 'package:island/posts/widgets/compose/compose_schedule.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:island/realms/screens/realms.dart';
 import 'package:island/core/network.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/attention_modal.dart';
 import 'package:island/shared/widgets/typeahead_enter_handler.dart';
 import 'package:island/shared/widgets/layouts/attention_modal_scaffold.dart';

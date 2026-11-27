@@ -18,7 +18,7 @@ import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/page_app_bar.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/confuse_spinner.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
@@ -1026,8 +1026,7 @@ class CreatorHubContentWidget extends HookConsumerWidget {
       ),
       body: publisherStats.when(
         data: (stats) => NotificationListener<ScrollNotification>(
-          onNotification: (notification) =>
-              updatePillFade(notification, fade),
+          onNotification: (notification) => updatePillFade(notification, fade),
           child: SingleChildScrollView(
             // The pill floats over the page rather than occupying a row of its
             // own, so its band is reserved as leading padding: the first card
@@ -1040,32 +1039,32 @@ class CreatorHubContentWidget extends HookConsumerWidget {
               top: statusTop + kPillAppBarHeight + 16,
               bottom: 24 + MediaQuery.paddingOf(context).bottom,
             ),
-          child: currentPublisher.value == null
-              ? ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: 640),
-                  child: _PublisherUnselectedWidget(
-                    onPublisherSelected: (publisher) {
-                      currentPublisher.value = publisher;
-                    },
+            child: currentPublisher.value == null
+                ? ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: 640),
+                    child: _PublisherUnselectedWidget(
+                      onPublisherSelected: (publisher) {
+                        currentPublisher.value = publisher;
+                      },
+                    ),
+                  ).center()
+                : Column(
+                    spacing: 12,
+                    children: [
+                      if (stats != null)
+                        _PublisherStatsWidget(
+                          stats: stats,
+                          heatmap: publisherHeatmap.value,
+                        ).padding(horizontal: 16),
+                      if (publisherRatingOverview.value != null)
+                        _buildRatingCardStatic(
+                          context,
+                          publisherRatingOverview.value!,
+                        ).padding(horizontal: 16),
+                      buildNavigationWidget(),
+                    ],
                   ),
-                ).center()
-              : Column(
-                  spacing: 12,
-                  children: [
-                    if (stats != null)
-                      _PublisherStatsWidget(
-                        stats: stats,
-                        heatmap: publisherHeatmap.value,
-                      ).padding(horizontal: 16),
-                    if (publisherRatingOverview.value != null)
-                      _buildRatingCardStatic(
-                        context,
-                        publisherRatingOverview.value!,
-                      ).padding(horizontal: 16),
-                    buildNavigationWidget(),
-                  ],
-                ),
-        ),
+          ),
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const SizedBox.shrink(),
@@ -1816,16 +1815,19 @@ class _PublisherFediverseSheet extends HookConsumerWidget {
     final isLocked = useState<bool?>(null);
     final isDiscoverable = useState<bool?>(null);
 
-    useEffect(() {
-      actorType.value = actor?.activitypub?.actorType ?? 'Person';
-      isLocked.value = actor?.activitypub?.isLocked ?? false;
-      isDiscoverable.value = actor?.activitypub?.isDiscoverable ?? true;
-      return null;
-    }, [
-      actor?.activitypub?.actorType,
-      actor?.activitypub?.isLocked,
-      actor?.activitypub?.isDiscoverable,
-    ]);
+    useEffect(
+      () {
+        actorType.value = actor?.activitypub?.actorType ?? 'Person';
+        isLocked.value = actor?.activitypub?.isLocked ?? false;
+        isDiscoverable.value = actor?.activitypub?.isDiscoverable ?? true;
+        return null;
+      },
+      [
+        actor?.activitypub?.actorType,
+        actor?.activitypub?.isLocked,
+        actor?.activitypub?.isDiscoverable,
+      ],
+    );
 
     Future<void> saveActorSettings({
       String? nextActorType,
@@ -2073,7 +2075,8 @@ class _PublisherSubscriberSheet extends HookConsumerWidget {
     // the section when either is on, otherwise locked actors would queue
     // requests nobody can see or approve.
     final actorStatus = ref.watch(publisherActorStatusProvider(publisherUname));
-    final requiresApproval = followRequiresApproval ||
+    final requiresApproval =
+        followRequiresApproval ||
         (actorStatus.value?.actor?.activitypub?.isLocked ?? false);
     final subscriberListProvider = publisherSubscriberListNotifierProvider(
       publisherUname,

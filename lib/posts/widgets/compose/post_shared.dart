@@ -29,7 +29,7 @@ import 'package:island/shared/widgets/alert.dart';
 import 'package:island/core/widgets/content/cloud_file_collection.dart';
 import 'package:island/core/widgets/content/cloud_file_lightbox.dart';
 import 'package:island/shared/widgets/content/image.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/core/widgets/embeds/embed_list.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -1021,10 +1021,9 @@ class PostReplyPreview extends HookConsumerWidget {
                   : Theme.of(context).colorScheme.surfaceContainerLowest,
               borderRadius: SolRadius.cardRadius,
               border: Border.all(
-                color: Theme.of(context)
-                    .colorScheme
-                    .outlineVariant
-                    .withValues(alpha: 0.35),
+                color: Theme.of(
+                  context,
+                ).colorScheme.outlineVariant.withValues(alpha: 0.35),
               ),
             ),
             child: LayoutBuilder(

@@ -5,10 +5,11 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/utils/file_icon_utils.dart';
-import 'package:island/drive/screens/file_list.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -19,21 +20,20 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 final cloudFileListNotifierProvider = AsyncNotifierProvider.autoDispose(
   CloudFileListNotifier.new,
 );
-final _composeIndexedCloudFileListProvider = indexedCloudFileListFamilyProvider(
-  'compose-link-attachment',
-);
 
 class CloudFileListNotifier extends AsyncNotifier<PaginationState<SnCloudFile>>
     with AsyncPaginationController<SnCloudFile> {
   @override
   Future<List<SnCloudFile>> fetch() async {
-    final driveApi = ref.read(solarNetworkClientProvider).drive;
+    final api = ref.read(filesApiProvider);
     const take = 20;
+    final page = await api.files(page: fetchedCount ~/ take + 1, limit: take);
 
-    final result = await driveApi.listMyFiles(offset: fetchedCount, take: take);
-
-    totalCount = result.totalCount;
-    return result.items;
+    totalCount = page.total;
+    return [
+      for (final file in page.items)
+        cloudFileFromLibrary(file, previewUrl: api.previewUrl(file.id)),
+    ];
   }
 }
 
@@ -140,7 +140,7 @@ class CloudFileLinkPicker extends HookConsumerWidget {
     final idController = useTextEditingController();
     final errorMessage = useState<String?>(null);
     return DefaultTabController(
-      length: 3,
+      length: 2,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -148,7 +148,6 @@ class CloudFileLinkPicker extends HookConsumerWidget {
           TabBar(
             tabs: [
               Tab(text: 'attachmentsRecentUploads'.tr()),
-              Tab(text: 'indexedFiles'.tr()),
               Tab(text: 'attachmentsManualInput'.tr()),
             ],
           ),
@@ -163,12 +162,6 @@ class CloudFileLinkPicker extends HookConsumerWidget {
                   onToggleSelection: onToggleSelection,
                   sliverHeaders: recentUploadsSliverHeaders,
                 ),
-                _IndexedCloudFilesBrowser(
-                  onSelected: onSelected,
-                  multiSelectEnabled: multiSelectEnabled,
-                  selectedFileIds: selectedFileIds,
-                  onToggleSelection: onToggleSelection,
-                ),
                 _ManualCloudFileLinkForm(
                   idController: idController,
                   errorMessage: errorMessage,
@@ -181,165 +174,6 @@ class CloudFileLinkPicker extends HookConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _IndexedCloudFilesBrowser extends HookConsumerWidget {
-  final ValueChanged<SnCloudFile> onSelected;
-  final ValueChanged<SnCloudFile>? onToggleSelection;
-  final bool multiSelectEnabled;
-  final Set<String> selectedFileIds;
-
-  const _IndexedCloudFilesBrowser({
-    required this.onSelected,
-    required this.multiSelectEnabled,
-    required this.selectedFileIds,
-    this.onToggleSelection,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final currentPath = useState('/');
-
-    useEffect(() {
-      final path = currentPath.value;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(_composeIndexedCloudFileListProvider.notifier).setPath(path);
-      });
-      return null;
-    }, [currentPath.value]);
-
-    List<({String label, String path})> buildBreadcrumbs(String path) {
-      final parts = path.split('/').where((part) => part.isNotEmpty).toList();
-      final crumbs = <({String label, String path})>[
-        (label: 'rootDirectory'.tr(), path: '/'),
-      ];
-
-      var current = '';
-      for (final part in parts) {
-        current = '$current/$part';
-        crumbs.add((label: part, path: current));
-      }
-      return crumbs;
-    }
-
-    return PaginationWidget(
-      provider: _composeIndexedCloudFileListProvider,
-      notifier: _composeIndexedCloudFileListProvider.notifier,
-      isRefreshable: false,
-      contentBuilder: (data, footer) {
-        final breadcrumbs = buildBreadcrumbs(currentPath.value);
-        return CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: [
-                    for (var i = 0; i < breadcrumbs.length; i++) ...[
-                      TextButton(
-                        onPressed: breadcrumbs[i].path == currentPath.value
-                            ? null
-                            : () => currentPath.value = breadcrumbs[i].path,
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Text(breadcrumbs[i].label),
-                      ),
-                      if (i != breadcrumbs.length - 1)
-                        const Icon(Symbols.chevron_right, size: 18),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              sliver: SliverList.builder(
-                itemCount: data.length + 1,
-                itemBuilder: (context, index) {
-                  if (index == data.length) return footer;
-                  return data[index].map(
-                    file: (fileItem) {
-                      final isSelected = selectedFileIds.contains(
-                        fileItem.file.id,
-                      );
-                      return ListTile(
-                        leading: Icon(
-                          isSelected ? Symbols.check_box : Symbols.description,
-                        ),
-                        selected: isSelected,
-                        title: Text(
-                          fileItem.file.name.isEmpty
-                              ? 'untitled'.tr()
-                              : fileItem.file.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(formatFileSize(fileItem.file.size)),
-                        onTap: () => multiSelectEnabled
-                            ? onToggleSelection?.call(fileItem.file)
-                            : onSelected(fileItem.file),
-                      );
-                    },
-                    folder: (folderItem) {
-                      final isSelected = selectedFileIds.contains(
-                        folderItem.file.id,
-                      );
-                      return ListTile(
-                        leading: Icon(
-                          isSelected ? Symbols.check_box : Symbols.folder,
-                        ),
-                        selected: isSelected,
-                        title: Text(
-                          folderItem.file.name.isEmpty
-                              ? 'untitled'.tr()
-                              : folderItem.file.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text('folder'.tr()),
-                        trailing: IconButton(
-                          icon: Icon(
-                            multiSelectEnabled
-                                ? (isSelected
-                                      ? Symbols.check_box
-                                      : Symbols.check_box_outline_blank)
-                                : Symbols.add,
-                          ),
-                          tooltip: multiSelectEnabled
-                              ? 'selected'.tr()
-                              : 'linkAttachment'.tr(),
-                          onPressed: () => multiSelectEnabled
-                              ? onToggleSelection?.call(folderItem.file)
-                              : onSelected(folderItem.file),
-                        ),
-                        onTap: () {
-                          currentPath.value = currentPath.value == '/'
-                              ? '/${folderItem.file.name}'
-                              : '${currentPath.value}/${folderItem.file.name}';
-                        },
-                      );
-                    },
-                    unindexedFile: (unindexedFileItem) =>
-                        const SizedBox.shrink(),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
     );
   }
 }
@@ -560,8 +394,11 @@ class _ManualCloudFileLinkForm extends ConsumerWidget {
                 }
 
                 try {
-                  final client = ref.read(solarNetworkClientProvider);
-                  final cloudFile = await client.drive.getFileInfo(fileId);
+                  final api = ref.read(filesApiProvider);
+                  final cloudFile = cloudFileFromLibrary(
+                    await api.file(fileId),
+                    previewUrl: api.previewUrl(fileId),
+                  );
 
                   if (context.mounted) {
                     if (multiSelectEnabled) {

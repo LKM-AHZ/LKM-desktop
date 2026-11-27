@@ -338,7 +338,13 @@ Map<String, dynamic> chatContentFromPayload(
     ChatContentKeys.senderName: senderName,
     if (senderAvatar != null && senderAvatar.isNotEmpty)
       ChatContentKeys.senderAvatar: senderAvatar,
-    if (payload['attachments_id'] is List &&
+    if (payload['attachments'] is List &&
+        (payload['attachments'] as List).isNotEmpty)
+      ChatContentKeys.attachments: [
+        for (final item in (payload['attachments'] as List))
+          if (item is Map) Map<String, dynamic>.from(item),
+      ]
+    else if (payload['attachments_id'] is List &&
         (payload['attachments_id'] as List).isNotEmpty)
       ChatContentKeys.attachments: [
         for (final id in (payload['attachments_id'] as List)) {'id': '$id'},

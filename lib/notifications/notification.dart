@@ -12,7 +12,7 @@ import 'package:island/core/api/notification_api.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/utils/bounded_id_set.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:island/shared/widgets/layouts/attention_modal_scaffold.dart';
 import 'package:island/notifications/notification_tile.dart';
@@ -429,15 +429,14 @@ class CustomAppNotificationRequest {
     this.isSavable,
     this.meta,
   }) : assert(
-         broadcastToAll || accountId != null || (accountIds?.isNotEmpty == true),
+         broadcastToAll ||
+             accountId != null ||
+             (accountIds?.isNotEmpty == true),
          'Must provide at least one of: broadcastToAll, accountId, or accountIds',
        );
 
   Map<String, dynamic> toJson() {
-    final data = <String, dynamic>{
-      'topic': topic,
-      'title': title,
-    };
+    final data = <String, dynamic>{'topic': topic, 'title': title};
     if (broadcastToAll) data['broadcast_to_all'] = true;
     if (accountId != null) data['account_id'] = accountId;
     if (accountIds?.isNotEmpty == true) {
@@ -484,14 +483,16 @@ Future<CustomAppNotificationResponse> sendCustomAppNotification({
   required String apiKey,
   required CustomAppNotificationRequest request,
 }) async {
-  final dio = Dio(BaseOptions(
-    baseUrl: serverUrl,
-    headers: {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      'X-Api-Key': apiKey,
-    },
-  ));
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: serverUrl,
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'X-Api-Key': apiKey,
+      },
+    ),
+  );
   try {
     final response = await dio.post<Map<String, dynamic>>(
       '/api/private/apps/$appId/notifications',
@@ -507,14 +508,16 @@ Future<CustomAppNotificationResponse> sendCustomAppNotification({
 @riverpod
 Dio customAppNotificationDio(Ref ref, String apiKey) {
   final serverUrl = ref.watch(serverUrlProvider);
-  final dio = Dio(BaseOptions(
-    baseUrl: serverUrl,
-    headers: {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      'X-Api-Key': apiKey,
-    },
-  ));
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: serverUrl,
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'X-Api-Key': apiKey,
+      },
+    ),
+  );
   ref.onDispose(() => dio.close());
   return dio;
 }

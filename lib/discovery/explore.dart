@@ -16,7 +16,7 @@ import 'package:island/accounts/account_pod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/timeline_api.dart';
 import 'package:island/core/services/responsive.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/page_app_bar.dart';

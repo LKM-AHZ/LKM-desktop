@@ -11,7 +11,7 @@ import 'package:island/core/network.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/core/widgets/content/cloud_file_picker.dart';
 import 'package:island/accounts/account_pod.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -274,21 +274,9 @@ class AccountStatusCreationSheet extends HookConsumerWidget {
     }
 
     final attitudeOptions = [
-      (
-        value: 0,
-        icon: Symbols.sunny_rounded,
-        label: 'attitudePositive'.tr(),
-      ),
-      (
-        value: 1,
-        icon: Symbols.circle_rounded,
-        label: 'attitudeNeutral'.tr(),
-      ),
-      (
-        value: 2,
-        icon: Symbols.rainy_rounded,
-        label: 'attitudeNegative'.tr(),
-      ),
+      (value: 0, icon: Symbols.sunny_rounded, label: 'attitudePositive'.tr()),
+      (value: 1, icon: Symbols.circle_rounded, label: 'attitudeNeutral'.tr()),
+      (value: 2, icon: Symbols.rainy_rounded, label: 'attitudeNegative'.tr()),
     ];
 
     final presenceOptions = [

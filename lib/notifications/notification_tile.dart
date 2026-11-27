@@ -5,7 +5,7 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/services/time.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/notifications/notification.dart';
 import 'package:island/route.dart';
 import 'package:island/route.gr.dart';
@@ -37,8 +37,6 @@ class NotificationTile extends ConsumerWidget {
     switch (topic) {
       case 'post.replies':
         return Symbols.reply;
-      case 'wallet.transactions':
-        return Symbols.account_balance_wallet;
       case 'relationships.friends.request':
         return Symbols.person_add;
       case 'invites.chat':
@@ -49,8 +47,6 @@ class NotificationTile extends ConsumerWidget {
         return Symbols.login;
       case 'posts.new':
         return Symbols.post_add;
-      case 'wallet.orders.paid':
-        return Symbols.shopping_bag;
       case 'posts.reactions.new':
         return Symbols.add_reaction;
       case 'content_liked':
@@ -191,9 +187,7 @@ class NotificationTile extends ConsumerWidget {
             ),
       onTap: () {
         if (notification.meta['api_type'] != null) {
-          unawaited(
-            markNotificationsRead(ref, ids: [notification.id]),
-          );
+          unawaited(markNotificationsRead(ref, ids: [notification.id]));
         }
         final rawUri = notification.meta['action_uri'] as String?;
         if (rawUri == null || rawUri.isEmpty) return;

@@ -12,13 +12,15 @@ import 'package:island/activity/activity_rpc.dart';
 import 'package:island/accounts/widgets/account/badge.dart';
 import 'package:island/accounts/widgets/account/fortune_graph.dart';
 import 'package:island/accounts/event_calendar.dart';
+import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/utils/text.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/discovery/widgets/explore_card.dart';
 import 'package:island/core/widgets/content/cloud_file_collection.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -314,10 +316,18 @@ List<String> _payloadFileIds(Map<String, dynamic> payload) {
 
 final _boardImageFilesProvider = FutureProvider.autoDispose
     .family<List<SnCloudFile>, String>((ref, fileIdsKey) async {
-      return ref
-          .watch(solarNetworkClientProvider)
-          .drive
-          .getFiles(fileIdsKey.split(','));
+      final api = ref.watch(filesApiProvider);
+      final ids = fileIdsKey.split(',');
+      final files = await Future.wait([
+        for (final id in ids)
+          api
+              .file(id)
+              .then(
+                (file) =>
+                    cloudFileFromLibrary(file, previewUrl: api.previewUrl(id)),
+              ),
+      ]);
+      return files;
     });
 
 bool _isRemoteImageUri(String? value) {

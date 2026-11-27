@@ -62,10 +62,7 @@ class _OnboardingPageData {
   final String title;
   final String description;
 
-  const _OnboardingPageData({
-    required this.title,
-    required this.description,
-  });
+  const _OnboardingPageData({required this.title, required this.description});
 }
 
 class _OnboardingScreen extends HookWidget {
@@ -92,10 +89,6 @@ class _OnboardingScreen extends HookWidget {
       _OnboardingPageData(
         title: 'onboardingRealmsTitle'.tr(),
         description: 'onboardingRealmsDesc'.tr(),
-      ),
-      _OnboardingPageData(
-        title: 'onboardingStellarTitle'.tr(),
-        description: 'onboardingStellarDesc'.tr(),
       ),
     ];
 

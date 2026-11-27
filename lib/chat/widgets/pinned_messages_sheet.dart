@@ -5,7 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/chat/messages_notifier.dart';
 import 'package:island/data/message.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/confuse_spinner.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
@@ -63,68 +63,61 @@ class PinnedMessagesSheet extends HookConsumerWidget {
               child: ConfuseSpinner(
                 size: 34,
                 speed: 6,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurfaceVariant
-                    .withOpacity(0.65),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant.withOpacity(0.65),
               ),
             )
           : error.value != null
-              ? Center(child: Text(error.value!))
-              : pins.value.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Symbols.push_pin,
-                            size: 48,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant
-                                .withOpacity(0.4),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'noPinnedMessages'.tr(),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: pins.value.length,
-                      itemBuilder: (context, index) {
-                        final pin = pins.value[index];
-                        final message = messages.value[pin.messageId];
-                        return _PinnedMessageTile(
-                          message: message,
-                          onTap: onJumpToMessage != null
-                              ? () {
-                                  Navigator.pop(context);
-                                  onJumpToMessage!(pin.messageId);
-                                }
-                              : null,
-                          onUnpin: () async {
-                            await notifier.unpinMessage(pin.messageId);
-                            pins.value = pins.value
-                                .where((p) => p.id != pin.id)
-                                .toList();
-                            final updated = Map.of(messages.value)
-                              ..remove(pin.messageId);
-                            messages.value = updated;
-                          },
-                        );
-                      },
+          ? Center(child: Text(error.value!))
+          : pins.value.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Symbols.push_pin,
+                    size: 48,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurfaceVariant.withOpacity(0.4),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'noPinnedMessages'.tr(),
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
+                  ),
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              itemCount: pins.value.length,
+              itemBuilder: (context, index) {
+                final pin = pins.value[index];
+                final message = messages.value[pin.messageId];
+                return _PinnedMessageTile(
+                  message: message,
+                  onTap: onJumpToMessage != null
+                      ? () {
+                          Navigator.pop(context);
+                          onJumpToMessage!(pin.messageId);
+                        }
+                      : null,
+                  onUnpin: () async {
+                    await notifier.unpinMessage(pin.messageId);
+                    pins.value = pins.value
+                        .where((p) => p.id != pin.id)
+                        .toList();
+                    final updated = Map.of(messages.value)
+                      ..remove(pin.messageId);
+                    messages.value = updated;
+                  },
+                );
+              },
+            ),
     );
   }
 }
@@ -134,11 +127,7 @@ class _PinnedMessageTile extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onUnpin;
 
-  const _PinnedMessageTile({
-    required this.message,
-    this.onTap,
-    this.onUnpin,
-  });
+  const _PinnedMessageTile({required this.message, this.onTap, this.onUnpin});
 
   @override
   Widget build(BuildContext context) {
@@ -155,10 +144,10 @@ class _PinnedMessageTile extends StatelessWidget {
 
     final timestamp = createdAt != null
         ? (DateTime.now().difference(createdAt).inDays > 365
-            ? DateFormat('yyyy/MM/dd HH:mm').format(createdAt.toLocal())
-            : DateTime.now().difference(createdAt).inDays > 0
-                ? DateFormat('MM/dd HH:mm').format(createdAt.toLocal())
-                : DateFormat('HH:mm').format(createdAt.toLocal()))
+              ? DateFormat('yyyy/MM/dd HH:mm').format(createdAt.toLocal())
+              : DateTime.now().difference(createdAt).inDays > 0
+              ? DateFormat('MM/dd HH:mm').format(createdAt.toLocal())
+              : DateFormat('HH:mm').format(createdAt.toLocal()))
         : '';
 
     return InkWell(
@@ -191,9 +180,7 @@ class _PinnedMessageTile extends StatelessWidget {
                             textOverride: sender.nick?.isNotEmpty == true
                                 ? sender.nick
                                 : sender.account.nick,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(fontWeight: FontWeight.w600),
                             hideVerificationMark: true,
                             hideOverlay: true,
@@ -203,13 +190,12 @@ class _PinnedMessageTile extends StatelessWidget {
                         const SizedBox(width: 8),
                         Text(
                           timestamp,
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant
-                                        .withOpacity(0.5),
-                                  ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant.withOpacity(0.5),
+                              ),
                         ),
                       ],
                     ],
@@ -219,12 +205,11 @@ class _PinnedMessageTile extends StatelessWidget {
                     Text(
                       'Loading...',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant
-                                .withOpacity(0.5),
-                            fontStyle: FontStyle.italic,
-                          ),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurfaceVariant.withOpacity(0.5),
+                        fontStyle: FontStyle.italic,
+                      ),
                     )
                   else if (content.isNotEmpty)
                     Text(
@@ -240,21 +225,19 @@ class _PinnedMessageTile extends StatelessWidget {
                         Icon(
                           Symbols.attach_file,
                           size: 14,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant
-                              .withOpacity(0.6),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurfaceVariant.withOpacity(0.6),
                         ),
                         const SizedBox(width: 4),
                         Text(
                           'hasAttachments'.plural(message!.attachments.length),
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant
-                                        .withOpacity(0.6),
-                                  ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant.withOpacity(0.6),
+                              ),
                         ),
                       ],
                     ),

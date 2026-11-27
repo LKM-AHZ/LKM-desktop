@@ -22,7 +22,7 @@ import 'package:island/discovery/widgets/explore_card.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
 import 'package:island/core/utils/text.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/realms/widgets/realm_list.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -40,10 +40,7 @@ final contentSearchProvider = FutureProvider.autoDispose
     .family<ApiPage<SearchHit>, ({String query, int page})>((ref, query) {
       final session = ref.watch(lkmApiSessionProvider);
       return session.run(
-        () => SearchApi(session.client).search(
-          query.query,
-          page: query.page,
-        ),
+        () => SearchApi(session.client).search(query.query, page: query.page),
       );
     });
 
@@ -57,8 +54,7 @@ const _kResultGap = kExploreCardGap;
 /// carries the status-bar inset, and the scaffold here draws it over the body
 /// (`extendBodyBehindAppBar`). A section that reserved only the constant would
 /// start its first result that many pixels *under* the capsule.
-double _pillBand(BuildContext context) =>
-    MediaQuery.paddingOf(context).top;
+double _pillBand(BuildContext context) => MediaQuery.paddingOf(context).top;
 
 enum SearchScope { local, remote }
 
@@ -413,8 +409,7 @@ class _PostsSearchTab extends HookConsumerWidget {
     return Padding(
       padding: EdgeInsets.only(top: band),
       child: ApiPageList<SearchHit>(
-        provider: (page) =>
-            contentSearchProvider((query: query, page: page)),
+        provider: (page) => contentSearchProvider((query: query, page: page)),
         itemBuilder: (context, hit) {
           final isFile = hit.contentType == 'library_file';
           final meta = [

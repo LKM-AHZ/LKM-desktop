@@ -17,7 +17,7 @@ import 'package:island/accounts/widgets/account/status.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/services/timezone/native.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/realms/widgets/realm_label.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -682,9 +682,7 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
           ),
           title: Text('cancelTimeout'.tr()),
           isDanger: true,
-          onTap: loading.value
-              ? null
-              : () => _removeTimeout(context, ref),
+          onTap: loading.value ? null : () => _removeTimeout(context, ref),
         ),
       _MemberActionListTile(
         leading: const Icon(Symbols.timer_10),
@@ -692,11 +690,7 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
         subtitle: Text('timeoutFor10Minutes'.tr()),
         onTap: loading.value
             ? null
-            : () => _applyTimeout(
-                context,
-                ref,
-                const Duration(minutes: 10),
-              ),
+            : () => _applyTimeout(context, ref, const Duration(minutes: 10)),
       ),
       _MemberActionListTile(
         leading: const Icon(Symbols.timer),

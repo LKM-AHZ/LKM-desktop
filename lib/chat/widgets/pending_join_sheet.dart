@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/chat/pods/call_participants.dart';
 import 'package:island/chat/widgets/call_button.dart';
-import 'package:island/drive/widgets/cloud_files.dart'
+import 'package:island/shared/widgets/content/cloud_files.dart'
     show ProfilePictureWidget, avatarFallbackText;
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -18,11 +18,7 @@ class PendingJoinSheet extends HookConsumerWidget {
   final SnChatRoom room;
   final ValueChanged<({bool cameraEnabled, bool microphoneEnabled})> onJoin;
 
-  const PendingJoinSheet({
-    super.key,
-    required this.room,
-    required this.onJoin,
-  });
+  const PendingJoinSheet({super.key, required this.room, required this.onJoin});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -187,7 +183,9 @@ class _ParticipantAvatar extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final account = ref.watch(callParticipantAccountProvider(participant.identity));
+    final account = ref.watch(
+      callParticipantAccountProvider(participant.identity),
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -200,7 +198,9 @@ class _ParticipantAvatar extends HookConsumerWidget {
               )
             : CircleAvatar(
                 radius: 42,
-                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                backgroundColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest,
                 child: Text(
                   avatarFallbackText(participant.name) ?? '?',
                   style: Theme.of(context).textTheme.titleMedium,

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/network.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/stickers/models/sticker.dart';
@@ -118,7 +118,9 @@ class StickerPackCompactView extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final stickersAsync = ref.watch(stickerPackContentProvider(pack.id));
-    final ownedAsync = ref.watch(marketplaceStickerPackOwnershipProvider(packId: pack.id));
+    final ownedAsync = ref.watch(
+      marketplaceStickerPackOwnershipProvider(packId: pack.id),
+    );
 
     // Add entire pack to user's collection
     Future<void> addPackToMyCollection() async {

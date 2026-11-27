@@ -1,3 +1,4 @@
+import 'package:island/core/api/file_upload_service.dart';
 import 'dart:io';
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +20,7 @@ import 'package:island/core/link_preview.dart';
 import 'package:island/chat/backend/chat_api.dart';
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as path;
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:styled_widget/styled_widget.dart';
@@ -320,7 +321,7 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
             for (var idx = 0; idx < universalFiles.length; idx++) {
               final file = universalFiles[idx];
               final cloudFile = await ref
-                  .read(driveFileUploaderProvider)
+                  .read(fileUploadServiceProvider)
                   .createCloudFile(
                     fileData: file,
                     usage: 'post',
@@ -462,7 +463,7 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
       final uploadFutures = <Future<SnCloudFile?>>[
         for (var idx = 0; idx < universalFiles.length; idx++)
           ref
-              .read(driveFileUploaderProvider)
+              .read(fileUploadServiceProvider)
               .createCloudFile(
                 fileData: universalFiles[idx],
                 onProgress: (progress, _) {

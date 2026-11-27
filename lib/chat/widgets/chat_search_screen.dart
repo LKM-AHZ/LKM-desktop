@@ -28,7 +28,7 @@ import 'package:island/core/theme.dart';
 import 'package:island/discovery/widgets/explore_card.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
 import 'package:island/discovery/search_navigation.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/empty_state.dart';
@@ -1288,7 +1288,8 @@ class ChatMessageSearchView extends HookConsumerWidget {
     // Scaffold with `extendBodyBehindAppBar: true`, `MediaQuery.paddingOf.top`
     // already includes the appBar height; in a standalone Scaffold without an
     // app bar, add `kPillAppBarHeight` explicitly.
-    final scaffoldAppBarHeight = Scaffold.maybeOf(context)?.appBarMaxHeight ?? 0;
+    final scaffoldAppBarHeight =
+        Scaffold.maybeOf(context)?.appBarMaxHeight ?? 0;
     final band = scaffoldAppBarHeight > 0
         ? MediaQuery.paddingOf(context).top
         : MediaQuery.paddingOf(context).top + kPillAppBarHeight;

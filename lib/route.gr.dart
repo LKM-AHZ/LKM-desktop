@@ -29,7 +29,6 @@ import 'package:island/accounts/screens/profile.dart' as _i5;
 import 'package:island/accounts/screens/progress.dart' as _i59;
 import 'package:island/accounts/screens/punishments.dart' as _i61;
 import 'package:island/accounts/screens/relationship.dart' as _i66;
-import 'package:island/accounts/screens/store.dart' as _i73;
 import 'package:island/admin/admin_screen.dart' as _i10;
 import 'package:island/auth/authorize_screen.dart' as _i15;
 import 'package:island/auth/captcha.dart' as _i21;
@@ -60,7 +59,7 @@ import 'package:island/creators/screens/stickers/stickers.dart' as _i33;
 import 'package:island/creators/screens/survey/survey_list.dart' as _i35;
 import 'package:island/discovery/explore.dart' as _i44;
 import 'package:island/discovery/search.dart' as _i81;
-import 'package:island/drive/files/file_detail.dart' as _i46;
+import 'package:island/files/file_detail.dart' as _i46;
 import 'package:island/editor/series_editor_screen.dart' as _i68;
 import 'package:island/exam/exam_attempt_screen.dart' as _i42;
 import 'package:island/exam/exam_screen.dart' as _i43;
@@ -75,7 +74,6 @@ import 'package:island/misc/legal_document.dart' as _i47;
 import 'package:island/misc/not_found.dart' as _i53;
 import 'package:island/misc/settings.dart' as _i69;
 import 'package:island/misc/tabs_screen.dart' as _i77;
-import 'package:island/payments/order_detail.dart' as _i82;
 import 'package:island/posts/compose.dart' as _i87;
 import 'package:island/posts/screens/bookmarks.dart' as _i18;
 import 'package:island/posts/screens/compose_article.dart' as _i14;
@@ -96,8 +94,6 @@ import 'package:island/surveys/widgets/survey_feedback.dart' as _i75;
 import 'package:island/surveys/widgets/survey_submit_page.dart' as _i76;
 import 'package:island/thoughts/screens/ai_console.dart' as _i13;
 import 'package:island/thoughts/screens/thoughts.dart' as _i78;
-import 'package:island/wallets/transaction_detail.dart' as _i79;
-import 'package:island/wallets/wallet.dart' as _i83;
 import 'package:material_ui/material_ui.dart' as _i85;
 import 'package:solar_network_sdk/solar_network_sdk.dart' as _i86;
 
@@ -3132,22 +3128,6 @@ class StickerMarketplaceRoute extends _i84.PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [_i73.StoreScreen]
-class StoreRoute extends _i84.PageRouteInfo<void> {
-  const StoreRoute({List<_i84.PageRouteInfo>? children})
-    : super(StoreRoute.name, initialChildren: children);
-
-  static const String name = 'StoreRoute';
-
-  static _i84.PageInfo page = _i84.PageInfo(
-    name,
-    builder: (data) {
-      return const _i73.StoreScreen();
-    },
-  );
-}
-
-/// generated route for
 /// [_i74.SurveyEditorScreen]
 class SurveyEditorRoute extends _i84.PageRouteInfo<SurveyEditorRouteArgs> {
   SurveyEditorRoute({
@@ -3392,78 +3372,6 @@ class ThoughtsRoute extends _i84.PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [_i79.TransactionDetailScreen]
-class TransactionDetailRoute
-    extends _i84.PageRouteInfo<TransactionDetailRouteArgs> {
-  TransactionDetailRoute({
-    _i85.Key? key,
-    required String transactionId,
-    String? currentWalletId,
-    List<_i84.PageRouteInfo>? children,
-  }) : super(
-         TransactionDetailRoute.name,
-         args: TransactionDetailRouteArgs(
-           key: key,
-           transactionId: transactionId,
-           currentWalletId: currentWalletId,
-         ),
-         rawPathParams: {'id': transactionId},
-         initialChildren: children,
-       );
-
-  static const String name = 'TransactionDetailRoute';
-
-  static _i84.PageInfo page = _i84.PageInfo(
-    name,
-    builder: (data) {
-      final pathParams = data.inheritedPathParams;
-      final args = data.argsAs<TransactionDetailRouteArgs>(
-        orElse: () => TransactionDetailRouteArgs(
-          transactionId: pathParams.getString('id'),
-        ),
-      );
-      return _i79.TransactionDetailScreen(
-        key: args.key,
-        transactionId: args.transactionId,
-        currentWalletId: args.currentWalletId,
-      );
-    },
-  );
-}
-
-class TransactionDetailRouteArgs {
-  const TransactionDetailRouteArgs({
-    this.key,
-    required this.transactionId,
-    this.currentWalletId,
-  });
-
-  final _i85.Key? key;
-
-  final String transactionId;
-
-  final String? currentWalletId;
-
-  @override
-  String toString() {
-    return 'TransactionDetailRouteArgs{key: $key, transactionId: $transactionId, currentWalletId: $currentWalletId}';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! TransactionDetailRouteArgs) return false;
-    return key == other.key &&
-        transactionId == other.transactionId &&
-        currentWalletId == other.currentWalletId;
-  }
-
-  @override
-  int get hashCode =>
-      key.hashCode ^ transactionId.hashCode ^ currentWalletId.hashCode;
-}
-
-/// generated route for
 /// [_i81.UniversalSearchScreen]
 class UniversalSearchRoute extends _i84.PageRouteInfo<void> {
   const UniversalSearchRoute({List<_i84.PageRouteInfo>? children})
@@ -3475,75 +3383,6 @@ class UniversalSearchRoute extends _i84.PageRouteInfo<void> {
     name,
     builder: (data) {
       return const _i81.UniversalSearchScreen();
-    },
-  );
-}
-
-/// generated route for
-/// [_i82.WalletOrderDetailScreen]
-class WalletOrderDetailRoute
-    extends _i84.PageRouteInfo<WalletOrderDetailRouteArgs> {
-  WalletOrderDetailRoute({
-    _i85.Key? key,
-    required String orderId,
-    List<_i84.PageRouteInfo>? children,
-  }) : super(
-         WalletOrderDetailRoute.name,
-         args: WalletOrderDetailRouteArgs(key: key, orderId: orderId),
-         rawPathParams: {'id': orderId},
-         initialChildren: children,
-       );
-
-  static const String name = 'WalletOrderDetailRoute';
-
-  static _i84.PageInfo page = _i84.PageInfo(
-    name,
-    builder: (data) {
-      final pathParams = data.inheritedPathParams;
-      final args = data.argsAs<WalletOrderDetailRouteArgs>(
-        orElse: () =>
-            WalletOrderDetailRouteArgs(orderId: pathParams.getString('id')),
-      );
-      return _i82.WalletOrderDetailScreen(key: args.key, orderId: args.orderId);
-    },
-  );
-}
-
-class WalletOrderDetailRouteArgs {
-  const WalletOrderDetailRouteArgs({this.key, required this.orderId});
-
-  final _i85.Key? key;
-
-  final String orderId;
-
-  @override
-  String toString() {
-    return 'WalletOrderDetailRouteArgs{key: $key, orderId: $orderId}';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! WalletOrderDetailRouteArgs) return false;
-    return key == other.key && orderId == other.orderId;
-  }
-
-  @override
-  int get hashCode => key.hashCode ^ orderId.hashCode;
-}
-
-/// generated route for
-/// [_i83.WalletScreen]
-class WalletRoute extends _i84.PageRouteInfo<void> {
-  const WalletRoute({List<_i84.PageRouteInfo>? children})
-    : super(WalletRoute.name, initialChildren: children);
-
-  static const String name = 'WalletRoute';
-
-  static _i84.PageInfo page = _i84.PageInfo(
-    name,
-    builder: (data) {
-      return const _i83.WalletScreen();
     },
   );
 }

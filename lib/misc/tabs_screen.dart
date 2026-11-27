@@ -15,7 +15,7 @@ import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/workbench_header.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/responsive.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/core/navigation/pill_bottom_nav.dart';
 import 'package:island/core/navigation/conditional_bottom_nav.dart';
 import 'package:island/core/navigation/navigation_rail_scope.dart';
@@ -78,7 +78,6 @@ class TabsScreen extends StatelessWidget {
         ChatRoute(),
         RealmListRoute(),
         AccountRoute(),
-        WalletRoute(),
         CreatorHubRoute(),
         ThoughtsRoute(),
       ],
@@ -235,7 +234,7 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
           ]
         : railDestinations;
     // A tab the surface does not carry selects nothing. Falling back to the
-    // first entry would mark Dashboard selected while Wallet or Creator Hub is
+    // first entry would mark Dashboard selected while Creator Hub or Thoughts is
     // open, which reads as "you are on the dashboard" — and the first entry is
     // the one a tap on that false selection navigates to.
     final selectedRailIndex = displayedRailDestinations.indexWhere(
@@ -654,7 +653,7 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
     // The native bar is a real `UITabBarController`, and `currentIndex` is a
     // command to it, not a paint hint: a selection it is handed is echoed back
     // through `onTap`, which would route the shell there. A route the bar does
-    // not carry (Thoughts, Wallet, Creator Hub — reached from the drawer) has
+    // not carry (Thoughts, Creator Hub — reached from the drawer) has
     // no index to report, and the fallback index 0 does not mean "nothing
     // selected" to it: it means Dashboard, so opening such a tab sent the user
     // to the dashboard first and needed a second tap to stick. Such a route

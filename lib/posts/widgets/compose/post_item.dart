@@ -21,7 +21,6 @@ import 'package:island/route.gr.dart';
 import 'package:island/posts/compose.dart';
 import 'package:island/core/utils/share_utils.dart';
 import 'package:island/posts/widgets/compose/embed_view_renderer.dart';
-import 'package:island/posts/widgets/compose/post_award_sheet.dart';
 import 'package:island/posts/widgets/compose/post_chained_section.dart';
 import 'package:island/posts/widgets/compose/post_collections_sheet.dart';
 import 'package:island/posts/widgets/compose/post_pin_sheet.dart';
@@ -213,15 +212,6 @@ class PostActionableItem extends HookConsumerWidget {
                 }
               }
             });
-          };
-        case 'award':
-          return () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              useRootNavigator: true,
-              builder: (context) => PostAwardSheet(post: item),
-            );
           };
         case 'boost':
           return () async {
@@ -427,11 +417,6 @@ class PostActionableItem extends HookConsumerWidget {
                 image: MenuImage.icon(Symbols.keep_off),
                 callback: () => getMenuAction('unpin')(),
               ),
-            MenuAction(
-              title: 'award'.tr(),
-              image: MenuImage.icon(Symbols.star),
-              callback: () => getMenuAction('award')(),
-            ),
             MenuAction(
               title: 'boosts'.tr(),
               image: MenuImage.icon(Symbols.repeat),
@@ -1228,11 +1213,6 @@ class PostActionSheet extends StatelessWidget {
         leading: Icon(Symbols.link),
         title: Text('copyLink'.tr()),
         onTap: () => onAction('copyLink'),
-      ),
-      _PostActionListTile(
-        leading: Icon(Symbols.star),
-        title: Text('award'.tr()),
-        onTap: () => onAction('award'),
       ),
       _PostActionListTile(
         leading: Icon(Symbols.repeat),

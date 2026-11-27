@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/services/attachment_upload_manager.dart';
-import 'package:island/drive/screens/file_pool.dart';
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
@@ -17,7 +17,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 /// Records every upload request and lets the test decide when it settles.
 /// Cancelling the passed token aborts it, like the real uploader does.
-class FakeUploader extends FileUploader {
+class FakeUploader extends FileUploadService {
   FakeUploader(super.ref);
 
   final List<UniversalFile> uploadedFiles = [];
@@ -125,17 +125,16 @@ void main() {
         child: ProviderScope(
           overrides: [
             sharedPreferencesProvider.overrideWithValue(sharedPreferences),
-            driveFileUploaderProvider.overrideWith(
+            fileUploadServiceProvider.overrideWith(
               (ref) => uploader = FakeUploader(ref),
             ),
-            poolsProvider.overrideWith((ref) async => <SnFilePool>[]),
           ],
           child: const MaterialApp(home: _RefCapture()),
         ),
       ),
     );
     await tester.pump();
-    capturedRef.read(driveFileUploaderProvider);
+    capturedRef.read(fileUploadServiceProvider);
   }
 
   testWidgets('pasting copied image files does not attach a second bitmap', (

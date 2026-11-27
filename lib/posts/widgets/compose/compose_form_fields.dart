@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:island/posts/widgets/compose/block_content_editor.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 
 /// Inset shared by the title, description and content fields so their text
 /// starts on the same column and the gaps between them stay even.
@@ -148,7 +148,10 @@ class ComposeFormFields extends HookConsumerWidget {
 
               // Content field
               BlockContentEditor(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 state: state,
                 enabled: enabled && state.currentPublisher.value != null,
               ),

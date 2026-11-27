@@ -1,8 +1,8 @@
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/services/attachment_upload_manager.dart';
-import 'package:island/drive/screens/file_pool.dart';
 import 'package:island/e2ee/mls_message_handler.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -86,14 +86,12 @@ class ChatAttachmentUploads {
     String? encryptKey,
   }) async {
     final attachment = entry.file;
-    final pools = await _ref.read(poolsProvider.future);
-    final settings = _ref.read(appSettingsProvider);
 
     final cloudFile = await _ref
-        .read(driveFileUploaderProvider)
+        .read(fileUploadServiceProvider)
         .createCloudFile(
           fileData: attachment,
-          poolId: poolId ?? resolveDefaultPoolId(settings, pools),
+          poolId: poolId,
           encryptPassword: encryptKey ?? fileEncryptKey,
           usage: 'chat_message',
           mode: attachment.type == UniversalFileType.file

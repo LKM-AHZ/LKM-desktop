@@ -7,7 +7,6 @@ import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/accounts/widgets/account/status.dart';
 import 'package:island/chat/widgets/chat_room_list_tile.dart';
 import 'package:island/core/utils/text.dart';
-import 'package:island/payments/payment_overlay.dart';
 import 'package:island/posts/pods/post_list.dart';
 import 'package:island/posts/widgets/compose/post_item.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
@@ -29,7 +28,7 @@ import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart' hide PageBackButton;
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
 import 'package:styled_widget/styled_widget.dart';
@@ -1601,24 +1600,6 @@ class RealmDetailScreen extends HookConsumerWidget {
                   visualDensity: VisualDensity(vertical: -3),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   icon: const Icon(Symbols.leaderboard),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      useRootNavigator: true,
-                      builder: (_) => _RealmBoostSheet(
-                        realmSlug: slug,
-                        realmName: realm.name,
-                      ),
-                    );
-                  },
-                  style: ButtonStyle(
-                    visualDensity: VisualDensity(vertical: -3),
-                  ),
-                  icon: const Icon(Symbols.volunteer_activism),
-                  label: Text('boost'.tr()),
                 ),
               ],
             ),
@@ -3350,195 +3331,6 @@ class _RealmLabelEditorSheet extends HookConsumerWidget {
               },
               icon: const Icon(Symbols.save),
               label: Text(label == null ? 'create'.tr() : 'saveChanges'.tr()),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RealmBoostSheet extends HookConsumerWidget {
-  const _RealmBoostSheet({required this.realmSlug, required this.realmName});
-
-  final String realmSlug;
-  final String realmName;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final boostStatus = ref.watch(realmBoostStatusProvider(realmSlug));
-    final sharesController = useTextEditingController(text: '1');
-    final shares = useState<int>(1);
-    final selectedCurrency = useState<String?>(null);
-
-    // Listen to text changes and update shares dynamically
-    useEffect(() {
-      void listener() {
-        final parsed = int.tryParse(sharesController.text.trim());
-        shares.value = (parsed != null && parsed > 0) ? parsed : 0;
-      }
-
-      sharesController.addListener(listener);
-      return () => sharesController.removeListener(listener);
-    }, [sharesController]);
-
-    final status = boostStatus.asData?.value;
-    selectedCurrency.value ??= status?.defaultCurrency ?? 'golds';
-    final currency = selectedCurrency.value ?? 'golds';
-    final amount = switch (currency) {
-      'points' => shares.value * 1000,
-      _ => shares.value,
-    };
-
-    return SheetScaffold(
-      titleText: 'Boost Realm',
-      heightFactor: 0.7,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    realmName,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const Gap(8),
-                  Text(
-                    'Choose a wallet currency before creating the boost order. Shares stay active for 30 days after payment is applied.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            const Gap(16),
-            TextField(
-              controller: sharesController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                hintText: 'Enter number of shares...',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(16)),
-                ),
-              ),
-            ),
-            const Gap(12),
-            DropdownButtonFormField<String>(
-              value: currency,
-              decoration: const InputDecoration(
-                labelText: 'Currency',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(12)),
-                ),
-              ),
-              items: (status?.supportedCurrencies ?? const ['golds', 'points'])
-                  .map(
-                    (item) => DropdownMenuItem<String>(
-                      value: item,
-                      child: Text(
-                        'walletCurrencyShort${item.capitalizeEachWord()}',
-                      ).tr(),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  selectedCurrency.value = value;
-                }
-              },
-            ),
-            const Gap(16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.primaryContainer.withOpacity(0.28),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${shares.value} share${shares.value == 1 ? '' : 's'}',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          '$amount $currency',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Symbols.local_atm),
-                ],
-              ),
-            ),
-            const Gap(24),
-            FilledButton.tonalIcon(
-              onPressed: () async {
-                final value = int.tryParse(sharesController.text.trim());
-                if (value == null || value <= 0) {
-                  showSnackBar('Please enter a valid share count.');
-                  return;
-                }
-
-                try {
-                  showLoadingModal(context);
-
-                  final client = ref.read(solarNetworkClientProvider);
-                  final response = await client.realms.boostRealm(
-                    slug: realmSlug,
-                    shares: value,
-                    currency: selectedCurrency.value,
-                  );
-
-                  final orderId = response['order_id'] as String;
-                  final order = await client.wallet.getOrder(orderId);
-
-                  if (!context.mounted) return;
-                  hideLoadingModal(context);
-
-                  final paidOrder = await PaymentOverlay.show(
-                    context: context,
-                    order: order,
-                    payerWalletId: order.payerWalletId,
-                    enableBiometric: true,
-                  );
-
-                  if (paidOrder != null && context.mounted) {
-                    ref.invalidate(realmBoostStatusProvider(realmSlug));
-                    ref.invalidate(realmBoostLeaderboardProvider(realmSlug));
-                    ref.invalidate(realmLabelsProvider(realmSlug));
-                    ref.invalidate(realmOverviewProvider(realmSlug));
-                    showSnackBar(
-                      'Boost payment completed. Active boost points will update after the order event is processed.',
-                    );
-                    Navigator.of(context).pop();
-                  }
-                } catch (err) {
-                  if (context.mounted) {
-                    hideLoadingModal(context);
-                    showErrorAlert(err);
-                  }
-                }
-              },
-              icon: const Icon(Symbols.volunteer_activism),
-              label: const Text('Donate boost'),
             ),
           ],
         ),

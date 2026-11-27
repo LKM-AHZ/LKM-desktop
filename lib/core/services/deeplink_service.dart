@@ -103,40 +103,6 @@ class DeeplinkService {
   }
 }
 
-String? parseWalletTransferRequestId(String rawValue) {
-  final value = rawValue.trim();
-  if (value.isEmpty) return null;
-
-  final uri = Uri.tryParse(value);
-  if (uri == null) return null;
-
-  final segments = uri.pathSegments;
-  final isWalletTransferRequest =
-      uri.scheme == 'lkm' &&
-      uri.host == 'wallet' &&
-      segments.length == 3 &&
-      segments[0] == 'transfer' &&
-      segments[1] == 'requests';
-  final isWebWalletTransferRequest =
-      isLkmWebUri(uri) &&
-      segments.length >= 3 &&
-      segments[0] == 'wallet' &&
-      segments[1] == 'transfer' &&
-      segments[2] == 'requests';
-
-  if (isWalletTransferRequest) {
-    final id = segments[2].trim();
-    return id.isEmpty ? null : id;
-  }
-
-  if (isWebWalletTransferRequest && segments.length >= 4) {
-    final id = segments[3].trim();
-    return id.isEmpty ? null : id;
-  }
-
-  return null;
-}
-
 String? parseAuthQrChallengeId(String rawValue) {
   final value = rawValue.trim();
   if (value.isEmpty) return null;
@@ -163,34 +129,6 @@ String? parseAuthQrChallengeId(String rawValue) {
 
   if (isWebQrLogin) {
     final id = segments[2].trim();
-    return id.isEmpty ? null : id;
-  }
-
-  return null;
-}
-
-String? parseWalletOrderId(String rawValue) {
-  final value = rawValue.trim();
-  if (value.isEmpty) return null;
-
-  final uri = Uri.tryParse(value);
-  if (uri == null) return null;
-
-  final segments = uri.pathSegments;
-  final isLkmOrder =
-      uri.scheme == 'lkm' &&
-      (uri.host == 'orders' || uri.host == 'order') &&
-      segments.length == 1;
-  final isWebOrder =
-      isLkmWebUri(uri) && segments.length >= 2 && segments[0] == 'orders';
-
-  if (isLkmOrder) {
-    final id = segments[0].trim();
-    return id.isEmpty ? null : id;
-  }
-
-  if (isWebOrder) {
-    final id = segments[1].trim();
     return id.isEmpty ? null : id;
   }
 

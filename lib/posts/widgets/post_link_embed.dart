@@ -6,7 +6,7 @@ import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/core/utils/text.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/posts/screens/post_detail.dart';
 import 'package:island/posts/widgets/compose/post_attachment_thumbnails.dart';
 import 'package:island/shared/widgets/alert.dart';

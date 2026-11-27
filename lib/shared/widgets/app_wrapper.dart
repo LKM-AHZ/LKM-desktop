@@ -32,14 +32,12 @@ import 'package:island/chat/widgets/call_window.dart';
 import 'package:island/chat/widgets/pending_join_sheet.dart';
 import 'package:island/notifications/notification.dart';
 import 'package:island/posts/screens/compose_post.dart';
-import 'package:island/payments/payment_overlay.dart';
 import 'package:island/route.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/app_onboarding_sheet.dart';
 import 'package:island/shared/widgets/app_startup_splash.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/attention_modal.dart';
-import 'package:island/wallets/wallet.dart';
 import 'package:logging/logging.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:island/activity/activity_rpc.dart';
@@ -169,48 +167,6 @@ class AppWrapper extends HookConsumerWidget {
       ref.read(friendStatusListenerProvider);
       return null;
     }, []);
-
-    // If the signed-in user no longer has an active Stellar program
-    // membership, drop any alternate app icon back to the default. Only acts
-    // on a confirmed lapsed/absent subscription (HTTP 404 or inactive), so a
-    // transient network failure never yanks the user's icon.
-    useEffect(() {
-      if (!AppIconService.instance.isSupported || token == null) {
-        return null;
-      }
-      var cancelled = false;
-      Future<void> enforceDefaultIcon() async {
-        var lapsed = false;
-        try {
-          final client = ref.read(apiClientProvider);
-          final resp = await client.get(
-            '/stargate/subscriptions/groups/solian.stellar/active',
-          );
-          lapsed = !SnWalletSubscription.fromJson(resp.data).isActive;
-        } on DioException catch (err) {
-          // 404 = no active subscription (confirmed). Anything else (network
-          // failure, server error) leaves the current icon untouched.
-          lapsed = err.response?.statusCode == 404;
-        } catch (_) {
-          lapsed = false;
-        }
-        if (cancelled || !lapsed) return;
-        final state = await AppIconService.instance.getState();
-        if (cancelled) return;
-        if (state?.iconName != null) {
-          try {
-            await AppIconService.instance.setIcon(null);
-          } catch (_) {
-            // Best-effort; re-checked on the next launch.
-          }
-        }
-      }
-
-      unawaited(enforceDefaultIcon());
-      return () {
-        cancelled = true;
-      };
-    }, [token]);
 
     useEffect(() {
       if (kIsWeb ||
@@ -1058,56 +1014,6 @@ class AppWrapper extends HookConsumerWidget {
 
   void _handleDeepLink(Uri uri, WidgetRef ref, BuildContext context) async {
     String path = lkmLinkToRoutePath(uri) ?? '/${uri.host}${uri.path}';
-    final transferRequestId = parseWalletTransferRequestId(uri.toString());
-    final orderId = parseWalletOrderId(uri.toString());
-
-    if (transferRequestId != null) {
-      try {
-        await handleWalletTransferRequestDeepLink(
-          context: context,
-          ref: ref,
-          requestId: transferRequestId,
-        );
-      } catch (err) {
-        showErrorAlert(err);
-      }
-
-      if (!kIsWeb &&
-          (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-        windowManager.show();
-      }
-      return;
-    }
-
-    if (orderId != null) {
-      try {
-        await _handleWalletOrderDeepLink(context, ref, orderId);
-      } catch (err) {
-        showErrorAlert(err);
-      }
-
-      if (!kIsWeb &&
-          (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-        windowManager.show();
-      }
-      return;
-    }
-
-    final transferPayload = parseWalletTransferQrPayload(uri.toString());
-    if (transferPayload != null) {
-      await handleWalletTransferPayloadDeepLink(
-        context: context,
-        ref: ref,
-        payload: transferPayload,
-      );
-
-      if (!kIsWeb &&
-          (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-        windowManager.show();
-      }
-      return;
-    }
-
     if (path == '/auth/authorize') {
       context.router.push(
         AuthorizeRoute(
@@ -1231,58 +1137,6 @@ class AppWrapper extends HookConsumerWidget {
     if (!kIsWeb &&
         (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       windowManager.show();
-    }
-  }
-
-  Future<void> _handleWalletOrderDeepLink(
-    BuildContext context,
-    WidgetRef ref,
-    String orderId,
-  ) async {
-    showLoadingModal(context);
-    try {
-      final client = ref.read(solarNetworkClientProvider);
-      final response = await client.dio.get('/stargate/orders/$orderId');
-      final data = Map<String, dynamic>.from(response.data as Map);
-      final order = SnWalletOrder.fromJson(data);
-      final orderInfo = PaymentOverlayOrderInfo.fromJson(data);
-
-      if (context.mounted) {
-        hideLoadingModal(context);
-      }
-      if (!context.mounted) return;
-
-      if (order.status == 0 &&
-          (order.expiredAt == null ||
-              !order.expiredAt!.isBefore(DateTime.now()))) {
-        final paidOrder = await PaymentOverlay.show(
-          context: context,
-          order: order,
-          payerWalletId: order.payerWalletId,
-          orderInfo: orderInfo,
-        );
-        if (paidOrder != null) {
-          ref.invalidate(walletCurrentProvider);
-          ref.invalidate(walletListProvider);
-          ref.invalidate(walletStatsProvider);
-          showSnackBar('paymentSuccess'.tr());
-        }
-        return;
-      }
-
-      if (order.status == 1) {
-        showSnackBar('paymentSuccess'.tr());
-      } else if (order.status == 2) {
-        showSnackBar('completed'.tr());
-      } else if (order.status == 3) {
-        showSnackBar('cancelled'.tr());
-      } else {
-        showSnackBar('expired'.tr());
-      }
-    } finally {
-      if (context.mounted) {
-        hideLoadingModal(context);
-      }
     }
   }
 

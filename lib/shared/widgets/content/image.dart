@@ -10,6 +10,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
@@ -81,10 +82,15 @@ class UniversalImage extends HookConsumerWidget {
     // HttpGet (byte decode + multi-frame codec) so they play.
     final renderMethod = imageRenderMethodForWebFor(uri, serverUrl: serverUrl);
 
+    final librarySession = ref.watch(lkmApiSessionProvider);
+    final libraryToken = librarySession.cachedAccessToken;
+    final isLibraryFile = uri.startsWith(librarySession.serverUrl);
     final Map<String, String>? httpHeaders =
         this.httpHeaders ??
         (sameOrigin && token != null
             ? {'Authorization': 'Bearer ${token.token}'}
+            : isLibraryFile && libraryToken != null
+            ? {'Authorization': 'Bearer $libraryToken'}
             : null);
 
     useEffect(() {

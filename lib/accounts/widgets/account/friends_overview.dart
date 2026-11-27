@@ -11,7 +11,7 @@ import 'package:island/core/network.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/utils/activity_utils.dart';
 import 'package:island/core/websocket.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/extended_refresh_indicator.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
@@ -154,7 +154,9 @@ class FriendsOverviewWidget extends HookConsumerWidget {
           elevation: 0,
           shadowColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
-          shape: const RoundedRectangleBorder(borderRadius: SolRadius.cardRadius),
+          shape: const RoundedRectangleBorder(
+            borderRadius: SolRadius.cardRadius,
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => showFriendsOverviewSheet(context),
@@ -235,7 +237,9 @@ class FriendsOverviewWidget extends HookConsumerWidget {
           elevation: 0,
           shadowColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
-          shape: const RoundedRectangleBorder(borderRadius: SolRadius.cardRadius),
+          shape: const RoundedRectangleBorder(
+            borderRadius: SolRadius.cardRadius,
+          ),
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [

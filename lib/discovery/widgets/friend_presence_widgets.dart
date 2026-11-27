@@ -8,7 +8,7 @@ import 'package:island/accounts/widgets/account/activity_presence.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/core/services/time.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:gap/gap.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -152,12 +152,7 @@ class _PresenceAvatar extends StatelessWidget {
               color: color.withOpacity(0.15),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              fallbackIcon,
-              size: 18,
-              color: color,
-              fill: pointFill,
-            ),
+            child: Icon(fallbackIcon, size: 18, color: color, fill: pointFill),
           ),
         Positioned(
           right: -4,

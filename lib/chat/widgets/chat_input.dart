@@ -1,3 +1,4 @@
+import 'package:island/core/api/file_upload_service.dart';
 import "dart:async";
 import "package:desktop_drop/desktop_drop.dart";
 import 'package:island/chat/backend/chat_backend.dart';
@@ -16,7 +17,6 @@ import "package:island/chat/e2ee_message_display.dart";
 import "package:island/e2ee/e2ee.dart";
 import "package:island/chat/pods/chat_online_count.dart";
 import "package:island/chat/pods/chat_outbox.dart";
-import "package:island/posts/widgets/compose/compose_fund.dart";
 import "package:island/posts/widgets/compose/compose_calendar_event_sheet.dart";
 import "package:island/posts/widgets/compose/compose_location_sheet.dart";
 import "package:island/posts/widgets/compose/compose_survey.dart";
@@ -28,7 +28,7 @@ import "package:island/chat/pods/chat_room.dart";
 import "package:island/core/services/responsive.dart";
 import "package:island/core/widgets/content/attachment_preview.dart";
 import 'package:solar_network_foundation/solar_network_foundation.dart';
-import "package:island/drive/widgets/cloud_files.dart";
+import "package:island/shared/widgets/content/cloud_files.dart";
 import "package:island/posts/widgets/compose/compose_link_attachments.dart";
 import "package:material_symbols_icons/material_symbols_icons.dart";
 import "package:pasteboard/pasteboard.dart";
@@ -781,45 +781,6 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                             ),
                           ),
                         ),
-                        InkWell(
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(8),
-                          ),
-                          onTap: () async {
-                            final fund =
-                                await showModalBottomSheet<SnWalletFund>(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  builder: (context) =>
-                                      const ComposeFundSheet(),
-                                );
-                            if (fund != null) {
-                              widget.onEmbedsChanged([
-                                ...widget.embeds.where(
-                                  (e) => e['type'] != 'fund',
-                                ),
-                                {'type': 'fund', 'id': fund.id},
-                              ]);
-                            }
-                          },
-                          child: Card(
-                            margin: EdgeInsets.zero,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainer,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Symbols.currency_exchange),
-                                const Gap(4),
-                                Text(
-                                  'fund'.tr(),
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
                         if (!widget.isE2eeRoom)
                           InkWell(
                             borderRadius: const BorderRadius.all(
@@ -1514,7 +1475,7 @@ class ChatInput extends HookConsumerWidget {
 
       for (final xfile in details.files) {
         final file = UniversalFile(data: xfile, type: UniversalFileType.file);
-        final mimeType = FileUploader.getMimeType(file);
+        final mimeType = FileUploadService.mimeTypeOf(file);
         final topLevelType = mimeType.split('/').first;
         final fileType = switch (topLevelType) {
           'image' => UniversalFileType.image,
@@ -1786,87 +1747,6 @@ class ChatInput extends HookConsumerWidget {
                     : const SizedBox.shrink(
                         key: ValueKey('no-selected-survey'),
                       ),
-              ),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  return SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, -0.25),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: FadeTransition(
-                      opacity: animation,
-                      child: SizeTransition(
-                        sizeFactor: animation,
-                        axisAlignment: -1.0,
-                        child: child,
-                      ),
-                    ),
-                  );
-                },
-                child: embeds.any((e) => e['type'] == 'fund')
-                    ? Container(
-                        key: const ValueKey('selected-fund'),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.outline.withOpacity(0.2),
-                            width: 1,
-                          ),
-                        ),
-                        margin: const EdgeInsets.only(
-                          left: 8,
-                          right: 8,
-                          top: 8,
-                          bottom: 8,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Symbols.currency_exchange,
-                              size: 18,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            const Gap(8),
-                            Expanded(
-                              child: Text(
-                                'fund'.tr(),
-                                style: Theme.of(context).textTheme.bodySmall!
-                                    .copyWith(fontWeight: FontWeight.w500),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: IconButton(
-                                padding: EdgeInsets.zero,
-                                icon: const Icon(Icons.close, size: 18),
-                                onPressed: () => onEmbedsChanged(
-                                  embeds
-                                      .where((e) => e['type'] != 'fund')
-                                      .toList(),
-                                ),
-                                tooltip: 'clear'.tr(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : const SizedBox.shrink(key: ValueKey('no-selected-fund')),
               ),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),

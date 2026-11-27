@@ -29,7 +29,7 @@ import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/auth_api.dart';
 import 'package:island/core/api/users_api.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/nfc_scan_service.dart';
 import 'package:island/core/theme.dart';

@@ -15,7 +15,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/translate.dart';
 import 'package:island/core/widgets/content/cloud_file_lightbox.dart';
 import 'package:island/core/widgets/content/cloud_file_collection.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
 import 'package:island/posts/pods/post_chain.dart';
 import 'package:island/posts/widgets/article_toc.dart';

@@ -11,7 +11,7 @@ import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/messages_notifier.dart';
 import 'package:island/core/database.dart';
 import 'package:island/data/message.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';

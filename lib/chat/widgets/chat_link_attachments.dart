@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/network.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -22,13 +24,15 @@ class ChatCloudFileListNotifier
     with AsyncPaginationController<SnCloudFile> {
   @override
   Future<List<SnCloudFile>> fetch() async {
-    final driveApi = ref.read(solarNetworkClientProvider).drive;
+    final api = ref.read(filesApiProvider);
     const take = 20;
+    final page = await api.files(page: fetchedCount ~/ take + 1, limit: take);
 
-    final result = await driveApi.listMyFiles(offset: fetchedCount, take: take);
-
-    totalCount = result.totalCount;
-    return result.items;
+    totalCount = page.total;
+    return [
+      for (final file in page.items)
+        cloudFileFromLibrary(file, previewUrl: api.previewUrl(file.id)),
+    ];
   }
 }
 

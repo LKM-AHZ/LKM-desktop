@@ -4,7 +4,7 @@ import 'package:gap/gap.dart';
 import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/utils/activity_utils.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
@@ -193,7 +193,8 @@ class EventDetailsWidget extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     // Use localizable key for display name if available
-    final displayName = day.localizableKey != null && day.localizableKey!.isNotEmpty
+    final displayName =
+        day.localizableKey != null && day.localizableKey!.isNotEmpty
         ? day.localizableKey!.tr()
         : (day.globalName.isNotEmpty ? day.globalName : day.localName);
 
@@ -388,10 +389,11 @@ class EventDetailsWidget extends StatelessWidget {
                         Icon(
                           Symbols.repeat,
                           size: 16,
-                          color: (hasBackground
-                                  ? colorScheme.onSurface
-                                  : colorScheme.onPrimaryContainer)
-                              .withOpacity(0.7),
+                          color:
+                              (hasBackground
+                                      ? colorScheme.onSurface
+                                      : colorScheme.onPrimaryContainer)
+                                  .withOpacity(0.7),
                         ),
                       ],
                     ],
@@ -402,19 +404,21 @@ class EventDetailsWidget extends StatelessWidget {
                       Icon(
                         Symbols.schedule,
                         size: 14,
-                        color: (hasBackground
-                                ? colorScheme.onSurface
-                                : colorScheme.onPrimaryContainer)
-                            .withOpacity(0.7),
+                        color:
+                            (hasBackground
+                                    ? colorScheme.onSurface
+                                    : colorScheme.onPrimaryContainer)
+                                .withOpacity(0.7),
                       ),
                       const Gap(8),
                       Text(
                         timeText,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: (hasBackground
-                                  ? colorScheme.onSurface
-                                  : colorScheme.onPrimaryContainer)
-                              .withOpacity(0.7),
+                          color:
+                              (hasBackground
+                                      ? colorScheme.onSurface
+                                      : colorScheme.onPrimaryContainer)
+                                  .withOpacity(0.7),
                         ),
                       ),
                     ],
@@ -426,19 +430,21 @@ class EventDetailsWidget extends StatelessWidget {
                         Icon(
                           Symbols.location_on,
                           size: 14,
-                          color: (hasBackground
-                                  ? colorScheme.onSurface
-                                  : colorScheme.onPrimaryContainer)
-                              .withOpacity(0.7),
+                          color:
+                              (hasBackground
+                                      ? colorScheme.onSurface
+                                      : colorScheme.onPrimaryContainer)
+                                  .withOpacity(0.7),
                         ),
                         const Gap(8),
                         Text(
                           userEvent.location!,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: (hasBackground
-                                    ? colorScheme.onSurface
-                                    : colorScheme.onPrimaryContainer)
-                                .withOpacity(0.7),
+                            color:
+                                (hasBackground
+                                        ? colorScheme.onSurface
+                                        : colorScheme.onPrimaryContainer)
+                                    .withOpacity(0.7),
                           ),
                         ),
                       ],
@@ -449,10 +455,11 @@ class EventDetailsWidget extends StatelessWidget {
                     Text(
                       userEvent.description!,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: (hasBackground
-                                ? colorScheme.onSurface
-                                : colorScheme.onPrimaryContainer)
-                            .withOpacity(0.8),
+                        color:
+                            (hasBackground
+                                    ? colorScheme.onSurface
+                                    : colorScheme.onPrimaryContainer)
+                                .withOpacity(0.8),
                       ),
                     ),
                   ],

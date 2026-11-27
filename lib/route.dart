@@ -97,11 +97,6 @@ class AppRouter extends RootStackRouter {
 
     AutoRoute(page: RealmDetailRoute.page, path: '/realms/:slug'),
     AutoRoute(page: SurveySubmitRoute.page, path: '/surveys/:id'),
-    AutoRoute(
-      page: TransactionDetailRoute.page,
-      path: '/wallet/transactions/:id',
-    ),
-    AutoRoute(page: WalletOrderDetailRoute.page, path: '/orders/:id'),
 
     // Main tabs shell route
     AutoRoute(
@@ -174,7 +169,6 @@ class AppRouter extends RootStackRouter {
             AutoRoute(page: AccountActivationRoute.page, path: 'me/activation'),
             AutoRoute(page: AccountBoardEditRoute.page, path: 'me/board'),
             AutoRoute(page: LevelingRoute.page, path: 'me/leveling'),
-            AutoRoute(page: StoreRoute.page, path: 'me/store'),
             AutoRoute(page: AccountSettingsRoute.page, path: 'me/settings'),
             AutoRoute(page: AccountQrRoute.page, path: 'me/qr'),
             AutoRoute(page: ActionLogsRoute.page, path: 'me/action-logs'),
@@ -223,9 +217,6 @@ class AppRouter extends RootStackRouter {
             AutoRoute(page: CreatorTagManageRoute.page, path: ':pubName/tags'),
           ],
         ),
-
-        // Wallet tab
-        AutoRoute(page: WalletRoute.page, path: 'wallet', maintainState: false),
 
         // Thoughts tab: conversations with personality agents
         AutoRoute(

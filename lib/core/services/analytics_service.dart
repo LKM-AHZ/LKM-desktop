@@ -364,30 +364,6 @@ class AnalyticsService {
     logEvent('feed_unsubscribed', {'feed_id': feedId, 'feed_url': feedUrl});
   }
 
-  void logWalletTransfer(
-    double amount,
-    String currency,
-    String payeeId,
-    bool hasRemark,
-  ) {
-    logEvent('wallet_transfer', {
-      'amount': amount,
-      'currency': currency,
-      'payee_id': payeeId,
-      'has_remark': hasRemark,
-    });
-  }
-
-  void logWalletBalanceChecked(List<String> currenciesViewed) {
-    logEvent('wallet_balance_checked', {
-      'currencies_viewed': currenciesViewed.join(','),
-    });
-  }
-
-  void logWalletOpened(String activeTab) {
-    logEvent('wallet_opened', {'active_tab': activeTab});
-  }
-
   void logRealmJoined(String realmSlug, String realmType) {
     logEvent('realm_joined', {
       'realm_slug': realmSlug,
@@ -454,7 +430,6 @@ class AnalyticsService {
       'attached_posts_count': attachedPostsCount,
     });
   }
-
 
   void logShuffleViewed(int postIndex, int totalPostsLoaded) {
     logEvent('shuffle_viewed', {

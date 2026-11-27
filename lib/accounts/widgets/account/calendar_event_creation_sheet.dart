@@ -7,7 +7,7 @@ import 'package:island/accounts/event_calendar.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/calendar_api.dart';
 import 'package:island/core/widgets/content/image_picker_editor.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -101,9 +101,7 @@ class CalendarEventCreationSheet extends HookConsumerWidget {
     final tagsController = useTextEditingController(
       text: initialEvent?.tags.join(', ') ?? '',
     );
-    final tags = useState<List<String>>(
-      initialEvent?.tags ?? [],
-    );
+    final tags = useState<List<String>>(initialEvent?.tags ?? []);
 
     final submitting = useState(false);
 
@@ -242,9 +240,7 @@ class CalendarEventCreationSheet extends HookConsumerWidget {
         };
 
         if (isEditing) {
-          await session.run(
-            () => api.updateEvent(initialEvent!.id, body),
-          );
+          await session.run(() => api.updateEvent(initialEvent!.id, body));
         } else {
           await session.run(() => api.createEvent(body));
         }

@@ -1,3 +1,4 @@
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,7 +80,7 @@ class CloudFilePicker extends HookConsumerWidget {
           uploadPosition.value = idx;
           final file = files.value[idx];
           final cloudFile = await ref
-              .read(driveFileUploaderProvider)
+              .read(fileUploadServiceProvider)
               .createCloudFile(
                 fileData: file,
                 usage: usage,

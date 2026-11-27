@@ -5,7 +5,6 @@ import 'package:collection/collection.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/services/attachment_upload_manager.dart';
 import 'package:island/posts/widgets/compose/compose_calendar_event_sheet.dart';
-import 'package:island/posts/widgets/compose/compose_fund.dart';
 import 'package:island/posts/widgets/compose/compose_link_attachments.dart';
 import 'package:island/posts/widgets/compose/compose_location_sheet.dart';
 import 'package:island/posts/widgets/compose/compose_survey.dart';
@@ -21,14 +20,14 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:island/core/database.dart';
 import 'package:island/data/database.dart';
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/network.dart';
 import 'package:island/tasks/app_task.dart';
 import 'package:island/tasks/tasks_notifier.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/posts/compose_storage_db.dart';
 import 'package:island/shared/widgets/alert.dart';
-import 'package:island/drive/screens/file_pool.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:uuid/uuid.dart';
 
@@ -584,7 +583,7 @@ class ComposeLogic {
           if (uploadManager.entryFor(attachment) != null) continue;
           try {
             final cloudFile = await ref
-                .read(driveFileUploaderProvider)
+                .read(fileUploadServiceProvider)
                 .createCloudFile(fileData: attachment, usage: 'post')
                 .future;
             if (cloudFile != null) {
@@ -953,7 +952,7 @@ class ComposeLogic {
         data: xfile,
         type: UniversalFileType.file,
       );
-      final mimeType = FileUploader.getMimeType(provisional);
+      final mimeType = FileUploadService.mimeTypeOf(provisional);
       final fileType = switch (mimeType.split('/').firstOrNull) {
         'image' => UniversalFileType.image,
         'video' => UniversalFileType.video,
@@ -1030,7 +1029,7 @@ class ComposeLogic {
         data: xfile,
         type: UniversalFileType.file,
       );
-      final fileType = switch (FileUploader.getMimeType(
+      final fileType = switch (FileUploadService.mimeTypeOf(
         provisional,
       ).split('/').firstOrNull) {
         'image' => UniversalFileType.image,
@@ -1267,17 +1266,11 @@ class ComposeLogic {
   }) async {
     final attachment = entry.file;
     try {
-      final pools = await ref.read(poolsProvider.future);
-      final selectedPoolId = resolveDefaultPoolId(
-        ref.read(appSettingsProvider),
-        pools,
-      );
-
       final cloudFile = await ref
-          .read(driveFileUploaderProvider)
+          .read(fileUploadServiceProvider)
           .createCloudFile(
             fileData: attachment,
-            poolId: poolId ?? selectedPoolId,
+            poolId: poolId,
             usage: 'post',
             mode: attachment.type == UniversalFileType.file
                 ? FileUploadMode.generic
@@ -1409,14 +1402,6 @@ class ComposeLogic {
     int index,
   ) async {
     final attachment = state.attachments.value[index];
-    if (attachment.isOnCloud && !attachment.isLink) {
-      final client = ref.watch(solarNetworkClientProvider);
-      try {
-        await client.drive.deleteFile(attachment.data.id);
-      } catch (e) {
-        // Silently fail, we will attempt to delete the cloud file again on upload if it still exists
-      }
-    }
     ref.read(attachmentUploadManagerProvider).cancel(attachment);
     final clone = List.of(state.attachments.value);
     clone.removeAt(index);
@@ -1495,27 +1480,6 @@ class ComposeLogic {
 
     if (survey == null) return;
     addEmbed(state, {'type': 'survey', 'id': survey.id});
-  }
-
-  static Future<void> pickFund(
-    WidgetRef ref,
-    ComposeState state,
-    BuildContext context,
-  ) async {
-    if (hasEmbed(state, 'fund')) {
-      removeEmbed(state, 'fund');
-      return;
-    }
-
-    final fund = await showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      builder: (context) => const ComposeFundSheet(),
-    );
-
-    if (fund == null) return;
-    addEmbed(state, {'type': 'fund', 'id': fund.id});
   }
 
   static Future<void> pickLocation(
@@ -1871,12 +1835,8 @@ class ComposeLogic {
       final tasks = ref.read(tasksProvider.notifier);
       final database = ref.read(databaseProvider);
       final client = ref.read(solarNetworkClientProvider);
-      final uploader = ref.read(driveFileUploaderProvider);
-      final pools = await ref.read(poolsProvider.future);
-      final selectedPoolId = resolveDefaultPoolId(
-        ref.read(appSettingsProvider),
-        pools,
-      );
+      final uploader = ref.read(fileUploadServiceProvider);
+      final String? selectedPoolId = null;
       final localAttachments = snapshot.attachments
           .where((attachment) => attachment.isOnDevice)
           .length;
@@ -1918,7 +1878,7 @@ class ComposeLogic {
   }
 
   static Future<UniversalFile> _uploadAttachmentForSnapshot(
-    FileUploader uploader,
+    FileUploadService uploader,
     UniversalFile attachment, {
     required String? selectedPoolId,
     required void Function(double progress) onProgress,
@@ -1951,7 +1911,7 @@ class ComposeLogic {
     required Future<void> Function(SnPost draft) saveDraft,
     required Future<void> Function(String draftId) deleteLocalDraft,
     required dynamic client,
-    required FileUploader uploader,
+    required FileUploadService uploader,
     required AttachmentUploadManager uploadManager,
     required String? selectedPoolId,
     VoidCallback? onSuccess,
@@ -2260,7 +2220,7 @@ class ComposeLogic {
     for (final path in files) {
       if (!path.startsWith('content://') && File(path).existsSync()) {
         final xfile = XFile(path);
-        final mimeType = FileUploader.getMimeType(
+        final mimeType = FileUploadService.mimeTypeOf(
           UniversalFile(data: xfile, type: UniversalFileType.file),
         );
         final fileType = switch (mimeType.split('/').firstOrNull) {

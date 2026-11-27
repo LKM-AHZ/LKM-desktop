@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/discovery/widgets/discovery_feedback_widget.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/route.gr.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -25,10 +25,7 @@ class RealmDiscoveryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     Widget imageWidget;
     if (realm.background != null) {
-      imageWidget = CloudImageWidget(
-        file: realm.background,
-        fit: BoxFit.cover,
-      );
+      imageWidget = CloudImageWidget(file: realm.background, fit: BoxFit.cover);
     } else {
       imageWidget = ColoredBox(
         color: Theme.of(context).colorScheme.secondaryContainer,

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/auth/web_auth/web_auth_app_info.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:pinput/pinput.dart';
@@ -423,9 +423,7 @@ class AppOwnerInfo extends StatelessWidget {
           if (hasHome)
             Text(
               hostLabel(homeUri!),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.primary,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary),
             ),
         ],
       ),
@@ -463,7 +461,11 @@ class AuthAuthorityCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          ProfilePictureWidget(file: picture, radius: 18, fallbackName: accountName),
+          ProfilePictureWidget(
+            file: picture,
+            radius: 18,
+            fallbackName: accountName,
+          ),
           const Gap(12),
           Expanded(
             child: Column(
@@ -560,11 +562,7 @@ class AuthUserCodeCard extends StatelessWidget {
       color: scheme.surfaceContainerLow,
       borderRadius: radius,
       child: copyOnTap
-          ? InkWell(
-              borderRadius: radius,
-              onTap: _copy,
-              child: content,
-            )
+          ? InkWell(borderRadius: radius, onTap: _copy, child: content)
           : content,
     );
   }

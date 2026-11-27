@@ -21,7 +21,6 @@ import 'package:island/core/api/api_client.dart' show normalizeApiBase;
 import 'package:island/core/network/relay.dart';
 import 'package:island/core/widgets/content/network_status_sheet.dart';
 import 'package:island/accounts/account_pod.dart';
-import 'package:island/accounts/widgets/account/stellar_program_tab.dart';
 import 'package:island/core/services/app_icon_service.dart';
 import 'package:island/core/services/cache_service.dart';
 import 'package:island/core/services/color_extraction.dart';
@@ -44,7 +43,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/drive/screens/file_pool.dart';
 import 'package:island/route.gr.dart';
 
 const EdgeInsets _kSettingsTilePadding = EdgeInsets.only(
@@ -103,7 +101,6 @@ class SettingsScreen extends HookConsumerWidget {
     final topBarColor = Theme.of(
       context,
     ).colorScheme.surfaceContainerHighest.withOpacity(0.55);
-    final pools = ref.watch(poolsProvider);
     final user = ref.watch(userInfoProvider);
     final docBasepath = useState<String?>(null);
     final updateChecksEnabled = ref.watch(updateChecksEnabledProvider);
@@ -898,51 +895,23 @@ class SettingsScreen extends HookConsumerWidget {
             ),
           ],
           if (isIos || (!kIsWeb && Platform.isMacOS)) ...[
-            Builder(
-              builder: (context) {
-                final stellarAsync = ref.watch(
-                  accountStellarSubscriptionProvider,
-                );
-                if (stellarAsync.isLoading) {
-                  return const SizedBox.shrink();
-                }
-                final isMacOs = !kIsWeb && Platform.isMacOS;
-                final isMember = stellarAsync.value?.isActive == true;
-                final subtitle = isMacOs
+            ListTile(
+              minLeadingWidth: 48,
+              title: Text('settingsAppIcon').tr(),
+              subtitle: Text(
+                (!kIsWeb && Platform.isMacOS)
                     ? 'settingsAppIconHelperMac'.tr()
-                    : 'settingsAppIconHelper'.tr();
-                if (!isMember) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const _AppIconLockedBanner(),
-                      ListTile(
-                        minLeadingWidth: 48,
-                        enabled: false,
-                        title: Text('settingsAppIcon').tr(),
-                        subtitle: Text(subtitle),
-                        contentPadding: _kSettingsTilePadding,
-                        leading: const Icon(Symbols.app_shortcut),
-                        trailing: const Icon(Symbols.lock),
-                      ),
-                    ],
-                  );
-                }
-                return ListTile(
-                  minLeadingWidth: 48,
-                  title: Text('settingsAppIcon').tr(),
-                  subtitle: Text(subtitle),
-                  contentPadding: _kSettingsTilePadding,
-                  leading: const Icon(Symbols.app_shortcut),
-                  trailing: const Icon(Symbols.chevron_right),
-                  onTap: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      useSafeArea: true,
-                      builder: (_) => const _AppIconSheet(),
-                    );
-                  },
+                    : 'settingsAppIconHelper'.tr(),
+              ),
+              contentPadding: _kSettingsTilePadding,
+              leading: const Icon(Symbols.app_shortcut),
+              trailing: const Icon(Symbols.chevron_right),
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  builder: (_) => const _AppIconSheet(),
                 );
               },
             ),
@@ -1405,7 +1374,6 @@ class SettingsScreen extends HookConsumerWidget {
           'settingsIpOverrideEntries',
           'cfIpSpeedTest',
           'connectivitySelfCheck',
-          'settingsDefaultPool',
           'settingsConnectionStatus',
           'settingsDataSavingMode',
         ],
@@ -1752,73 +1720,6 @@ class SettingsScreen extends HookConsumerWidget {
               );
             },
           ),
-          if (user.value != null)
-            pools.when(
-              data: (data) {
-                final validPools = data;
-                final currentPoolId = resolveDefaultPoolId(
-                  ref.read(appSettingsProvider),
-                  data,
-                );
-
-                return ListTile(
-                  isThreeLine: true,
-                  minLeadingWidth: 48,
-                  title: Text('settingsDefaultPool').tr(),
-                  contentPadding: _kSettingsTilePadding,
-                  leading: const Icon(Symbols.cloud),
-                  subtitle: Text(
-                    'settingsDefaultPoolHelper'.tr(),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  trailing: DropdownButtonHideUnderline(
-                    child: DropdownButton2<String>(
-                      underline: const SizedBox.shrink(),
-                      isExpanded: true,
-                      items: validPools.map((p) {
-                        return DropdownItem<String>(
-                          value: p.id,
-                          child: Tooltip(
-                            message: p.name,
-                            child: Text(
-                              p.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ).fontSize(14),
-                          ),
-                        );
-                      }).toList(),
-                      valueListenable: ValueNotifier<String?>(currentPoolId),
-                      onChanged: (value) {
-                        ref
-                            .read(appSettingsProvider.notifier)
-                            .setDefaultPoolId(value);
-                        showSnackBar('settingsApplied'.tr());
-                      },
-                      buttonStyleData: const ButtonStyleData(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 5,
-                        ),
-                        height: 40,
-                        width: 120,
-                      ),
-                    ),
-                  ),
-                );
-              },
-              loading: () => ListTile(
-                minLeadingWidth: 48,
-                title: Text('loading'.tr()),
-                leading: const CircularProgressIndicator(),
-              ),
-              error: (err, st) => ListTile(
-                minLeadingWidth: 48,
-                title: Text('settingsDefaultPool').tr(),
-                subtitle: Text('errorGeneric'.tr(args: ['$err'])),
-                leading: const Icon(Symbols.error, color: Colors.red),
-              ),
-            ),
           const Divider(height: 24),
           ListTile(
             minLeadingWidth: 48,
@@ -3332,44 +3233,6 @@ class _IpOverrideModeSheet extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Upsell banner shown above the disabled app-icon tile when the user is not
-/// a Stellar Program member.
-class _AppIconLockedBanner extends StatelessWidget {
-  const _AppIconLockedBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(Symbols.stars, color: scheme.onSecondaryContainer),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'settingsAppIconRequiresStellar'.tr(),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSecondaryContainer,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () => context.router.push(const StoreRoute()),
-            child: Text('settingsAppIconGetStellar'.tr()),
-          ),
-        ],
       ),
     );
   }

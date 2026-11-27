@@ -32,6 +32,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
@@ -1807,10 +1809,10 @@ class _CloudFilePickerSheet extends HookConsumerWidget {
 final _driveImagesProvider = FutureProvider.autoDispose<List<SnCloudFile>>((
   ref,
 ) async {
-  final client = ref.watch(solarNetworkClientProvider);
-  final result = await client.drive.listMyFiles(take: 60, orderDesc: true);
+  final api = ref.watch(filesApiProvider);
+  final page = await api.files(limit: 40, mimePrefix: 'image/');
   return [
-    for (final file in result.items)
-      if (!file.isFolder && file.mimeType.startsWith('image/')) file,
-  ].take(40).toList();
+    for (final file in page.items)
+      cloudFileFromLibrary(file, previewUrl: api.previewUrl(file.id)),
+  ];
 });

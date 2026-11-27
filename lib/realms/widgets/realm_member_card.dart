@@ -16,7 +16,7 @@ import 'package:island/accounts/widgets/account/status.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/services/timezone/native.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/realms/widgets/realm_label.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -465,27 +465,21 @@ class _RealmMemberActionSheet extends HookConsumerWidget {
           leading: const Icon(Symbols.person),
           title: Text('realmRoleMember'.tr()),
           subtitle: Text('setAsMember'.tr()),
-          onTap: loading.value
-              ? null
-              : () => _updateRole(context, ref, 0),
+          onTap: loading.value ? null : () => _updateRole(context, ref, 0),
         ),
       if (role < 100)
         _RealmActionListTile(
           leading: const Icon(Symbols.admin_panel_settings),
           title: Text('realmRoleAdmin'.tr()),
           subtitle: Text('setAsAdmin'.tr()),
-          onTap: loading.value
-              ? null
-              : () => _updateRole(context, ref, 50),
+          onTap: loading.value ? null : () => _updateRole(context, ref, 50),
         ),
       if (role < 50)
         _RealmActionListTile(
           leading: const Icon(Symbols.shield_person),
           title: Text('realmRoleOwner'.tr()),
           subtitle: Text('setAsOwner'.tr()),
-          onTap: loading.value
-              ? null
-              : () => _updateRole(context, ref, 100),
+          onTap: loading.value ? null : () => _updateRole(context, ref, 100),
         ),
     ];
 

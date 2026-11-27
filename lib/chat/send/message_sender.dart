@@ -1,3 +1,4 @@
+import 'package:island/core/api/file_upload_service.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:dio/dio.dart';
@@ -104,6 +105,7 @@ class MessageSender {
         clientMessageId: clientMessageId,
         content: request.content,
         attachmentIds: cloudAttachments.map((a) => a.id).toList(),
+        attachments: cloudAttachments,
         isEditing: request.editingTo != null,
         replyingTo: request.replyingTo,
         forwardingTo: request.forwardingTo,
@@ -416,6 +418,7 @@ class MessageSender {
         clientMessageId: clientMessageId,
         content: pending.content ?? '',
         attachmentIds: cloudAttachments.map((a) => a.id).toList(),
+        attachments: cloudAttachments,
         repliedMessageId: pending.repliedMessageId,
         forwardedMessageId: pending.forwardedMessageId,
         threadId: pending.threadId,
@@ -600,7 +603,7 @@ class MessageSender {
       }
 
       final cloudFile = await _ref
-          .read(driveFileUploaderProvider)
+          .read(fileUploadServiceProvider)
           .createCloudFile(
             fileData: attachment,
             encryptPassword: _fileEncryptKey,
@@ -639,6 +642,7 @@ class MessageSender {
     required String clientMessageId,
     required String content,
     required List<String> attachmentIds,
+    List<IDisplayableCloudFile>? attachments,
     bool isEditing = false,
     SnChatMessage? replyingTo,
     SnChatMessage? forwardingTo,
@@ -655,11 +659,9 @@ class MessageSender {
     if (_e2eeService?.isE2eeRoom == true) {
       // For E2EE, we need to extract survey and fund IDs for the encrypted payload
       String? surveyId;
-      String? fundId;
       if (embeds != null) {
         for (final embed in embeds) {
           if (embed['type'] == 'survey') surveyId = embed['id'];
-          if (embed['type'] == 'fund') fundId = embed['id'];
         }
       }
       final result = await _e2eeService!.buildMessagePayload(
@@ -672,7 +674,6 @@ class MessageSender {
         threadId: resolvedThreadId,
         threadingTo: threadingTo,
         surveyId: surveyId,
-        fundId: fundId,
       );
       return (
         payload: result.serverPayload,
@@ -684,6 +685,17 @@ class MessageSender {
     final payload = {
       'content': content,
       'attachments_id': attachmentIds,
+      if (attachments != null && attachments.isNotEmpty)
+        'attachments': [
+          for (final file in attachments)
+            {
+              'id': file.id,
+              'name': file.name,
+              'mime_type': file.mimeType,
+              'size': file.size,
+              if (file.storageUrl != null) 'url': file.storageUrl,
+            },
+        ],
       'replied_message_id': resolvedRepliedId,
       'thread_id': resolvedThreadId,
       'forwarded_message_id': resolvedForwardedId,

@@ -11,7 +11,7 @@ import 'package:island/chat/widgets/chat_member_list_tile.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/chat/backend/chat_api.dart';
 import 'package:island/core/websocket.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/empty_state.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/response.dart';

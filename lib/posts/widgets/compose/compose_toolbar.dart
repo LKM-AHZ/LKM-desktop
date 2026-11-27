@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/posts/compose_storage_db.dart';
-import 'package:island/drive/widgets/upload_menu.dart';
+import 'package:island/posts/widgets/compose/upload_menu.dart';
 import 'package:island/posts/widgets/compose/compose_embed_sheet.dart';
 
 import 'package:island/posts/widgets/compose/compose_shared.dart';
@@ -82,10 +82,6 @@ class ComposeToolbar extends HookConsumerWidget {
 
     void pickSurvey() {
       ComposeLogic.pickSurvey(ref, state, context);
-    }
-
-    void pickFund() {
-      ComposeLogic.pickFund(ref, state, context);
     }
 
     void showEmbedSheet() {
@@ -258,31 +254,6 @@ class ComposeToolbar extends HookConsumerWidget {
                                     style: ButtonStyle(
                                       backgroundColor: WidgetStatePropertyAll(
                                         hasLocation
-                                            ? colorScheme.primary.withOpacity(
-                                                0.15,
-                                              )
-                                            : null,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                              // Fund
-                              ListenableBuilder(
-                                listenable: state.embeds,
-                                builder: (context, _) {
-                                  return IconButton(
-                                    onPressed: pickFund,
-                                    icon: const Icon(
-                                      Symbols.account_balance_wallet,
-                                    ),
-                                    tooltip: 'fund'.tr(),
-                                    color: colorScheme.primary,
-                                    style: ButtonStyle(
-                                      backgroundColor: WidgetStatePropertyAll(
-                                        state.embeds.value.any(
-                                              (e) => e['type'] == 'fund',
-                                            )
                                             ? colorScheme.primary.withOpacity(
                                                 0.15,
                                               )

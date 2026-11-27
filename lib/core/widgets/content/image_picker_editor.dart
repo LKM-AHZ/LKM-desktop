@@ -1,3 +1,4 @@
+import 'package:island/core/api/file_upload_service.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -11,7 +12,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/posts/widgets/compose/compose_link_attachments.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/empty_state.dart';
@@ -534,7 +535,7 @@ class ImagePickerEditor extends HookConsumerWidget {
           );
 
           final cloudFile = await ref
-              .read(driveFileUploaderProvider)
+              .read(fileUploadServiceProvider)
               .createCloudFile(
                 fileData: UniversalFile(
                   data: xfile,

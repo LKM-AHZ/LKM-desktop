@@ -10,7 +10,7 @@ import 'package:island/accounts/widgets/account/account_pfc.dart';
 import 'package:island/accounts/widgets/activitypub/actor_profile.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/time.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/posts/widgets/compose/post_interactions.dart';
 import 'package:island/shared/widgets/content/image.dart';

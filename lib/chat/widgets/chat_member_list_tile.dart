@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:island/accounts/widgets/account/account_pfc.dart';
 import 'package:island/accounts/widgets/account/status.dart';
-import 'package:island/drive/widgets/cloud_files.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/realms/widgets/realm_label.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -31,10 +31,7 @@ class ChatMemberListTile extends StatelessWidget {
       fallbackName: member.account.nick,
     );
     if (enableProfileCard) {
-      avatar = AccountPfcRegion(
-        uname: member.account.name,
-        child: avatar,
-      );
+      avatar = AccountPfcRegion(uname: member.account.name, child: avatar);
     }
     return ListTile(
       contentPadding: contentPadding,

@@ -1,3 +1,4 @@
+import 'package:island/core/api/file_upload_service.dart';
 import 'dart:async';
 
 import 'package:collection/collection.dart';
@@ -67,7 +68,8 @@ class ThoughtAttachment {
 
   bool get hasFailed => upload == ThoughtAttachmentUpload.failed;
 
-  bool get isSendable => !isUploading && !hasFailed && (fileId ?? '').isNotEmpty;
+  bool get isSendable =>
+      !isUploading && !hasFailed && (fileId ?? '').isNotEmpty;
 
   ThoughtAttachment copyWith({
     String? fileId,
@@ -355,7 +357,7 @@ class ThoughtsController extends Notifier<ThoughtsState> {
       );
       try {
         final uploaded = await ref
-            .read(driveFileUploaderProvider)
+            .read(fileUploadServiceProvider)
             .createCloudFile(
               fileData: UniversalFile(
                 data: data,
@@ -453,7 +455,6 @@ class ThoughtsController extends Notifier<ThoughtsState> {
     next[index] = update(current[index]);
     _set(state.copyWith(pendingAttachments: next));
   }
-
 
   // ── Sending ──────────────────────────────────────────────────────────────
 
@@ -724,7 +725,6 @@ class ThoughtsController extends Notifier<ThoughtsState> {
     }
   }
 
-
   /// The fold state a new trace row opens in: the state of the trace above it,
   /// the reader's pin included.
   ({bool collapsed, bool touched}) _traceFold() {
@@ -831,18 +831,14 @@ class ThoughtsController extends Notifier<ThoughtsState> {
       start--;
     }
     final trimmed = content.trim();
-    bubbles.replaceRange(
-      start,
-      bubbles.length,
-      [
-        if (trimmed.isNotEmpty)
-          ThoughtBubble(
-            kind: ThoughtBubbleKind.assistant,
-            text: trimmed,
-            turnId: turnId,
-          ),
-      ],
-    );
+    bubbles.replaceRange(start, bubbles.length, [
+      if (trimmed.isNotEmpty)
+        ThoughtBubble(
+          kind: ThoughtBubbleKind.assistant,
+          text: trimmed,
+          turnId: turnId,
+        ),
+    ]);
     _set(state.copyWith(bubbles: bubbles));
     _foldThinking();
   }
@@ -963,10 +959,7 @@ List<ThoughtAttachment> _attachmentsFromMessage(SnPersonalityMessage message) {
   return [
     for (final part in message.inputParts)
       if ((part.attachmentId ?? '').isNotEmpty)
-        ThoughtAttachment(
-          fileId: part.attachmentId,
-          name: part.name ?? '',
-        ),
+        ThoughtAttachment(fileId: part.attachmentId, name: part.name ?? ''),
   ];
 }
 
