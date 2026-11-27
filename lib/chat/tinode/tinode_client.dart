@@ -246,6 +246,7 @@ class TinodeClient {
     Map<String, dynamic>? public,
     Map<String, dynamic>? private,
     int historyLimit = 0,
+    bool presence = false,
   }) async {
     final body = <String, dynamic>{'topic': create ? 'new' : topic};
     if (historyLimit > 0) {
@@ -253,6 +254,9 @@ class TinodeClient {
         'what': 'data',
         'data': {'limit': historyLimit},
       };
+    }
+    if (presence) {
+      body['pres'] = {'what': 'on'};
     }
     if (public != null || private != null) {
       body['set'] = {'public': ?public, 'private': ?private};

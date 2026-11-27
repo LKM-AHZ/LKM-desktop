@@ -5,6 +5,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 import 'package:island/chat/backend/chat_backend.dart';
+import 'package:island/chat/backend/chat_models.dart';
+import 'package:island/chat/backend/chat_support_api.dart';
 import 'package:island/chat/tinode/tinode_provider.dart';
 import 'package:island/core/network.dart';
 
@@ -108,7 +110,7 @@ class ChatApiInterceptor extends Interceptor {
       return const _ApiResult(null);
     }
     if (path == '/messager/chat/invites' && method == 'GET') {
-      return const _ApiResult([]);
+      return _ApiResult(await _listInvites());
     }
     if (path == '/messager/chat/rooms/sync' && method == 'POST') {
       final rooms = await _backend.rooms();
@@ -133,12 +135,24 @@ class ChatApiInterceptor extends Interceptor {
     }
     if (path == '/messager/chat' && method == 'POST') {
       return _ApiResult(
-        await _backend.createRoom(name: '${body['name'] ?? ''}'),
+        await _backend.createRoom(
+          name: '${body['name'] ?? ''}',
+          public: {
+            if (body['description'] != null)
+              'note': '${body['description']}',
+            if (body['is_public'] != null)
+              'is_public': body['is_public'] == true,
+          },
+        ),
       );
     }
     if (path == '/messager/chat/direct' && method == 'POST') {
-      final uid = '${body['related_user_id'] ?? body['account_id'] ?? ''}';
-      return _ApiResult(await _backend.directRoom(uid));
+      final accountId = '${body['related_user_id'] ?? body['account_id'] ?? ''}';
+      final uid = await _ref.read(chatSupportApiProvider).resolveUid(accountId);
+      if (uid == null) {
+        throw StateError('对方尚未开通聊天');
+      }
+      return _ApiResult(await _backend.directRoom(tinodeBareUid(uid)));
     }
     if (path == '/messager/chat/messages/search' && method == 'GET') {
       // Cross-room full-text search needs a server index Tinode does not
@@ -153,26 +167,45 @@ class ChatApiInterceptor extends Interceptor {
     if (path.startsWith('/messager/chat/groups/')) {
       return const _ApiResult([]);
     }
+    final inviteCreateMatch = RegExp(
+      r'^/messager/chat/invites/([^/]+)$',
+    ).firstMatch(path);
+    if (inviteCreateMatch != null && method == 'POST') {
+      final roomId = Uri.decodeComponent(inviteCreateMatch.group(1)!);
+      await _ref
+          .read(chatSupportApiProvider)
+          .createInvite(
+            roomId: roomId,
+            userId: '${body['related_user_id'] ?? ''}',
+            roomName: body['room_name']?.toString(),
+            role: (body['role'] as num?)?.toInt() ?? 0,
+          );
+      return const _ApiResult(null);
+    }
     final inviteMatch = RegExp(
       r'^/messager/chat/invites/([^/]+)/(accept|decline)$',
     ).firstMatch(path);
     if (inviteMatch != null && method == 'POST') {
       final topic = Uri.decodeComponent(inviteMatch.group(1)!);
-      if (inviteMatch.group(2) == 'accept') {
-        await _backend.subscribe(topic);
-      } else {
-        await _backend.unsubscribe(topic);
-      }
+      final accept = inviteMatch.group(2) == 'accept';
+      // Join first: if Tinode refuses the topic, the invite must stay pending
+      // so the user can retry instead of losing it.
+      if (accept) await _backend.subscribe(topic);
+      await _ref
+          .read(chatSupportApiProvider)
+          .respondInvite(topic, accept: accept);
       return const _ApiResult(null);
     }
     if (path.startsWith('/messager/chat/realtime/')) {
       throw UnsupportedError('通话功能暂不可用');
     }
     if (path.startsWith('/messager/chat/accounts/me/status')) {
-      return const _ApiResult({
-        'online_count': 0,
-        'online_user_names': [],
-        'online_accounts': [],
+      return _ApiResult({
+        'account_id': _backend.selfUid ?? '',
+        'has_active_subscriptions': true,
+        'has_any_web_socket_connection': true,
+        'push_notifications_may_send_for_unsubscribed_rooms': false,
+        'subscriptions': const [],
       });
     }
 
@@ -195,6 +228,9 @@ class ChatApiInterceptor extends Interceptor {
             topic,
             name: body['name']?.toString(),
             description: body['description']?.toString(),
+            isPublic: body['is_public'] is bool
+                ? body['is_public'] as bool
+                : null,
           );
           return _ApiResult((await _backend.room(topic)) ?? const {});
         case 'DELETE':
@@ -222,11 +258,7 @@ class ChatApiInterceptor extends Interceptor {
       return const _ApiResult(null);
     }
     if (rest == 'members/online' && method == 'GET') {
-      return const _ApiResult({
-        'online_count': 0,
-        'online_user_names': [],
-        'online_accounts': [],
-      });
+      return _ApiResult(_backend.onlineStatus(topic));
     }
     if (rest == 'autocomplete') return const _ApiResult([]);
     if (rest == 'members/me/notify' || rest == 'members/me/profile') {
@@ -358,6 +390,53 @@ class ChatApiInterceptor extends Interceptor {
     }
 
     throw UnsupportedError('未知聊天接口 $path');
+  }
+
+  /// Backend invite rows → the `SnChatMember` shape the invites sheet reads.
+  Future<List<Map<String, dynamic>>> _listInvites() async {
+    final invites = await _ref.read(chatSupportApiProvider).listInvites();
+    final out = <Map<String, dynamic>>[];
+    for (final invite in invites) {
+      final room =
+          await _backend.room(invite.roomId) ??
+          chatRoomJson({
+            'topic': invite.roomId,
+            'public': {'fn': invite.roomName ?? ''},
+          }, selfUid: _backend.selfUid);
+      final createdAt = invite.createdAt.toIso8601String();
+      final inviter = invite.inviterName ?? invite.inviterId;
+      out.add({
+        'id': invite.id,
+        'chat_room_id': invite.roomId,
+        'chat_room': room,
+        'account_id': invite.inviterId,
+        'account': chatAccountJson(
+          uid: invite.inviterId,
+          name: inviter,
+        ),
+        'nick': invite.inviterName,
+        'notify': 3,
+        'joined_at': null,
+        'leave_at': null,
+        'confirmed_at': null,
+        'break_until': null,
+        'timeout_until': null,
+        'chat_group_id': null,
+        'chat_group': null,
+        'last_read_at': null,
+        'status': null,
+        'realm_nick': null,
+        'realm_bio': null,
+        'realm_experience': null,
+        'realm_level': null,
+        'realm_leveling_progress': null,
+        'realm_label': null,
+        'created_at': createdAt,
+        'updated_at': createdAt,
+        'deleted_at': null,
+      });
+    }
+    return out;
   }
 
   static int? _seqOf(String messageId) {

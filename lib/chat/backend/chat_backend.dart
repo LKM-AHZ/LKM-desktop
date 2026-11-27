@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 import 'package:island/chat/backend/chat_models.dart';
+import 'package:island/chat/backend/chat_support_api.dart';
 import 'package:island/chat/tinode/tinode_client.dart';
 import 'package:island/chat/tinode/tinode_provider.dart';
 import 'package:island/accounts/account_pod.dart';
@@ -43,6 +44,10 @@ class ChatBackend {
 
   /// `topic → uid → member json`, filled from subscriber rows.
   final Map<String, Map<String, Map<String, dynamic>>> _members = {};
+
+  /// `topic → uids` currently online, from Tinode `pres` frames.
+  final Map<String, Set<String>> _online = {};
+  TinodeClient? _watchedClient;
 
   /// `topic → highest seq` so pagination does not need a meta round trip.
   final Map<String, int> _maxSeq = {};
@@ -114,11 +119,12 @@ class ChatBackend {
   /// server side.
   Future<void> subscribe(String topic) async {
     await _ensureClient();
-    await _client.subscribe(topic);
+    await _client.subscribe(topic, presence: true);
   }
 
   Future<void> unsubscribe(String topic) async {
     await _ensureClient();
+    _online.remove(topic);
     await _client.leave(topic);
   }
 
@@ -134,7 +140,27 @@ class ChatBackend {
       final seq = _int(sub['seq']);
       if (seq > (_maxSeq[topic] ?? 0)) _maxSeq[topic] = seq;
     }
+    await _enrichProfiles(topic, byUid.values);
     return byUid.values.toList(growable: false);
+  }
+
+  /// Online members of [topic], from Tinode presence.
+  Map<String, dynamic> onlineStatus(String topic) {
+    final uids = _online[topic] ?? const <String>{};
+    final names = <String>[];
+    final accounts = <Map<String, dynamic>>[];
+    for (final uid in uids) {
+      final member = memberFor(topic, uid);
+      final account = _asMap(member['account']) ?? const {};
+      final name = '${member['nick'] ?? account['name'] ?? uid}';
+      names.add(name);
+      accounts.add({'id': uid, 'name': name, 'nick': name});
+    }
+    return {
+      'online_count': uids.length,
+      'online_user_names': names,
+      'online_accounts': accounts,
+    };
   }
 
   Map<String, dynamic> memberFor(String topic, String uid) {
@@ -404,7 +430,7 @@ class ChatBackend {
   Future<Map<String, dynamic>> directRoom(String uid) async {
     await _ensureClient();
     final peer = tinodeUid(uid);
-    await _client.subscribe(peer);
+    await _client.subscribe(peer, presence: true);
     final created = await room(peer);
     return created ??
         chatRoomJson({'topic': peer, 'public': {}}, selfUid: selfUid);
@@ -424,9 +450,13 @@ class ChatBackend {
     String topic, {
     String? name,
     String? description,
+    bool? isPublic,
   }) async {
     await _ensureClient();
-    await _client.setDesc(topic, public: {'fn': ?name, 'note': ?description});
+    await _client.setDesc(
+      topic,
+      public: {'fn': ?name, 'note': ?description, 'is_public': ?isPublic},
+    );
     _subs[topic] = {
       ...?_subs[topic],
       'topic': topic,
@@ -441,7 +471,69 @@ class ChatBackend {
   // ── Internals ────────────────────────────────────────────────────────────
 
   Future<void> _ensureClient() async {
-    await _ref.read(tinodeClientProvider.future);
+    final client = await _ref.read(tinodeClientProvider.future);
+    // The provider mints a new client after a reconnect; re-attach so presence
+    // keeps flowing instead of listening to the dead connection.
+    if (client != null && !identical(client, _watchedClient)) {
+      _watchedClient = client;
+      _online.clear();
+      client.events.listen(_onClientEvent);
+    }
+  }
+
+  /// Pulls LKM display names/avatars for Tinode uids and patches the cached
+  /// member rows, so later messages reuse the enriched account.
+  Future<void> _enrichProfiles(
+    String topic,
+    Iterable<Map<String, dynamic>> members,
+  ) async {
+    final uids = [
+      for (final member in members) '${member['account_id'] ?? ''}',
+    ];
+    if (uids.isEmpty) return;
+    try {
+      final profiles = await _ref
+          .read(chatSupportApiProvider)
+          .resolveProfiles(uids);
+      if (profiles.isEmpty) return;
+      for (final member in members) {
+        final uid = '${member['account_id'] ?? ''}';
+        final profile = profiles[uid];
+        if (profile == null) continue;
+        final account = Map<String, dynamic>.from(
+          _asMap(member['account']) ?? const {},
+        )..['id'] = profile.accountId
+         ..['name'] = profile.name
+         ..['nick'] = profile.name;
+        final profileMap = Map<String, dynamic>.from(
+          _asMap(account['profile']) ?? const {},
+        );
+        if (profile.avatarUrl != null && profile.avatarUrl!.isNotEmpty) {
+          profileMap['picture'] = {'id': '', 'url': profile.avatarUrl};
+        }
+        account['profile'] = profileMap;
+        member['account'] = account;
+        if (profile.name.isNotEmpty) member['nick'] = profile.name;
+        _members[topic]?[uid] = member;
+      }
+    } catch (error) {
+      _logger.info('profile enrichment failed: $error');
+    }
+  }
+
+  void _onClientEvent(TinodeEvent event) {
+    if (event.kind != 'pres') return;
+    final topic = '${event.payload['topic'] ?? ''}';
+    final src = '${event.payload['src'] ?? ''}';
+    if (topic.isEmpty || src.isEmpty) return;
+    final what = '${event.payload['what'] ?? ''}';
+    final online = _online.putIfAbsent(topic, () => <String>{});
+    switch (what) {
+      case 'on':
+        online.add(tinodeUid(src));
+      case 'off':
+        online.remove(tinodeUid(src));
+    }
   }
 
   SnChatMessage _toRemote(

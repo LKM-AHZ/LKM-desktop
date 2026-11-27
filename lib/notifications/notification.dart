@@ -137,6 +137,9 @@ String notificationTypeLabel(String type) => switch (type) {
   'project_join_approved' => 'notificationTypeProjectJoinApproved'.tr(),
   'project_join_rejected' => 'notificationTypeProjectJoinRejected'.tr(),
   'project_member_removed' => 'notificationTypeProjectMemberRemoved'.tr(),
+  'chat_invited' => 'notificationTypeChatInvited'.tr(),
+  'chat_invite_accepted' => 'notificationTypeChatInviteAccepted'.tr(),
+  'chat_invite_declined' => 'notificationTypeChatInviteDeclined'.tr(),
   _ => type,
 };
 

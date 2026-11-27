@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:island/chat/backend/chat_backend.dart';
+import 'package:island/chat/backend/chat_support_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
@@ -215,6 +216,46 @@ class MessageItem extends HookConsumerWidget {
         showErrorAlert(err);
       } finally {
         translating.value = false;
+      }
+    }
+
+    Future<void> reportMessage() async {
+      final reasons = <(String, String)>[
+        ('abuseReportTypeSpam'.tr(), 'spam'),
+        ('abuseReportTypeHarassment'.tr(), 'harassment'),
+        ('abuseReportTypeIllegalContent'.tr(), 'illegal'),
+        ('abuseReportTypeOther'.tr(), 'other'),
+      ];
+      final reason = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: Text('abuseReportTitle'.tr()),
+          children: [
+            for (final (label, value) in reasons)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, value),
+                child: Text(label),
+              ),
+          ],
+        ),
+      );
+      if (reason == null) return;
+      try {
+        await ref
+            .read(chatSupportApiProvider)
+            .reportMessage(
+              roomId: message.roomId,
+              messageId: message.id,
+              reason: reason,
+            );
+        if (context.mounted) {
+          showInfoAlert(
+            'abuseReportSuccess'.tr(),
+            'abuseReportSuccessTitle'.tr(),
+          );
+        }
+      } catch (err) {
+        showErrorAlert(err);
       }
     }
 
@@ -545,6 +586,12 @@ class MessageItem extends HookConsumerWidget {
                           : 'translated'.tr(),
                       image: MenuImage.icon(Symbols.translate),
                       callback: translate,
+                    ),
+                  if (!isCurrentUser)
+                    MenuAction(
+                      title: 'abuseReport'.tr(),
+                      image: MenuImage.icon(Symbols.flag),
+                      callback: reportMessage,
                     ),
                   if (isCurrentUser)
                     MenuAction(

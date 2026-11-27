@@ -1169,7 +1169,11 @@ class _ChatMemberListSheet extends HookConsumerWidget {
         final apiClient = ref.watch(chatApiProvider);
         await apiClient.post(
           '/messager/chat/invites/$roomId',
-          data: {'related_user_id': result.id, 'role': 0},
+          data: {
+            'related_user_id': result.id,
+            'role': 0,
+            'room_name': chatRoom.value?.name,
+          },
         );
 
         final mlsGroupId = chatRoom.value?.mlsGroupId;

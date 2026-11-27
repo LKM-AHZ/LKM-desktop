@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/chat/backend/chat_support_api.dart';
 import 'package:island/core/network.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
@@ -20,7 +21,15 @@ Future<List<SnAccount>> searchAccounts(Ref ref, {required String query}) async {
     return [];
   }
 
-  final apiClient = ref.watch(apiClientProvider);
+  // LKM deployments answer the chat user search; older Solar ones still have
+  // the stargate path, so fall back rather than break pickers that share it.
+  try {
+    return await ref.read(chatSupportApiProvider).searchAccounts(query);
+  } catch (_) {
+    // Fall through to the legacy account directory.
+  }
+
+  final apiClient = ref.read(apiClientProvider);
   final response = await apiClient.get(
     '/stargate/accounts/search',
     queryParameters: {'query': query},

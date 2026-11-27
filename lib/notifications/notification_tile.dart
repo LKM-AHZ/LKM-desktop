@@ -69,6 +69,12 @@ class NotificationTile extends ConsumerWidget {
       case 'project_join_rejected':
       case 'project_member_removed':
         return Symbols.group_remove_rounded;
+      case 'chat_invited':
+        return Symbols.mark_unread_chat_alt_rounded;
+      case 'chat_invite_accepted':
+        return Symbols.check_circle_rounded;
+      case 'chat_invite_declined':
+        return Symbols.cancel_rounded;
       default:
         return Symbols.notifications;
     }
