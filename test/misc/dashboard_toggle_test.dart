@@ -22,7 +22,6 @@ import 'package:island/misc/dashboard/dash.dart';
 import 'package:island/misc/dashboard/community_cards.dart';
 import 'package:island/accounts/screens/progress.dart';
 import 'package:island/core/api/api_client.dart';
-import 'package:island/misc/tabs_screen.dart';
 import 'package:island/route.dart';
 import 'package:island/route.gr.dart';
 import 'package:native_glass_navbar/native_glass_navbar.dart';

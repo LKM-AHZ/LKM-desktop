@@ -12,7 +12,6 @@ import 'package:island/core/services/attachment_upload_manager.dart';
 import 'package:island/chat/backend/chat_realtime.dart';
 import 'package:island/chat/backend/chat_api.dart';
 import 'package:island/data/message.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;

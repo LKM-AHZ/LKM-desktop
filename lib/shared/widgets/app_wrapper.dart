@@ -20,7 +20,6 @@ import 'package:island/accounts/screens/me/account_qr.dart';
 import 'package:island/accounts/screens/me/account_settings.dart';
 import 'package:island/core/lifecycle.dart';
 import 'package:island/core/services/notify.huawei.dart';
-import 'package:island/core/services/app_icon_service.dart';
 import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/core/services/quick_actions.dart';
 import 'package:island/chat/pods/native_call_bridge.dart';

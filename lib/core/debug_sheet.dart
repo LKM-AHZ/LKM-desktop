@@ -17,7 +17,6 @@ import 'package:island/core/notification.dart';
 import 'package:island/core/network.dart';
 import 'package:solsynth_express/solsynth_express.dart';
 import 'package:island/core/services/notify.dart' as local_notify;
-import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:island/e2ee/mls_engine.dart';
 import 'package:island/e2ee/mls_storage.dart';
 import 'package:island/e2ee/mls_client.dart';

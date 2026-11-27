@@ -15,7 +15,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:island/thoughts/plugins/plugin.dart';
 import 'package:island/thoughts/plugins/local_tool.dart';
 import 'package:island/thoughts/plugins/plugin_registry.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 /// Tool results that never come from the stream: recorded by history replay,

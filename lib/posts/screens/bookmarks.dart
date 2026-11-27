@@ -72,9 +72,9 @@ class BookmarksScreen extends HookConsumerWidget {
         ),
         body: TabBarView(
           children: [
-            _SavedTab(provider: favoriteContentProvider),
-            _SavedTab(provider: readingHistoryProvider),
-            _SavedTab(provider: likedContentProvider),
+            _SavedTab(provider: favoriteContentProvider.call),
+            _SavedTab(provider: readingHistoryProvider.call),
+            _SavedTab(provider: likedContentProvider.call),
           ],
         ),
       ),

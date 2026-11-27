@@ -540,7 +540,7 @@ class _QrDataStrip extends StatelessWidget {
   final String value;
   final String? detail;
 
-  const _QrDataStrip({required this.label, required this.value, this.detail});
+  const _QrDataStrip({required this.label, required this.value}) : detail = null;
 
   @override
   Widget build(BuildContext context) {

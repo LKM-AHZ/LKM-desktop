@@ -16,10 +16,7 @@ import 'package:styled_widget/styled_widget.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:island/core/api/api_providers.dart';
-import 'package:island/core/network.dart';
 import 'package:island/core/utils/file_icon_utils.dart';
-import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 

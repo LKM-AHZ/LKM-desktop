@@ -177,7 +177,7 @@ SnNotification snNotificationFromPayload({
       if (pfp is String && pfp.isNotEmpty) 'pfp': pfp,
       if (images is List) 'images': images,
       'api_type': type,
-      if (actorId != null) 'actor_id': actorId,
+      'actor_id': ?actorId,
     },
     viewedAt: readAt,
     accountId: '',

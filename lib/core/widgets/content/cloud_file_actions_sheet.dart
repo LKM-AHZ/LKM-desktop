@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/widgets/content/file_info_sheet.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
