@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:island/accounts/account_pod.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/services/notify.dart';
 import 'package:island/core/websocket.dart';
 
@@ -16,7 +16,7 @@ Future<void> performPostLogin(BuildContext context, WidgetRef ref) async {
   final userNotifier = ref.read(userInfoProvider.notifier);
   await userNotifier.fetchUser();
   if (!context.mounted) return;
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(lkmApiSessionProvider).client;
   final wsNotifier = ref.read(websocketStateProvider.notifier);
   await subscribePushNotification(client.dio, context: context);
   wsNotifier.connect();

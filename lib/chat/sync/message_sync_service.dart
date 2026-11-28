@@ -364,6 +364,7 @@ class MessageSyncService {
     if (toBatchSave.isNotEmpty) {
       await _repository.saveMessages(toBatchSave);
     }
+    unawaited(_repository.indexForSearch(remoteMessages));
 
     // Remove processed pending messages
     for (final msg in remoteMessages) {

@@ -757,7 +757,7 @@ Future<SnPublisher> publisher(Ref ref, String uname) async {
 Future<List<SnAccountBadge>> publisherBadges(Ref ref, String pubName) async {
   final pub = await ref.watch(publisherProvider(pubName).future);
   if (pub.type != 0 || pub.account == null) return [];
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(accountNetworkClientProvider);
   final resp = await client.dio.get(
     "/stargate/accounts/${pub.account!.name}/badges",
   );

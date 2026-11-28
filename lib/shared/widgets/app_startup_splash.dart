@@ -11,6 +11,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/core/audio.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/notify.dart';
 import 'package:island/core/services/responsive.dart';
@@ -100,7 +101,7 @@ class StartupSplashScreen extends HookConsumerWidget {
             if (Firebase.apps.isEmpty) return;
             final user = await ref.read(userInfoProvider.future);
             if (!context.mounted || user == null) return;
-            final apiClient = ref.read(solarNetworkClientProvider).dio;
+            final apiClient = ref.read(lkmApiSessionProvider).client.dio;
             await subscribePushNotification(
               apiClient,
               context: context,

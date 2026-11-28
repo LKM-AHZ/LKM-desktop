@@ -7,6 +7,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/accounts/screens/me/settings_contacts.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/network/api_error.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -92,7 +93,7 @@ class AccountActivationProgress {
 
 final accountActivationProgressProvider =
     FutureProvider.autoDispose<AccountActivationProgress>((ref) async {
-      final client = ref.watch(apiClientProvider);
+      final client = ref.watch(lkmApiSessionProvider).client.dio;
       final response = await client.get(
         '/passport/accounts/me/activation/progress',
       );
@@ -130,7 +131,7 @@ class AccountActivationScreen extends HookConsumerWidget {
       if (isRefreshing.value) return;
       isRefreshing.value = true;
       try {
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(lkmApiSessionProvider).client.dio;
         await client.post('/passport/tests/activation/recheck');
         ref.invalidate(accountActivationProgressProvider);
         await ref.read(accountActivationProgressProvider.future);

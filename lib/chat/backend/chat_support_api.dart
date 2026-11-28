@@ -104,6 +104,57 @@ class ChatSupportApi {
     };
   }
 
+  /// 上报本地已解密的明文消息到服务端搜索索引（E2EE 消息跳过）。幂等 upsert，
+  /// 失败不应影响消息同步。
+  Future<void> indexMessages(List<SnChatMessage> messages) async {
+    final rows = [
+      for (final message in messages)
+        if (message.encryptionMeta == null &&
+            (message.content?.trim().isNotEmpty ?? false))
+          {
+            'room_id': message.chatRoomId,
+            'message_id': message.id,
+            'sender_uid': message.senderId,
+            'content': message.content,
+            'sent_at': message.createdAt.toUtc().toIso8601String(),
+            'message': message.toJson(),
+          },
+    ];
+    for (var i = 0; i < rows.length; i += 200) {
+      final end = i + 200 > rows.length ? rows.length : i + 200;
+      await _client.post(
+        '/chat/messages/index',
+        body: {'messages': rows.sublist(i, end)},
+      );
+    }
+  }
+
+  /// 跨房间消息搜索（按房间分组返回原始消息 JSON + 总数）。
+  Future<({List<Map<String, dynamic>> items, int total})> searchMessages({
+    required String query,
+    List<String>? roomIds,
+    String? sender,
+    DateTime? after,
+    DateTime? before,
+    int offset = 0,
+    int take = 20,
+  }) async {
+    final page = await _client.getPage<Map<String, dynamic>>(
+      '/chat/messages/search',
+      query: {
+        'query': query,
+        'offset': offset,
+        'take': take,
+        if (roomIds != null && roomIds.isNotEmpty) 'room_ids': roomIds,
+        if (sender != null && sender.isNotEmpty) 'sender': sender,
+        if (after != null) 'after': after.toUtc().toIso8601String(),
+        if (before != null) 'before': before.toUtc().toIso8601String(),
+      },
+      parseItem: (row) => row,
+    );
+    return (items: page.items, total: page.total);
+  }
+
   Future<List<ChatInvite>> listInvites() async {
     final data = await _client.get('/chat/invites');
     if (data is! List) return const [];

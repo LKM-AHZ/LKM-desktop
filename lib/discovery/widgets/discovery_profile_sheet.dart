@@ -11,7 +11,7 @@ import 'package:styled_widget/styled_widget.dart';
 
 final discoveryProfileProvider = FutureProvider.autoDispose<SnDiscoveryProfile>(
   (ref) async {
-    final client = ref.watch(solarNetworkClientProvider);
+    final client = ref.watch(sphereNetworkClientProvider);
     return await client.sphere.getDiscoveryProfile();
   },
 );
@@ -19,7 +19,7 @@ final discoveryProfileProvider = FutureProvider.autoDispose<SnDiscoveryProfile>(
 final discoveryProfileResetProvider = FutureProvider.autoDispose<bool>((
   ref,
 ) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider);
   await client.sphere.resetDiscoveryProfile();
   return true;
 });

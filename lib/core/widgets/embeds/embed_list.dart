@@ -808,7 +808,7 @@ final calendarEventDetailProvider = FutureProvider.autoDispose
 
 final accountByIdProvider = FutureProvider.autoDispose
     .family<SnAccount, String>((ref, accountId) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(accountNetworkClientProvider);
       return client.accounts.getAccountById(accountId);
     });
 

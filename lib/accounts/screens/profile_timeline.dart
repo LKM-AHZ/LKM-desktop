@@ -7,7 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:island/accounts/widgets/account/activity_presence.dart';
 import 'package:island/core/config.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/services/time.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -889,7 +889,7 @@ class AccountTimelineNotifier
 
   @override
   Future<List<SnAccountTimelineItem>> fetch() async {
-    final client = ref.read(apiClientProvider);
+    final client = ref.read(lkmApiSessionProvider).client.dio;
 
     final queryParams = {
       'offset': fetchedCount.toString(),

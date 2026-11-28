@@ -431,7 +431,7 @@ final boardWidgetDefinitionProvider =
 
 @riverpod
 Future<List<BoardWidgetApp>> boardWidgetApps(Ref ref) async {
-  final dio = ref.watch(solarNetworkClientProvider).dio;
+  final dio = ref.watch(lkmApiSessionProvider).client.dio;
   final response = await dio.get('/develop/apps/board');
   final list = response.data as List<dynamic>;
   return list
@@ -441,7 +441,7 @@ Future<List<BoardWidgetApp>> boardWidgetApps(Ref ref) async {
 
 @riverpod
 Future<BoardWidgetApp?> boardWidgetByAppSlug(Ref ref, String slug) async {
-  final dio = ref.watch(solarNetworkClientProvider).dio;
+  final dio = ref.watch(lkmApiSessionProvider).client.dio;
   final response = await dio.get(
     '/develop/apps/board',
     queryParameters: {'slug': slug},

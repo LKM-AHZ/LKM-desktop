@@ -7,10 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:island/activity/pulsar_activity.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/accounts/widgets/friend_status_toast.dart';
+import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/lifecycle.dart';
 import 'package:island/core/notification.dart';
-import 'package:island/core/websocket.dart';
+import 'package:island/notifications/notification.dart';
 import 'package:logging/logging.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
@@ -49,7 +50,7 @@ class FriendStatusListener {
   final FriendStatusCache _cache = FriendStatusCache();
   final FlutterLocalNotificationsPlugin _notificationsPlugin =
       FlutterLocalNotificationsPlugin();
-  StreamSubscription<WebSocketPacket>? _wsSubscription;
+  ProviderSubscription<AsyncValue<LkmWsEvent>>? _wsSubscription;
   bool _initialized = false;
 
   FriendStatusListener(this._ref) {
@@ -77,19 +78,19 @@ class FriendStatusListener {
       },
     );
 
-    final websocket = _ref.read(websocketProvider);
-    _wsSubscription = websocket.dataStream.listen(_handleWebSocketPacket);
+    _wsSubscription = _ref.listen<AsyncValue<LkmWsEvent>>(
+      realtimeEventsProvider,
+      (_, next) => next.whenData(_handleServerEvent),
+    );
 
     _ref.onDispose(() {
-      _wsSubscription?.cancel();
+      _wsSubscription?.close();
     });
   }
 
-  void _handleWebSocketPacket(WebSocketPacket packet) {
-    final data = packet.data;
-    if (data == null) return;
-
-    switch (packet.type) {
+  void _handleServerEvent(LkmWsEvent event) {
+    final data = event.data;
+    switch (event.event) {
       case 'account.status.updated':
         _handleStatusUpdate(data);
         break;
@@ -174,7 +175,11 @@ class FriendStatusListener {
     if (accountId == null) return;
 
     final statusJson = data['status'] as Map<String, dynamic>?;
-    if (statusJson == null) return;
+    if (statusJson == null) {
+      // 状态被清除：清掉缓存，避免 UI 继续显示旧状态。
+      _cache.updateStatus(accountId, null);
+      return;
+    }
 
     final newStatus = SnAccountStatus.fromJson(statusJson);
     final previousStatus = _cache.getStatus(accountId);

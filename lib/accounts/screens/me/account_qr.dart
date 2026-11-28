@@ -21,6 +21,7 @@ import 'package:island/accounts/account_pod.dart';
 import 'package:island/auth/models/authorize_client_info.dart';
 import 'package:island/auth/public_app.dart';
 import 'package:island/auth/widgets/auth_consent.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/network/api_error.dart';
@@ -838,32 +839,22 @@ Future<void> handleQrLoginChallengeScan({
 }) async {
   try {
     showLoadingModal(context);
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(lkmApiSessionProvider).client.dio;
 
     try {
-      await client.dio.post('/stargate/auth/qr/$qrChallengeId/scan');
+      await client.post('/auth/qr/$qrChallengeId/scan');
     } on DioException catch (err) {
       if (!{400, 409}.contains(err.response?.statusCode)) rethrow;
     }
 
-    final snapshotResp = await client.dio.get(
-      '/stargate/auth/qr/$qrChallengeId',
-    );
+    final snapshotResp = await client.get('/auth/qr/$qrChallengeId');
     final snapshot = _QrLoginChallengeSnapshot.fromJson(
       Map<String, dynamic>.from(snapshotResp.data as Map),
     );
 
-    SnAuthChallenge? challenge;
-    try {
-      final challengeResp = await client.dio.get(
-        '/stargate/auth/challenge/${snapshot.authChallengeId}',
-      );
-      challenge = SnAuthChallenge.fromJson(
-        Map<String, dynamic>.from(challengeResp.data as Map),
-      );
-    } on DioException {
-      challenge = null;
-    }
+    // LKM 的扫码会话没有独立的 auth challenge（scopes 由会话自身承载），审批页
+    // 只需要请求设备信息，故不再额外拉 challenge。
+    const SnAuthChallenge? challenge = null;
 
     if (!context.mounted) return;
     hideLoadingModal(context);
@@ -939,8 +930,8 @@ class _QrLoginApprovalSheet extends HookConsumerWidget {
         final current = status.value;
         if (current == 2 || current == 3 || current == 4) return;
         try {
-          final client = ref.read(solarNetworkClientProvider);
-          final resp = await client.dio.get('/stargate/auth/qr/$qrChallengeId');
+          final client = ref.read(lkmApiSessionProvider).client.dio;
+          final resp = await client.get('/auth/qr/$qrChallengeId');
           if (settled.value) return;
           final latest = _QrLoginChallengeSnapshot.fromJson(
             Map<String, dynamic>.from(resp.data as Map),
@@ -982,16 +973,14 @@ class _QrLoginApprovalSheet extends HookConsumerWidget {
       isBusy.value = true;
       error.value = null;
       try {
-        final client = ref.read(solarNetworkClientProvider);
-        // Approving someone else's sign-in is a gated action: the session
-        // approving *from* must hold a live elevation first. The shared flow
-        // raises that prompt on AUTH_SUDO_REQUIRED and replays the request
-        // once; the approval itself grants no elevation.
+        final client = ref.read(lkmApiSessionProvider).client.dio;
+        // LKM 的批准端点直接签发新设备令牌；不要求 step-up 提权（与 Solar 不同），
+        // 保留 withSudoRetry 只是为了在服务端未来返回 sudo 提示时能复用同一流程。
         await withSudoRetry(
           context,
           ref,
-          () => client.dio.post(
-            '/stargate/auth/qr/$qrChallengeId/${approve ? 'approve' : 'decline'}',
+          () => client.post(
+            '/auth/qr/$qrChallengeId/${approve ? 'approve' : 'decline'}',
           ),
           onBeforePrompt: () => isBusy.value = false,
         );

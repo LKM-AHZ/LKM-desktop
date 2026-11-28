@@ -693,13 +693,14 @@ Future<void> _putTokenToRemote(
   int type, {
   required String deviceName,
 }) async {
-  await apiClient.put(
-    "/metoer/notifications/subscription",
+  await apiClient.post(
+    "/notification/me/tokens",
     data: {
-      "provider": type,
-      "device_token": token,
-      "device_name": deviceName,
-      "app_id": kNotificationTenantAppId,
+      "token": token,
+      "platform": type == PushNotificationProvider.apple.remoteType
+          ? "apns"
+          : "fcm",
     },
   );
+  Logger.root.info('[Notification] Registered push token for $deviceName');
 }

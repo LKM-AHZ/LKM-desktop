@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:island/chat/backend/chat_api.dart';
+import 'package:island/chat/backend/chat_support_api.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/data/message_cache.dart';
@@ -91,6 +92,16 @@ class MessageRepository {
           _logger.warning('Failed to save message ${message.id}: $e');
         }
       }
+    }
+  }
+
+  /// Best-effort：把刚拉到的远端消息上报服务端搜索索引（明文，E2EE 由上报层跳过）。
+  Future<void> indexForSearch(List<SnChatMessage> messages) async {
+    if (messages.isEmpty) return;
+    try {
+      await _ref.read(chatSupportApiProvider).indexMessages(messages);
+    } catch (error) {
+      _logger.fine('Search indexing skipped: $error');
     }
   }
 

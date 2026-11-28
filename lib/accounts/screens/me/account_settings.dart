@@ -68,7 +68,7 @@ Future<List<SnAccountConnection>> accountConnections(Ref ref) async {
 
 @riverpod
 Future<SnPublishingSettings> publishingSettings(Ref ref) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(sphereNetworkClientProvider);
   return await client.sphere.getPublishingSettings();
 }
 

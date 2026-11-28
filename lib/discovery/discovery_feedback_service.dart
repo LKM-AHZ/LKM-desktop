@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 
 enum DiscoveryFeedbackKind { post, publisher, tag, category }
 
@@ -100,7 +100,7 @@ extension DiscoveryWeightKindExtension on DiscoveryWeightKind {
 final discoveryFeedbackServiceProvider = Provider<DiscoveryFeedbackService>((
   ref,
 ) {
-  final dio = ref.watch(apiClientProvider);
+  final dio = ref.watch(lkmApiSessionProvider).client.dio;
   return DiscoveryFeedbackService(dio);
 });
 

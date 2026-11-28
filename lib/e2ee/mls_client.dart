@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/event_bus.dart';
-import 'package:island/core/websocket.dart';
+import 'package:island/notifications/notification.dart';
 import 'package:logging/logging.dart';
 
 import 'mls_engine.dart';
@@ -368,44 +369,27 @@ class MlsClient {
     );
   }
 
-  StreamSubscription<WebSocketPacket>? _wsSubscription;
-
-  void startKeyPackageDepletedListener(SolarWebSocketService wsService) {
-    _wsSubscription?.cancel();
-    _wsSubscription = wsService.dataStream.listen((packet) async {
-      if (packet.type == 'e2ee.kp.depleted') {
-        _mlsLog('Received e2ee.kp.depleted packet');
-        final data = packet.data;
-        if (data != null) {
-          _identityManager.handleKeyPackageDepletedPacket(data);
-        }
-      } else if (packet.type == 'e2ee.envelope') {
-        _mlsLog('Received e2ee.envelope packet, processing pending envelopes');
+  /// 处理 LKM 实时通道推来的 MLS 控制面事件。
+  Future<void> handleServerEvent(LkmWsEvent event) async {
+    switch (event.event) {
+      case 'e2ee.kp.depleted':
+        _mlsLog('Received e2ee.kp.depleted event');
+        _identityManager.handleKeyPackageDepletedPacket(event.data);
+        break;
+      case 'e2ee.envelope':
+        _mlsLog('Received e2ee.envelope event, processing pending envelopes');
         await initialize();
         await fetchAndProcessPendingEnvelopes();
-      } else if (packet.type == 'e2ee.group.reset' ||
-          packet.type == 'e2ee.group_reset') {
-        _mlsLog('Received e2ee.group.reset packet');
-        final data = packet.data;
-        if (data != null) {
-          final groupId = data['group_id']?.toString();
-          final reason = data['reason']?.toString() ?? 'group_reset';
-          if (groupId != null) {
-            _mlsLog('Processing reshare for group $groupId, reason: $reason');
-            // 1. Check if this device needs reshare (was marked by server)
-            // 2. Add self back to group in OpenMLS
-            // 3. Tell server reshare is complete
-            await _groupManager.checkAndProcessReshare(groupId);
-            _mlsLog('Reshare processed for group $groupId');
-          }
+        break;
+      case 'e2ee.group.reset':
+      case 'e2ee.group_reset':
+        _mlsLog('Received e2ee.group.reset event');
+        final groupId = event.data['group_id']?.toString();
+        if (groupId != null) {
+          await _groupManager.checkAndProcessReshare(groupId);
         }
-      }
-    });
-  }
-
-  void stopKeyPackageDepletedListener() {
-    _wsSubscription?.cancel();
-    _wsSubscription = null;
+        break;
+    }
   }
 }
 
@@ -417,12 +401,15 @@ final mlsClientProvider = Provider<MlsClient>((ref) {
   final storage = ref.watch(mlsStorageProvider);
   final stargateClient = ref.watch(stargateCompatDioProvider);
   final solarClient = ref.watch(solarNetworkClientProvider);
-  final wsService = ref.watch(websocketProvider);
   final client = MlsClient(
     storage: storage,
     stargateClient: stargateClient,
     apiClient: solarClient.dio,
   );
-  client.startKeyPackageDepletedListener(wsService);
+  final subscription = ref.listen<AsyncValue<LkmWsEvent>>(
+    realtimeEventsProvider,
+    (_, next) => next.whenData(client.handleServerEvent),
+  );
+  ref.onDispose(subscription.close);
   return client;
 });

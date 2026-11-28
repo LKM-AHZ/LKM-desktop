@@ -94,6 +94,25 @@ class ChatApiInterceptor extends Interceptor {
       _ => const <String, dynamic>{},
     };
 
+    if (path == '/messager/chat/messages/search' && method == 'GET') {
+      final q = options.queryParameters;
+      final result = await _ref
+          .read(chatSupportApiProvider)
+          .searchMessages(
+            query: '${q['query'] ?? ''}',
+            roomIds: switch (q['room_ids']) {
+              final List list => [for (final v in list) '$v'],
+              final String value when value.isNotEmpty => [value],
+              _ => null,
+            },
+            sender: q['sender'] as String?,
+            after: DateTime.tryParse('${q['after'] ?? ''}'),
+            before: DateTime.tryParse('${q['before'] ?? ''}'),
+            offset: int.tryParse('${q['offset'] ?? 0}') ?? 0,
+            take: int.tryParse('${q['take'] ?? 20}') ?? 20,
+          );
+      return _ApiResult(result.items, headers: {'X-Total': '${result.total}'});
+    }
     if (path == '/messager/chat/summary' && method == 'GET') {
       return _ApiResult(await _backend.summaries());
     }

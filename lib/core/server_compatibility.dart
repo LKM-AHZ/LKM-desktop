@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 
 /// The capabilities required before the app can safely start its core flows.
 /// Optional product capabilities are deliberately not listed here.
@@ -30,8 +30,8 @@ class ServerCapability {
 /// Used to gate optional product sections behind server `ApiFeature` flags.
 final serverCapabilitiesProvider =
     FutureProvider<Map<String, ServerCapability>>((ref) async {
-      final client = ref.watch(solarNetworkClientProvider);
-      final response = await client.dio.get<Map<String, dynamic>>(
+      final session = ref.watch(lkmApiSessionProvider);
+      final response = await session.client.dio.get<Map<String, dynamic>>(
         '/meta',
         options: Options(validateStatus: (_) => true),
       );
