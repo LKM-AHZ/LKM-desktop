@@ -64,7 +64,6 @@ import 'package:island/sharing/share_sheet.dart';
 import 'package:island/shared/widgets/content/image.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
@@ -1687,10 +1686,6 @@ class _PostActionsMenu extends HookConsumerWidget {
           return () {
             sharePostAsScreenshot(context, ref, post);
           };
-        case 'openBrowser':
-          return () {
-            launchUrlString(post.fediverseUri!);
-          };
         case 'report':
           return () {
             showAbuseReportSheet(
@@ -1791,14 +1786,6 @@ class _PostActionsMenu extends HookConsumerWidget {
           child: buildMenuItem(
             label: 'sharePostPhoto'.tr(),
             icon: Symbols.share_reviews,
-          ),
-        ),
-      if (post.fediverseUri != null)
-        PopupMenuItem<String>(
-          value: 'openBrowser',
-          child: buildMenuItem(
-            label: 'openInBrowser'.tr(),
-            icon: Symbols.open_in_new,
           ),
         ),
       const PopupMenuDivider(),

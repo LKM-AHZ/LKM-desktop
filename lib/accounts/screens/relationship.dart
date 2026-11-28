@@ -9,7 +9,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_pfc.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
-import 'package:island/accounts/account_pod.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/database.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
@@ -21,19 +21,19 @@ import 'package:island/shared/widgets/pagination_list.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:relative_time/relative_time.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:island/core/network.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 part 'relationship.g.dart';
 
 @riverpod
 Future<List<SnRelationship>> friendRequest(Ref ref) async {
-  final client = ref.read(apiClientProvider);
-  final resp = await client.get('/stargate/relationships/requests');
-  return resp.data
-      .map((e) => SnRelationship.fromJson(e))
-      .cast<SnRelationship>()
-      .toList();
+  final client = ref.read(lkmApiSessionProvider).client;
+  final data = await client.get('/stargate/relationships/requests');
+  if (data is! List) return const [];
+  return [
+    for (final row in data.whereType<Map>())
+      SnRelationship.fromJson(Map<String, dynamic>.from(row)),
+  ];
 }
 
 final relationshipListNotifierProvider = AsyncNotifierProvider.autoDispose(
@@ -81,29 +81,27 @@ class RelationshipListNotifier
 
   Future<void> _syncWithApiInBackground(dynamic db) async {
     try {
-      final client = ref.read(apiClientProvider);
-      final response = await client.get(
-        '/stargate/relationships',
-        queryParameters: {'offset': '0', 'take': '100'},
-      );
-
-      final List<SnRelationship> items = (response.data as List)
-          .map((e) => SnRelationship.fromJson(e as Map<String, dynamic>))
-          .cast<SnRelationship>()
-          .toList();
+      final page = await ref
+          .read(lkmApiSessionProvider)
+          .client
+          .getPage<SnRelationship>(
+            '/stargate/relationships',
+            query: {'offset': '0', 'take': '100'},
+            parseItem: SnRelationship.fromJson,
+          );
+      final items = page.items;
 
       // Save to local cache
       await db.saveRelationships(items);
 
       // Update state with fresh data
-      final total = int.tryParse(response.headers['x-total']?.first ?? '') ?? 0;
       state = AsyncData(
         PaginationState(
           items: items,
           isLoading: false,
           isReloading: false,
-          totalCount: total,
-          hasMore: items.length < total,
+          totalCount: page.total,
+          hasMore: items.length < page.total,
           cursor: items.length.toString(),
         ),
       );
@@ -115,20 +113,17 @@ class RelationshipListNotifier
   @override
   Future<List<SnRelationship>> fetch() async {
     final db = ref.read(databaseProvider);
-    final client = ref.read(apiClientProvider);
+    final client = ref.read(lkmApiSessionProvider).client;
     final take = 20;
 
-    final response = await client.get(
+    final page = await client.getPage<SnRelationship>(
       '/stargate/relationships',
-      queryParameters: {'offset': fetchedCount.toString(), 'take': take},
+      query: {'offset': fetchedCount.toString(), 'take': take},
+      parseItem: SnRelationship.fromJson,
     );
+    final items = page.items;
 
-    final List<SnRelationship> items = (response.data as List)
-        .map((e) => SnRelationship.fromJson(e as Map<String, dynamic>))
-        .cast<SnRelationship>()
-        .toList();
-
-    totalCount = int.tryParse(response.headers['x-total']?.first ?? '') ?? 0;
+    totalCount = page.total;
 
     // Save to local cache
     await db.saveRelationships(items);
@@ -569,7 +564,7 @@ class RelationshipScreen extends HookConsumerWidget {
       );
       if (result == null) return;
 
-      final client = ref.read(apiClientProvider);
+      final client = ref.read(lkmApiSessionProvider).client;
       await client.post('/stargate/relationships/${result.id}/friends');
       ref.invalidate(friendRequestProvider);
     }
@@ -580,10 +575,10 @@ class RelationshipScreen extends HookConsumerWidget {
       SnRelationship relationship,
       int newStatus,
     ) async {
-      final client = ref.read(apiClientProvider);
+      final client = ref.read(lkmApiSessionProvider).client;
       await client.patch(
         '/stargate/relationships/${relationship.accountId}',
-        data: {'status': newStatus},
+        body: {'status': newStatus},
       );
       relationshipNotifier.refresh();
     }
@@ -601,7 +596,7 @@ class RelationshipScreen extends HookConsumerWidget {
       if (!context.mounted) return;
       showLoadingModal(context);
       try {
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(lkmApiSessionProvider).client;
         await client.delete(
           '/stargate/relationships/${relationship.relatedId}',
         );
@@ -621,13 +616,13 @@ class RelationshipScreen extends HookConsumerWidget {
       int? degradeTo,
     ) async {
       try {
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(lkmApiSessionProvider).client;
         final data = <String, dynamic>{};
         if (expiresIn != null) data['expires_in'] = expiresIn;
         if (degradeTo != null) data['degrade_to'] = degradeTo;
         await client.post(
           '/stargate/relationships/${relationship.relatedId}/block',
-          data: data.isNotEmpty ? data : null,
+          body: data.isNotEmpty ? data : null,
         );
         relationshipNotifier.refresh();
         showSnackBar('userBlocked'.tr());
@@ -641,7 +636,7 @@ class RelationshipScreen extends HookConsumerWidget {
       String? expiresIn,
     ) async {
       try {
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(lkmApiSessionProvider).client;
         if (relationship.status == -50) {
           // Unmute
           await client.post(
@@ -654,7 +649,7 @@ class RelationshipScreen extends HookConsumerWidget {
           if (expiresIn != null) data['expires_in'] = expiresIn;
           await client.post(
             '/stargate/relationships/${relationship.relatedId}/mute',
-            data: data.isNotEmpty ? data : null,
+            body: data.isNotEmpty ? data : null,
           );
           showSnackBar('userMuted'.tr());
         }
@@ -666,7 +661,7 @@ class RelationshipScreen extends HookConsumerWidget {
 
     Future<void> toggleCloseFriend(SnRelationship relationship) async {
       try {
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(lkmApiSessionProvider).client;
         if (relationship.status >= 200) {
           await client.delete(
             '/stargate/relationships/${relationship.relatedId}/close-friend',
@@ -686,10 +681,10 @@ class RelationshipScreen extends HookConsumerWidget {
 
     Future<void> updateAlias(SnRelationship relationship, String? alias) async {
       try {
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(lkmApiSessionProvider).client;
         await client.patch(
           '/stargate/relationships/${relationship.relatedId}/alias',
-          data: {'alias': alias},
+          body: {'alias': alias},
         );
         relationshipNotifier.refresh();
         showSnackBar(alias != null ? 'aliasUpdated'.tr() : 'aliasCleared'.tr());
@@ -698,7 +693,7 @@ class RelationshipScreen extends HookConsumerWidget {
       }
     }
 
-    final user = ref.watch(userInfoProvider);
+    final currentUserId = ref.watch(lkmApiSessionProvider).userId;
     final requests = ref.watch(friendRequestProvider);
 
     final statusTop = MediaQuery.paddingOf(context).top;
@@ -766,7 +761,7 @@ class RelationshipScreen extends HookConsumerWidget {
                   return RelationshipListTile(
                     relationship: relationship,
                     submitting: submitting.value,
-                    currentUserId: user.value?.id,
+                    currentUserId: currentUserId,
                     showRelatedAccount: true,
                     onUpdateStatus: updateRelationship,
                     onBlockWithExpiry: blockWithExpiry,
@@ -791,11 +786,11 @@ class _SentFriendRequestsSheet extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final requests = ref.watch(friendRequestProvider);
-    final user = ref.watch(userInfoProvider);
+    final currentUserId = ref.watch(lkmApiSessionProvider).userId;
 
     Future<void> cancelRequest(SnRelationship request) async {
       try {
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(lkmApiSessionProvider).client;
         await client.delete(
           '/stargate/relationships/${request.relatedId}/friends',
         );
@@ -813,7 +808,7 @@ class _SentFriendRequestsSheet extends HookConsumerWidget {
     ) async {
       try {
         submitting.value = true;
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(lkmApiSessionProvider).client;
         await client.post(
           '/stargate/relationships/${relationship.accountId}/friends/${isAccept ? 'accept' : 'decline'}',
         );
@@ -899,7 +894,7 @@ class _SentFriendRequestsSheet extends HookConsumerWidget {
                           onCancel: () => cancelRequest(request),
                           onAccept: () => handleFriendRequest(request, true),
                           onDecline: () => handleFriendRequest(request, false),
-                          currentUserId: user.value?.id,
+                          currentUserId: currentUserId,
                           showRelatedAccount: false,
                         );
                       },

@@ -111,7 +111,6 @@ class PostItemScreenshot extends ConsumerWidget {
           MarkdownTextContent(
             content: post.content!,
             attachments: post.attachments,
-            noMentionChip: post.fediverseUri != null,
           ),
         if (post.attachments.isNotEmpty)
           _buildScreenshotAttachments(

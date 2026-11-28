@@ -84,10 +84,6 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: DraftBoxRoute.page, path: '/drafts'),
     AutoRoute(page: BookmarksRoute.page, path: '/bookmarks'),
     AutoRoute(page: PublisherProfileRoute.page, path: '/publishers/:name'),
-    AutoRoute(
-      page: FediverseActorProfileRoute.page,
-      path: '/fediverse/actors/:id',
-    ),
     AutoRoute(page: AccountProfileRoute.page, path: '/accounts/:name'),
     AutoRoute(page: EventHubRoute.page, path: '/calendar/:name'),
     AutoRoute(

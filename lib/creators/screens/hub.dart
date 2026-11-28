@@ -7,7 +7,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
-import 'package:island/accounts/widgets/activitypub/actor_profile.dart';
 import 'package:island/creators/models/pub_quota_info.dart';
 import 'package:island/creators/screens/publishers_form.dart';
 import 'package:island/core/network.dart';
@@ -136,19 +135,6 @@ Future<List<SnPublisherMember>> publisherInvites(Ref ref) async {
       .map((e) => SnPublisherMember.fromJson(e))
       .cast<SnPublisherMember>()
       .toList();
-}
-
-@riverpod
-Future<SnActorStatusResponse> publisherActorStatus(
-  Ref ref,
-  String? publisherName,
-) async {
-  if (publisherName == null) throw Exception('Publisher name is required');
-  final apiClient = ref.watch(apiClientProvider);
-  final response = await apiClient.get(
-    '/sphere/publishers/$publisherName/fediverse',
-  );
-  return SnActorStatusResponse.fromJson(response.data);
 }
 
 @riverpod
@@ -888,20 +874,6 @@ class CreatorHubContentWidget extends HookConsumerWidget {
           trailing: const Icon(Symbols.chevron_right),
           leading: const Icon(Symbols.edit, size: 22),
           onTap: updatePublisher,
-        ),
-        ListTile(
-          title: Text('publisherFediverse').tr(),
-          trailing: const Icon(Symbols.chevron_right),
-          leading: const Icon(Symbols.public, size: 22),
-          onTap: () {
-            showModalBottomSheet(
-              isScrollControlled: true,
-              context: context,
-              builder: (context) => _PublisherFediverseSheet(
-                publisherUname: currentPublisher.value!.name,
-              ),
-            );
-          },
         ),
         ListTile(
           title: Text('verifiedDomains').tr(),
@@ -1739,281 +1711,6 @@ class _PublisherInviteSheet extends HookConsumerWidget {
   }
 }
 
-class _PublisherFediverseSheet extends HookConsumerWidget {
-  final String publisherUname;
-
-  const _PublisherFediverseSheet({required this.publisherUname});
-
-  static const actorTypes = [
-    'Person',
-    'Service',
-    'Group',
-    'Organization',
-    'Application',
-  ];
-
-  static String actorTypeLabel(String type) => switch (type) {
-    'Service' => 'publisherFediverseActorTypeService'.tr(),
-    'Group' => 'publisherFediverseActorTypeGroup'.tr(),
-    'Organization' => 'publisherFediverseActorTypeOrganization'.tr(),
-    'Application' => 'publisherFediverseActorTypeApplication'.tr(),
-    _ => 'publisherFediverseActorTypePerson'.tr(),
-  };
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final actorStatus = ref.watch(publisherActorStatusProvider(publisherUname));
-    final apiClient = ref.read(apiClientProvider);
-    final isLoading = useState(false);
-
-    final actor = actorStatus.value?.actor;
-    // Local mirrors of the actor settings so the controls stay responsive while
-    // the status provider refetches after a save.
-    final actorType = useState<String?>(null);
-    final isLocked = useState<bool?>(null);
-    final isDiscoverable = useState<bool?>(null);
-
-    useEffect(
-      () {
-        actorType.value = actor?.activitypub?.actorType ?? 'Person';
-        isLocked.value = actor?.activitypub?.isLocked ?? false;
-        isDiscoverable.value = actor?.activitypub?.isDiscoverable ?? true;
-        return null;
-      },
-      [
-        actor?.activitypub?.actorType,
-        actor?.activitypub?.isLocked,
-        actor?.activitypub?.isDiscoverable,
-      ],
-    );
-
-    Future<void> saveActorSettings({
-      String? nextActorType,
-      bool? nextIsLocked,
-      bool? nextIsDiscoverable,
-    }) async {
-      try {
-        await apiClient.patch<Map<String, dynamic>>(
-          '/sphere/publishers/$publisherUname/fediverse',
-          data: {
-            'actor_type': ?nextActorType,
-            'is_locked': ?nextIsLocked,
-            'is_discoverable': ?nextIsDiscoverable,
-          },
-        );
-        ref.invalidate(publisherActorStatusProvider(publisherUname));
-        if (context.mounted) {
-          showSnackBar('publisherFediverseSettingsSaved'.tr());
-        }
-      } catch (err) {
-        showErrorAlert(err);
-        // Roll the optimistic update back to the last known server state.
-        actorType.value = actor?.activitypub?.actorType ?? 'Person';
-        isLocked.value = actor?.activitypub?.isLocked ?? false;
-        isDiscoverable.value = actor?.activitypub?.isDiscoverable ?? true;
-      }
-    }
-
-    Future<void> toggleActor() async {
-      final currentStatus = actorStatus.value;
-      if (currentStatus == null) return;
-
-      final confirm = await showConfirmAlert(
-        currentStatus.enabled
-            ? 'publisherFediverseDisableConfirm'.tr()
-            : 'publisherFediverseEnableConfirm'.tr(),
-        currentStatus.enabled
-            ? 'publisherFediverseDisabled'.tr()
-            : 'publisherFediverseEnabled'.tr(),
-        isDanger: !currentStatus.enabled,
-      );
-      if (confirm != true) return;
-
-      try {
-        isLoading.value = true;
-        if (currentStatus.enabled) {
-          await apiClient.delete(
-            '/sphere/publishers/$publisherUname/fediverse',
-          );
-        } else {
-          await apiClient.post('/sphere/publishers/$publisherUname/fediverse');
-        }
-        ref.invalidate(publisherActorStatusProvider(publisherUname));
-        if (context.mounted) {
-          Navigator.pop(context);
-        }
-      } catch (err) {
-        showErrorAlert(err);
-      } finally {
-        isLoading.value = false;
-      }
-    }
-
-    return SheetScaffold(
-      titleText: 'publisherFediverse'.tr(),
-      child: actorStatus.when(
-        data: (status) => SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Column(
-            spacing: 16,
-            children: [
-              Card.outlined(
-                child: SwitchListTile(
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(8)),
-                  ),
-                  value: status.enabled,
-                  onChanged: isLoading.value ? null : (_) => toggleActor(),
-                  title: Text(
-                    status.enabled
-                        ? 'publisherFediverseEnabled'.tr()
-                        : 'publisherFediverseDisabled'.tr(),
-                  ),
-                  subtitle: Text(
-                    status.enabled
-                        ? 'publisherFediverseDisableHint'.tr()
-                        : 'publisherFediverseEnableHint'.tr(),
-                  ),
-                  secondary: isLoading.value
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          status.enabled
-                              ? Icons.check_circle
-                              : Icons.circle_outlined,
-                          color: status.enabled ? Colors.green : Colors.grey,
-                        ),
-                ),
-              ).padding(horizontal: 16),
-              if (status.enabled) ...[
-                if (status.actor != null) ...[
-                  ListTile(
-                    leading: ActorPictureWidget(
-                      actor: status.actor!,
-                      radius: 24,
-                    ),
-                    title: Text(status.actor!.effectiveName),
-                    subtitle: Text('@${status.actor!.handle}'),
-                    isThreeLine: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 28),
-                  ),
-                  ListTile(
-                    leading: const Icon(Symbols.link),
-                    title: Text('publisherFediverseActorUri').tr(),
-                    subtitle: Text(status.actorUri ?? 'N/A'),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 32),
-                  ),
-                ],
-                ListTile(
-                  leading: const Icon(Symbols.group),
-                  title: Text('publisherFediverseFollowerCount').tr(),
-                  subtitle: Text(
-                    status.followerCount > 0
-                        ? status.followerCount.toString()
-                        : 'publisherFediverseNoFollowers'.tr(),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 32),
-                ),
-                Card.outlined(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ListTile(
-                        leading: const Icon(Symbols.tune),
-                        title: Text('publisherFediverseSettings'.tr()),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                        child: DropdownButtonFormField<String>(
-                          // FormField.initialValue only seeds the field on first
-                          // build, so key it to the displayed value to keep the
-                          // control authoritative when we roll back a failed save
-                          // or the status provider refreshes.
-                          key: ValueKey(actorType.value),
-                          initialValue: actorType.value ?? 'Person',
-                          decoration: InputDecoration(
-                            labelText: 'publisherFediverseActorType'.tr(),
-                            helperText: 'publisherFediverseActorTypeHint'.tr(),
-                            prefixIcon: const Icon(Symbols.badge),
-                            border: const OutlineInputBorder(),
-                          ),
-                          items: [
-                            for (final type in actorTypes)
-                              DropdownMenuItem(
-                                value: type,
-                                child: Text(actorTypeLabel(type)),
-                              ),
-                          ],
-                          onChanged: (value) {
-                            if (value == null || value == actorType.value) {
-                              return;
-                            }
-                            actorType.value = value;
-                            saveActorSettings(nextActorType: value);
-                          },
-                        ),
-                      ),
-                      SwitchListTile(
-                        secondary: const Icon(Symbols.lock),
-                        title: Text('publisherFediverseLocked'.tr()),
-                        subtitle: Text('publisherFediverseLockedHint'.tr()),
-                        value: isLocked.value ?? false,
-                        onChanged: (value) {
-                          isLocked.value = value;
-                          saveActorSettings(nextIsLocked: value);
-                        },
-                      ),
-                      SwitchListTile(
-                        secondary: const Icon(Symbols.search),
-                        title: Text('publisherFediverseDiscoverable'.tr()),
-                        subtitle: Text(
-                          'publisherFediverseDiscoverableHint'.tr(),
-                        ),
-                        value: isDiscoverable.value ?? true,
-                        onChanged: (value) {
-                          isDiscoverable.value = value;
-                          saveActorSettings(nextIsDiscoverable: value);
-                        },
-                      ),
-                    ],
-                  ),
-                ).padding(horizontal: 16),
-              ],
-              ExpansionTile(
-                leading: const Icon(Symbols.info),
-                title: Text('publisherFediverseWhatIs').tr(),
-                tilePadding: const EdgeInsets.symmetric(horizontal: 32),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 16,
-                      horizontal: 32,
-                    ),
-                    child: Text('publisherFediverseAbout').tr(),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => ResponseErrorWidget(
-          error: error,
-          onRetry: () =>
-              ref.invalidate(publisherActorStatusProvider(publisherUname)),
-        ),
-      ),
-    );
-  }
-}
-
 class _PublisherSubscriberSheet extends HookConsumerWidget {
   final String publisherUname;
   final bool followRequiresApproval;
@@ -2028,14 +1725,7 @@ class _PublisherSubscriberSheet extends HookConsumerWidget {
     final followRequests = ref.watch(
       publisherFollowRequestsProvider(publisherUname),
     );
-    // Pending requests are produced by either gate: the publisher feature flag
-    // or the fediverse actor lock (ActivityPub manuallyApprovesFollowers). Show
-    // the section when either is on, otherwise locked actors would queue
-    // requests nobody can see or approve.
-    final actorStatus = ref.watch(publisherActorStatusProvider(publisherUname));
-    final requiresApproval =
-        followRequiresApproval ||
-        (actorStatus.value?.actor?.activitypub?.isLocked ?? false);
+    final requiresApproval = followRequiresApproval;
     final subscriberListProvider = publisherSubscriberListNotifierProvider(
       publisherUname,
     );
@@ -2283,25 +1973,10 @@ class _PublisherSubscriberSheet extends HookConsumerWidget {
                                       file: followReq.account?.profile.picture,
                                       fallbackName: followReq.account?.nick,
                                     )
-                                  : followReq.followerPublisher != null
-                                  ? ActorPictureWidget(
-                                      actor: followReq.followerPublisher!,
-                                      radius: 20,
-                                    )
                                   : null,
-                              title: Text(
-                                followReq.account?.nick ??
-                                    followReq
-                                        .followerPublisher
-                                        ?.effectiveName ??
-                                    'Unknown',
-                              ),
+                              title: Text(followReq.account?.nick ?? 'Unknown'),
                               subtitle: Text(
-                                followReq.account != null
-                                    ? "@${followReq.account?.name ?? ''}"
-                                    : followReq.followerPublisher != null
-                                    ? '@${followReq.followerPublisher!.handle}'
-                                    : 'publisherFediverseRemoteRequest'.tr(),
+                                "@${followReq.account?.name ?? ''}",
                               ),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -2365,42 +2040,17 @@ class _PublisherSubscriberSheet extends HookConsumerWidget {
                   itemBuilder: (context, index, subscriber) {
                     final accountId = subscriber.subscription.accountId;
                     final notify = subscriber.subscription.notify;
-                    // Federated followers exist only as a remote publisher, so
-                    // fall back to it when there is no local account row.
-                    final followerPublisher =
-                        subscriber.subscription.followerPublisher;
-                    final isFederated =
-                        accountId == null && followerPublisher != null;
                     return ListTile(
-                      leading: isFederated
-                          ? ActorPictureWidget(
-                              actor: followerPublisher,
-                              radius: 20,
-                            )
-                          : ProfilePictureWidget(
-                              file: subscriber.account?.profile.picture,
-                              fallbackName: subscriber.account?.nick,
-                            ),
-                      title: Text(
-                        subscriber.account?.nick ??
-                            followerPublisher?.effectiveName ??
-                            'Unknown',
+                      leading: ProfilePictureWidget(
+                        file: subscriber.account?.profile.picture,
+                        fallbackName: subscriber.account?.nick,
                       ),
+                      title: Text(subscriber.account?.nick ?? 'Unknown'),
                       subtitle: Row(
                         children: [
-                          if (isFederated) ...[
-                            Icon(
-                              Symbols.public,
-                              size: 14,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            const Gap(4),
-                          ],
                           Flexible(
                             child: Text(
-                              isFederated
-                                  ? '@${followerPublisher.handle}'
-                                  : "@${subscriber.account?.name ?? ''}",
+                              "@${subscriber.account?.name ?? ''}",
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),

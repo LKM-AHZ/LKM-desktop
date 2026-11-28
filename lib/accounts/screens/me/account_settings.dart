@@ -73,12 +73,6 @@ Future<SnPublishingSettings> publishingSettings(Ref ref) async {
 }
 
 @riverpod
-Future<SnFediverseAvailabilityResponse> fediverseAvailability(Ref ref) async {
-  final client = ref.read(solarNetworkClientProvider);
-  return await client.sphere.getFediverseAvailability();
-}
-
-@riverpod
 List<SnNotificationTopic> notificationTopics(Ref ref) {
   final client = ref.read(solarNetworkClientProvider);
   return client.notifications.getTopics();
@@ -99,26 +93,6 @@ Future<List<SnNotificationPushSubscription>> notificationSubscriptions(
 ) async {
   final client = ref.read(solarNetworkClientProvider);
   return await client.notifications.getSubscriptions();
-}
-
-@riverpod
-bool hasFediverseIdentity(Ref ref) {
-  final publishingSettings = ref.watch(publishingSettingsProvider);
-  final fediverseAvailability = ref.watch(fediverseAvailabilityProvider);
-
-  final hasDefaultPublisher =
-      publishingSettings.whenOrNull(
-        data: (settings) => settings.defaultFediversePublisherId != null,
-      ) ??
-      false;
-
-  final hasAnyEnabledPublisher =
-      fediverseAvailability.whenOrNull(
-        data: (response) => response.publishers.any((p) => p.isEnabled),
-      ) ??
-      false;
-
-  return hasDefaultPublisher || hasAnyEnabledPublisher;
 }
 
 @riverpod

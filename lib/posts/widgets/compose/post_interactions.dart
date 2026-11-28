@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_pfc.dart';
-import 'package:island/accounts/widgets/activitypub/actor_profile.dart';
+import 'package:island/accounts/widgets/account/actor_picture.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/responsive.dart';
@@ -380,10 +380,7 @@ class BoostListItem extends HookConsumerWidget {
     final publisher = boost.publisher;
     final account = boost.account;
     final displayName = publisher?.effectiveName ?? account?.nick ?? 'unknown';
-    final username =
-        publisher?.activitypub?.username ??
-        publisher?.name ??
-        (account?.name ?? '');
+    final username = publisher?.name ?? (account?.name ?? '');
     final avatarUrl =
         publisher?.picture?.storageUrl ?? account?.profile.picture?.storageUrl;
 
@@ -439,7 +436,7 @@ class ReactionListItem extends HookConsumerWidget {
       leading: AccountPfcRegion(
         uname: reaction.account?.name,
         child: reaction.publisher != null
-            ? ActorPictureWidget(actor: reaction.publisher!, radius: 20)
+            ? PublisherAvatarWidget(publisher: reaction.publisher!, radius: 20)
             : ProfilePictureWidget(
                 file: reaction.account?.profile.picture,
                 fallbackName: reaction.account?.nick,

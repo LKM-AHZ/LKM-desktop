@@ -229,48 +229,6 @@ final class PublishingSettingsProvider
 String _$publishingSettingsHash() =>
     r'5b878813d983391a12ef61a686318586e5bb5c07';
 
-@ProviderFor(fediverseAvailability)
-final fediverseAvailabilityProvider = FediverseAvailabilityProvider._();
-
-final class FediverseAvailabilityProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<SnFediverseAvailabilityResponse>,
-          SnFediverseAvailabilityResponse,
-          FutureOr<SnFediverseAvailabilityResponse>
-        >
-    with
-        $FutureModifier<SnFediverseAvailabilityResponse>,
-        $FutureProvider<SnFediverseAvailabilityResponse> {
-  FediverseAvailabilityProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'fediverseAvailabilityProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$fediverseAvailabilityHash();
-
-  @$internal
-  @override
-  $FutureProviderElement<SnFediverseAvailabilityResponse> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<SnFediverseAvailabilityResponse> create(Ref ref) {
-    return fediverseAvailability(ref);
-  }
-}
-
-String _$fediverseAvailabilityHash() =>
-    r'12ec3d0ffd3b23c48d1ac9a18761005e993518b9';
-
 @ProviderFor(notificationTopics)
 final notificationTopicsProvider = NotificationTopicsProvider._();
 
@@ -401,48 +359,6 @@ final class NotificationSubscriptionsProvider
 
 String _$notificationSubscriptionsHash() =>
     r'f0cdc4325e00bcdc44e78b725b808ab7a03a458f';
-
-@ProviderFor(hasFediverseIdentity)
-final hasFediverseIdentityProvider = HasFediverseIdentityProvider._();
-
-final class HasFediverseIdentityProvider
-    extends $FunctionalProvider<bool, bool, bool>
-    with $Provider<bool> {
-  HasFediverseIdentityProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'hasFediverseIdentityProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$hasFediverseIdentityHash();
-
-  @$internal
-  @override
-  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  bool create(Ref ref) {
-    return hasFediverseIdentity(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
-  }
-}
-
-String _$hasFediverseIdentityHash() =>
-    r'f81f8f33594f0e894ccd5e863a6a45d76d629070';
 
 @ProviderFor(securityPreferencesMode)
 final securityPreferencesModeProvider = SecurityPreferencesModeProvider._();

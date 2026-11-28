@@ -39,7 +39,7 @@ final List<RouteItem> kAvailableRoutes = [
     name: 'universalSearch'.tr(),
     path: kUniversalSearchPath,
     description: 'universalSearchDescription'.tr(),
-    searchableAliases: ['search', 'universal', 'fediverse'],
+    searchableAliases: ['search', 'universal'],
     icon: Symbols.search,
   ),
   RouteItem(

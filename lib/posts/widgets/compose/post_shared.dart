@@ -14,7 +14,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:html2md/html2md.dart' as html2md;
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/accounts/widgets/account/handle_chip.dart';
-import 'package:island/accounts/widgets/activitypub/actor_profile.dart';
+import 'package:island/accounts/widgets/account/actor_picture.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/services/time.dart';
@@ -1240,7 +1240,6 @@ class CompactPostRow extends ConsumerWidget {
                   child: MarkdownTextContent(
                     content: resolvePostMarkdown(post),
                     attachments: post.attachments,
-                    noMentionChip: post.fediverseUri != null,
                   ).padding(top: 2),
                 )
               else if (post.attachments.isNotEmpty)
@@ -1514,8 +1513,6 @@ class ReferencedPostWidget extends HookConsumerWidget {
                                             ? const EdgeInsets.only(bottom: 4)
                                             : null,
                                         attachments: referencePost.attachments,
-                                        noMentionChip:
-                                            referencePost.fediverseUri != null,
                                       ).padding(top: 4),
                                     if (preview.isTruncated)
                                       const PostTruncateHint(
@@ -1673,9 +1670,7 @@ class PostHeader extends HookConsumerWidget {
     if (publisher == null) return const SizedBox.shrink();
 
     return HandleChip(
-      handle: publisher.activitypub?.username ?? publisher.name,
-      domain: publisher.isFediverse ? publisher.domain : null,
-      isRemote: publisher.isFediverse,
+      handle: publisher.name,
       allowCopy: false,
       maxLines: 1,
       textStyle: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
@@ -1723,7 +1718,7 @@ class PostHeader extends HookConsumerWidget {
                         children: [
                           const Icon(Symbols.repeat, size: 14),
                           const Gap(4),
-                          ActorPictureWidget(actor: item.boostedBy!, radius: 8),
+                          PublisherAvatarWidget(publisher: item.boostedBy!, radius: 8),
                           const Gap(4),
                           Text(
                             'boostedBy'.tr(
@@ -2193,18 +2188,6 @@ class PostBody extends ConsumerWidget {
         ),
       );
     }
-    if (item.fediverseUri != null) {
-      metadataChildren.add(
-        Row(
-          spacing: 8,
-          children: [
-            const Icon(Symbols.globe, size: 16),
-            Text('fediversePostDescribe'.tr()).fontSize(13),
-            if (!item.isCached) Text('Uncached'),
-          ],
-        ),
-      );
-    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2288,7 +2271,6 @@ class PostBody extends ConsumerWidget {
                   content: previewContent,
                   isSelectable: isTextSelectable,
                   attachments: item.attachments,
-                  noMentionChip: item.fediverseUri != null,
                   headingAnchors: headingAnchors,
                   // The post body is where a shared post link lands, so a link
                   // standing on its own line becomes the post it points at.

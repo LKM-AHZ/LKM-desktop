@@ -9,7 +9,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:island/core/theme.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/screens/me/account_settings.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/translate.dart';
 import 'package:island/accounts/account_pod.dart';
@@ -29,7 +28,6 @@ import 'package:island/posts/widgets/compose/post_shared.dart';
 import 'package:island/core/widgets/content/cloud_file_collection.dart';
 import 'package:island/core/widgets/content/cloud_file_lightbox.dart';
 import 'package:island/tickets/widgets/ticket_fire.dart';
-import 'package:island/misc/tabs_screen.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:island/sharing/share_sheet.dart';
@@ -38,7 +36,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:super_context_menu/super_context_menu.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 class PostActionableItem extends HookConsumerWidget {
   final SnPost item;
@@ -134,16 +131,6 @@ class PostActionableItem extends HookConsumerWidget {
           };
         case 'reply':
           return () async {
-            if (item.fediverseUri != null) {
-              final hasIdentity = ref.read(hasFediverseIdentityProvider);
-              if (!hasIdentity) {
-                await showFediverseInteractionHint(
-                  context,
-                  'fediverseInteractionHint',
-                );
-                return;
-              }
-            }
             final result = await PostComposeScreen.show(
               context,
               initialState: PostComposeInitialState(replyingTo: item),
@@ -164,16 +151,6 @@ class PostActionableItem extends HookConsumerWidget {
           };
         case 'forward':
           return () async {
-            if (item.fediverseUri != null) {
-              final hasIdentity = ref.read(hasFediverseIdentityProvider);
-              if (!hasIdentity) {
-                await showFediverseInteractionHint(
-                  context,
-                  'fediverseInteractionHint',
-                );
-                return;
-              }
-            }
             final result = await PostComposeScreen.show(
               context,
               initialState: PostComposeInitialState(forwardingTo: item),
@@ -215,16 +192,6 @@ class PostActionableItem extends HookConsumerWidget {
           };
         case 'boost':
           return () async {
-            if (item.fediverseUri != null) {
-              final hasIdentity = ref.read(hasFediverseIdentityProvider);
-              if (!hasIdentity) {
-                await showFediverseInteractionHint(
-                  context,
-                  'fediverseInteractionHint',
-                );
-                return;
-              }
-            }
             final client = ref.read(solarNetworkClientProvider);
             try {
               if (context.mounted) showLoadingModal(context);
@@ -248,10 +215,6 @@ class PostActionableItem extends HookConsumerWidget {
         case 'sharePhoto':
           return () {
             sharePostAsScreenshot(context, ref, item);
-          };
-        case 'openBrowser':
-          return () {
-            launchUrlString(item.fediverseUri!);
           };
         case 'showMoreLikeThis':
           return () async {
@@ -446,12 +409,6 @@ class PostActionableItem extends HookConsumerWidget {
                 image: MenuImage.icon(Symbols.share_reviews),
                 callback: () => getMenuAction('sharePhoto')(),
               ),
-            if (item.fediverseUri != null)
-              MenuAction(
-                title: 'openInBrowser'.tr(),
-                image: MenuImage.icon(Symbols.open_in_new),
-                callback: () => getMenuAction('openBrowser')(),
-              ),
             MenuAction(
               title: 'showMoreLikeThis'.tr(),
               image: MenuImage.icon(Symbols.thumb_up),
@@ -643,7 +600,6 @@ class PostItem extends HookConsumerWidget {
                 content: translatedText.value!,
                 isSelectable: isTextSelectable,
                 attachments: item.attachments,
-                noMentionChip: item.fediverseUri != null,
               ),
             ],
           )
@@ -1033,8 +989,6 @@ class _ForwardedReferenceCard extends HookConsumerWidget {
                                   content: preview.content,
                                   isSelectable: false,
                                   attachments: referencePost.attachments,
-                                  noMentionChip:
-                                      referencePost.fediverseUri != null,
                                 ),
                               if (preview.isTruncated)
                                 PostTruncateHint(
@@ -1127,7 +1081,6 @@ Widget buildPostTranslationSection({
               content: translatedText!,
               isSelectable: isTextSelectable,
               attachments: item.attachments,
-              noMentionChip: item.fediverseUri != null,
             ).padding(bottom: 12),
           ],
         )
@@ -1236,12 +1189,6 @@ class PostActionSheet extends StatelessWidget {
           leading: Icon(Symbols.share_reviews),
           title: Text('sharePostPhoto'.tr()),
           onTap: () => onAction('sharePhoto'),
-        ),
-      if (item.fediverseUri != null)
-        _PostActionListTile(
-          leading: Icon(Symbols.open_in_new),
-          title: Text('openInBrowser'.tr()),
-          onTap: () => onAction('openBrowser'),
         ),
     ];
 
@@ -1461,18 +1408,6 @@ class PostReactionList extends HookConsumerWidget {
                 onPressed: submitting.value
                     ? null
                     : () {
-                        if (item.fediverseUri != null) {
-                          final hasIdentity = ref.read(
-                            hasFediverseIdentityProvider,
-                          );
-                          if (!hasIdentity) {
-                            showFediverseInteractionHint(
-                              context,
-                              'fediverseInteractionHint',
-                            );
-                            return;
-                          }
-                        }
                         showModalBottomSheet(
                           context: context,
                           isScrollControlled: true,
@@ -1544,55 +1479,4 @@ class PostReactionList extends HookConsumerWidget {
       ),
     );
   }
-}
-
-Future<void> showFediverseInteractionHint(
-  BuildContext context,
-  String hintKey,
-) async {
-  showOverlayDialog<void>(
-    builder: (_, close) => ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 400),
-      child: AlertDialog(
-        title: null,
-        titlePadding: EdgeInsets.zero,
-        contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Symbols.language,
-              fill: 1,
-              size: 48,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const Gap(16),
-            Text(
-              'fediverseInteractionHintTitle'.tr(),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const Gap(8),
-            Text(hintKey).tr(),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => close(null), child: Text('cancel'.tr())),
-          FilledButton(
-            onPressed: () {
-              close(null);
-              // The creator hub is a tab: switching to it is navigation the
-              // shell owns, and pushing a tab route would stack a second
-              // shell. Above the shell there is no tab to switch to, so the
-              // route is navigated there instead.
-              if (!openTabDestination(context, CreatorHubRoute.name)) {
-                context.router.navigate(const CreatorHubRoute());
-              }
-            },
-            child: Text('learnMore'.tr()),
-          ),
-        ],
-      ),
-    ),
-  );
 }

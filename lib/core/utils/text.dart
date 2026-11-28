@@ -69,8 +69,8 @@ extension StringExtension on String {
     return Color(int.tryParse(buffer.toString(), radix: 16) ?? 0);
   }
 
-  /// Fediverse summaries and actor metadata arrive as HTML; single-line rows
-  /// need the markup and the entities out of the way.
+  /// Some server text arrives as HTML; single-line rows need the markup and
+  /// the entities out of the way.
   ///
   /// Block boundaries become spaces so adjacent paragraphs stay separated,
   /// inline tags collapse into the text they wrap, entity references are

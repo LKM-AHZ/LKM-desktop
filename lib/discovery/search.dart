@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:auto_route/auto_route.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:island/shared/widgets/api_page_list.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
@@ -21,7 +20,6 @@ import 'package:island/discovery/search_navigation.dart';
 import 'package:island/discovery/widgets/explore_card.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
-import 'package:island/core/utils/text.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/realms/widgets/realm_list.dart';
 import 'package:island/route.gr.dart';
@@ -55,8 +53,6 @@ const _kResultGap = kExploreCardGap;
 /// (`extendBodyBehindAppBar`). A section that reserved only the constant would
 /// start its first result that many pixels *under* the capsule.
 double _pillBand(BuildContext context) => MediaQuery.paddingOf(context).top;
-
-enum SearchScope { local, remote }
 
 @RoutePage()
 class UniversalSearchScreen extends HookConsumerWidget {
@@ -456,9 +452,7 @@ class _AccountSearchTab extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accountResults = useState<List<SnAccount>>([]);
     final publisherResults = useState<List<SnPublisher>>([]);
-    final fediverseResults = useState<List<SnPublisher>>([]);
     final isSearching = useState(false);
-    final searchScope = useState(SearchScope.local);
     final requestToken = useRef(0);
 
     Future<void> performSearch(String query) async {
@@ -468,7 +462,6 @@ class _AccountSearchTab extends HookConsumerWidget {
       if (normalizedQuery.isEmpty) {
         accountResults.value = [];
         publisherResults.value = [];
-        fediverseResults.value = [];
         isSearching.value = false;
         return;
       }
@@ -476,40 +469,19 @@ class _AccountSearchTab extends HookConsumerWidget {
       isSearching.value = true;
       try {
         final apiClient = ref.read(apiClientProvider);
-        final accountFuture = ref.read(
-          searchAccountsProvider(query: normalizedQuery).future,
-        );
-        final publisherFuture = apiClient.get(
-          '/sphere/publishers/search',
-          queryParameters: {'query': normalizedQuery},
-        );
-
-        final futures = <Future>[accountFuture, publisherFuture];
-
-        if (searchScope.value == SearchScope.remote) {
-          futures.add(
-            apiClient.get(
-              '/sphere/fediverse/actors/search',
-              queryParameters: {'query': normalizedQuery, 'limit': 20},
-            ),
-          );
-        }
-
-        final results = await Future.wait(futures);
+        final results = await Future.wait<dynamic>([
+          ref.read(searchAccountsProvider(query: normalizedQuery).future),
+          apiClient.get(
+            '/sphere/publishers/search',
+            queryParameters: {'query': normalizedQuery},
+          ),
+        ]);
 
         if (token == requestToken.value) {
           accountResults.value = results[0] as List<SnAccount>;
           publisherResults.value = (results[1].data as List)
               .map((json) => SnPublisher.fromJson(json))
               .toList();
-
-          if (searchScope.value == SearchScope.remote && results.length > 2) {
-            fediverseResults.value = (results[2].data as List)
-                .map((json) => SnPublisher.fromJson(json))
-                .toList();
-          } else {
-            fediverseResults.value = [];
-          }
         }
       } catch (err) {
         if (token == requestToken.value) {
@@ -526,9 +498,9 @@ class _AccountSearchTab extends HookConsumerWidget {
     useEffect(() {
       performSearch(searchQuery.value);
       return null;
-    }, [searchQuery.value, searchScope.value]);
+    }, [searchQuery.value]);
 
-    // Combine and display results - accounts first, then publishers, then fediverse.
+    // Combine and display results - accounts first, then publishers.
     final allResults = [
       ...accountResults.value.map(
         (account) => {'type': 'account', 'data': account},
@@ -536,55 +508,13 @@ class _AccountSearchTab extends HookConsumerWidget {
       ...publisherResults.value.map(
         (publisher) => {'type': 'publisher', 'data': publisher},
       ),
-      ...fediverseResults.value.map(
-        (actor) => {'type': 'fediverse', 'data': actor},
-      ),
     ];
 
-    // One scroll view for the whole section, so the scope switch and the
-    // results both travel under the pill instead of the switch pinning the
-    // list below the capsule.
     return ExtendedRefreshIndicator(
       onRefresh: () => performSearch(searchQuery.value),
       child: CustomScrollView(
         slivers: [
           SliverGap(_pillBand(context) + _kResultGap),
-          SliverToBoxAdapter(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Padding(
-                  // The feed's gutter, and only the row's own breathing room
-                  // below: the band above already cleared the pill.
-                  padding: const EdgeInsets.fromLTRB(
-                    SolSpace.md,
-                    0,
-                    SolSpace.md,
-                    SolSpace.sm,
-                  ),
-                  child: SegmentedButton<SearchScope>(
-                    segments: [
-                      ButtonSegment(
-                        value: SearchScope.local,
-                        icon: const Icon(Symbols.home),
-                        label: Text('localOnly'.tr()),
-                      ),
-                      ButtonSegment(
-                        value: SearchScope.remote,
-                        icon: const Icon(Symbols.public),
-                        label: Text('includeFediverse'.tr()),
-                      ),
-                    ],
-                    selected: {searchScope.value},
-                    onSelectionChanged: (selection) {
-                      searchScope.value = selection.first;
-                    },
-                    showSelectedIcon: false,
-                  ),
-                ).width(double.infinity),
-              ),
-            ),
-          ),
           if (isSearching.value)
             const SliverFillRemaining(
               hasScrollBody: false,
@@ -696,105 +626,6 @@ class _AccountSearchTab extends HookConsumerWidget {
                         ).padding(right: 12),
                       ),
                     );
-                  } else if (result['type'] == 'fediverse') {
-                    final actor = result['data'] as SnPublisher;
-                    // Remote actors summarise themselves in HTML; the row
-                    // shows the plain-text excerpt.
-                    final actorBio = actor.bio.htmlToPlainText();
-                    final actorAvatar = actor.picture?.storageUrl;
-                    return SearchResultCard(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.only(
-                          left: 16,
-                          right: 12,
-                        ),
-                        onTap: () {
-                          context.router.push(
-                            FediverseActorProfileRoute(
-                              id: actor.id,
-                              fullHandle: actor.activitypub?.fullHandle,
-                            ),
-                          );
-                        },
-                        leading: Stack(
-                          children: [
-                            CircleAvatar(
-                              backgroundImage: actorAvatar != null
-                                  ? CachedNetworkImageProvider(actorAvatar)
-                                  : null,
-                              radius: 24,
-                              backgroundColor: Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainer,
-                              child: actorAvatar == null
-                                  ? Icon(Symbols.person)
-                                  : null,
-                            ),
-                            Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.tertiary,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Symbols.public,
-                                  size: 12,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onTertiary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        title: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                actor.effectiveName,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.secondaryContainer,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                actor.domain ?? '',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSecondaryContainer,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        subtitle: actorBio.isNotEmpty
-                            ? Text(
-                                actorBio,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              )
-                            : null,
-                        trailing: const Icon(
-                          Symbols.chevron_right,
-                        ).padding(right: 12),
-                      ),
-                    );
                   } else {
                     final account = result['data'] as SnAccount;
                     return SearchResultCard(
@@ -841,10 +672,10 @@ class _AccountSearchTab extends HookConsumerWidget {
   }
 }
 
-/// One account, publisher or fediverse hit: its own floating card.
+/// One account or publisher hit: its own floating card.
 ///
-/// All three results draw the same row, so they share the explore feed's
-/// card surface instead of sitting in a divider-separated list.
+/// Both results draw the same row, so they share the explore feed's card
+/// surface instead of sitting in a divider-separated list.
 class SearchResultCard extends StatelessWidget {
   final Widget child;
 

@@ -62,7 +62,7 @@ void main() {
 
   group('cloudFileReferenceUrl', () {
     test('serves external references from their storage url', () {
-      // Fediverse avatars arrive as a file reference with an empty id and the
+      // External avatars arrive as a file reference with an empty id and the
       // image hosted on the remote instance.
       expect(
         cloudFileReferenceUrl(

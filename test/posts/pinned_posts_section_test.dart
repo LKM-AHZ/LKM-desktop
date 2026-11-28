@@ -89,7 +89,7 @@ void main() {
     );
 
     // EasyLocalization resolves its delegate on the real clock, so the tree is
-    // built inside runAsync (same reason as the fediverse profile test).
+    // built inside runAsync.
     await tester.runAsync(() async {
       await tester.pumpWidget(
         EasyLocalization(

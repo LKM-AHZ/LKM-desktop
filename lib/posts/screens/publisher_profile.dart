@@ -1,10 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:auto_route/auto_route.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:html2md/html2md.dart' as html2md;
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:island/shared/hooks/material_hooks.dart';
 import 'package:gap/gap.dart';
@@ -23,7 +21,6 @@ import 'package:island/core/network.dart';
 import 'package:island/posts/widgets/compose/filters/post_filter.dart';
 import 'package:island/posts/widgets/compose/post_item.dart';
 import 'package:island/posts/widgets/compose/post_list.dart';
-import 'package:island/posts/widgets/fediverse_publisher_info.dart';
 import 'package:island/posts/widgets/publisher_collection_info.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/route.gr.dart';
@@ -45,24 +42,12 @@ import 'package:island/shared/widgets/empty_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 part 'publisher_profile.g.dart';
 
-/// Opens the profile of a publisher, local or remote.
-///
-/// Remote fediverse actors have no local handle, so they navigate to the
-/// actor deep link; local publishers push the full publisher profile route.
+/// Opens the profile of a publisher.
 void openPublisherProfile(BuildContext context, SnPublisher publisher) {
-  if (publisher.isFediverse || publisher.name.isEmpty) {
-    context.router.push(
-      FediverseActorProfileRoute(
-        id: publisher.id,
-        fullHandle: publisher.activitypub?.fullHandle,
-      ),
-    );
-    return;
-  }
+  if (publisher.name.isEmpty) return;
   context.router.push(PublisherProfileRoute(name: publisher.name));
 }
 
@@ -193,40 +178,16 @@ class PinnedPostsSection extends HookConsumerWidget {
   }
 }
 
-/// Remote actors keep their header on the home instance, addressed by the
-/// file reference url; local publishers store a cloud file.
 Widget _publisherHeaderImage(BuildContext context, SnPublisher data) {
-  final headerUrl = data.background?.storageUrl;
-  if (data.isFediverse && headerUrl != null && headerUrl.isNotEmpty) {
-    final placeholder = Container(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-    );
-    return CachedNetworkImage(
-      imageUrl: headerUrl,
-      fit: BoxFit.cover,
-      placeholder: (context, url) => placeholder,
-      errorWidget: (context, url, error) => placeholder,
-    );
-  }
   return CloudImageWidget(file: data.background, fit: BoxFit.cover);
 }
 
-/// Remote actors keep their avatar on the home instance, addressed by the file
-/// reference url; local publishers store a cloud file.
 Widget _publisherAvatarImage(
   BuildContext context,
   SnPublisher data, {
   double radius = 32,
   double? borderRadius,
 }) {
-  final avatarUrl = data.picture?.storageUrl;
-  if (data.isFediverse && avatarUrl != null && avatarUrl.isNotEmpty) {
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      backgroundImage: CachedNetworkImageProvider(avatarUrl),
-    );
-  }
   return ProfilePictureWidget(
     file: data.picture,
     fallbackName: data.nick,
@@ -235,41 +196,25 @@ Widget _publisherAvatarImage(
   );
 }
 
-/// Remote actor bios are HTML summaries, local publisher bios are markdown.
 String _publisherBio(SnPublisher data) {
   final bio = data.bio;
   if (bio.isEmpty) return '';
-  if (data.isFediverse && bio.contains('<')) {
-    return html2md.convert(bio);
-  }
   return bio;
 }
 
 /// Username shown inside the handle chip.
-///
-/// Mirrored remote actors may carry a fully qualified `user@domain` handle in
-/// `username`, so the local part is the only thing the chip renders.
-String _publisherUsername(SnPublisher data) {
-  final actorUsername = data.activitypub?.username;
-  final raw = actorUsername?.isNotEmpty == true ? actorUsername! : data.name;
-  return raw.split('@').first;
-}
+String _publisherUsername(SnPublisher data) => data.name;
 
-/// Handle copied by the handle chip: `@user` locally, `@user@domain` remotely.
-String _publisherFullHandle(SnPublisher data) {
-  final username = _publisherUsername(data);
-  final domain = data.isFediverse ? data.domain : null;
-  return domain == null ? '@$username' : '@$username@$domain';
-}
+/// Handle copied by the handle chip.
+String _publisherFullHandle(SnPublisher data) => '@${_publisherUsername(data)}';
 
 /// The local account owning this publisher, or null when it has none.
 ///
 /// A publisher handle is not an account name. An individual publisher is
 /// created with a handle of its own — uniqueness is only checked against other
-/// publishers — and organization publishers and mirrored remote actors have no
-/// owning account at all. Every account-keyed lookup (the account profile
-/// route, the account-status endpoint) has to resolve through this, never
-/// through [SnPublisher.name].
+/// publishers — and organization publishers have no owning account at all.
+/// Every account-keyed lookup (the account profile route, the account-status
+/// endpoint) has to resolve through this, never through [SnPublisher.name].
 String? _publisherAccountName(SnPublisher data) {
   final name = data.account?.name;
   return (name == null || name.isEmpty) ? null : name;
@@ -312,53 +257,6 @@ class _PublisherBasisWidget extends HookWidget {
       return '${(rating / 1000).toStringAsFixed(1)}K';
     }
     return rating.toStringAsFixed(0);
-  }
-
-  /// Origin row of a remote actor: the instance mirroring it.
-  ///
-  /// Remote actors have no account on this server, so the account link a local
-  /// publisher shows would point at a name that never resolves.
-  Widget _instanceChip(BuildContext context, ThemeData theme) {
-    final domain = data.domain;
-    if (domain == null) return const SizedBox.shrink();
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(SolRadius.sm),
-      child: Container(
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(
-          horizontal: SolSpace.md,
-          vertical: SolSpace.sm,
-        ),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.secondaryContainer.withOpacity(0.5),
-          borderRadius: BorderRadius.circular(SolRadius.sm),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: SolSpace.sm,
-          children: [
-            Icon(
-              Symbols.hub,
-              size: 18,
-              color: theme.colorScheme.onSecondaryContainer,
-              fill: 1,
-            ),
-            Flexible(
-              child: Text(
-                'publisherBelongsToInstance'.tr(args: [domain]),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      onTap: () => launchUrlString('https://$domain'),
-    );
   }
 
   /// Origin row of a local publisher: the account owning it.
@@ -421,7 +319,7 @@ class _PublisherBasisWidget extends HookWidget {
     final accountName = _publisherAccountName(data);
 
     Widget avatarWithBorder() {
-      final isCircle = data.type == 0 || data.isFediverse;
+      final isCircle = data.type == 0;
       return Container(
         decoration: BoxDecoration(
           shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
@@ -514,25 +412,6 @@ class _PublisherBasisWidget extends HookWidget {
                                     ),
                                   ),
                           ),
-                          if (data.activitypub?.isBot ?? false)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.tertiaryContainer,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                'BOT',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.colorScheme.onTertiaryContainer,
-                                ),
-                              ),
-                            ),
                           if (data.verification != null)
                             VerificationMark(
                               mark: data.verification!,
@@ -541,14 +420,10 @@ class _PublisherBasisWidget extends HookWidget {
                                 data.verification!,
                               ),
                             ),
-                          // Only the username: the instance is spelled out by
-                          // the origin chip below, and a full remote handle
-                          // overflows this row on narrow layouts.
                           Flexible(
                             child: HandleChip(
                               handle: _publisherUsername(data),
                               copyText: _publisherFullHandle(data),
-                              isRemote: data.isFediverse,
                               allowCopy: true,
                               maxLines: 1,
                             ),
@@ -654,18 +529,9 @@ class _PublisherBasisWidget extends HookWidget {
                         ],
                       ),
 
-                      // A remote actor has no account-status row under the
-                      // chip, so the local rhythm (8/4 around the chip, then a
-                      // Gap) would leave the follow button drifting away from
-                      // the name. An organization publisher has neither an
-                      // instance nor an owning account, so it draws no origin
-                      // row and no padding at all.
-                      if (data.isFediverse)
-                        Padding(
-                          padding: const .only(top: SolSpace.xs),
-                          child: _instanceChip(context, theme),
-                        )
-                      else if (accountName != null) ...[
+                      // An organization publisher has no owning account, so it
+                      // draws no origin row and no padding at all.
+                      if (accountName != null) ...[
                         Padding(
                           padding: const .only(
                             top: SolSpace.sm,
@@ -736,7 +602,7 @@ class _PublisherBasisWidget extends HookWidget {
                 ],
               ),
             ],
-            if (!data.isFediverse) const Gap(SolSpace.xs),
+            const Gap(SolSpace.xs),
             subStatus
                 .when(
                   data: (status) {
@@ -747,14 +613,12 @@ class _PublisherBasisWidget extends HookWidget {
                           FilledButton.icon(
                             onPressed: subscribing.value ? null : subscribe,
                             icon: const Icon(Symbols.add_circle),
-                            label: Text(
-                              data.isFediverse ? 'follow' : 'subscribe',
-                            ).tr(),
+                            label: Text('subscribe').tr(),
                             style: ButtonStyle(
                               visualDensity: VisualDensity(vertical: -2),
                             ),
                           ),
-                          if (!data.isFediverse && data.isGatekept)
+                          if (data.isGatekept)
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
@@ -801,16 +665,14 @@ class _PublisherBasisWidget extends HookWidget {
                                   : Symbols.add_circle,
                             ),
                             label: Text(
-                              data.isFediverse
-                                  ? (isFollowing ? 'unfollow' : 'follow')
-                                  : (isFollowing ? 'unsubscribe' : 'subscribe'),
+                              isFollowing ? 'unsubscribe' : 'subscribe',
                             ).tr(),
                             style: ButtonStyle(
                               visualDensity: VisualDensity(vertical: -2),
                             ),
                           ),
                         ),
-                        if (isFollowing && !data.isFediverse)
+                        if (isFollowing)
                           IconButton(
                             onPressed: () => toggleNotify(currentNotify),
                             icon: Icon(
@@ -837,9 +699,7 @@ class _PublisherBasisWidget extends HookWidget {
                     ),
                   ),
                 )
-                .padding(
-                  vertical: data.isFediverse ? SolSpace.xs : SolSpace.md,
-                ),
+                .padding(vertical: SolSpace.md),
             // Bio section
             if (_publisherBio(data).isNotEmpty) ...[
               Column(
@@ -940,16 +800,7 @@ enum _PublisherPublicationTab { posts, collections, stickers, surveys }
 @riverpod
 Future<SnPublisher> publisher(Ref ref, String uname) async {
   final client = ref.watch(solarNetworkClientProvider);
-  try {
-    return await client.sphere.getPublisher(uname);
-  } catch (err) {
-    // Remote fediverse actors have no local publisher handle, so they are only
-    // reachable through the actor endpoints.
-    if (err is DioException && err.response?.statusCode == 404) {
-      return await client.sphere.getActor(uname);
-    }
-    rethrow;
-  }
+  return await client.sphere.getPublisher(uname);
 }
 
 @riverpod
@@ -970,12 +821,6 @@ Future<SnPublisherSubscriptionStatus?> publisherSubscriptionStatus(
   Ref ref,
   String pubName,
 ) async {
-  // Subscription state only exists for local publishers. The screen reaches
-  // this provider by name before a remote actor payload resolves, so the actor
-  // check has to happen here rather than at the call site: otherwise opening an
-  // actor profile fires a request that can only 404.
-  final pub = await ref.watch(publisherProvider(pubName).future);
-  if (pub.isFediverse) return null;
   final client = ref.watch(solarNetworkClientProvider);
   try {
     final resp = await client.dio.get(
@@ -1017,10 +862,6 @@ Future<Map<String, bool>> publisherFeatures(Ref ref, String? uname) async {
 
 @riverpod
 Future<SnHeatmap?> publisherHeatmap(Ref ref, String uname) async {
-  // Heatmaps are accumulated from local publishing activity; a remote actor
-  // has none, so the request is skipped instead of 404ing.
-  final pub = await ref.watch(publisherProvider(uname).future);
-  if (pub.isFediverse) return null;
   final client = ref.watch(solarNetworkClientProvider);
   return await client.sphere.getPublisherHeatmap(uname);
 }
@@ -1030,10 +871,6 @@ Future<SnPublisherRatingOverview?> publisherRatingOverview(
   Ref ref,
   String pubName,
 ) async {
-  // Ratings are a local-publisher concept and remote actors expose no rating
-  // endpoints, so the actor check gates the request itself.
-  final pub = await ref.watch(publisherProvider(pubName).future);
-  if (pub.isFediverse) return null;
   final client = ref.watch(solarNetworkClientProvider);
   try {
     return await client.sphere.getPublisherRatingOverview(pubName);
@@ -1610,37 +1447,8 @@ class PublisherProfileContent extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final publisher = ref.watch(publisherProvider(name));
-    final publisherData = publisher.value;
-    // Remote actors have no local publisher handle, so every request that is
-    // keyed by publisher name has to go through the actor id instead.
-    final isFediverse = publisherData?.isFediverse ?? false;
-    final actorId = publisherData?.id ?? name;
-
-    final fediverseRelationship = isFediverse
-        ? ref.watch(fediverseActorRelationshipProvider(actorId))
-        : const AsyncValue<FediverseActorRelationship?>.data(null);
-    final subStatus = isFediverse
-        ? fediverseRelationship.whenData(
-            (relationship) => SnPublisherSubscriptionStatus(
-              status: relationship == null
-                  ? 'none'
-                  : relationship.isFollowing
-                  ? 'following'
-                  : relationship.isPending
-                  ? 'pending'
-                  : 'none',
-              isActive: relationship?.isFollowing ?? false,
-              isPending: relationship?.isPending ?? false,
-              requiresApproval: true,
-            ),
-          )
-        : ref.watch(publisherSubscriptionStatusProvider(name));
+    final subStatus = ref.watch(publisherSubscriptionStatusProvider(name));
     final badges = ref.watch(publisherBadgesProvider(name));
-    // Rating, heatmap and subscription status are local-publisher endpoints:
-    // each provider resolves the publisher first and resolves to `null` for a
-    // remote actor without a round trip. Guarding this watch with `isFediverse`
-    // would be too late — while the actor payload is still loading the name is
-    // all this screen has, and the request would already be gone.
     final heatmap = ref.watch(publisherHeatmapProvider(name));
     final ratingOverview = ref.watch(publisherRatingOverviewProvider(name));
     final serverUrl = ref.watch(serverUrlProvider);
@@ -1653,14 +1461,9 @@ class PublisherProfileContent extends HookConsumerWidget {
       final client = ref.watch(solarNetworkClientProvider);
       subscribing.value = true;
       try {
-        if (isFediverse) {
-          await client.sphere.followActor(actorId);
-          ref.invalidate(fediverseActorRelationshipProvider(actorId));
-        } else {
-          await client.sphere.subscribeToPublisher(name);
-          ref.invalidate(publisherSubscriptionStatusProvider(name));
-          ref.invalidate(publisherFollowRequestProvider(name));
-        }
+        await client.sphere.subscribeToPublisher(name);
+        ref.invalidate(publisherSubscriptionStatusProvider(name));
+        ref.invalidate(publisherFollowRequestProvider(name));
         HapticFeedback.heavyImpact();
       } catch (err) {
         showErrorAlert(err);
@@ -1680,13 +1483,8 @@ class PublisherProfileContent extends HookConsumerWidget {
       final client = ref.watch(solarNetworkClientProvider);
       subscribing.value = true;
       try {
-        if (isFediverse) {
-          await client.sphere.unfollowActor(actorId);
-          ref.invalidate(fediverseActorRelationshipProvider(actorId));
-        } else {
-          await client.sphere.unsubscribeFromPublisher(name);
-          ref.invalidate(publisherSubscriptionStatusProvider(name));
-        }
+        await client.sphere.unsubscribeFromPublisher(name);
+        ref.invalidate(publisherSubscriptionStatusProvider(name));
         HapticFeedback.heavyImpact();
       } catch (err) {
         showErrorAlert(err);
@@ -1696,7 +1494,6 @@ class PublisherProfileContent extends HookConsumerWidget {
     }
 
     Future<void> toggleNotify(bool currentNotify) async {
-      if (isFediverse) return;
       try {
         final client = ref.watch(solarNetworkClientProvider);
         await client.sphere.updateSubscriptionNotify(
@@ -1713,18 +1510,6 @@ class PublisherProfileContent extends HookConsumerWidget {
       length: _PublisherPublicationTab.values.length,
       child: publisher.when(
         data: (data) {
-          if (data.isFediverse) {
-            return _buildFediverseLayout(
-              context,
-              data,
-              subStatus,
-              subscribing,
-              subscribe,
-              unsubscribe,
-              collapsed,
-              headerTint,
-            );
-          }
           return LayoutBuilder(
             builder: (context, constraints) {
               final availableWidth = constraints.maxWidth.isFinite
@@ -1901,114 +1686,6 @@ class PublisherProfileContent extends HookConsumerWidget {
         error: (error, stackTrace) => Center(child: Text(error.toString())),
         loading: () => const Center(child: CircularProgressIndicator()),
       ),
-    );
-  }
-
-  /// Layout for remote fediverse actors: same basis card as a local publisher,
-  /// fediverse-only info cards, and the actor posts timeline instead of the
-  /// local publishing tabs.
-  Widget _buildFediverseLayout(
-    BuildContext context,
-    SnPublisher data,
-    AsyncValue<SnPublisherSubscriptionStatus?> subStatus,
-    ValueNotifier<bool> subscribing,
-    Future<void> Function() subscribe,
-    Future<void> Function() unsubscribe,
-    ValueNotifier<bool> collapsed,
-    ValueNotifier<Color?> headerTint,
-  ) {
-    final actorId = data.id;
-    final cards = FediversePublisherInfoCards(data: data);
-    final availableWidth = MediaQuery.of(context).size.width;
-    final useWideLayout =
-        isWideScreen(context) && availableWidth >= _wideLayoutMinWidth;
-    final bottomInset = MediaQuery.paddingOf(context).bottom + kExploreCardGap;
-    final showHeaderImage = useWideLayout;
-    final basis = _PublisherBasisWidget(
-      data: data,
-      subStatus: subStatus,
-      ratingOverview: const AsyncValue<SnPublisherRatingOverview?>.data(null),
-      subscribing: subscribing,
-      subscribe: subscribe,
-      unsubscribe: unsubscribe,
-      toggleNotify: (bool current) {},
-      showHeaderImage: showHeaderImage,
-    );
-
-    if (!useWideLayout) {
-      final headerAppBar = ProfileHeaderAppBar(
-        title: data.effectiveName,
-        background: _publisherHeaderImage(context, data),
-        samplingProvider: (data.background?.storageUrl?.isNotEmpty ?? false)
-            ? CachedNetworkImageProvider(data.background!.storageUrl!)
-            : null,
-        leading: const AutoLeadingButton(),
-        collapsed: collapsed,
-        tintNotifier: headerTint,
-      );
-      final scrollView = CustomScrollView(
-        slivers: [
-          headerAppBar,
-          SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Gap(kExploreCardGap),
-                Padding(padding: explorePageGutter(context), child: basis),
-                const Gap(kExploreCardGap),
-                Padding(padding: explorePageGutter(context), child: cards),
-                const Gap(kExploreCardGap),
-              ],
-            ),
-          ),
-          SliverPadding(
-            padding: explorePageGutter(context),
-            sliver: FediverseActorPostsWidget(actorId: actorId),
-          ),
-          SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
-        ],
-      );
-
-      return ProfileHeaderScrollListener(
-        collapsed: collapsed,
-        threshold: profileHeaderCollapseThreshold(context, 220),
-        child: scrollView,
-      );
-    }
-
-    return Row(
-      spacing: SolSpace.sm,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Flexible(
-          flex: 4,
-          child: Padding(
-            padding: EdgeInsets.only(left: SolSpace.md, top: kExploreCardGap),
-            child: CustomScrollView(
-              slivers: [
-                FediverseActorPostsWidget(actorId: actorId),
-                SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
-              ],
-            ),
-          ),
-        ),
-        Flexible(
-          flex: 3,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              0,
-              kExploreCardGap,
-              SolSpace.md,
-              kExploreCardGap,
-            ),
-            child: Column(
-              spacing: kExploreCardGap,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [basis, cards],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

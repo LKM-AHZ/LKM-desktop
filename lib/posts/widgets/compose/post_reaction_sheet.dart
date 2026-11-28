@@ -7,7 +7,7 @@ import 'package:gap/gap.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_pfc.dart';
-import 'package:island/accounts/widgets/activitypub/actor_profile.dart';
+import 'package:island/accounts/widgets/account/actor_picture.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
@@ -514,8 +514,8 @@ class ReactionDetailsPopup extends HookConsumerWidget {
                     leading: AccountPfcRegion(
                       uname: reaction.account?.name,
                       child: reaction.publisher != null
-                          ? ActorPictureWidget(
-                              actor: reaction.publisher!,
+                          ? PublisherAvatarWidget(
+                              publisher: reaction.publisher!,
                               radius: 20,
                             )
                           : ProfilePictureWidget(

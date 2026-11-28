@@ -4,35 +4,20 @@ import 'package:material_symbols_icons/symbols.dart';
 
 /// A reusable widget for displaying user handles with Material Design 3 styling.
 ///
-/// Supports both simple handles (@username) and fediverse-style handles
-/// with domain information (@username@domain.com).
-///
 /// Example usage:
 /// ```dart
-/// // Simple handle
 /// HandleChip(handle: 'john_doe')
-///
-/// // Fediverse handle with domain
-/// HandleChip(handle: 'john_doe', domain: 'mastodon.social')
-///
-/// // With copy functionality
 /// HandleChip(handle: 'john_doe', allowCopy: true)
 /// ```
 class HandleChip extends StatelessWidget {
   /// The username/handle (without the @ prefix)
   final String handle;
 
-  /// Optional domain for fediverse-style handles
-  final String? domain;
-
   /// Whether to show a copy button
   final bool allowCopy;
 
-  /// Text copied by the copy button.
-  ///
-  /// Defaults to the rendered handle (`@handle`, or `@handle@domain` when a
-  /// [domain] is set). Set this when the chip shows less than what should
-  /// reach the clipboard, e.g. a username-only chip copying a full handle.
+  /// Text copied by the copy button. Defaults to `@handle`; set it when the
+  /// chip shows less than what should reach the clipboard.
   final String? copyText;
 
   /// Custom padding
@@ -40,9 +25,6 @@ class HandleChip extends StatelessWidget {
 
   /// Custom border radius
   final double? borderRadius;
-
-  /// Whether this is a remote/fediverse user
-  final bool isRemote;
 
   /// Callback when the chip is tapped
   final VoidCallback? onTap;
@@ -62,12 +44,10 @@ class HandleChip extends StatelessWidget {
   const HandleChip({
     super.key,
     required this.handle,
-    this.domain,
     this.allowCopy = false,
     this.copyText,
     this.padding,
     this.borderRadius,
-    this.isRemote = false,
     this.onTap,
     this.maxLines = 1,
     this.textStyle,
@@ -75,12 +55,7 @@ class HandleChip extends StatelessWidget {
     this.foregroundColor,
   });
 
-  String get _fullHandle {
-    if (domain != null && domain!.isNotEmpty) {
-      return '@$handle@$domain';
-    }
-    return '@$handle';
-  }
+  String get _fullHandle => '@$handle';
 
   String get _copyValue => copyText ?? _fullHandle;
 
@@ -105,24 +80,6 @@ class HandleChip extends StatelessWidget {
           fontWeight: FontWeight.w500,
         );
 
-    // If there's a domain, render with styled spans
-    if (domain != null && domain!.isNotEmpty) {
-      return Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(text: '@$handle', style: baseStyle),
-            TextSpan(
-              text: '@$domain',
-              style: baseStyle?.copyWith(color: fgColor.withOpacity(0.85)),
-            ),
-          ],
-        ),
-        maxLines: maxLines,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-
-    // Simple handle without domain
     return Text(
       '@$handle',
       style: baseStyle,
@@ -146,17 +103,10 @@ class HandleChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(borderRadius ?? 12),
-        border: isRemote
-            ? Border.all(color: theme.colorScheme.secondaryContainer, width: 1)
-            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (isRemote) ...[
-            Icon(Symbols.public, size: 12, color: theme.colorScheme.secondary),
-            const SizedBox(width: 4),
-          ],
           Flexible(child: _buildHandleText(context, fgColor)),
           if (allowCopy) ...[
             const SizedBox(width: 4),
@@ -183,37 +133,5 @@ class HandleChip extends StatelessWidget {
     }
 
     return chipContent;
-  }
-}
-
-/// Extension to create a HandleChip from an ActivityPub-style handle string
-/// that might contain domain information (e.g., "user@domain.com")
-extension HandleChipExtension on String {
-  /// Parses a handle string and creates a HandleChip
-  ///
-  /// Supports formats:
-  /// - "username" -> HandleChip(handle: 'username')
-  /// - "username@domain.com" -> HandleChip(handle: 'username', domain: 'domain.com')
-  HandleChip toHandleChip({
-    bool allowCopy = false,
-    bool isRemote = false,
-    VoidCallback? onTap,
-  }) {
-    final parts = split('@');
-    if (parts.length >= 2) {
-      return HandleChip(
-        handle: parts[0],
-        domain: parts.sublist(1).join('@'),
-        allowCopy: allowCopy,
-        isRemote: isRemote,
-        onTap: onTap,
-      );
-    }
-    return HandleChip(
-      handle: this,
-      allowCopy: allowCopy,
-      isRemote: isRemote,
-      onTap: onTap,
-    );
   }
 }

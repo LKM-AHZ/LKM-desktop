@@ -176,42 +176,11 @@ class CompactReferencePost extends StatelessWidget {
   const CompactReferencePost({super.key, required this.post, this.onTap});
 
   Widget _buildProfilePicture(BuildContext context) {
-    // Handle publisher case
-    if (post.publisher != null) {
-      return ProfilePictureWidget(
-        file: post.publisher!.picture,
-        fallbackName: post.publisher!.nick,
-        radius: 16,
-      );
-    }
-    // Remote actors keep their avatar on the home instance as a plain URL.
-    final publisher = post.publisher;
-    final actorAvatar = publisher?.picture?.storageUrl;
-    if (publisher?.isFediverse == true &&
-        actorAvatar != null &&
-        actorAvatar.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Image.network(
-          actorAvatar,
-          width: 32,
-          height: 32,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => Container(
-            width: 32,
-            height: 32,
-            color: Theme.of(context).colorScheme.primaryContainer,
-            child: Icon(
-              Symbols.account_circle,
-              size: 16,
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
-            ),
-          ),
-        ),
-      );
-    }
-    // Fallback
-    return ProfilePictureWidget(file: null, radius: 16);
+    return ProfilePictureWidget(
+      file: post.publisher?.picture,
+      fallbackName: post.publisher?.nick,
+      radius: 16,
+    );
   }
 
   String _getDisplayName() {

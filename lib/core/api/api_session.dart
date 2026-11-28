@@ -207,22 +207,36 @@ class ApiSession {
   int get identityRevision => _identityRevision;
   bool _disposed = false;
 
+  /// The account id carried by the current access token, or null when signed
+  /// out. REST paths that take an account id (friends, chat) compare against it.
+  String? get userId {
+    final pair = _tokens;
+    if (pair == null) return null;
+    final claims = _claims(pair.accessToken);
+    final id = claims?['user_id'] ?? claims?['sub'];
+    return id is String && id.isNotEmpty ? id : null;
+  }
+
+  static Map? _claims(String accessToken) {
+    try {
+      return jsonDecode(
+            utf8.decode(
+              base64Url.decode(
+                base64Url.normalize(accessToken.split('.')[1]),
+              ),
+            ),
+          )
+          as Map;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static String? _identity(LkmTokenPair? pair) {
     if (pair == null) return null;
-    try {
-      final payload =
-          jsonDecode(
-                utf8.decode(
-                  base64Url.decode(
-                    base64Url.normalize(pair.accessToken.split('.')[1]),
-                  ),
-                ),
-              )
-              as Map;
-      return '${payload['user_id'] ?? payload['sub'] ?? pair.accessToken}';
-    } catch (_) {
-      return pair.accessToken;
-    }
+    final claims = _claims(pair.accessToken);
+    if (claims == null) return pair.accessToken;
+    return '${claims['user_id'] ?? claims['sub'] ?? pair.accessToken}';
   }
 
   void dispose() {

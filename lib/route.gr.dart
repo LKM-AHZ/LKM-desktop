@@ -64,7 +64,6 @@ import 'package:island/files/file_detail.dart' as _i46;
 import 'package:island/editor/series_editor_screen.dart' as _i68;
 import 'package:island/exam/exam_attempt_screen.dart' as _i42;
 import 'package:island/exam/exam_screen.dart' as _i43;
-import 'package:island/fediverse/actor_profile.dart' as _i45;
 import 'package:island/files/library_screen.dart' as _i49;
 import 'package:island/hub/hub_detail_screen.dart' as _i27;
 import 'package:island/hub/hub_screen.dart' as _i17;
@@ -2032,74 +2031,6 @@ class ExploreRoute extends _i84.PageRouteInfo<void> {
       return const _i44.ExploreScreen();
     },
   );
-}
-
-/// generated route for
-/// [_i45.FediverseActorProfileScreen]
-class FediverseActorProfileRoute
-    extends _i84.PageRouteInfo<FediverseActorProfileRouteArgs> {
-  FediverseActorProfileRoute({
-    _i85.Key? key,
-    required String id,
-    String? fullHandle,
-    List<_i84.PageRouteInfo>? children,
-  }) : super(
-         FediverseActorProfileRoute.name,
-         args: FediverseActorProfileRouteArgs(
-           key: key,
-           id: id,
-           fullHandle: fullHandle,
-         ),
-         rawPathParams: {'id': id},
-         initialChildren: children,
-       );
-
-  static const String name = 'FediverseActorProfileRoute';
-
-  static _i84.PageInfo page = _i84.PageInfo(
-    name,
-    builder: (data) {
-      final pathParams = data.inheritedPathParams;
-      final args = data.argsAs<FediverseActorProfileRouteArgs>(
-        orElse: () =>
-            FediverseActorProfileRouteArgs(id: pathParams.getString('id')),
-      );
-      return _i45.FediverseActorProfileScreen(
-        key: args.key,
-        id: args.id,
-        fullHandle: args.fullHandle,
-      );
-    },
-  );
-}
-
-class FediverseActorProfileRouteArgs {
-  const FediverseActorProfileRouteArgs({
-    this.key,
-    required this.id,
-    this.fullHandle,
-  });
-
-  final _i85.Key? key;
-
-  final String id;
-
-  final String? fullHandle;
-
-  @override
-  String toString() {
-    return 'FediverseActorProfileRouteArgs{key: $key, id: $id, fullHandle: $fullHandle}';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! FediverseActorProfileRouteArgs) return false;
-    return key == other.key && id == other.id && fullHandle == other.fullHandle;
-  }
-
-  @override
-  int get hashCode => key.hashCode ^ id.hashCode ^ fullHandle.hashCode;
 }
 
 /// generated route for

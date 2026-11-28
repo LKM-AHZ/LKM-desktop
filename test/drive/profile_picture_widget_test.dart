@@ -50,7 +50,7 @@ Future<void> _pumpAvatar(
 void main() {
   group('ProfilePictureWidget image source', () {
     testWidgets('loads a remote avatar from its storage url', (tester) async {
-      // Fediverse actors arrive as a file reference with an empty id: the image
+      // External images arrive as a file reference with an empty id: the image
       // lives on the remote instance, so it must not be fetched from the local
       // drive endpoint.
       await _pumpAvatar(
