@@ -64,7 +64,6 @@ class AppRouter extends RootStackRouter {
           MiniAppScreen(appId: data.pathParams.getString('appId')),
     ),
     AutoRoute(page: LibraryRoute.page, path: '/library/files'),
-    AutoRoute(page: AiConsoleRoute.page, path: '/thoughts/console'),
     AutoRoute(
       page: ChatRoomStorageRoute.page,
       path: '/settings/chat-room-storage',
@@ -205,13 +204,6 @@ class AppRouter extends RootStackRouter {
             ),
             AutoRoute(page: CreatorTagManageRoute.page, path: ':pubName/tags'),
           ],
-        ),
-
-        // Thoughts tab: conversations with personality agents
-        AutoRoute(
-          page: ThoughtsRoute.page,
-          path: 'thoughts',
-          maintainState: false,
         ),
       ],
     ),

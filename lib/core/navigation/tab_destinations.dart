@@ -132,16 +132,6 @@ List<TabDestination> get allTabDestinations => [
     nativeSymbol: 'paintbrush.pointed',
     nativeSelectedSymbol: 'paintbrush.pointed.fill',
   ),
-  TabDestination(
-    id: 'thoughts',
-    routeIndex: 6,
-    routePath: '/thoughts',
-    label: 'thoughts'.tr(),
-    navigationIcon: Symbols.robot_2_rounded,
-    iconBuilder: (selected) =>
-        Icon(Symbols.robot_2_rounded, fill: selected ? 1 : null),
-    nativeSymbol: 'brain.head.profile',
-  ),
 ];
 
 /// The reachable destinations: a disabled dashboard is not one.

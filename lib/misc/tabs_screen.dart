@@ -78,7 +78,6 @@ class TabsScreen extends StatelessWidget {
         ChatRoute(),
         AccountRoute(),
         CreatorHubRoute(),
-        ThoughtsRoute(),
       ],
       duration: const Duration(milliseconds: 500),
       curve: Curves.easeOutCubic,
