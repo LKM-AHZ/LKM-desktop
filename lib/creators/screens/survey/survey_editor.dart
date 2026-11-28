@@ -61,7 +61,7 @@ class _CreatorSurveyEditorScreenState
     }
 
     try {
-      final dio = ref.read(solarNetworkClientProvider).dio;
+      final dio = ref.read(sphereNetworkClientProvider).dio;
       final res = await dio.get('/sphere/surveys/${widget.surveyId}');
       final json = _extractPayloadMap(res.data);
       final survey = SnSurvey.fromJson(json);
@@ -232,7 +232,7 @@ class _CreatorSurveyEditorScreenState
       _saving = true;
     });
 
-    final dio = ref.read(solarNetworkClientProvider).dio;
+    final dio = ref.read(sphereNetworkClientProvider).dio;
     final body = _draft.toRequestBody(includeClearEndedAt: _isEditing);
 
     try {

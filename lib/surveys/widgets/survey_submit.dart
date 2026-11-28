@@ -244,7 +244,7 @@ class _SurveySubmitState extends ConsumerState<SurveySubmit> {
     });
 
     try {
-      final dio = ref.read(solarNetworkClientProvider).dio;
+      final dio = ref.read(sphereNetworkClientProvider).dio;
 
       await dio.post(
         '/sphere/surveys/${survey.id}/answer',

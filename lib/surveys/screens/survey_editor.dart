@@ -148,7 +148,7 @@ class SurveyEditor extends Notifier<SurveyEditorState> {
     if (id == null || id.isEmpty) return;
 
     showLoadingModal(context);
-    final dio = ref.read(solarNetworkClientProvider).dio;
+    final dio = ref.read(sphereNetworkClientProvider).dio;
     try {
       final res = await dio.get('/sphere/surveys/$id');
 
@@ -445,7 +445,7 @@ class _SurveyEditorScreenState extends ConsumerState<SurveyEditorScreen> {
 
   Future<void> _submitSurvey(BuildContext context) async {
     final model = ref.read(surveyEditorProvider);
-    final dio = ref.read(solarNetworkClientProvider).dio;
+    final dio = ref.read(sphereNetworkClientProvider).dio;
 
     // Build payload
     final body = {

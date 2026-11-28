@@ -31,7 +31,7 @@ class SurveyListNotifier
 
   @override
   Future<List<SnSurveyWithStats>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider).dio;
+    final client = ref.read(sphereNetworkClientProvider).dio;
 
     final queryParams = {
       'offset': fetchedCount.toString(),
@@ -55,7 +55,7 @@ class SurveyListNotifier
 
 @riverpod
 Future<SnSurveyWithStats> surveyWithStats(Ref ref, String id) async {
-  final apiClient = ref.watch(solarNetworkClientProvider).dio;
+  final apiClient = ref.watch(sphereNetworkClientProvider).dio;
   final resp = await apiClient.get('/sphere/surveys/$id');
   return SnSurveyWithStats.fromJson(resp.data);
 }
@@ -141,7 +141,7 @@ class _CreatorSurveyItem extends HookConsumerWidget {
 
   Future<void> _publish(BuildContext context, WidgetRef ref) async {
     try {
-      final client = ref.read(solarNetworkClientProvider).dio;
+      final client = ref.read(sphereNetworkClientProvider).dio;
       await client.post('/sphere/surveys/${surveyWithStats.id}/publish');
       ref.invalidate(surveyListNotifierProvider(pubName));
       showSnackBar('surveyPublishedSnackbar'.tr());
@@ -152,7 +152,7 @@ class _CreatorSurveyItem extends HookConsumerWidget {
 
   Future<void> _archive(BuildContext context, WidgetRef ref) async {
     try {
-      final client = ref.read(solarNetworkClientProvider).dio;
+      final client = ref.read(sphereNetworkClientProvider).dio;
       await client.post('/sphere/surveys/${surveyWithStats.id}/archive');
       ref.invalidate(surveyListNotifierProvider(pubName));
       showSnackBar('surveyArchivedSnackbar'.tr());
@@ -163,7 +163,7 @@ class _CreatorSurveyItem extends HookConsumerWidget {
 
   Future<void> _clone(BuildContext context, WidgetRef ref) async {
     try {
-      final client = ref.read(solarNetworkClientProvider).dio;
+      final client = ref.read(sphereNetworkClientProvider).dio;
       await client.post('/sphere/surveys/${surveyWithStats.id}/clone');
       ref.invalidate(surveyListNotifierProvider(pubName));
       showSnackBar('surveyClonedSnackbar'.tr());
@@ -366,7 +366,7 @@ class _CreatorSurveyItem extends HookConsumerWidget {
                 );
                 if (confirmed != true) return;
                 try {
-                  final client = ref.read(solarNetworkClientProvider).dio;
+                  final client = ref.read(sphereNetworkClientProvider).dio;
                   await client.delete('/sphere/surveys/${surveyWithStats.id}');
                   ref.invalidate(surveyListNotifierProvider(pubName));
                   showSnackBar('Survey deleted successfully');

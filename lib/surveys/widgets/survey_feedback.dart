@@ -28,7 +28,7 @@ class SurveyFeedbackNotifier
 
   @override
   Future<List<SnSurveyAnswer>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider).dio;
+    final client = ref.read(sphereNetworkClientProvider).dio;
     final response = await client.get(
       '/sphere/surveys/$arg/feedback',
       queryParameters: {'offset': fetchedCount, 'take': pageSize},
