@@ -1,11 +1,10 @@
 import 'package:island/core/widgets/content/image_picker_editor.dart';
-import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
@@ -19,20 +18,21 @@ part 'publishers_form.g.dart';
 
 @riverpod
 Future<List<SnPublisher>> publishersManaged(Ref ref) async {
-  final client = ref.watch(apiClientProvider);
-  final resp = await client.get('/sphere/publishers');
-  return resp.data
-      .map((e) => SnPublisher.fromJson(e))
-      .cast<SnPublisher>()
-      .toList();
+  final session = ref.watch(lkmApiSessionProvider);
+  if (!session.isSignedIn) return const [];
+  return session.client.getList(
+    '/sphere/publishers',
+    parseItem: SnPublisher.fromJson,
+  );
 }
 
 @riverpod
 Future<SnPublisher?> publisherNullable(Ref ref, String? identifier) async {
   if (identifier == null) return null;
-  final client = ref.watch(apiClientProvider);
-  final resp = await client.get('/sphere/publishers/$identifier');
-  return SnPublisher.fromJson(resp.data);
+  final client = ref.watch(lkmApiSessionProvider).client;
+  return SnPublisher.fromJson(
+    await client.getObject('/sphere/publishers/$identifier'),
+  );
 }
 
 @RoutePage()
@@ -125,20 +125,21 @@ class EditPublisherScreen extends HookConsumerWidget {
 
       submitting.value = true;
       try {
-        final client = ref.watch(apiClientProvider);
-        final resp = await client.request(
-          '/sphere${name == null ? '/publishers/individual' : '/publishers/$name'}',
-          data: {
-            if (name == null) 'name': nameController.text,
-            'nick': nickController.text,
-            'bio': bioController.text,
-            'picture_id': picture.value,
-            'background_id': background.value,
-          },
-          options: Options(method: name == null ? 'POST' : 'PATCH'),
-        );
+        final client = ref.read(lkmApiSessionProvider).client;
+        final body = {
+          if (name == null) 'name': nameController.text,
+          'nick': nickController.text,
+          'bio': bioController.text,
+          'picture_id': picture.value,
+          'background_id': background.value,
+        };
+        final data = name == null
+            ? await client.post('/sphere/publishers/individual', body: body)
+            : await client.patch('/sphere/publishers/$name', body: body);
         if (context.mounted) {
-          context.pop(SnPublisher.fromJson(resp.data));
+          context.pop(
+            SnPublisher.fromJson(Map<String, dynamic>.from(data as Map)),
+          );
         }
       } catch (err) {
         showErrorAlert(err);

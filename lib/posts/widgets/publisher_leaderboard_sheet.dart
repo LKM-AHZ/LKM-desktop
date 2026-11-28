@@ -4,7 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
@@ -37,20 +37,14 @@ class PublisherLeaderboardNotifier
 
   @override
   Future<List<SnPublisherLeaderboardEntry>> fetch() async {
-    final apiClient = ref.read(apiClientProvider);
-    final response = await apiClient.get(
+    final client = ref.read(lkmApiSessionProvider).client;
+    final page = await client.getPage(
       '/sphere/publishers/leaderboard',
-      queryParameters: {'offset': fetchedCount.toString(), 'take': pageSize},
+      query: {'offset': fetchedCount, 'take': pageSize},
+      parseItem: SnPublisherLeaderboardEntry.fromJson,
     );
-    totalCount = int.parse(response.headers.value('X-Total') ?? '0');
-    final entries = (response.data as List)
-        .map(
-          (e) => SnPublisherLeaderboardEntry.fromJson(
-            Map<String, dynamic>.from(e),
-          ),
-        )
-        .toList();
-    return entries;
+    totalCount = page.total;
+    return page.items;
   }
 }
 

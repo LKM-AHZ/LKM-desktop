@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:auto_route/auto_route.dart';
@@ -9,7 +8,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
 import 'package:island/creators/models/pub_quota_info.dart';
 import 'package:island/creators/screens/publishers_form.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_client.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
 import 'package:island/core/services/responsive.dart';
@@ -37,17 +37,19 @@ const publisherFeatureFlags = {'followRequiresApproval', 'postsRequireFollow'};
 @riverpod
 Future<SnPublisherStats?> publisherStats(Ref ref, String? uname) async {
   if (uname == null) return null;
-  final apiClient = ref.watch(apiClientProvider);
-  final resp = await apiClient.get('/sphere/publishers/$uname/stats');
-  return SnPublisherStats.fromJson(resp.data);
+  final client = ref.watch(lkmApiSessionProvider).client;
+  return SnPublisherStats.fromJson(
+    await client.getObject('/sphere/publishers/$uname/stats'),
+  );
 }
 
 @riverpod
 Future<SnHeatmap?> publisherHeatmap(Ref ref, String? uname) async {
   if (uname == null) return null;
-  final apiClient = ref.watch(apiClientProvider);
-  final resp = await apiClient.get('/sphere/publishers/$uname/heatmap');
-  return SnHeatmap.fromJson(resp.data);
+  final client = ref.watch(lkmApiSessionProvider).client;
+  return SnHeatmap.fromJson(
+    await client.getObject('/sphere/publishers/$uname/heatmap'),
+  );
 }
 
 @riverpod
@@ -56,16 +58,13 @@ Future<SnPublisherRatingOverview?> publisherRatingOverview(
   String? uname,
 ) async {
   if (uname == null) return null;
-  final apiClient = ref.watch(apiClientProvider);
+  final client = ref.watch(lkmApiSessionProvider).client;
   try {
-    final resp = await apiClient.get(
-      '/sphere/publishers/$uname/rating/overview',
+    return SnPublisherRatingOverview.fromJson(
+      await client.getObject('/sphere/publishers/$uname/rating/overview'),
     );
-    return SnPublisherRatingOverview.fromJson(resp.data);
-  } catch (err) {
-    if (err is DioException && err.response?.statusCode == 404) {
-      return null;
-    }
+  } on ApiException catch (err) {
+    if (err.isNotFound) return null;
     rethrow;
   }
 }
@@ -73,15 +72,12 @@ Future<SnPublisherRatingOverview?> publisherRatingOverview(
 @riverpod
 Future<SnPublisherMember?> publisherIdentity(Ref ref, String uname) async {
   try {
-    final apiClient = ref.watch(apiClientProvider);
-    final response = await apiClient.get(
-      '/sphere/publishers/$uname/members/me',
+    final client = ref.watch(lkmApiSessionProvider).client;
+    return SnPublisherMember.fromJson(
+      await client.getObject('/sphere/publishers/$uname/members/me'),
     );
-    return SnPublisherMember.fromJson(response.data);
-  } catch (err) {
-    if (err is DioException && err.response?.statusCode == 404) {
-      return null; // No identity found, user is not a member
-    }
+  } on ApiException catch (err) {
+    if (err.isNotFound) return null; // 用户不是该发布者成员
     rethrow;
   }
 }
@@ -89,9 +85,9 @@ Future<SnPublisherMember?> publisherIdentity(Ref ref, String uname) async {
 @riverpod
 Future<Map<String, bool>> publisherFeatures(Ref ref, String? uname) async {
   if (uname == null) return {};
-  final apiClient = ref.watch(apiClientProvider);
-  final response = await apiClient.get('/sphere/publishers/$uname/features');
-  return Map<String, bool>.from(response.data);
+  final client = ref.watch(lkmApiSessionProvider).client;
+  final data = await client.getObject('/sphere/publishers/$uname/features');
+  return Map<String, bool>.from(data);
 }
 
 Future<void> enablePublisherFeature(
@@ -99,11 +95,10 @@ Future<void> enablePublisherFeature(
   String publisherName,
   String flag,
 ) async {
-  final apiClient = ref.read(apiClientProvider);
-  await apiClient.post(
-    '/sphere/publishers/$publisherName/features',
-    data: {'flag': flag},
-  );
+  await ref
+      .read(lkmApiSessionProvider)
+      .client
+      .post('/sphere/publishers/$publisherName/features', body: {'flag': flag});
   ref.invalidate(publisherFeaturesProvider(publisherName));
 }
 
@@ -112,29 +107,31 @@ Future<void> disablePublisherFeature(
   String publisherName,
   String flag,
 ) async {
-  final apiClient = ref.read(apiClientProvider);
-  await apiClient.delete(
-    '/sphere/publishers/$publisherName/features',
-    queryParameters: {'flag': flag},
-  );
+  await ref
+      .read(lkmApiSessionProvider)
+      .client
+      .delete(
+        '/sphere/publishers/$publisherName/features',
+        query: {'flag': flag},
+      );
   ref.invalidate(publisherFeaturesProvider(publisherName));
 }
 
 @riverpod
 Future<PublisherQuotaInfo> publisherQuotaInfo(Ref ref) async {
-  final apiClient = ref.watch(apiClientProvider);
-  final response = await apiClient.get('/sphere/publishers/quota');
-  return PublisherQuotaInfo.fromJson(response.data);
+  final client = ref.watch(lkmApiSessionProvider).client;
+  return PublisherQuotaInfo.fromJson(
+    await client.getObject('/sphere/publishers/quota'),
+  );
 }
 
 @riverpod
 Future<List<SnPublisherMember>> publisherInvites(Ref ref) async {
-  final client = ref.watch(apiClientProvider);
-  final resp = await client.get('/sphere/publishers/invites');
-  return resp.data
-      .map((e) => SnPublisherMember.fromJson(e))
-      .cast<SnPublisherMember>()
-      .toList();
+  final client = ref.watch(lkmApiSessionProvider).client;
+  return client.getList(
+    '/sphere/publishers/invites',
+    parseItem: SnPublisherMember.fromJson,
+  );
 }
 
 @riverpod
@@ -142,8 +139,12 @@ Future<SnPublisherSubscriptionStatus> publisherFollow(
   Ref ref,
   String publisherName,
 ) async {
-  final client = ref.watch(solarNetworkClientProvider);
-  return client.sphere.subscribeToPublisher(publisherName);
+  final client = ref.watch(lkmApiSessionProvider).client;
+  return SnPublisherSubscriptionStatus.fromJson(
+    Map<String, dynamic>.from(
+      await client.post('/sphere/publishers/$publisherName/subscribe') as Map,
+    ),
+  );
 }
 
 @riverpod
@@ -151,8 +152,12 @@ Future<SnPublisherSubscriptionStatus> publisherUnfollow(
   Ref ref,
   String publisherName,
 ) async {
-  final client = ref.watch(solarNetworkClientProvider);
-  return client.sphere.unsubscribeFromPublisher(publisherName);
+  final client = ref.watch(lkmApiSessionProvider).client;
+  return SnPublisherSubscriptionStatus.fromJson(
+    Map<String, dynamic>.from(
+      await client.post('/sphere/publishers/$publisherName/unsubscribe') as Map,
+    ),
+  );
 }
 
 @riverpod
@@ -161,15 +166,12 @@ Future<SnPublisherSubscriptionStatus?> publisherFollowRequest(
   String publisherName,
 ) async {
   try {
-    final apiClient = ref.watch(apiClientProvider);
-    final response = await apiClient.get(
-      '/sphere/publishers/$publisherName/subscription',
+    final client = ref.watch(lkmApiSessionProvider).client;
+    return SnPublisherSubscriptionStatus.fromJson(
+      await client.getObject('/sphere/publishers/$publisherName/subscription'),
     );
-    return SnPublisherSubscriptionStatus.fromJson(response.data);
-  } catch (err) {
-    if (err is DioException && err.response?.statusCode == 404) {
-      return null;
-    }
+  } on ApiException catch (err) {
+    if (err.isNotFound) return null;
     rethrow;
   }
 }
@@ -179,8 +181,11 @@ Future<List<SnPublisherSubscription>> publisherFollowRequests(
   Ref ref,
   String publisherName,
 ) async {
-  final client = ref.watch(solarNetworkClientProvider);
-  return client.sphere.getFollowRequests(publisherName);
+  final client = ref.watch(lkmApiSessionProvider).client;
+  return client.getList(
+    '/sphere/publishers/$publisherName/subscription/requests',
+    parseItem: SnPublisherSubscription.fromJson,
+  );
 }
 
 @riverpod
@@ -189,10 +194,12 @@ Future<void> publisherApproveFollow(
   String publisherName,
   String requestId,
 ) async {
-  final apiClient = ref.watch(apiClientProvider);
-  await apiClient.post(
-    '/sphere/publishers/$publisherName/subscription/requests/$requestId/approve',
-  );
+  await ref
+      .read(lkmApiSessionProvider)
+      .client
+      .post(
+        '/sphere/publishers/$publisherName/subscription/requests/$requestId/approve',
+      );
 }
 
 @riverpod
@@ -202,11 +209,13 @@ Future<void> publisherRejectFollow(
   String requestId, {
   String? reason,
 }) async {
-  final apiClient = ref.watch(apiClientProvider);
-  await apiClient.post(
-    '/sphere/publishers/$publisherName/subscription/requests/$requestId/reject',
-    data: reason != null ? {'reason': reason} : null,
-  );
+  await ref
+      .read(lkmApiSessionProvider)
+      .client
+      .post(
+        '/sphere/publishers/$publisherName/subscription/requests/$requestId/reject',
+        body: reason != null ? {'reason': reason} : null,
+      );
 }
 
 final publisherSubscriberListNotifierProvider = AsyncNotifierProvider.family
@@ -235,20 +244,14 @@ class PublisherSubscriberListNotifier
 
   @override
   Future<List<SnPublisherSubscriber>> fetch() async {
-    final apiClient = ref.read(apiClientProvider);
-
-    final response = await apiClient.get(
+    final client = ref.read(lkmApiSessionProvider).client;
+    final page = await client.getPage(
       '/sphere/publishers/$arg/subscribers',
-      queryParameters: {'offset': fetchedCount.toString(), 'take': pageSize},
+      query: {'offset': fetchedCount, 'take': pageSize},
+      parseItem: SnPublisherSubscriber.fromJson,
     );
-
-    totalCount = int.parse(response.headers.value('X-Total') ?? '0');
-    final subscribers = response.data
-        .map((e) => SnPublisherSubscriber.fromJson(e))
-        .cast<SnPublisherSubscriber>()
-        .toList();
-
-    return subscribers;
+    totalCount = page.total;
+    return page.items;
   }
 }
 
@@ -258,10 +261,10 @@ Future<void> publisherAddSubscriber(
   String publisherName,
   String accountId,
 ) async {
-  final apiClient = ref.watch(apiClientProvider);
-  await apiClient.post(
-    '/sphere/publishers/$publisherName/subscribers/$accountId',
-  );
+  await ref
+      .read(lkmApiSessionProvider)
+      .client
+      .post('/sphere/publishers/$publisherName/subscribers/$accountId');
 }
 
 @riverpod
@@ -270,10 +273,10 @@ Future<void> publisherRemoveSubscriber(
   String publisherName,
   String accountId,
 ) async {
-  final apiClient = ref.watch(apiClientProvider);
-  await apiClient.delete(
-    '/sphere/publishers/$publisherName/subscribers/$accountId',
-  );
+  await ref
+      .read(lkmApiSessionProvider)
+      .client
+      .delete('/sphere/publishers/$publisherName/subscribers/$accountId');
 }
 
 @RoutePage()
@@ -313,20 +316,14 @@ class PublisherMemberListNotifier
 
   @override
   Future<List<SnPublisherMember>> fetch() async {
-    final apiClient = ref.read(apiClientProvider);
-
-    final response = await apiClient.get(
+    final client = ref.read(lkmApiSessionProvider).client;
+    final page = await client.getPage(
       '/sphere/publishers/$arg/members',
-      queryParameters: {'offset': fetchedCount.toString(), 'take': pageSize},
+      query: {'offset': fetchedCount, 'take': pageSize},
+      parseItem: SnPublisherMember.fromJson,
     );
-
-    totalCount = int.parse(response.headers.value('X-Total') ?? '0');
-    final members = response.data
-        .map((e) => SnPublisherMember.fromJson(e))
-        .cast<SnPublisherMember>()
-        .toList();
-
-    return members;
+    totalCount = page.total;
+    return page.items;
   }
 }
 
@@ -619,8 +616,10 @@ class CreatorHubContentWidget extends HookConsumerWidget {
         isDanger: true,
       ).then((confirm) {
         if (confirm) {
-          final client = ref.watch(apiClientProvider);
-          client.delete('/sphere/publishers/${currentPublisher.value!.name}');
+          ref
+              .read(lkmApiSessionProvider)
+              .client
+              .delete('/sphere/publishers/${currentPublisher.value!.name}');
           ref.invalidate(publishersManagedProvider);
           currentPublisher.value = null;
         }
@@ -637,8 +636,10 @@ class CreatorHubContentWidget extends HookConsumerWidget {
       ).then((confirm) async {
         if (confirm != true) return;
         try {
-          final client = ref.read(apiClientProvider);
-          await client.delete('/sphere/publishers/$name/members/me');
+          await ref
+              .read(lkmApiSessionProvider)
+              .client
+              .delete('/sphere/publishers/$name/members/me');
           ref.invalidate(publishersManagedProvider);
           ref.invalidate(publisherIdentityProvider(name));
           currentPublisher.value = null;
@@ -1366,11 +1367,13 @@ class _PublisherMemberListSheet extends HookConsumerWidget {
       );
       if (result == null) return;
       try {
-        final apiClient = ref.watch(apiClientProvider);
-        await apiClient.post(
-          '/sphere/publishers/invites/$publisherUname',
-          data: {'related_user_id': result.id, 'role': 0},
-        );
+        await ref
+            .read(lkmApiSessionProvider)
+            .client
+            .post(
+              '/sphere/publishers/invites/$publisherUname',
+              body: {'related_user_id': result.id, 'role': 0},
+            );
         memberNotifier.refresh();
       } catch (err) {
         showErrorAlert(err);
@@ -1478,10 +1481,12 @@ class _PublisherMemberListSheet extends HookConsumerWidget {
                             ).then((confirm) async {
                               if (confirm != true) return;
                               try {
-                                final apiClient = ref.watch(apiClientProvider);
-                                await apiClient.delete(
-                                  '/sphere/publishers/$publisherUname/members/${member.accountId}',
-                                );
+                                await ref
+                                    .read(lkmApiSessionProvider)
+                                    .client
+                                    .delete(
+                                      '/sphere/publishers/$publisherUname/members/${member.accountId}',
+                                    );
                                 memberNotifier.refresh();
                               } catch (err) {
                                 showErrorAlert(err);
@@ -1594,11 +1599,13 @@ class _PublisherMemberRoleSheet extends HookConsumerWidget {
                         throw 'Role must be between 0 and 100';
                       }
 
-                      final apiClient = ref.read(apiClientProvider);
-                      await apiClient.patch(
-                        '/sphere/publishers/$publisherUname/members/${member.accountId}/role',
-                        data: newRole,
-                      );
+                      await ref
+                          .read(lkmApiSessionProvider)
+                          .client
+                          .patch(
+                            '/sphere/publishers/$publisherUname/members/${member.accountId}/role',
+                            body: newRole,
+                          );
 
                       if (context.mounted) Navigator.pop(context, true);
                     } catch (err) {
@@ -1626,7 +1633,7 @@ class _PublisherInviteSheet extends HookConsumerWidget {
 
     Future<void> acceptInvite(SnPublisherMember invite) async {
       try {
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(lkmApiSessionProvider).client;
         await client.post(
           '/sphere/publishers/invites/${invite.publisher!.name}/accept',
         );
@@ -1639,7 +1646,7 @@ class _PublisherInviteSheet extends HookConsumerWidget {
 
     Future<void> declineInvite(SnPublisherMember invite) async {
       try {
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(lkmApiSessionProvider).client;
         await client.post(
           '/sphere/publishers/invites/${invite.publisher!.name}/decline',
         );
@@ -1734,11 +1741,11 @@ class _PublisherSubscriberSheet extends HookConsumerWidget {
     final publisherIdentity = ref.watch(
       publisherIdentityProvider(publisherUname),
     );
-    final apiClient = ref.read(apiClientProvider);
+    final client = ref.read(lkmApiSessionProvider).client;
 
     Future<void> approveFollow(String requestId) async {
       try {
-        await apiClient.post(
+        await client.post(
           '/sphere/publishers/$publisherUname/subscription/requests/$requestId/approve',
         );
         ref.invalidate(publisherFollowRequestsProvider(publisherUname));
@@ -1819,9 +1826,9 @@ class _PublisherSubscriberSheet extends HookConsumerWidget {
       if (result == null) return;
 
       try {
-        await apiClient.post(
+        await client.post(
           '/sphere/publishers/$publisherUname/subscription/requests/$requestId/reject',
-          data: {'reason': result},
+          body: {'reason': result},
         );
         ref.invalidate(publisherFollowRequestsProvider(publisherUname));
       } catch (err) {
@@ -1838,7 +1845,7 @@ class _PublisherSubscriberSheet extends HookConsumerWidget {
       );
       if (result == null) return;
       try {
-        await apiClient.post(
+        await client.post(
           '/sphere/publishers/$publisherUname/subscribers/${result.id}',
         );
         subscriberNotifier.refresh();
@@ -1855,7 +1862,7 @@ class _PublisherSubscriberSheet extends HookConsumerWidget {
       );
       if (confirm != true) return;
       try {
-        await apiClient.delete(
+        await client.delete(
           '/sphere/publishers/$publisherUname/subscribers/$accountId',
         );
         subscriberNotifier.refresh();

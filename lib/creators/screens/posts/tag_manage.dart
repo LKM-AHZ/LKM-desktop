@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -21,14 +21,18 @@ part 'tag_manage.g.dart';
 /// Protected-tag quota and owned tags for a publisher.
 @riverpod
 Future<SnTagQuota> publisherTagQuota(Ref ref, String pubName) async {
-  final client = ref.watch(solarNetworkClientProvider);
-  return client.sphere.getProtectedTagQuota(publisherName: pubName);
+  final client = ref.watch(lkmApiSessionProvider).client;
+  return SnTagQuota.fromJson(
+    await client.getObject('/sphere/posts/tags/quota', query: {'pub': pubName}),
+  );
 }
 
 @riverpod
 Future<SnPublisher> creatorPublisher(Ref ref, String pubName) async {
-  final client = ref.watch(solarNetworkClientProvider);
-  return client.sphere.getPublisher(pubName);
+  final client = ref.watch(lkmApiSessionProvider).client;
+  return SnPublisher.fromJson(
+    await client.getObject('/sphere/publishers/$pubName'),
+  );
 }
 
 Future<void> _showCreateTagSheet(
@@ -78,8 +82,11 @@ Future<void> _releaseOwnedTag(
 
   try {
     showLoadingModal(context);
-    final client = ref.read(solarNetworkClientProvider);
-    await client.sphere.releaseTag(slug: slug, publisherName: pubName);
+    final client = ref.read(lkmApiSessionProvider).client;
+    await client.post(
+      '/sphere/posts/tags/$slug/release',
+      query: {'pub': pubName},
+    );
     ref.invalidate(publisherTagQuotaProvider(pubName));
     if (context.mounted) {
       showSnackBar('postTagReleased'.tr());
@@ -100,11 +107,11 @@ Future<void> _setOwnedTagProtection(
 }) async {
   try {
     showLoadingModal(context);
-    final client = ref.read(solarNetworkClientProvider);
-    await client.sphere.setTagProtection(
-      slug: slug,
-      isProtected: isProtected,
-      publisherName: pubName,
+    final client = ref.read(lkmApiSessionProvider).client;
+    await client.patch(
+      '/sphere/posts/tags/$slug/protect',
+      query: {'pub': pubName},
+      body: {'is_protected': isProtected},
     );
     ref.invalidate(publisherTagQuotaProvider(pubName));
     if (context.mounted) {
@@ -189,12 +196,11 @@ Future<void> _editOwnedTag(
 
   try {
     showLoadingModal(context);
-    final client = ref.read(solarNetworkClientProvider);
-    await client.sphere.updateTag(
-      slug: tag.slug,
-      name: name.isEmpty ? null : name,
-      description: description,
-      publisherName: pubName,
+    final client = ref.read(lkmApiSessionProvider).client;
+    await client.patch(
+      '/sphere/posts/tags/${tag.slug}',
+      query: {'pub': pubName},
+      body: {'name': name.isEmpty ? null : name, 'description': description},
     );
     ref.invalidate(publisherTagQuotaProvider(pubName));
     if (context.mounted) {
@@ -218,8 +224,10 @@ Future<void> _openTagForManage(
 
   try {
     showLoadingModal(context);
-    final client = ref.read(solarNetworkClientProvider);
-    final tag = await client.sphere.getTag(normalized);
+    final client = ref.read(lkmApiSessionProvider).client;
+    final tag = SnPostTag.fromJson(
+      await client.getObject('/sphere/posts/tags/$normalized'),
+    );
     if (!context.mounted) return;
     hideLoadingModal(context);
 
@@ -240,7 +248,10 @@ Future<void> _openTagForManage(
       if (confirm != true || !context.mounted) return;
       try {
         showLoadingModal(context);
-        await client.sphere.claimTag(slug: tag.slug, publisherName: pubName);
+        await client.post(
+          '/sphere/posts/tags/${tag.slug}/claim',
+          query: {'pub': pubName},
+        );
         ref.invalidate(publisherTagQuotaProvider(pubName));
         if (context.mounted) showSnackBar('postTagClaimed'.tr());
       } catch (err) {
@@ -485,11 +496,13 @@ class CreatorTagManageScreen extends HookConsumerWidget {
                                   case 'edit':
                                     try {
                                       showLoadingModal(context);
-                                      final client = ref.read(
-                                        solarNetworkClientProvider,
-                                      );
-                                      final tag = await client.sphere.getTag(
-                                        record.slug,
+                                      final client = ref
+                                          .read(lkmApiSessionProvider)
+                                          .client;
+                                      final tag = SnPostTag.fromJson(
+                                        await client.getObject(
+                                          '/sphere/posts/tags/${record.slug}',
+                                        ),
                                       );
                                       if (!context.mounted) return;
                                       hideLoadingModal(context);
@@ -683,16 +696,24 @@ class _CreateTagSheet extends HookConsumerWidget {
       }
       submitting.value = true;
       try {
-        final client = ref.read(solarNetworkClientProvider);
-        final tag = await client.sphere.createTag(
-          slug: slug,
-          name: nameController.text.trim().isEmpty
-              ? null
-              : nameController.text.trim(),
-          description: descriptionController.text.trim().isEmpty
-              ? null
-              : descriptionController.text.trim(),
-          publisherName: pubName,
+        final client = ref.read(lkmApiSessionProvider).client;
+        final tag = SnPostTag.fromJson(
+          Map<String, dynamic>.from(
+            await client.post(
+                  '/sphere/posts/tags',
+                  query: {'pub': pubName},
+                  body: {
+                    'slug': slug,
+                    'name': nameController.text.trim().isEmpty
+                        ? null
+                        : nameController.text.trim(),
+                    'description': descriptionController.text.trim().isEmpty
+                        ? null
+                        : descriptionController.text.trim(),
+                  },
+                )
+                as Map,
+          ),
         );
         if (context.mounted) {
           showSnackBar('postTagCreated'.tr(args: ['#${tag.slug}']));
@@ -781,8 +802,10 @@ class _ClaimTagSheet extends HookConsumerWidget {
       lookingUp.value = true;
       preview.value = null;
       try {
-        final client = ref.read(solarNetworkClientProvider);
-        preview.value = await client.sphere.getTag(slug);
+        final client = ref.read(lkmApiSessionProvider).client;
+        preview.value = SnPostTag.fromJson(
+          await client.getObject('/sphere/posts/tags/$slug'),
+        );
       } catch (err) {
         showErrorAlert(err);
       } finally {
@@ -798,8 +821,11 @@ class _ClaimTagSheet extends HookConsumerWidget {
       }
       submitting.value = true;
       try {
-        final client = ref.read(solarNetworkClientProvider);
-        await client.sphere.claimTag(slug: slug, publisherName: pubName);
+        final client = ref.read(lkmApiSessionProvider).client;
+        await client.post(
+          '/sphere/posts/tags/$slug/claim',
+          query: {'pub': pubName},
+        );
         if (context.mounted) {
           showSnackBar('postTagClaimed'.tr());
           Navigator.pop(context, true);
