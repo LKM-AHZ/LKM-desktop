@@ -103,7 +103,7 @@ class StickerPacksNotifier extends AsyncNotifier<PaginationState<SnStickerPack>>
 
   @override
   Future<List<SnStickerPack>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider).dio;
+    final client = ref.read(sphereNetworkClientProvider).dio;
 
     try {
       final response = await client.get(
@@ -131,7 +131,7 @@ class StickerPacksNotifier extends AsyncNotifier<PaginationState<SnStickerPack>>
 @riverpod
 Future<SnStickerPack?> stickerPack(Ref ref, String? packId) async {
   if (packId == null) return null;
-  final apiClient = ref.watch(solarNetworkClientProvider).dio;
+  final apiClient = ref.watch(sphereNetworkClientProvider).dio;
   final resp = await apiClient.get('/sphere/stickers/$packId');
   return SnStickerPack.fromJson(resp.data);
 }
@@ -169,7 +169,7 @@ class StickerPackForm extends HookConsumerWidget {
 
       try {
         submitting.value = true;
-        final apiClient = ref.watch(apiClientProvider);
+        final apiClient = ref.read(sphereNetworkClientProvider).dio;
         final resp = await apiClient.request(
           packId == null ? '/sphere/stickers' : '/sphere/stickers/$packId',
           data: {

@@ -29,7 +29,7 @@ Future<List<SnSticker>> marketplaceStickerPackContent(
   Ref ref, {
   required String packId,
 }) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider);
   final data = await client.stickers.getPackStickers(packId);
   return data
       .map((e) => SnSticker.fromJson(e as Map<String, dynamic>))
@@ -41,7 +41,7 @@ Future<bool> marketplaceStickerPackOwnership(
   Ref ref, {
   required String packId,
 }) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider);
   try {
     await client.dio.get('/sphere/stickers/$packId/own');
     // If not 404, consider owned
@@ -75,7 +75,7 @@ class StickerMarketplacePackDetailScreen extends HookConsumerWidget {
 
     // Add entire pack to user's collection
     Future<void> addPackToMyCollection() async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       await client.stickers.addPackToCollection(id);
       HapticFeedback.selectionClick();
       ref.invalidate(marketplaceStickerPackOwnershipProvider(packId: id));
@@ -85,7 +85,7 @@ class StickerMarketplacePackDetailScreen extends HookConsumerWidget {
 
     // Remove ownership of the pack
     Future<void> removePackFromMyCollection() async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       await client.stickers.removePackFromCollection(id);
       HapticFeedback.selectionClick();
       ref.invalidate(marketplaceStickerPackOwnershipProvider(packId: id));

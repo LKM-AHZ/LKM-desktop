@@ -1383,6 +1383,12 @@ final sphereNetworkClientProvider = Provider<SolarNetworkClient>((ref) {
   return SolarNetworkClient.fromDio(session.client.dio);
 });
 
+/// Base URL (already carrying `/api/v1`) for sticker image links such as
+/// `/sphere/stickers/lookup/{id}/open`.
+final stickerMediaBaseProvider = Provider<String>((ref) {
+  return ref.watch(lkmApiSessionProvider).client.baseUrl;
+});
+
 /// Rebuilds every route-dependent client and flushes the result.
 ///
 /// Call this instead of a bare `ref.invalidate(apiClientProvider)`: Riverpod

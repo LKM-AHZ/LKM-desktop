@@ -54,7 +54,7 @@ final stickerLookupProvider = FutureProvider.family<SnSticker?, String>((
   } catch (_) {}
 
   try {
-    final client = ref.watch(apiClientProvider);
+    final client = ref.watch(sphereNetworkClientProvider).dio;
     final response = await client.get(
       '/sphere/stickers/lookup/${Uri.encodeComponent(key)}',
     );

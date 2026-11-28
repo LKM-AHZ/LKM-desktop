@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/widgets/message_item.dart';
-import 'package:island/core/config.dart';
+import 'package:island/core/network.dart';
 
 const _surface = Size(400, 320);
 
@@ -21,7 +21,9 @@ void main() {
         );
 
     return ProviderScope(
-      overrides: [serverUrlProvider.overrideWithValue('http://localhost')],
+      overrides: [
+        stickerMediaBaseProvider.overrideWithValue('http://localhost'),
+      ],
       child: MaterialApp(
         home: Scaffold(
           body: SizedBox(

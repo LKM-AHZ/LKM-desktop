@@ -82,7 +82,7 @@ class MarketplaceStickerPacksNotifier
 
   @override
   Future<List<SnStickerPack>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
 
     final response = await client.dio.get(
       '/sphere/stickers',
@@ -479,7 +479,7 @@ class _OwnedStickerPacksPage extends HookConsumerWidget {
           optimisticOwnerships.value = displayOrder;
           pendingOrder.value = targetOrder;
 
-          final client = ref.read(solarNetworkClientProvider);
+          final client = ref.read(sphereNetworkClientProvider);
           final operation = (reorderQueue.value ?? Future<void>.value()).then((
             _,
           ) async {
@@ -512,7 +512,7 @@ class _OwnedStickerPacksPage extends HookConsumerWidget {
             index: index,
             pack: pack,
             onRemove: () async {
-              final client = ref.read(solarNetworkClientProvider);
+              final client = ref.read(sphereNetworkClientProvider);
               await client.stickers.releaseStickerPack(ownership.packId);
               ref.invalidate(myStickerOwnershipsProvider);
             },

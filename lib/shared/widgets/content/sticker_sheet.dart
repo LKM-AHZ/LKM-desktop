@@ -68,7 +68,7 @@ class StickerPackSheet extends HookConsumerWidget {
 @riverpod
 Future<SnStickerPack?> stickerPackByPrefix(Ref ref, String prefix) async {
   if (prefix.isEmpty) return null;
-  final client = ref.watch(apiClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider).dio;
   try {
     final response = await client.get('/sphere/stickers/by-prefix/$prefix');
     return SnStickerPack.fromJson(response.data);
@@ -80,7 +80,7 @@ Future<SnStickerPack?> stickerPackByPrefix(Ref ref, String prefix) async {
 /// Provider to fetch stickers in a pack
 @riverpod
 Future<List<SnSticker>> stickerPackContent(Ref ref, String packId) async {
-  final client = ref.watch(apiClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider).dio;
   final response = await client.get('/sphere/stickers/$packId/content');
   return (response.data as List<dynamic>)
       .map((json) => SnSticker.fromJson(json as Map<String, dynamic>))
@@ -90,7 +90,7 @@ Future<List<SnSticker>> stickerPackContent(Ref ref, String packId) async {
 /// Provider to check if user owns the sticker pack
 @riverpod
 Future<bool> stickerPackOwnership(Ref ref, String packId) async {
-  final client = ref.watch(apiClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider).dio;
   try {
     await client.get('/sphere/stickers/$packId/own');
     // If not 404, consider owned
@@ -124,7 +124,7 @@ class StickerPackCompactView extends HookConsumerWidget {
 
     // Add entire pack to user's collection
     Future<void> addPackToMyCollection() async {
-      final client = ref.read(apiClientProvider);
+      final client = ref.read(sphereNetworkClientProvider).dio;
       await client.post('/sphere/stickers/${pack.id}/own');
       HapticFeedback.selectionClick();
       ref.invalidate(marketplaceStickerPackOwnershipProvider(packId: pack.id));
@@ -134,7 +134,7 @@ class StickerPackCompactView extends HookConsumerWidget {
 
     // Remove ownership of the pack
     Future<void> removePackFromMyCollection() async {
-      final client = ref.read(apiClientProvider);
+      final client = ref.read(sphereNetworkClientProvider).dio;
       await client.delete('/sphere/stickers/${pack.id}/own');
       HapticFeedback.selectionClick();
       ref.invalidate(marketplaceStickerPackOwnershipProvider(packId: pack.id));

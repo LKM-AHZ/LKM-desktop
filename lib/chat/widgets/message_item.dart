@@ -26,6 +26,7 @@ import 'package:island/chat/widgets/sticky_avatar_box.dart';
 import 'package:island/chat/messages_notifier.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/accounts/widgets/account/account_pfc.dart';
+import 'package:island/core/network.dart';
 import 'package:island/core/utils/share_utils.dart';
 import 'package:island/data/message.dart';
 import 'package:island/chat/pods/chat_room.dart';
@@ -1555,7 +1556,7 @@ class MessageReactionChips extends HookConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final baseUrl = ref.watch(serverUrlProvider);
+    final baseUrl = ref.watch(stickerMediaBaseProvider);
     final orderedSymbols = reactionsCount.keys.toList()
       ..sort(
         (a, b) => (reactionsCount[b] ?? 0).compareTo(reactionsCount[a] ?? 0),

@@ -26,7 +26,7 @@ part 'pack_detail.freezed.dart';
 
 @riverpod
 Future<List<SnSticker>> stickerPackContent(Ref ref, String packId) async {
-  final apiClient = ref.watch(apiClientProvider);
+  final apiClient = ref.read(sphereNetworkClientProvider).dio;
   final resp = await apiClient.get('/sphere/stickers/$packId/content');
   return resp.data
       .map<SnSticker>((e) => SnSticker.fromJson(e))
@@ -91,7 +91,7 @@ class StickerPackDetailContent extends HookConsumerWidget {
 
     try {
       showLoadingModal(context);
-      final apiClient = ref.watch(apiClientProvider);
+      final apiClient = ref.read(sphereNetworkClientProvider).dio;
       await apiClient.delete('/sphere/stickers/$id/content/${sticker.id}');
       ref.invalidate(stickerPackContentProvider(id));
     } catch (err) {
@@ -123,7 +123,7 @@ class StickerPackDetailContent extends HookConsumerWidget {
       if (pendingOrder.value == null) return;
       showLoadingModal(context);
       try {
-        final apiClient = ref.read(apiClientProvider);
+        final apiClient = ref.read(sphereNetworkClientProvider).dio;
         final items = pendingOrder.value!
             .asMap()
             .entries
@@ -615,7 +615,7 @@ class StickerPackActionMenu extends HookConsumerWidget {
               isDanger: true,
             ).then((confirm) {
               if (confirm) {
-                final client = ref.watch(apiClientProvider);
+                final client = ref.read(sphereNetworkClientProvider).dio;
                 client.delete('/sphere/stickers/$packId');
                 ref.invalidate(stickerPacksProvider);
                 if (context.mounted) context.router.pop(true);
@@ -669,7 +669,7 @@ class StickerForm extends HookConsumerWidget {
 
     Future<void> submit() async {
       if (!(formKey.currentState?.validate() ?? false)) return;
-      final apiClient = ref.watch(apiClientProvider);
+      final apiClient = ref.read(sphereNetworkClientProvider).dio;
       submitting.value = true;
       try {
         final data = <String, dynamic>{};
@@ -857,7 +857,7 @@ class StickerBatchEditForm extends HookConsumerWidget {
         return;
       }
 
-      final apiClient = ref.watch(apiClientProvider);
+      final apiClient = ref.read(sphereNetworkClientProvider).dio;
       submitting.value = true;
       try {
         final data = <String, dynamic>{'sticker_ids': stickerIds};
@@ -957,7 +957,7 @@ Future<SnSticker?> stickerPackSticker(
   StickerWithPackQuery? query,
 ) async {
   if (query == null) return null;
-  final apiClient = ref.watch(apiClientProvider);
+  final apiClient = ref.read(sphereNetworkClientProvider).dio;
   final resp = await apiClient.get(
     '/sphere/stickers/${query.packId}/content/${query.id}',
   );

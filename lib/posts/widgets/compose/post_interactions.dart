@@ -4,7 +4,6 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_pfc.dart';
 import 'package:island/accounts/widgets/account/actor_picture.dart';
-import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/core/services/time.dart';
@@ -46,7 +45,7 @@ Widget buildReactionIcon(String symbol, double size, {double iconSize = 24}) {
   if (symbol.contains('+')) {
     return Consumer(
       builder: (context, ref, child) {
-        final serverUrl = ref.watch(serverUrlProvider);
+        final serverUrl = ref.watch(stickerMediaBaseProvider);
         return SizedBox(
           width: size,
           height: size,

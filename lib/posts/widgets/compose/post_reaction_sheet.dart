@@ -20,7 +20,6 @@ import 'package:island/shared/widgets/pagination_list.dart';
 import 'package:island/stickers/widgets/stickers/sticker_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
-import 'package:island/core/config.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
@@ -75,7 +74,7 @@ Widget buildReactionIcon(String symbol, double size, {double iconSize = 24}) {
   if (symbol.contains('+')) {
     return Consumer(
       builder: (context, ref, child) {
-        final serverUrl = ref.watch(serverUrlProvider);
+        final serverUrl = ref.watch(stickerMediaBaseProvider);
         return SizedBox(
           width: size,
           height: size,
@@ -191,7 +190,7 @@ class PostReactionSheet extends StatelessWidget {
 
     return HookConsumer(
       builder: (context, ref, child) {
-        final baseUrl = ref.watch(serverUrlProvider);
+        final baseUrl = ref.watch(stickerMediaBaseProvider);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -20,7 +20,7 @@ part 'sticker_picker.g.dart';
 /// GET /sphere/stickers/me
 @riverpod
 Future<List<SnStickerOwnership>> myStickerOwnerships(Ref ref) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider);
   final data = await client.stickers.getUserPacks();
   return data
       .map((e) => SnStickerOwnership.fromJson(e as Map<String, dynamic>))

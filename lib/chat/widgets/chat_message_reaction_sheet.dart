@@ -7,7 +7,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/widgets/chat_room_member_card.dart';
-import 'package:island/core/config.dart';
+import 'package:island/core/network.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/content/image.dart';
@@ -209,7 +209,7 @@ class ChatMessageReactionSheet extends StatelessWidget {
 
     return HookConsumer(
       builder: (context, ref, child) {
-        final baseUrl = ref.watch(serverUrlProvider);
+        final baseUrl = ref.watch(stickerMediaBaseProvider);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
