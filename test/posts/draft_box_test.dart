@@ -123,6 +123,9 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(prefs),
         databaseProvider.overrideWithValue(database),
         apiClientProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
+        sphereNetworkClientProvider.overrideWithValue(
+          SolarNetworkClient.fromDio(Dio()..httpClientAdapter = adapter),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -193,6 +196,9 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(prefs),
         databaseProvider.overrideWithValue(database),
         apiClientProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
+        sphereNetworkClientProvider.overrideWithValue(
+          SolarNetworkClient.fromDio(Dio()..httpClientAdapter = adapter),
+        ),
       ],
     );
     addTearDown(container.dispose);

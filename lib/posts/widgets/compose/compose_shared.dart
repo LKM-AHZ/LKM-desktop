@@ -800,7 +800,7 @@ class ComposeLogic {
     final publisherName = state.currentPublisher.value?.name;
     if (publisherName == null || publisherName.isEmpty) return;
 
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     final endpoint = state.cloudDraftId.value == null
         ? '/sphere/posts'
         : '/sphere/posts/${state.cloudDraftId.value}';
@@ -1628,7 +1628,7 @@ class ComposeLogic {
         statusMessage: 'taskPostPublishPublishing'.tr(),
       );
 
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(sphereNetworkClientProvider);
       final serverPostId = serverBackedPostId(originalPost);
       final isNewPost = serverPostId == null;
       final endpoint =
@@ -1834,7 +1834,7 @@ class ComposeLogic {
       );
       final tasks = ref.read(tasksProvider.notifier);
       final database = ref.read(databaseProvider);
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(sphereNetworkClientProvider);
       final uploader = ref.read(fileUploadServiceProvider);
       final String? selectedPoolId = null;
       final localAttachments = snapshot.attachments

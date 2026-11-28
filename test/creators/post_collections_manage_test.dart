@@ -120,7 +120,7 @@ Future<void> _pump(WidgetTester tester, _CollectionsBackend backend) async {
         retry: (_, _) => null,
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          solarNetworkClientProvider.overrideWithValue(backend.client()),
+          sphereNetworkClientProvider.overrideWithValue(backend.client()),
         ],
         child: EasyLocalization(
           supportedLocales: const [Locale('en', 'US')],

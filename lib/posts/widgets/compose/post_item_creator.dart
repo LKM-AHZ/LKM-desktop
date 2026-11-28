@@ -95,7 +95,7 @@ class PostItemCreator extends HookConsumerWidget {
                   isDanger: true,
                 ).then((confirm) {
                   if (confirm) {
-                    final client = ref.watch(solarNetworkClientProvider);
+                    final client = ref.watch(sphereNetworkClientProvider);
                     client.sphere
                         .deletePost(item.id)
                         .catchError((err) {

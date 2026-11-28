@@ -1,7 +1,5 @@
-import 'dart:convert';
-
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'translate.freezed.dart';
@@ -15,13 +13,13 @@ sealed class TranslateQuery with _$TranslateQuery {
 
 @riverpod
 Future<String> translateString(Ref ref, TranslateQuery query) async {
-  final client = ref.watch(apiClientProvider);
-  final response = await client.post(
+  final session = ref.watch(lkmApiSessionProvider);
+  final data = await session.client.post(
     '/sphere/translate',
-    queryParameters: {'to': query.lang},
-    data: jsonEncode(query.text),
+    query: {'to': query.lang},
+    body: query.text,
   );
-  return response.data as String;
+  return data as String? ?? '';
 }
 
 @riverpod

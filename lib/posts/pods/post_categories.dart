@@ -38,7 +38,7 @@ class PostCategoriesNotifier
 
   @override
   Future<List<SnPostCategory>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
 
     final response = await client.dio.get(
       '/sphere/posts/categories',
@@ -96,7 +96,7 @@ class PostTagsNotifier extends AsyncNotifier<PaginationState<SnPostTag>>
 
   @override
   Future<List<SnPostTag>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
 
     final response = await client.dio.get(
       '/sphere/posts/tags',

@@ -24,7 +24,7 @@ part 'post_category_detail.g.dart';
 
 @riverpod
 Future<SnPostCategory> postCategory(Ref ref, String slug) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider);
   // SphereApi.getCategory currently points at /sphere/categories/{slug},
   // but the live route is under /sphere/posts/categories/{slug}.
   final resp = await client.dio.get('/sphere/posts/categories/$slug');
@@ -33,7 +33,7 @@ Future<SnPostCategory> postCategory(Ref ref, String slug) async {
 
 @riverpod
 Future<SnPostTag> postTag(Ref ref, String slug) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider);
   return client.sphere.getTag(slug);
 }
 
@@ -43,7 +43,7 @@ Future<SnCategorySubscription?> postCategorySubscription(
   String slug,
   bool isCategory,
 ) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider);
   try {
     final resp = await client.dio.get(
       '/sphere/posts/${isCategory ? 'categories' : 'tags'}/$slug/subscription',
@@ -60,7 +60,7 @@ Future<void> _subscribeToCategoryOrTag(
   required String slug,
   required bool isCategory,
 }) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(sphereNetworkClientProvider);
   await client.dio.post(
     '/sphere/posts/${isCategory ? 'categories' : 'tags'}/$slug/subscribe',
   );
@@ -72,7 +72,7 @@ Future<void> _unsubscribeFromCategoryOrTag(
   required String slug,
   required bool isCategory,
 }) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(sphereNetworkClientProvider);
   await client.dio.post(
     '/sphere/posts/${isCategory ? 'categories' : 'tags'}/$slug/unsubscribe',
   );
@@ -110,7 +110,7 @@ Future<void> _claimTag(
 
   try {
     showLoadingModal(context);
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     await client.sphere.claimTag(slug: slug, publisherName: publisher.name);
     ref.invalidate(postTagProvider(slug));
     if (context.mounted) {
@@ -153,7 +153,7 @@ Future<void> _releaseTag(
 
   try {
     showLoadingModal(context);
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     await client.sphere.releaseTag(slug: tag.slug, publisherName: owner.name);
     ref.invalidate(postTagProvider(tag.slug));
     if (context.mounted) {
@@ -183,7 +183,7 @@ Future<void> _setTagProtection(
 
   try {
     showLoadingModal(context);
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     await client.sphere.setTagProtection(
       slug: tag.slug,
       isProtected: isProtected,
@@ -271,7 +271,7 @@ Future<void> _editTag(
 
   try {
     showLoadingModal(context);
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     await client.sphere.updateTag(
       slug: tag.slug,
       name: name.isEmpty ? null : name,

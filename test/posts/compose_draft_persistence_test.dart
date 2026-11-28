@@ -119,6 +119,11 @@ void main() {
               apiClientProvider.overrideWithValue(
                 Dio()..httpClientAdapter = adapter,
               ),
+              sphereNetworkClientProvider.overrideWithValue(
+                SolarNetworkClient.fromDio(
+                  Dio()..httpClientAdapter = adapter,
+                ),
+              ),
             ],
             child: const MaterialApp(home: _RefCapture()),
           ),

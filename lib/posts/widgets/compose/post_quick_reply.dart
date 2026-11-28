@@ -88,7 +88,7 @@ class PostQuickReply extends HookConsumerWidget {
 
       submitting.value = true;
       try {
-        final client = ref.watch(solarNetworkClientProvider);
+        final client = ref.watch(sphereNetworkClientProvider);
         // Use raw Dio call since we need to pass publisher name as query param
         await client.dio.post(
           '/sphere/posts',

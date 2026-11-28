@@ -20,13 +20,13 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 final publisherCollectionsProvider = FutureProvider.autoDispose
     .family<List<SnPostCollection>, String>((ref, pubName) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       return client.sphere.listPublisherCollections(pubName);
     });
 
 final collectionPostsProvider = FutureProvider.autoDispose
     .family<PaginatedResult<SnPost>, (String, String)>((ref, args) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       return client.sphere.listPublisherCollectionPosts(
         publisherName: args.$1,
         slug: args.$2,
@@ -57,7 +57,7 @@ Future<bool> _deleteCollection(
   if (confirm != true || !context.mounted) return false;
 
   try {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     await client.sphere.deletePublisherCollection(
       publisherName: pubName,
       slug: slug,
@@ -504,7 +504,7 @@ class _CollectionEditorSheet extends HookConsumerWidget {
       final description = descController.text.trim();
       try {
         saving.value = true;
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         final result = existing == null
             ? await client.sphere.createPublisherCollection(
                 publisherName: pubName,
@@ -735,7 +735,7 @@ class _CollectionDetailSheet extends HookConsumerWidget {
       ordered.value = next;
       saving.value = true;
       try {
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         await client.sphere.reorderPublisherCollectionPosts(
           publisherName: pubName,
           slug: collection.slug,

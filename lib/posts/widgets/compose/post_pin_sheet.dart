@@ -20,7 +20,7 @@ class PostPinSheet extends HookConsumerWidget {
     Future<void> pinPost() async {
       try {
         showLoadingModal(context);
-        final client = ref.watch(solarNetworkClientProvider);
+        final client = ref.watch(sphereNetworkClientProvider);
         // Use raw Dio call since pinPost doesn't support mode parameter in typed API
         await client.dio.post(
           '/sphere/posts/${post.id}/pin',

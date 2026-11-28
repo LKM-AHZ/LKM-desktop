@@ -10,7 +10,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 /// returned list always holds all three sources.
 final postWatchPreferencesProvider =
     FutureProvider<List<SnPostWatchPreference>>((ref) {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(sphereNetworkClientProvider);
       return client.sphere.getPostWatchPreferences();
     });
 
@@ -22,7 +22,7 @@ Future<List<SnPostWatchPreference>> savePostWatchPreferences(
   WidgetRef ref,
   List<SnPostWatchPreference> preferences,
 ) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(sphereNetworkClientProvider);
   final updated = await client.sphere.updatePostWatchPreferences(preferences);
   ref.invalidate(postWatchPreferencesProvider);
   return updated;

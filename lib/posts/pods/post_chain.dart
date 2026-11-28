@@ -9,7 +9,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 /// on the post itself and never needs this.
 final postChainProvider = FutureProvider.autoDispose
     .family<List<SnPost>, String>((ref, postId) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       return await client.sphere.getPostChain(postId);
     });
 

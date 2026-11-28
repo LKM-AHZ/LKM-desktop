@@ -104,7 +104,7 @@ class PostComposeForm extends HookConsumerWidget {
         return null;
       }
       var cancelled = false;
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(sphereNetworkClientProvider);
       client.dio
           .get(
             '/sphere/posts',

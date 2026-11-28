@@ -7,7 +7,7 @@ final bookmarkStatusProvider = FutureProvider.family<SnPostBookmark?, String>((
   postId,
 ) {
   ref.keepAlive();
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(sphereNetworkClientProvider);
   return client.sphere.getPostBookmark(postId);
 });
 
@@ -16,7 +16,7 @@ Future<void> toggleBookmark(
   required String postId,
   required bool currentlyBookmarked,
 }) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(sphereNetworkClientProvider);
   if (currentlyBookmarked) {
     await client.sphere.unbookmarkPost(postId);
   } else {

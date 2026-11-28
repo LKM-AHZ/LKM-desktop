@@ -19,7 +19,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 final publisherCollectionDetailPostsProvider = FutureProvider.autoDispose
     .family<PaginatedResult<SnPost>, (String, String)>((ref, args) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       return client.sphere.listPublisherCollectionPosts(
         publisherName: args.$1,
         slug: args.$2,
@@ -28,7 +28,7 @@ final publisherCollectionDetailPostsProvider = FutureProvider.autoDispose
 
 final publisherCollectionDetailPublisherProvider = FutureProvider.autoDispose
     .family<SnPublisher, String>((ref, publisherName) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       return client.sphere.getPublisher(publisherName);
     });
 
@@ -36,7 +36,7 @@ final publisherCollectionDetailPublisherProvider = FutureProvider.autoDispose
 /// none.
 final collectionSubscriptionProvider = FutureProvider.autoDispose
     .family<SnCategorySubscription?, (String, String)>((ref, args) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       return client.sphere.getCollectionSubscriptionStatus(
         publisherName: args.$1,
         slug: args.$2,
@@ -72,7 +72,7 @@ class _CollectionSubscribeButtonState
   }
 
   Future<void> _toggle(bool subscribed) async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     _busy.value = true;
     try {
       if (subscribed) {

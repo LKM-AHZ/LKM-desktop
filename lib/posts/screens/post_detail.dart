@@ -72,7 +72,7 @@ part 'post_detail.g.dart';
 
 @riverpod
 Future<SnPost?> post(Ref ref, String id) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider);
   return await client.sphere.getPost(id);
 }
 
@@ -134,7 +134,7 @@ class CollectionNeighborArgs {
 
 final collectionNeighborProvider = FutureProvider.autoDispose
     .family<SnPost?, CollectionNeighborArgs>((ref, args) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       try {
         return args.isNext
             ? await client.sphere.getPublisherCollectionNextPost(
@@ -609,7 +609,7 @@ class PostActionButtons extends HookConsumerWidget {
               confirm,
             ) async {
               if (confirm) {
-                final client = ref.watch(solarNetworkClientProvider);
+                final client = ref.watch(sphereNetworkClientProvider);
                 try {
                   if (context.mounted) showLoadingModal(context);
                   await client.sphere.unpinPost(post.id);
@@ -635,7 +635,7 @@ class PostActionButtons extends HookConsumerWidget {
             isDanger: true,
           ).then((confirm) {
             if (confirm) {
-              final client = ref.watch(solarNetworkClientProvider);
+              final client = ref.watch(sphereNetworkClientProvider);
               client.sphere
                   .deletePost(post.id)
                   .catchError((err) {
@@ -1218,7 +1218,7 @@ class _PostThreadSheetState extends ConsumerState<_PostThreadSheet> {
     required bool includeAncestors,
     String? anchorId,
   }) async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     final response = await client.dio.get(
       '/sphere/posts/${anchorId ?? widget.post.id}/thread',
       queryParameters: {'ancestors': includeAncestors, 'take': 20},
@@ -1549,7 +1549,7 @@ class _PostActionsMenu extends HookConsumerWidget {
               isDanger: true,
             ).then((confirm) {
               if (confirm) {
-                final client = ref.read(solarNetworkClientProvider);
+                final client = ref.read(sphereNetworkClientProvider);
                 client.sphere
                     .deletePost(post.id)
                     .catchError((err) {
@@ -1602,7 +1602,7 @@ class _PostActionsMenu extends HookConsumerWidget {
               confirm,
             ) async {
               if (confirm) {
-                final client = ref.read(solarNetworkClientProvider);
+                final client = ref.read(sphereNetworkClientProvider);
                 try {
                   if (context.mounted) showLoadingModal(context);
                   await client.sphere.unpinPost(post.id);
@@ -1617,7 +1617,7 @@ class _PostActionsMenu extends HookConsumerWidget {
           };
         case 'boost':
           return () async {
-            final client = ref.read(solarNetworkClientProvider);
+            final client = ref.read(sphereNetworkClientProvider);
             try {
               if (context.mounted) showLoadingModal(context);
               await client.sphere.boostPost(post.id);

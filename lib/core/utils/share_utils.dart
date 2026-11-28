@@ -48,7 +48,7 @@ Future<void> sharePostAsScreenshot(
   if (thread == null && post.repliesCount > 0) {
     try {
       final result = await ref
-          .read(solarNetworkClientProvider)
+          .read(sphereNetworkClientProvider)
           .sphere
           .getPostReplies(postId: post.id, take: 3, order: 'popularity');
       replies = result.items;

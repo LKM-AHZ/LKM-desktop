@@ -48,7 +48,7 @@ class ReactionListNotifier
 
   @override
   Future<List<SnPostReaction>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     // Note: The typed API for reactions doesn't support pagination with symbol filter
     // We fall back to raw Dio call for now
     final response = await client.dio.get(

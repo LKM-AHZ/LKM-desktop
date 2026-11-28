@@ -119,6 +119,11 @@ void main() {
               apiClientProvider.overrideWithValue(
                 Dio()..httpClientAdapter = _ScriptedAdapter(),
               ),
+              sphereNetworkClientProvider.overrideWithValue(
+                SolarNetworkClient.fromDio(
+                  Dio()..httpClientAdapter = _ScriptedAdapter(),
+                ),
+              ),
             ],
             child: Builder(
               builder: (context) => MaterialApp(

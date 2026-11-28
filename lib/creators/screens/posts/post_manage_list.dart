@@ -129,7 +129,7 @@ class CreatorPostListScreen extends HookConsumerWidget {
                     if (confirmed == true) {
                       await runBatchAction(
                         (ids) => ref
-                            .read(solarNetworkClientProvider)
+                            .read(sphereNetworkClientProvider)
                             .sphere
                             .batchDeletePosts(ids),
                       );
@@ -300,7 +300,7 @@ class CreatorPostListScreen extends HookConsumerWidget {
     if (context.mounted) showLoadingModal(context);
     try {
       await ref
-          .read(solarNetworkClientProvider)
+          .read(sphereNetworkClientProvider)
           .sphere
           .batchUpdatePostVisibility(
             postIds: postIds,
@@ -400,7 +400,7 @@ class _BatchCollectionSheet extends HookConsumerWidget {
       if (isLoading.value) return;
       try {
         isLoading.value = true;
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         collections.value = await client.sphere.listPublisherCollections(
           pubName,
         );
@@ -420,7 +420,7 @@ class _BatchCollectionSheet extends HookConsumerWidget {
       if (postIds.isEmpty) return;
       try {
         isLoading.value = true;
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         await client.sphere.batchAddPostsToCollection(
           publisherName: pubName,
           slug: collection.slug,
@@ -438,7 +438,7 @@ class _BatchCollectionSheet extends HookConsumerWidget {
       if (postIds.isEmpty) return;
       try {
         isLoading.value = true;
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         await client.sphere.batchRemovePostsFromCollection(
           publisherName: pubName,
           slug: collection.slug,

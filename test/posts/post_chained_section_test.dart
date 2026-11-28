@@ -94,6 +94,9 @@ void main() {
                       (ref) async => <SnPublisher>[],
                     ),
                     apiClientProvider.overrideWith((ref) => client ?? Dio()),
+                    sphereNetworkClientProvider.overrideWith(
+                      (ref) => SolarNetworkClient.fromDio(client ?? Dio()),
+                    ),
                   ],
                   child: section,
                 ),

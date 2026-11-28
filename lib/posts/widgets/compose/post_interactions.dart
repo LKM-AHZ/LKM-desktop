@@ -135,7 +135,7 @@ class PostForwardsNotifier extends AsyncNotifier<PaginationState<SnPost>>
 
   @override
   Future<List<SnPost>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
 
     final response = await client.dio.get(
       '/sphere/posts/$arg/forwards',
@@ -163,7 +163,7 @@ class PostBoostsNotifier extends AsyncNotifier<PaginationState<SnBoost>>
 
   @override
   Future<List<SnBoost>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
 
     final response = await client.dio.get(
       '/sphere/posts/$arg/boosts',
@@ -192,7 +192,7 @@ class PostReactionsNotifier
 
   @override
   Future<List<SnPostReaction>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
 
     final response = await client.dio.get(
       '/sphere/posts/$arg/reactions',

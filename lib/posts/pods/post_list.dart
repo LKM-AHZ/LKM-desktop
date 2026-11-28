@@ -124,7 +124,7 @@ class PostListNotifier extends AsyncNotifier<PaginationState<SnPost>>
 
   @override
   Future<List<SnPost>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
 
     // Handle multiple publishers by making separate requests and combining results
     if (currentFilter.publishers != null &&

@@ -28,7 +28,7 @@ class PostCollectionsSheet extends HookConsumerWidget {
       if (publisherName == null || publisherName.isEmpty) return;
       try {
         isLoading.value = true;
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         final items = await client.sphere.listPublisherCollections(
           publisherName,
         );
@@ -63,7 +63,7 @@ class PostCollectionsSheet extends HookConsumerWidget {
 
       try {
         isLoading.value = true;
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         if (wasSelected) {
           await client.sphere.removePostFromCollection(
             publisherName: publisherName,

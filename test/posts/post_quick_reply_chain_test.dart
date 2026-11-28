@@ -134,6 +134,11 @@ void main() {
               apiClientProvider.overrideWithValue(
                 Dio()..httpClientAdapter = adapter,
               ),
+              sphereNetworkClientProvider.overrideWithValue(
+                SolarNetworkClient.fromDio(
+                  Dio()..httpClientAdapter = adapter,
+                ),
+              ),
               publishersManagedProvider.overrideWith(
                 (ref) async => <SnPublisher>[
                   defaultPublisher,

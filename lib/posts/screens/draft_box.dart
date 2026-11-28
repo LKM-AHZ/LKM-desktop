@@ -243,7 +243,7 @@ class DraftBoxTile extends ConsumerWidget {
   /// A locally saved draft stores only the ids of the post it replies to,
   /// forwards or chains; resolve them so the composer keeps that context.
   Future<(SnPost?, SnPost?, SnPost?)> _resolveTargets(WidgetRef ref) async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     Future<SnPost?> load(String? id) async {
       if (id == null || id.isEmpty) return null;
       try {
@@ -316,7 +316,7 @@ class DraftBoxTile extends ConsumerWidget {
 
   Future<void> _publishNow(WidgetRef ref, BuildContext context) =>
       _runBusy(context, () async {
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         await client.sphere.batchUpdatePostVisibility(
           postIds: [entry.post.id],
           publishedAt: DateTime.now(),
@@ -327,7 +327,7 @@ class DraftBoxTile extends ConsumerWidget {
 
   Future<void> _unschedule(WidgetRef ref, BuildContext context) =>
       _runBusy(context, () async {
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         await client.sphere.batchUpdatePostVisibility(
           postIds: [entry.post.id],
           draftedAt: DateTime.now(),
@@ -350,7 +350,7 @@ class DraftBoxTile extends ConsumerWidget {
             .read(composeStorageProvider.notifier)
             .deleteLocalDraft(entry.post.id);
       } else {
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         await client.sphere.batchDeletePosts([entry.post.id]);
       }
       await _refresh(ref);

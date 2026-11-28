@@ -110,7 +110,7 @@ class PostActionableItem extends HookConsumerWidget {
               isDanger: true,
             ).then((confirm) {
               if (confirm) {
-                final client = ref.watch(solarNetworkClientProvider);
+                final client = ref.watch(sphereNetworkClientProvider);
                 client.sphere
                     .deletePost(item.id)
                     .catchError((err) {
@@ -177,7 +177,7 @@ class PostActionableItem extends HookConsumerWidget {
               confirm,
             ) async {
               if (confirm) {
-                final client = ref.watch(solarNetworkClientProvider);
+                final client = ref.watch(sphereNetworkClientProvider);
                 try {
                   if (context.mounted) showLoadingModal(context);
                   await client.sphere.unpinPost(item.id);
@@ -192,7 +192,7 @@ class PostActionableItem extends HookConsumerWidget {
           };
         case 'boost':
           return () async {
-            final client = ref.read(solarNetworkClientProvider);
+            final client = ref.read(sphereNetworkClientProvider);
             try {
               if (context.mounted) showLoadingModal(context);
               await client.sphere.boostPost(item.id);
@@ -1370,7 +1370,7 @@ class PostReactionList extends HookConsumerWidget {
     final submitting = useState(false);
 
     Future<void> reactPost(String symbol, int attitude) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       submitting.value = true;
       await client.dio
           .post(

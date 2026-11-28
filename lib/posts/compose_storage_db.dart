@@ -29,7 +29,7 @@ class ComposeStorageNotifier extends _$ComposeStorageNotifier {
 
     try {
       if (!ref.mounted) return;
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(sphereNetworkClientProvider);
       final response = await client.dio.get('/sphere/posts/drafts');
       if (!ref.mounted) return;
       final cloudDrafts = (response.data as List)
@@ -87,7 +87,7 @@ class ComposeStorageNotifier extends _$ComposeStorageNotifier {
 
     if (oldDraft?.draftedAt != null) {
       try {
-        final client = ref.read(solarNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         await client.dio.delete('/sphere/posts/$id');
       } catch (_) {
         // Ignore cloud delete errors to avoid blocking local cleanup.
@@ -134,7 +134,7 @@ class ComposeStorageNotifier extends _$ComposeStorageNotifier {
       throw Exception('Cannot upload draft: missing publisher');
     }
 
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     final isCloudDraft = draft.draftedAt != null;
     final publishedAt = draft.publishedAt;
     // A draft that already carries a publish time keeps it: uploading it

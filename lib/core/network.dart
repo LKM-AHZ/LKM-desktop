@@ -19,6 +19,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:island/core/api/api_providers.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
@@ -1370,6 +1371,16 @@ final solarNetworkClientProvider = Provider<SolarNetworkClient>((ref) {
   });
 
   return client;
+});
+
+/// Solar-SDK-shaped client bound to the LKM service: the same typed
+/// `SnPost`/`SphereApi` surface, but requests go through the authenticated
+/// LKM session (base URL `/api/v1`, bearer token and refresh).
+///
+/// The shared Dio belongs to the session, so this client must not close it.
+final sphereNetworkClientProvider = Provider<SolarNetworkClient>((ref) {
+  final session = ref.watch(lkmApiSessionProvider);
+  return SolarNetworkClient.fromDio(session.client.dio);
 });
 
 /// Rebuilds every route-dependent client and flushes the result.

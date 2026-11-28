@@ -93,7 +93,7 @@ class _WatchBackend {
 Widget _app({required SolarNetworkClient client, required Widget child}) {
   return ProviderScope(
     retry: (count, error) => null,
-    overrides: [solarNetworkClientProvider.overrideWithValue(client)],
+    overrides: [sphereNetworkClientProvider.overrideWithValue(client)],
     child: EasyLocalization(
       supportedLocales: const [Locale('en', 'US')],
       path: 'assets/i18n',

@@ -21,7 +21,7 @@ part 'post_featured.g.dart';
 
 @riverpod
 Future<List<SnPost>> featuredPosts(Ref ref) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider);
   // Note: There's no typed API for featured posts in PostsApi
   // We fall back to raw Dio call
   final resp = await client.dio.get('/sphere/posts/featured');

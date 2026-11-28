@@ -28,7 +28,7 @@ class PostRepliesNotifier extends AsyncNotifier<PaginationState<SnPost>>
 
   @override
   Future<List<SnPost>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     final result = await client.sphere.getPostReplies(
       postId: arg.postId,
       offset: fetchedCount,

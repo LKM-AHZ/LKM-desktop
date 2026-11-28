@@ -197,7 +197,7 @@ Future<List<PublisherSubscriptionLiveItem>> fetchPublisherSubscriptionsLive(
 
 @riverpod
 Future<List<SnPublisherSubscription>> publishersSubscriptions(Ref ref) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(sphereNetworkClientProvider);
   final response = await client.dio.get(
     '/sphere/publishers/subscriptions',
     queryParameters: {'order': 'latest_posted_at', 'offset': 0, 'take': 100},
@@ -217,13 +217,13 @@ class PublishersSubscriptionsLiveNotifier
     extends AsyncNotifier<List<PublisherSubscriptionLiveItem>> {
   @override
   Future<List<PublisherSubscriptionLiveItem>> build() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     return fetchPublisherSubscriptionsLive(client);
   }
 
   Future<void> refresh() async {
     state = await AsyncValue.guard(() async {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(sphereNetworkClientProvider);
       return fetchPublisherSubscriptionsLive(client);
     });
   }
@@ -261,7 +261,7 @@ class PublishersSubscriptionsLiveNotifier
   }) async {
     optimisticallyMarkRead(publisherName, lastReadAt: lastReadAt);
     try {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(sphereNetworkClientProvider);
       final status = await markPublisherAsRead(
         client,
         publisherName,
@@ -292,7 +292,7 @@ class PublishersSubscriptionsLiveNotifier
   Future<int> markAllAsRead() async {
     optimisticallyMarkAllRead();
     try {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(sphereNetworkClientProvider);
       final updated = await markAllPublishersAsRead(client);
       await refresh();
       return updated;
@@ -311,7 +311,7 @@ final publishersSubscriptionsLiveProvider =
 
 @riverpod
 Future<List<SnCategorySubscription>> categoriesSubscriptions(Ref ref) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(sphereNetworkClientProvider);
   final response = await client.dio.get('/sphere/categories/subscriptions');
 
   return (response.data as List)
@@ -325,7 +325,7 @@ Future<PublisherSubscriptionReadStatus?> publisherSubscriptionReadStatus(
   Ref ref,
   String publisherName,
 ) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(sphereNetworkClientProvider);
   final response = await client.dio.get(
     '/sphere/publishers/$publisherName/subscription/read-status',
   );

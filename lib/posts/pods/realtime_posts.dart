@@ -92,7 +92,7 @@ class RealtimePostsHandler {
   /// on GET by id). The update is a no-op where the head is not listed.
   Future<void> _refreshChainHead(String headId) async {
     try {
-      final client = _ref.read(solarNetworkClientProvider);
+      final client = _ref.read(sphereNetworkClientProvider);
       final head = await client.sphere.getPost(headId);
       Logger.root.info(
         '[RealtimePosts] Chain head refreshed: $headId (${head.chainedCount} children)',

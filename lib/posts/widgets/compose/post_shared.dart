@@ -744,7 +744,7 @@ class RepliesNotifier extends _$RepliesNotifier {
   Future<void> fetchMore(int pageSize) async {
     state = state.copyWith(loading: true);
 
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
 
     final response = await client.dio.get(
       '/sphere/posts/$parentId/replies/threaded',
@@ -783,7 +783,7 @@ class RepliesNotifier extends _$RepliesNotifier {
 
 @riverpod
 Future<SnPost?> postFeaturedReply(Ref ref, String id) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(sphereNetworkClientProvider);
   try {
     final result = await client.sphere.getPostReplies(
       postId: id,
@@ -799,7 +799,7 @@ Future<SnPost?> postFeaturedReply(Ref ref, String id) async {
 
 final postRepliesPreviewProvider = FutureProvider.autoDispose
     .family<List<SnPost>, String>((ref, id) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       final result = await client.sphere.getPostReplies(
         postId: id,
         take: 3,

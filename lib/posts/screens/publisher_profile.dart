@@ -838,7 +838,7 @@ Future<SnPublisherRatingOverview?> publisherRatingOverview(
 
 final publisherCollectionsProvider = FutureProvider.autoDispose
     .family<List<SnPostCollection>, String>((ref, pubName) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(sphereNetworkClientProvider);
       return client.sphere.listPublisherCollections(pubName);
     });
 

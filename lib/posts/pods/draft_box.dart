@@ -63,7 +63,7 @@ class DraftBoxNotifier extends AsyncNotifier<PaginationState<DraftBoxEntry>>
 
   @override
   Future<List<DraftBoxEntry>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(sphereNetworkClientProvider);
     final response = await client.dio.get<List<dynamic>>(
       '/sphere/posts/drafts',
       queryParameters: {
