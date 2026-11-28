@@ -706,10 +706,10 @@ final accountProvider = FutureProvider.autoDispose.family<SnAccount, String>((
   if (cached != null) {
     unawaited(() async {
       try {
-        final fresh = await ref
-            .read(accountNetworkClientProvider)
-            .accounts
-            .getAccountByUsername(uname);
+        final client = ref.read(accountNetworkClientProvider);
+        final fresh = _looksLikeUuid(uname)
+            ? await client.accounts.getAccountById(uname)
+            : await client.accounts.getAccountByUsername(uname);
         await database.saveAccount(fresh, source: '/stargate/accounts/$uname');
       } catch (error, stackTrace) {
         developer.log(
@@ -723,7 +723,15 @@ final accountProvider = FutureProvider.autoDispose.family<SnAccount, String>((
     return cached;
   }
   final client = ref.watch(accountNetworkClientProvider);
-  final account = await client.accounts.getAccountByUsername(uname);
+  final account = _looksLikeUuid(uname)
+      ? await client.accounts.getAccountById(uname)
+      : await client.accounts.getAccountByUsername(uname);
   await database.saveAccount(account, source: '/stargate/accounts/$uname');
   return account;
 });
+
+/// Chat callers pass account UUIDs to [accountProvider]; profile pages pass
+/// usernames. Both resolve against the LKM `/stargate/accounts` surface.
+bool _looksLikeUuid(String value) => RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+).hasMatch(value);

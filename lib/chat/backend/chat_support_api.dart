@@ -163,6 +163,215 @@ class ChatSupportApi {
       },
     );
   }
+
+  /// Marks the room as MLS-encrypted; the room JSON then carries
+  /// `encryption_mode = 3`.
+  Future<void> enableMls(String roomId) async {
+    await _client.post('/chat/rooms/${Uri.encodeComponent(roomId)}/mls/enable');
+  }
+
+  /// Registers this MLS device as a member of the room's group so the server
+  /// can fan out future commits to it.
+  Future<void> registerMlsDevice({
+    required String roomId,
+    required String deviceId,
+    required int epoch,
+  }) async {
+    await _client.post(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/devices/me/joined',
+      body: {'mls_device_id': deviceId, 'epoch': epoch},
+    );
+  }
+
+  /// Resolves display profiles by LKM account id (chat sender repair).
+  Future<Map<String, ChatProfile>> resolveProfilesByAccountIds(
+    List<String> accountIds,
+  ) async {
+    final unique = {for (final id in accountIds) if (id.isNotEmpty) id};
+    if (unique.isEmpty) return const {};
+    final data = await _client.post(
+      '/chat/profiles/resolve',
+      body: {'account_ids': unique.toList()},
+    );
+    if (data is! List) return const {};
+    return _profilesById(data, (row) => '${row['account_id']}');
+  }
+
+  // ── Room groups ─────────────────────────────────────────────────────────
+  Future<List<Map<String, dynamic>>> listGroups() async {
+    final data = await _client.get('/chat/groups');
+    return [
+      for (final row in (data is List ? data : const []))
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  Future<Map<String, dynamic>> createGroup(Map<String, Object?> body) async {
+    final data = await _client.post('/chat/groups', body: body);
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateGroup(
+    String groupId,
+    Map<String, Object?> body,
+  ) async {
+    final data = await _client.patch(
+      '/chat/groups/${Uri.encodeComponent(groupId)}',
+      body: body,
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<void> deleteGroup(String groupId) async {
+    await _client.delete('/chat/groups/${Uri.encodeComponent(groupId)}');
+  }
+
+  Future<void> setRoomGroup(String roomId, String? groupId) async {
+    await _client.patch(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/group',
+      body: {'group_id': groupId},
+    );
+  }
+
+  // ── Member state / timeout / MLS ────────────────────────────────────────
+  Future<List<Map<String, dynamic>>> memberStates(String roomId) async {
+    final data = await _client.get(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/members/state',
+    );
+    return [
+      for (final row in (data is List ? data : const []))
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  Future<Map<String, dynamic>> patchMemberState(
+    String roomId,
+    String uid,
+    Map<String, Object?> body,
+  ) async {
+    final data = await _client.patch(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/members/'
+      '${Uri.encodeComponent(uid)}/state',
+      body: body,
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<void> clearMemberNick(String roomId, String uid) async {
+    await _client.delete(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/members/'
+      '${Uri.encodeComponent(uid)}/nick',
+    );
+  }
+
+  Future<void> setTimeout(String roomId, String uid, String untilIso) async {
+    await _client.post(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/members/'
+      '${Uri.encodeComponent(uid)}/timeout',
+      body: {'timeout_until': untilIso},
+    );
+  }
+
+  Future<void> clearTimeout(String roomId, String uid) async {
+    await _client.delete(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/members/'
+      '${Uri.encodeComponent(uid)}/timeout',
+    );
+  }
+
+  Future<Map<String, dynamic>> roomMls(String roomId) async {
+    final data = await _client.get(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/mls',
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> roomsMls() async {
+    final data = await _client.get('/chat/rooms/mls');
+    return [
+      for (final row in (data is List ? data : const []))
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  // ── Calls (LiveKit) ─────────────────────────────────────────────────────
+  Future<Map<String, dynamic>> joinCall(String roomId) async {
+    final data = await _client.get(
+      '/chat/realtime/${Uri.encodeComponent(roomId)}/join',
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> callParticipants(String roomId) async {
+    final data = await _client.get(
+      '/chat/realtime/${Uri.encodeComponent(roomId)}/participants',
+    );
+    return [
+      for (final row in (data is List ? data : const []))
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  Future<Map<String, dynamic>?> currentCall(String roomId) async {
+    try {
+      final data = await _client.get(
+        '/chat/realtime/${Uri.encodeComponent(roomId)}',
+      );
+      return data is Map ? Map<String, dynamic>.from(data) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> endCall(String roomId) async {
+    await _client.delete('/chat/realtime/${Uri.encodeComponent(roomId)}');
+  }
+
+  Future<void> setCallMuted(
+    String roomId,
+    String uid, {
+    required bool muted,
+  }) async {
+    await _client.post(
+      '/chat/realtime/${Uri.encodeComponent(roomId)}/'
+      '${muted ? 'mute' : 'unmute'}/${Uri.encodeComponent(uid)}',
+    );
+  }
+
+  Future<void> kickCallParticipant(String roomId, String uid) async {
+    await _client.post(
+      '/chat/realtime/${Uri.encodeComponent(roomId)}/'
+      'kick/${Uri.encodeComponent(uid)}',
+    );
+  }
+
+  Future<void> inviteToCall(String roomId, String uid) async {
+    await _client.post(
+      '/chat/realtime/${Uri.encodeComponent(roomId)}/'
+      'invite/${Uri.encodeComponent(uid)}',
+    );
+  }
+}
+
+Map<String, ChatProfile> _profilesById(
+  List<dynamic> rows,
+  String Function(Map<String, dynamic>) keyOf,
+) {
+  final out = <String, ChatProfile>{};
+  for (final row in rows) {
+    if (row is! Map) continue;
+    final map = Map<String, dynamic>.from(row);
+    final key = keyOf(map);
+    if (key.isEmpty) continue;
+    out[key] = ChatProfile(
+      tinodeUid: '${map['tinode_uid'] ?? ''}',
+      accountId: '${map['account_id'] ?? ''}',
+      name: '${map['name'] ?? map['username'] ?? ''}',
+      username: map['username'] as String?,
+      avatarUrl: map['avatar_url'] as String?,
+    );
+  }
+  return out;
 }
 
 final chatSupportApiProvider = Provider<ChatSupportApi>((ref) {

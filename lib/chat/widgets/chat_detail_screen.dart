@@ -1177,7 +1177,7 @@ class _ChatMemberListSheet extends HookConsumerWidget {
         final isEncrypted = (chatRoom.value?.encryptionMode ?? 0) == 3;
         if (isEncrypted && mlsGroupId != null) {
           try {
-            final stargateClient = ref.read(stargateApiClientProvider);
+            final stargateClient = ref.read(stargateCompatDioProvider);
             final readyResponse = await stargateClient.get(
               '/e2ee/mls/users/${result.id}/ready',
             );

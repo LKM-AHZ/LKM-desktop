@@ -1397,6 +1397,23 @@ final accountDioProvider = Provider<Dio>((ref) {
   return ref.watch(lkmApiSessionProvider).client.dio;
 });
 
+/// `/stargate`-rooted view of the authenticated LKM session, for the
+/// MLS control plane (`/e2ee/mls/*`) whose paths are relative to stargate.
+///
+/// The session's Dio is rooted at `/api/v1`; this client reuses its
+/// interceptors so bearer rotation and logging stay in one place.
+final stargateCompatDioProvider = Provider<Dio>((ref) {
+  final session = ref.watch(lkmApiSessionProvider);
+  final source = session.client.dio;
+  final dio = Dio(
+    source.options.copyWith(
+      baseUrl: '${session.client.baseUrl}/stargate',
+    ),
+  );
+  dio.interceptors.addAll(source.interceptors);
+  return dio;
+});
+
 /// Base URL (already carrying `/api/v1`) for sticker image links such as
 /// `/sphere/stickers/lookup/{id}/open`.
 final stickerMediaBaseProvider = Provider<String>((ref) {

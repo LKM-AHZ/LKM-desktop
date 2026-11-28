@@ -285,7 +285,7 @@ class MessageMemberDirectory {
         .where((memberId) => !resolvedByMemberId.containsKey(memberId))
         .toList();
     if (unresolved.isNotEmpty) {
-      final sdk = _ref.read(solarNetworkClientProvider);
+      final sdk = _ref.read(accountNetworkClientProvider);
       final accountIds = <String, String>{}; // memberId -> accountId
       final memberForMessage =
           <String, LocalChatMessage>{}; // memberId -> sample

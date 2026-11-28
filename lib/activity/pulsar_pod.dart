@@ -379,7 +379,7 @@ class PulsarClient {
 }
 
 final pulsarClientProvider = Provider<PulsarClient>((ref) {
-  return PulsarClient(ref.watch(apiClientProvider));
+  return PulsarClient(ref.watch(accountDioProvider));
 });
 
 final pulsarBangumiConnectionProvider =

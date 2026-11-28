@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/core/network.dart';
+import 'package:island/chat/backend/chat_models.dart';
+import 'package:island/chat/backend/chat_support_api.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
@@ -48,8 +49,18 @@ class CallParticipantAccountCache extends _$CallParticipantAccountCache {
     state = Map.unmodifiable(_cache);
 
     try {
-      final client = ref.read(solarNetworkClientProvider);
-      final account = await client.accounts.getAccountByUsername(identity);
+      // LiveKit identities are Tinode uids, not usernames; resolve them through
+      // the LKM chat profile bridge instead of the Solar account API.
+      final profiles = await ref
+          .read(chatSupportApiProvider)
+          .resolveProfiles([identity]);
+      final profile =
+          profiles[identity] ?? (profiles.isEmpty ? null : profiles.values.first);
+      if (profile == null) throw StateError('未找到通话参与者资料');
+      final uid = profile.tinodeUid.isNotEmpty ? profile.tinodeUid : identity;
+      final account = SnAccount.fromJson(
+        chatAccountJson(uid: uid, name: profile.name, avatar: profile.avatarUrl),
+      );
       _cache[identity] = AsyncData(account);
       _lastFetchTime[identity] = DateTime.now();
     } catch (e, st) {

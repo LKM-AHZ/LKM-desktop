@@ -415,7 +415,7 @@ final mlsStorageProvider = Provider<MlsStorage>((ref) {
 
 final mlsClientProvider = Provider<MlsClient>((ref) {
   final storage = ref.watch(mlsStorageProvider);
-  final stargateClient = ref.watch(stargateApiClientProvider);
+  final stargateClient = ref.watch(stargateCompatDioProvider);
   final solarClient = ref.watch(solarNetworkClientProvider);
   final wsService = ref.watch(websocketProvider);
   final client = MlsClient(

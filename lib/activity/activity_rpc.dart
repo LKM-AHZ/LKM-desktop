@@ -334,7 +334,7 @@ class ServerStateNotifier extends Notifier<ServerState> {
 
   @override
   ServerState build() {
-    apiClient = ref.watch(apiClientProvider);
+    apiClient = ref.watch(accountDioProvider);
     final enabled = ref.read(desktopRpcServerEnabledProvider);
     server = ActivityRpcServer({});
     _setupHandlers();
@@ -620,7 +620,7 @@ Future<List<SnPresenceActivity>> presenceActivities(
   Ref ref,
   String uname,
 ) async {
-  final apiClient = ref.watch(apiClientProvider);
+  final apiClient = ref.watch(accountDioProvider);
   final response = await apiClient.get(
     '/pulsar/users/${Uri.encodeComponent(uname)}/now-playing',
   );

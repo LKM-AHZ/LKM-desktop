@@ -113,7 +113,7 @@ class ChatApiInterceptor extends Interceptor {
       return _ApiResult(await _listInvites());
     }
     if (path == '/messager/chat/rooms/sync' && method == 'POST') {
-      final rooms = await _backend.rooms();
+      final rooms = await _withMls(await _backend.rooms());
       final summaries = await _backend.summaries();
       return _ApiResult({
         'changes': [
@@ -123,7 +123,7 @@ class ChatApiInterceptor extends Interceptor {
           for (final entry in summaries.entries)
             {'room_id': entry.key, ...entry.value},
         ],
-        'groups': const [],
+        'groups': await _ref.read(chatSupportApiProvider).listGroups(),
         'current_timestamp': DateTime.now().millisecondsSinceEpoch,
       });
     }
@@ -131,7 +131,7 @@ class ChatApiInterceptor extends Interceptor {
       return _ApiResult(await _globalSync(body));
     }
     if (path == '/messager/chat' && method == 'GET') {
-      return _ApiResult(await _backend.rooms());
+      return _ApiResult(await _withMls(await _backend.rooms()));
     }
     if (path == '/messager/chat' && method == 'POST') {
       return _ApiResult(
@@ -160,12 +160,24 @@ class ChatApiInterceptor extends Interceptor {
       return const _ApiResult([]);
     }
     if (path == '/messager/chat/groups') {
-      // Room grouping was server-side in the Solar backend; the UI keeps its
-      // local list, so these calls are accepted as no-ops.
-      return const _ApiResult([]);
+      final support = _ref.read(chatSupportApiProvider);
+      if (method == 'GET') return _ApiResult(await support.listGroups());
+      if (method == 'POST') return _ApiResult(await support.createGroup(body));
+      return const _ApiResult(null);
     }
     if (path.startsWith('/messager/chat/groups/')) {
-      return const _ApiResult([]);
+      final groupId = Uri.decodeComponent(
+        path.substring('/messager/chat/groups/'.length),
+      );
+      final support = _ref.read(chatSupportApiProvider);
+      if (method == 'PATCH') {
+        return _ApiResult(await support.updateGroup(groupId, body));
+      }
+      if (method == 'DELETE') {
+        await support.deleteGroup(groupId);
+        return const _ApiResult(null);
+      }
+      return const _ApiResult(null);
     }
     final inviteCreateMatch = RegExp(
       r'^/messager/chat/invites/([^/]+)$',
@@ -197,7 +209,7 @@ class ChatApiInterceptor extends Interceptor {
       return const _ApiResult(null);
     }
     if (path.startsWith('/messager/chat/realtime/')) {
-      throw UnsupportedError('通话功能暂不可用');
+      return _ApiResult(await _handleRealtime(path, method));
     }
     if (path.startsWith('/messager/chat/accounts/me/status')) {
       return _ApiResult({
@@ -221,7 +233,7 @@ class ChatApiInterceptor extends Interceptor {
         case 'GET':
           final room = await _backend.room(topic);
           if (room == null) throw StateError('聊天室不存在');
-          return _ApiResult(room);
+          return _ApiResult((await _withMls([room])).first);
         case 'PATCH':
         case 'PUT':
           await _backend.updateRoom(
@@ -232,7 +244,10 @@ class ChatApiInterceptor extends Interceptor {
                 ? body['is_public'] as bool
                 : null,
           );
-          return _ApiResult((await _backend.room(topic)) ?? const {});
+          final updated = await _backend.room(topic);
+          return _ApiResult(
+            updated == null ? const {} : (await _withMls([updated])).first,
+          );
         case 'DELETE':
           await _backend.unsubscribe(topic);
           return const _ApiResult(null);
@@ -240,7 +255,9 @@ class ChatApiInterceptor extends Interceptor {
     }
 
     if (rest == 'members' && method == 'GET') {
-      return _ApiResult(await _backend.members(topic));
+      return _ApiResult(
+        await _withMemberStates(topic, await _backend.members(topic)),
+      );
     }
     if (rest == 'members' && method == 'POST') {
       await _backend.subscribe(topic);
@@ -262,20 +279,63 @@ class ChatApiInterceptor extends Interceptor {
     }
     if (rest == 'autocomplete') return const _ApiResult([]);
     if (rest == 'members/me/notify' || rest == 'members/me/profile') {
-      return _ApiResult(_backend.selfMember(topic));
+      final uid = _backend.selfUid;
+      if (uid != null) {
+        final support = _ref.read(chatSupportApiProvider);
+        if (rest == 'members/me/notify' && method == 'PATCH') {
+          await support.patchMemberState(topic, uid, {
+            if (body.containsKey('notify_level'))
+              'notify_level': body['notify_level'],
+            if (body.containsKey('break_until'))
+              'break_until': body['break_until'],
+          });
+        } else if (rest == 'members/me/profile' && method == 'PATCH') {
+          await support.patchMemberState(topic, uid, {'nick': body['nick']});
+        } else if (rest == 'members/me/profile' && method == 'DELETE') {
+          await support.clearMemberNick(topic, uid);
+        }
+      }
+      final self = _backend.selfMember(topic);
+      return _ApiResult(await _withMemberStates(topic, [self]));
     }
-    if (rest == 'mls/enable') {
-      throw UnsupportedError('端到端加密暂不可用');
+    if (rest == 'mls/enable' && method == 'POST') {
+      await _ref.read(chatSupportApiProvider).enableMls(topic);
+      return const _ApiResult(null);
+    }
+    if (rest == 'devices/me/joined' && method == 'POST') {
+      await _ref.read(chatSupportApiProvider).registerMlsDevice(
+        roomId: topic,
+        deviceId: '${body['mls_device_id'] ?? ''}',
+        epoch: body['epoch'] is num ? (body['epoch'] as num).toInt() : 0,
+      );
+      return const _ApiResult(null);
     }
     final memberMatch = RegExp(
       r'^members/([^/]+)(?:/timeout)?$',
     ).firstMatch(rest);
+    if (memberMatch != null && rest.endsWith('/timeout')) {
+      final uid = memberMatch.group(1)!;
+      final support = _ref.read(chatSupportApiProvider);
+      if (method == 'POST') {
+        await support.setTimeout(topic, uid, '${body['timeout_until']}');
+        return const _ApiResult(null);
+      }
+      if (method == 'DELETE') {
+        await support.clearTimeout(topic, uid);
+        return const _ApiResult(null);
+      }
+    }
     if (memberMatch != null && method == 'DELETE') {
       await _backend.removeMember(topic, memberMatch.group(1)!);
       return const _ApiResult(null);
     }
-    if (rest.endsWith('/timeout')) return const _ApiResult(null);
-    if (rest.endsWith('/group')) return const _ApiResult(null);
+    if (rest.endsWith('/group')) {
+      await _ref.read(chatSupportApiProvider).setRoomGroup(
+        topic,
+        body['group_id']?.toString(),
+      );
+      return const _ApiResult(null);
+    }
 
     if (rest == 'messages') {
       if (method == 'GET') {
@@ -390,6 +450,118 @@ class ChatApiInterceptor extends Interceptor {
     }
 
     throw UnsupportedError('未知聊天接口 $path');
+  }
+
+  /// Old `/messager/chat/realtime/*` → LKM LiveKit call endpoints.
+  Future<Object?> _handleRealtime(String path, String method) async {
+    const prefix = '/messager/chat/realtime/';
+    final parts = path
+        .substring(prefix.length)
+        .split('/')
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return null;
+    final roomId = Uri.decodeComponent(parts.first);
+    final support = _ref.read(chatSupportApiProvider);
+    if (parts.length == 1) {
+      if (method == 'DELETE') {
+        await support.endCall(roomId);
+        return null;
+      }
+      return support.currentCall(roomId);
+    }
+    final action = parts[1];
+    if (action == 'join') return support.joinCall(roomId);
+    if (action == 'participants') return support.callParticipants(roomId);
+    if (parts.length >= 3) {
+      final uid = Uri.decodeComponent(parts[2]);
+      switch (action) {
+        case 'mute':
+          await support.setCallMuted(roomId, uid, muted: true);
+          return null;
+        case 'unmute':
+          await support.setCallMuted(roomId, uid, muted: false);
+          return null;
+        case 'kick':
+          await support.kickCallParticipant(roomId, uid);
+          return null;
+        case 'invite':
+          await support.inviteToCall(roomId, uid);
+          return null;
+      }
+    }
+    return null;
+  }
+
+  /// Overlays the LKM room-MLS flags onto Tinode rooms.
+  Future<List<Map<String, dynamic>>> _withMls(
+    List<Map<String, dynamic>> rooms,
+  ) async {
+    if (rooms.isEmpty) return rooms;
+    try {
+      final states = await _ref.read(chatSupportApiProvider).roomsMls();
+      final byId = {for (final state in states) '${state['room_id']}': state};
+      return [
+        for (final room in rooms) _applyMls(room, byId['${room['id']}']),
+      ];
+    } catch (_) {
+      return rooms;
+    }
+  }
+
+  Map<String, dynamic> _applyMls(
+    Map<String, dynamic> room,
+    Map<String, dynamic>? state,
+  ) {
+    final mode = state?['encryption_mode'];
+    if (state == null || mode is! num || mode <= 0) return room;
+    return {
+      ...room,
+      'encryption_mode': mode.toInt(),
+      'mls_group_id': state['mls_group_id'],
+    };
+  }
+
+  /// Overlays LKM member state (notify / break / timeout / room nick).
+  Future<List<Map<String, dynamic>>> _withMemberStates(
+    String topic,
+    List<Map<String, dynamic>> members,
+  ) async {
+    if (members.isEmpty) return members;
+    try {
+      final states = await _ref
+          .read(chatSupportApiProvider)
+          .memberStates(topic);
+      final byUid = {for (final state in states) '${state['account_id']}': state};
+      return [
+        for (final member in members)
+          _applyMemberState(member, byUid['${member['account_id']}']),
+      ];
+    } catch (_) {
+      return members;
+    }
+  }
+
+  Map<String, dynamic> _applyMemberState(
+    Map<String, dynamic> member,
+    Map<String, dynamic>? state,
+  ) {
+    if (state == null) return member;
+    final notify = state['notify'];
+    final nick = state['nick'];
+    final account = member['account'];
+    return {
+      ...member,
+      if (notify is num) 'notify': notify.toInt(),
+      'break_until': state['break_until'] ?? member['break_until'],
+      'timeout_until': state['timeout_until'] ?? member['timeout_until'],
+      if (nick is String && nick.isNotEmpty) 'nick': nick,
+      if (nick is String && nick.isNotEmpty && account is Map)
+        'account': {
+          ...Map<String, dynamic>.from(account),
+          'nick': nick,
+        },
+    };
   }
 
   /// Backend invite rows → the `SnChatMember` shape the invites sheet reads.
