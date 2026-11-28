@@ -707,7 +707,7 @@ final accountProvider = FutureProvider.autoDispose.family<SnAccount, String>((
     unawaited(() async {
       try {
         final fresh = await ref
-            .read(solarNetworkClientProvider)
+            .read(accountNetworkClientProvider)
             .accounts
             .getAccountByUsername(uname);
         await database.saveAccount(fresh, source: '/stargate/accounts/$uname');
@@ -722,7 +722,7 @@ final accountProvider = FutureProvider.autoDispose.family<SnAccount, String>((
     }());
     return cached;
   }
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(accountNetworkClientProvider);
   final account = await client.accounts.getAccountByUsername(uname);
   await database.saveAccount(account, source: '/stargate/accounts/$uname');
   return account;

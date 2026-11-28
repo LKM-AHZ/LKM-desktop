@@ -17,7 +17,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 final affiliationSpellProvider = FutureProvider.autoDispose
     .family<SnAffiliationSpell, String>((ref, id) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(accountNetworkClientProvider);
       return client.accounts.getAffiliationSpell(id);
     });
 
@@ -254,7 +254,7 @@ class AffiliationDetailScreen extends HookConsumerWidget {
             onPressed: () async {
               Navigator.pop(context);
               try {
-                final client = ref.read(solarNetworkClientProvider);
+                final client = ref.read(accountNetworkClientProvider);
                 await client.accounts.deleteAffiliationSpell(spell.id);
                 if (context.mounted) context.router.maybePop();
               } catch (e) {
@@ -299,7 +299,7 @@ class _ResultsListState extends State<_ResultsList> {
     try {
       final client = ProviderScope.containerOf(
         context,
-      ).read(solarNetworkClientProvider);
+      ).read(accountNetworkClientProvider);
       final result = await client.accounts.listAffiliationResults(
         widget.spellId,
         desc: true,

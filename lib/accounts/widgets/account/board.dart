@@ -245,7 +245,7 @@ List<AccountBoardItem> parseAccountBoardItems(List<dynamic> list) {
 final myAccountBoardProvider = FutureProvider<List<AccountBoardItem>>((
   ref,
 ) async {
-  final dio = ref.watch(apiClientProvider);
+  final dio = ref.watch(accountDioProvider);
   final response = await dio.get('/stargate/accounts/me/board');
   final list = response.data as List<dynamic>;
   return parseAccountBoardItems(list);
@@ -253,7 +253,7 @@ final myAccountBoardProvider = FutureProvider<List<AccountBoardItem>>((
 
 final accountBoardProvider =
     FutureProvider.family<List<AccountBoardItem>, String>((ref, uname) async {
-      final dio = ref.watch(apiClientProvider);
+      final dio = ref.watch(accountDioProvider);
       final response = await dio.get('/stargate/accounts/$uname/board');
       final list = response.data as List<dynamic>;
       return parseAccountBoardItems(list);
@@ -284,7 +284,7 @@ final publicAccountConnectionsProvider =
       ref,
       uname,
     ) async {
-      final dio = ref.watch(apiClientProvider);
+      final dio = ref.watch(accountDioProvider);
       final response = await dio.get('/stargate/accounts/$uname/connections');
       final list = response.data as List<dynamic>;
       return list
@@ -431,7 +431,7 @@ final boardWidgetDefinitionProvider =
 
 @riverpod
 Future<List<BoardWidgetApp>> boardWidgetApps(Ref ref) async {
-  final dio = ref.watch(apiClientProvider);
+  final dio = ref.watch(solarNetworkClientProvider).dio;
   final response = await dio.get('/develop/apps/board');
   final list = response.data as List<dynamic>;
   return list
@@ -441,7 +441,7 @@ Future<List<BoardWidgetApp>> boardWidgetApps(Ref ref) async {
 
 @riverpod
 Future<BoardWidgetApp?> boardWidgetByAppSlug(Ref ref, String slug) async {
-  final dio = ref.watch(apiClientProvider);
+  final dio = ref.watch(solarNetworkClientProvider).dio;
   final response = await dio.get(
     '/develop/apps/board',
     queryParameters: {'slug': slug},

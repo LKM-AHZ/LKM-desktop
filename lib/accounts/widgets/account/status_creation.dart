@@ -135,7 +135,7 @@ class AccountStatusCreationSheet extends HookConsumerWidget {
       );
       if (!confirmed) return;
 
-      final apiClient = ref.read(apiClientProvider);
+      final apiClient = ref.read(accountDioProvider);
       final name = ref.read(userInfoProvider).value?.name;
       try {
         submitting.value = true;
@@ -153,7 +153,7 @@ class AccountStatusCreationSheet extends HookConsumerWidget {
 
     Future<void> submitStatus() async {
       if (submitting.value) return;
-      final apiClient = ref.read(apiClientProvider);
+      final apiClient = ref.read(accountDioProvider);
       final name = ref.read(userInfoProvider).value?.name;
       final clearedAt = resolveClearedAt(DateTime.now());
 

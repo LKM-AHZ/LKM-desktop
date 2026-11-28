@@ -1383,6 +1383,20 @@ final sphereNetworkClientProvider = Provider<SolarNetworkClient>((ref) {
   return SolarNetworkClient.fromDio(session.client.dio);
 });
 
+/// Solar-SDK-shaped client bound to the LKM service for the account
+/// enhancement surface (`/stargate/accounts/*`, `/stargate/actions`,
+/// `/stargate/notable/*`). Same reason as [sphereNetworkClientProvider].
+final accountNetworkClientProvider = Provider<SolarNetworkClient>((ref) {
+  final session = ref.watch(lkmApiSessionProvider);
+  return SolarNetworkClient.fromDio(session.client.dio);
+});
+
+/// Raw Dio of the authenticated LKM session, for the few account endpoints
+/// that the desktop calls without the typed SDK (`board`, `statuses`, `NFC`).
+final accountDioProvider = Provider<Dio>((ref) {
+  return ref.watch(lkmApiSessionProvider).client.dio;
+});
+
 /// Base URL (already carrying `/api/v1`) for sticker image links such as
 /// `/sphere/stickers/lookup/{id}/open`.
 final stickerMediaBaseProvider = Provider<String>((ref) {

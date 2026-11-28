@@ -267,7 +267,7 @@ class BoardEditorState extends _$BoardEditorState {
 
   Future<void> loadFromServer() async {
     try {
-      final dio = ref.read(apiClientProvider);
+      final dio = ref.read(accountDioProvider);
       final response = await dio.get('/stargate/accounts/me/board');
       final defaultPrebuilt = <String, bool>{
         'activity': false,
@@ -530,7 +530,7 @@ class AccountBoardEditScreen extends HookConsumerWidget {
 
     try {
       showLoadingModal(context);
-      final dio = ref.read(apiClientProvider);
+      final dio = ref.read(accountDioProvider);
       await dio.put('/stargate/accounts/me/board', data: items);
       ref.invalidate(myAccountBoardProvider);
       if (context.mounted) {

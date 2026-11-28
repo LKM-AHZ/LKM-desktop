@@ -15,7 +15,7 @@ part 'credits.g.dart';
 
 @riverpod
 Future<double> socialCredits(Ref ref) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(accountNetworkClientProvider);
   return await client.accounts.getSocialCredits();
 }
 
@@ -43,7 +43,7 @@ class SocialCreditHistoryNotifier
 
   @override
   Future<List<SnSocialCreditRecord>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(accountNetworkClientProvider);
 
     final result = await client.accounts.getSocialCreditHistory(
       offset: fetchedCount,

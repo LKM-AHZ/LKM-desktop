@@ -105,19 +105,19 @@ final checkInHistoryProvider = FutureProvider.autoDispose
 
 @riverpod
 Future<SnNotableDay?> nextNotableDay(Ref ref) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(accountNetworkClientProvider);
   return _specializeNotableDay(await client.accounts.getNextNotableDay());
 }
 
 @riverpod
 Future<SnNotableDay?> recentNotableDay(Ref ref) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(accountNetworkClientProvider);
   return _specializeNotableDay(await client.accounts.getRecentNotableDay());
 }
 
 @riverpod
 Future<SnFortuneSaying> randomFortuneSaying(Ref ref) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final client = ref.watch(accountNetworkClientProvider);
   return await client.accounts.getRandomFortuneSaying();
 }
 

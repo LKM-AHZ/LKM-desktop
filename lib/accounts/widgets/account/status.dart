@@ -49,7 +49,7 @@ Future<SnAccountStatus?> accountStatus(Ref ref, String uname) async {
       return local;
     }
   }
-  final apiClient = ref.watch(apiClientProvider);
+  final apiClient = ref.watch(accountDioProvider);
   try {
     final resp = await apiClient.get('/stargate/accounts/$uname/statuses');
     return SnAccountStatus.fromJson(resp.data);

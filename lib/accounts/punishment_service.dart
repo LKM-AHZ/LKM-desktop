@@ -15,7 +15,7 @@ class PunishmentService {
     int offset = 0,
     int take = 20,
   }) async {
-    final client = ref.watch(solarNetworkClientProvider);
+    final client = ref.watch(accountNetworkClientProvider);
     return client.stargate.getAccountPunishments(
       username,
       offset: offset,
@@ -24,7 +24,7 @@ class PunishmentService {
   }
 
   Future<SnAccountPunishment?> getPunishmentOverview(String username) async {
-    final client = ref.watch(solarNetworkClientProvider);
+    final client = ref.watch(accountNetworkClientProvider);
     return client.stargate.getAccountPunishmentOverview(username);
   }
 
@@ -36,7 +36,7 @@ class PunishmentService {
     List<String>? blockedPermissions,
     double? socialCreditReduction,
   }) async {
-    final client = ref.watch(solarNetworkClientProvider);
+    final client = ref.watch(accountNetworkClientProvider);
     return client.stargate.createPunishment(
       username: username,
       reason: reason,
@@ -55,7 +55,7 @@ class PunishmentService {
     DateTime? expiredAt,
     List<String>? blockedPermissions,
   }) async {
-    final client = ref.watch(solarNetworkClientProvider);
+    final client = ref.watch(accountNetworkClientProvider);
     return client.stargate.updatePunishment(
       username: username,
       punishmentId: punishmentId,
@@ -67,7 +67,7 @@ class PunishmentService {
   }
 
   Future<void> deletePunishment(String username, String punishmentId) async {
-    final client = ref.watch(solarNetworkClientProvider);
+    final client = ref.watch(accountNetworkClientProvider);
     await client.stargate.deletePunishment(username, punishmentId);
   }
 
@@ -75,7 +75,7 @@ class PunishmentService {
     int offset = 0,
     int take = 20,
   }) async {
-    final client = ref.watch(solarNetworkClientProvider);
+    final client = ref.watch(accountNetworkClientProvider);
     return client.stargate.getAdminCreatedPunishments(
       offset: offset,
       take: take,

@@ -2747,7 +2747,7 @@ class _NotableDayDetailDialog extends HookConsumerWidget {
     WidgetRef ref,
     String key,
   ) async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(accountNetworkClientProvider);
     return await client.accounts.getNotableDayDetail(key);
   }
 }

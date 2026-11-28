@@ -50,7 +50,7 @@ class AffiliationsNotifier
 
   @override
   Future<List<SnAffiliationSpell>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(accountNetworkClientProvider);
 
     final result = await client.accounts.listAffiliationSpells(
       order: currentFilter,
@@ -335,7 +335,7 @@ class AffiliationScreen extends HookConsumerWidget {
             onPressed: () async {
               Navigator.pop(context);
               try {
-                final client = ref.read(solarNetworkClientProvider);
+                final client = ref.read(accountNetworkClientProvider);
                 await client.accounts.deleteAffiliationSpell(spell.id);
                 ref.invalidate(affiliationsNotifierProvider);
               } catch (e) {
@@ -409,7 +409,7 @@ class _CreateSpellSheetState extends State<CreateSpellSheet> {
     setState(() => _isLoading = true);
     try {
       final container = ProviderScope.containerOf(context);
-      final client = container.read(solarNetworkClientProvider);
+      final client = container.read(accountNetworkClientProvider);
       await client.accounts.createAffiliationSpell(
         spell: _controller.text.isNotEmpty ? _controller.text : null,
         maxUsages: maxUsages,

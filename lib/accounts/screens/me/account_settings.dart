@@ -56,13 +56,13 @@ Future<List<SnAuthFactor>> authFactors(Ref ref) async {
 
 @riverpod
 Future<List<SnContactMethod>> contactMethods(Ref ref) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(accountNetworkClientProvider);
   return await client.auth.getContacts();
 }
 
 @riverpod
 Future<List<SnAccountConnection>> accountConnections(Ref ref) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(accountNetworkClientProvider);
   return await client.auth.getConnections();
 }
 
@@ -97,7 +97,7 @@ Future<List<SnNotificationPushSubscription>> notificationSubscriptions(
 
 @riverpod
 Future<String> securityPreferencesMode(Ref ref) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(accountNetworkClientProvider);
   final data = await client.stargate.getSecurityPreferences();
   return (data['mode'] as String?) ?? 'default';
 }
@@ -954,7 +954,7 @@ sealed class SnPhysicalPassport with _$SnPhysicalPassport {
 
 final physicalPassportsProvider =
     FutureProvider.autoDispose<List<SnPhysicalPassport>>((ref) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(accountNetworkClientProvider);
       final response = await client.dio.get('/stargate/nfc/tags');
       return (response.data as List)
           .map((e) => SnPhysicalPassport.fromJson(e))
@@ -1428,7 +1428,7 @@ class _AddPhysicalPassportSheetState
     setState(() => _isSubmitting = true);
 
     try {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(accountNetworkClientProvider);
       final response = await client.dio.post(
         '/stargate/nfc/tags',
         data: {
@@ -1796,7 +1796,7 @@ class _PhysicalPassportDetailSheetState
     setState(() => _isSubmitting = true);
 
     try {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(accountNetworkClientProvider);
       await client.dio.patch(
         '/stargate/nfc/tags/${widget.passport.id}',
         data: {
@@ -1833,7 +1833,7 @@ class _PhysicalPassportDetailSheetState
     setState(() => _isSubmitting = true);
 
     try {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(accountNetworkClientProvider);
       await client.dio.post('/stargate/nfc/tags/${widget.passport.id}/lock');
       ref.invalidate(physicalPassportsProvider);
       if (mounted) {
@@ -1862,7 +1862,7 @@ class _PhysicalPassportDetailSheetState
     setState(() => _isSubmitting = true);
 
     try {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(accountNetworkClientProvider);
       await client.dio.delete('/stargate/nfc/tags/${widget.passport.id}');
       ref.invalidate(physicalPassportsProvider);
       if (mounted) {
@@ -2145,7 +2145,7 @@ class _AdminRegisterEncryptedTagSheetState
     setState(() => _isSubmitting = true);
 
     try {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(accountNetworkClientProvider);
       await client.dio.post(
         '/stargate/admin/nfc/tags',
         data: {
@@ -2253,7 +2253,7 @@ class _ClaimByUidSheetState extends ConsumerState<_ClaimByUidSheet> {
     setState(() => _isSubmitting = true);
 
     try {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(accountNetworkClientProvider);
       await client.dio.post(
         '/stargate/nfc/tags/claim',
         data: {'uid': _uidController.text.trim().toUpperCase()},

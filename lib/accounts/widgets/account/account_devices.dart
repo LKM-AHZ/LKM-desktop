@@ -47,7 +47,7 @@ class AuthDevicesNotifier
 
   @override
   Future<List<SnAuthDeviceWithSession>> fetch() async {
-    final stargateApi = ref.read(solarNetworkClientProvider).stargate;
+    final stargateApi = ref.read(accountNetworkClientProvider).stargate;
     final currentId = await getUdid();
     final result = await stargateApi.getDevices(
       offset: fetchedCount,
@@ -70,7 +70,7 @@ Future<PaginatedResult<SnAuthSession>> authSessions(
   Ref ref, {
   int? type,
 }) async {
-  final stargateApi = ref.watch(solarNetworkClientProvider).stargate;
+  final stargateApi = ref.watch(accountNetworkClientProvider).stargate;
   // Get only root sessions (exclude children for tree view starting points)
   return stargateApi.getSessions(type: type, includeChildren: false);
 }
@@ -78,7 +78,7 @@ Future<PaginatedResult<SnAuthSession>> authSessions(
 /// Provider for child sessions of a specific parent session
 @riverpod
 Future<List<SnAuthSession>> sessionChildren(Ref ref, String parentId) async {
-  final stargateApi = ref.watch(solarNetworkClientProvider).stargate;
+  final stargateApi = ref.watch(accountNetworkClientProvider).stargate;
   final result = await stargateApi.getSessionChildren(parentId);
   return result.items;
 }
@@ -871,7 +871,7 @@ class _DeviceDetailSheet extends HookConsumerWidget {
       );
       if (!confirm || !context.mounted) return;
       try {
-        final stargateApi = ref.read(solarNetworkClientProvider).stargate;
+        final stargateApi = ref.read(accountNetworkClientProvider).stargate;
         await withSudoRetry(
           context,
           ref,
@@ -893,7 +893,7 @@ class _DeviceDetailSheet extends HookConsumerWidget {
       );
       if (!confirm || !context.mounted) return;
       try {
-        final stargateApi = ref.read(solarNetworkClientProvider).stargate;
+        final stargateApi = ref.read(accountNetworkClientProvider).stargate;
         await withSudoRetry(
           context,
           ref,
@@ -934,7 +934,7 @@ class _DeviceDetailSheet extends HookConsumerWidget {
       );
       if (label == null || label.isEmpty || !context.mounted) return;
       try {
-        final stargateApi = ref.read(solarNetworkClientProvider).stargate;
+        final stargateApi = ref.read(accountNetworkClientProvider).stargate;
         await stargateApi.updateDeviceLabel(device.deviceId, label);
         ref.invalidate(authDevicesProvider);
         if (context.mounted) Navigator.pop(context, true);
@@ -1315,7 +1315,7 @@ class AccountSessionSheet extends HookConsumerWidget {
       );
       if (!confirm || !context.mounted) return;
       try {
-        final stargateApi = ref.read(solarNetworkClientProvider).stargate;
+        final stargateApi = ref.read(accountNetworkClientProvider).stargate;
         await withSudoRetry(
           context,
           ref,
@@ -1340,7 +1340,7 @@ class AccountSessionSheet extends HookConsumerWidget {
       );
       if (!confirm || !context.mounted) return;
       try {
-        final stargateApi = ref.read(solarNetworkClientProvider).stargate;
+        final stargateApi = ref.read(accountNetworkClientProvider).stargate;
         await stargateApi.revokeAllOtherSessions();
         // Clear expanded sessions since they might be invalidated
         ref.invalidate(authSessionsProvider);
@@ -1380,7 +1380,7 @@ class AccountSessionSheet extends HookConsumerWidget {
       );
       if (label == null || label.isEmpty || !context.mounted) return;
       try {
-        final stargateApi = ref.read(solarNetworkClientProvider).stargate;
+        final stargateApi = ref.read(accountNetworkClientProvider).stargate;
         await stargateApi.updateDeviceLabel(deviceId, label);
         ref.invalidate(authDevicesProvider);
       } catch (err) {
@@ -1547,7 +1547,7 @@ class _DevicesTabState extends State<_DevicesTab> {
           try {
             showLoadingModal(context);
             final stargateApi = widget.ref
-                .read(solarNetworkClientProvider)
+                .read(accountNetworkClientProvider)
                 .stargate;
             await withSudoRetry(
               context,

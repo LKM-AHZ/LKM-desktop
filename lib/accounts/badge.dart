@@ -64,7 +64,7 @@ const Map<String, BadgeInfo> kBadgeTemplates = {
 
 final badgesManifestProvider =
     FutureProvider.autoDispose<List<BadgeManifestEntry>>((ref) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(accountNetworkClientProvider);
       return await client.accounts.getBadgesManifest();
     });
 

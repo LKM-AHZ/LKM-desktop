@@ -13,7 +13,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 final resendVerificationContactsProvider =
     FutureProvider.autoDispose<List<SnContactMethod>>((ref) async {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(accountNetworkClientProvider);
       return await client.auth.getContacts();
     });
 
@@ -32,7 +32,7 @@ class ContactMethodSheet extends HookConsumerWidget {
       if (!confirm || !context.mounted) return;
       try {
         showLoadingModal(context);
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(accountDioProvider);
         await withSudoRetry(
           context,
           ref,
@@ -50,7 +50,7 @@ class ContactMethodSheet extends HookConsumerWidget {
     Future<void> verifyContactMethod() async {
       try {
         showLoadingModal(context);
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(accountDioProvider);
         await withSudoRetry(
           context,
           ref,
@@ -70,7 +70,7 @@ class ContactMethodSheet extends HookConsumerWidget {
     Future<void> setContactMethodAsPrimary() async {
       try {
         showLoadingModal(context);
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(accountDioProvider);
         await withSudoRetry(
           context,
           ref,
@@ -88,7 +88,7 @@ class ContactMethodSheet extends HookConsumerWidget {
     Future<void> makeContactMethodPublic() async {
       try {
         showLoadingModal(context);
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(accountDioProvider);
         await withSudoRetry(
           context,
           ref,
@@ -106,7 +106,7 @@ class ContactMethodSheet extends HookConsumerWidget {
     Future<void> makeContactMethodPrivate() async {
       try {
         showLoadingModal(context);
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(accountDioProvider);
         await withSudoRetry(
           context,
           ref,
@@ -251,7 +251,7 @@ class ContactMethodNewSheet extends HookConsumerWidget {
 
       try {
         showLoadingModal(context);
-        final apiClient = ref.read(apiClientProvider);
+        final apiClient = ref.read(accountDioProvider);
         await withSudoRetry(
           context,
           ref,
@@ -386,7 +386,7 @@ class ResendVerificationSheet extends HookConsumerWidget {
     Future<void> sendVerification(SnContactMethod contact) async {
       try {
         showLoadingModal(context);
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(accountDioProvider);
         await withSudoRetry(
           context,
           ref,

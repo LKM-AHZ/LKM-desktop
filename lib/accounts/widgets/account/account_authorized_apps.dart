@@ -36,7 +36,7 @@ class AuthorizedAppsNotifier
 
   @override
   Future<List<AuthorizedApp>> fetch() async {
-    final stargateApi = ref.read(solarNetworkClientProvider).stargate;
+    final stargateApi = ref.read(accountNetworkClientProvider).stargate;
     final result = await stargateApi.getAuthorizedApps(
       offset: fetchedCount,
       take: pageSize,
@@ -277,7 +277,7 @@ class AccountAuthorizedAppsSheet extends HookConsumerWidget {
       );
       if (!confirm || !context.mounted) return;
       try {
-        final stargateApi = ref.read(solarNetworkClientProvider).stargate;
+        final stargateApi = ref.read(accountNetworkClientProvider).stargate;
         await withSudoRetry(context, ref, () => stargateApi.deauthorizeApp(id));
         ref.invalidate(authorizedAppsProvider);
       } catch (err) {
@@ -340,7 +340,7 @@ class AccountAuthorizedAppsSheet extends HookConsumerWidget {
                         context,
                         ref,
                         () => ref
-                            .read(solarNetworkClientProvider)
+                            .read(accountNetworkClientProvider)
                             .stargate
                             .authorizeAppScopes(app.id, result),
                         onBeforePrompt: () => hideLoadingModal(context),

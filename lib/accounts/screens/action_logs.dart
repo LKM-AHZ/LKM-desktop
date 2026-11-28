@@ -40,7 +40,7 @@ class ActionLogsNotifier extends AsyncNotifier<PaginationState<SnActionLog>>
 
   @override
   Future<List<SnActionLog>> fetch() async {
-    final client = ref.read(solarNetworkClientProvider);
+    final client = ref.read(accountNetworkClientProvider);
 
     final result = await client.stargate.getActionLogs(
       offset: fetchedCount,

@@ -97,7 +97,7 @@ class AccountConnectionSheet extends HookConsumerWidget {
       if (!confirm || !context.mounted) return;
       try {
         showLoadingModal(context);
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(accountDioProvider);
         await withSudoRetry(
           context,
           ref,
@@ -115,7 +115,7 @@ class AccountConnectionSheet extends HookConsumerWidget {
     Future<void> makeConnectionPublic() async {
       try {
         showLoadingModal(context);
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(accountDioProvider);
         await withSudoRetry(
           context,
           ref,
@@ -136,7 +136,7 @@ class AccountConnectionSheet extends HookConsumerWidget {
     Future<void> makeConnectionPrivate() async {
       try {
         showLoadingModal(context);
-        final client = ref.read(apiClientProvider);
+        final client = ref.read(accountDioProvider);
         await withSudoRetry(
           context,
           ref,
@@ -258,7 +258,7 @@ class AccountConnectionNewSheet extends HookConsumerWidget {
     ];
 
     Future<void> addConnection() async {
-      final client = ref.watch(apiClientProvider);
+      final client = ref.watch(accountDioProvider);
 
       switch (selectedProvider.value.toLowerCase()) {
         case 'apple' when defaultTargetPlatform != TargetPlatform.ohos:
@@ -416,7 +416,7 @@ class AccountConnectionsSheet extends HookConsumerWidget {
                         );
                         if (confirm && context.mounted) {
                           try {
-                            final client = ref.read(apiClientProvider);
+                            final client = ref.read(accountDioProvider);
                             await withSudoRetry(
                               context,
                               ref,

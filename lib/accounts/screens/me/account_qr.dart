@@ -1875,7 +1875,7 @@ class _PhysicalPassportScanSheetState
       }
       final uri = firstRecord.uri!;
 
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(accountNetworkClientProvider);
       SnScanResult? result;
 
       // Check if URI has a path segment (unencrypted tag with entry ID)
@@ -1922,7 +1922,7 @@ class _PhysicalPassportScanSheetState
     setState(() => _isClaiming = true);
 
     try {
-      final client = ref.read(solarNetworkClientProvider);
+      final client = ref.read(accountNetworkClientProvider);
       await client.dio.post(
         '/stargate/nfc/tags/claim',
         data: {'record_id': recordId},
@@ -2037,14 +2037,14 @@ class _PhysicalPassportScanResultCard extends StatelessWidget {
 
 final scanPhysicalPassportProvider = FutureProvider.autoDispose
     .family<SnScanResult, String>((ref, id) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(accountNetworkClientProvider);
       final response = await client.dio.get('/stargate/nfc/tags/$id');
       return SnScanResult.fromJson(response.data);
     });
 
 final scanPhysicalPassportByParamsProvider = FutureProvider.autoDispose
     .family<SnScanResult, Map<String, String>>((ref, params) async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(accountNetworkClientProvider);
       final response = await client.dio.get(
         '/stargate/nfc',
         queryParameters: params,
