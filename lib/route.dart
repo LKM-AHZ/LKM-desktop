@@ -91,7 +91,6 @@ class AppRouter extends RootStackRouter {
       path: '/calendar/:name/events/:id',
     ),
 
-    AutoRoute(page: RealmDetailRoute.page, path: '/realms/:slug'),
     AutoRoute(page: SurveySubmitRoute.page, path: '/surveys/:id'),
 
     // Main tabs shell route
@@ -137,13 +136,6 @@ class AppRouter extends RootStackRouter {
             // Search inside a chat room
             AutoRoute(page: SearchMessagesRoute.page, path: ':id/search'),
           ],
-        ),
-
-        // Realms tab
-        AutoRoute(
-          page: RealmListRoute.page,
-          path: 'realms',
-          maintainState: false,
         ),
 
         // Account tab with nested shell

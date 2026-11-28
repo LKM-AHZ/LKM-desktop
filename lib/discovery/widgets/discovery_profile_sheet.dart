@@ -161,13 +161,11 @@ class _ProfileView extends StatelessWidget {
     final interests = profile.interests;
     final publishers = profile.suggestedPublishers;
     final accounts = profile.suggestedAccounts;
-    final realms = profile.suggestedRealms;
     final suppressed = profile.suppressed;
     final hasAnyData =
         interests.isNotEmpty ||
         publishers.isNotEmpty ||
         accounts.isNotEmpty ||
-        realms.isNotEmpty ||
         suppressed.isNotEmpty;
 
     return ListView(
@@ -303,34 +301,6 @@ class _ProfileView extends StatelessWidget {
             ),
             const Gap(16),
           ],
-          if (realms.isNotEmpty) ...[
-            _SectionHeader(
-              icon: Symbols.public,
-              title: 'suggestedRealm'.tr(),
-              count: realms.length,
-            ),
-            const Gap(8),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: realms
-                      .map(
-                        (item) => _SuggestionTile(
-                          label: item.label,
-                          score: item.score,
-                          reasons: item.reasons,
-                          subtitle: item.data['name'] ?? 'unknown'.tr(),
-                        ),
-                      )
-                      .toList(),
-                ),
-              ),
-            ),
-            const Gap(16),
-          ],
           if (suppressed.isNotEmpty) ...[
             _SectionHeader(
               icon: Symbols.block,
@@ -380,7 +350,7 @@ class _EmptyState extends StatelessWidget {
           ),
           const Gap(4),
           Text(
-            'Interact with posts, publishers, and realms to build your profile.',
+            'Interact with posts and publishers to build your profile.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant.withOpacity(0.7),
             ),

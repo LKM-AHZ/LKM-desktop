@@ -31,7 +31,6 @@ import 'package:island/shared/widgets/content/markdown.dart'
 import 'package:island/shared/widgets/extended_refresh_indicator.dart';
 import 'package:island/shared/widgets/content/image.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:styled_widget/styled_widget.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 
@@ -351,7 +350,6 @@ class PostDetailContent extends HookConsumerWidget {
   final ValueChanged<SnPost?> onUpdate;
   final VoidCallback onReplyPosted;
   final Widget? collectionSection;
-  final Widget? realmSection;
   final Widget interactionsSection;
   final PostDetailActionBuilder actionBuilder;
 
@@ -387,7 +385,6 @@ class PostDetailContent extends HookConsumerWidget {
     this.onPostTap,
     this.maxWidth = postDetailMaxWidth,
     this.collectionSection,
-    this.realmSection,
     this.showTableOfContents = false,
   });
 
@@ -620,12 +617,6 @@ class PostDetailContent extends HookConsumerWidget {
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                         child: collectionSection!,
                       ),
-                    ),
-                  ),
-                if (realmSection != null)
-                  SliverToBoxAdapter(
-                    child: wrapContent(
-                      realmSection!.padding(horizontal: 16, vertical: 8),
                     ),
                   ),
                 if (translatedText.value != null || translating.value)

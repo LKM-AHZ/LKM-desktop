@@ -45,7 +45,7 @@ class SliverPostList extends HookConsumerWidget {
 
   /// Render the rows flush, on the host's own surface, instead of giving each
   /// one a [PostRowSurface] card. A host that already draws a card around the
-  /// list (a realm pane, a publication card) sets this so cards do not nest.
+  /// list (a publication card) sets this so cards do not nest.
   final bool flush;
 
   /// Receives the tapped post itself, so a host can pick how to open it (e.g.

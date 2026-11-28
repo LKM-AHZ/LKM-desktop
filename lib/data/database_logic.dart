@@ -20,7 +20,6 @@ class AppDatabase {
   // Keep their JSON alongside the model so exporting a full snapshot does not
   // serialize the entire member directory for every message batch.
   final Map<String, Map<String, dynamic>> _webChatMemberJsonStore = {};
-  final Map<String, SnRealm> _webRealmStore = {};
   final Map<String, List<SnChatGroup>> _webChatGroupStore = {};
   final Map<String, SnSticker> _webStickerLookupStore = {};
   final Map<String, LocalChatMessage> _webMessageStore = {};
@@ -39,7 +38,6 @@ class AppDatabase {
       (id, room) => MapEntry(id, room.copyWith(members: null).toJson()),
     ),
     'members': _webChatMemberJsonStore,
-    'realms': _webRealmStore.map((id, realm) => MapEntry(id, realm.toJson())),
     'groups': _webChatGroupStore.map(
       (accountId, groups) =>
           MapEntry(accountId, groups.map((group) => group.toJson()).toList()),
@@ -76,7 +74,6 @@ class AppDatabase {
       SnChatRoom.fromJson,
     );
     _restoreMembers(state['members']);
-    _restoreObjects<SnRealm>(state['realms'], _webRealmStore, SnRealm.fromJson);
     _restoreObjects<SnSticker>(
       state['stickers'],
       _webStickerLookupStore,
@@ -163,7 +160,6 @@ class AppDatabase {
     _webChatRoomStore.clear();
     _webChatMemberStore.clear();
     _webChatMemberJsonStore.clear();
-    _webRealmStore.clear();
     _webRelationshipStore.clear();
     _webChatGroupStore.clear();
     _webStickerLookupStore.clear();
@@ -176,7 +172,6 @@ class AppDatabase {
       'messages': _webMessageStore.length,
       'chatRooms': _webChatRoomStore.length,
       'chatMembers': _webChatMemberStore.length,
-      'realms': _webRealmStore.length,
       'relationships': _webRelationshipStore.length,
       'postDrafts': _webDraftStore.length,
       'stickerLookups': _webStickerLookupStore.length,
@@ -511,11 +506,6 @@ class AppDatabase {
       );
       _webChatRoomStore[room.id] = roomToSave;
 
-      final realm = room.realm;
-      if (realm != null) {
-        _webRealmStore[realm.id] = realm;
-      }
-
       final members = room.members;
       if (members != null) {
         final currentMemberIds = members.map((member) => member.id).toSet();
@@ -554,11 +544,9 @@ class AppDatabase {
           _webKvStore['chat_room_encryption_mode_${room.id}'];
       final encryptionMode = int.tryParse(encryptionModeRaw ?? '') ?? 0;
       final members = membersByRoom[room.id] ?? const <SnChatMember>[];
-      final realm = _webRealmStore[room.realmId];
       return room.copyWith(
         encryptionMode: encryptionMode,
         members: members,
-        realm: realm,
       );
     }).toList();
   }
@@ -613,10 +601,6 @@ class AppDatabase {
 
   Future<SnChatMember?> getMemberById(String id) async =>
       _webChatMemberStore[id];
-
-  Future<List<SnRealm>> getAllRealms() async => _webRealmStore.values.toList();
-
-  Future<SnRealm?> getRealmById(String id) async => _webRealmStore[id];
 
   Future<void> saveMember(SnChatMember member) async {
     _webChatMemberStore[member.id] = member;

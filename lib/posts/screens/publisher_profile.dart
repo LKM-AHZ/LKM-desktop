@@ -550,58 +550,6 @@ class _PublisherBasisWidget extends HookWidget {
                 ),
               ],
             ),
-            if (data.realm != null) ...[
-              Row(
-                children: [
-                  Flexible(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(SolRadius.sm),
-                      child: Container(
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: SolSpace.md,
-                          vertical: SolSpace.sm,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.tertiaryContainer
-                              .withOpacity(0.5),
-                          borderRadius: BorderRadius.circular(SolRadius.sm),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: SolSpace.sm,
-                          children: [
-                            Icon(
-                              Symbols.public,
-                              size: 18,
-                              color: theme.colorScheme.onTertiaryContainer,
-                              fill: 1,
-                            ),
-                            Flexible(
-                              child: Text(
-                                'publisherBelongsToRealm'.tr(
-                                  args: [data.realm!.name],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      onTap: () {
-                        context.router.push(
-                          RealmDetailRoute(slug: data.realm!.slug),
-                        );
-                      },
-                    ).padding(top: SolSpace.sm, bottom: SolSpace.xs),
-                  ),
-                ],
-              ),
-            ],
             const Gap(SolSpace.xs),
             subStatus
                 .when(

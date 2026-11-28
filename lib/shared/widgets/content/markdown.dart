@@ -561,7 +561,6 @@ class _MentionChipContent extends HookConsumerWidget {
 
     final icon = switch (mentionType) {
       'chat' => Symbols.forum_rounded,
-      'realms' => Symbols.group_rounded,
       _ => Symbols.person_rounded,
     };
     return _buildChip(

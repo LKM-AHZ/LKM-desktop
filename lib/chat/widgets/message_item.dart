@@ -1335,8 +1335,6 @@ class _MessageTextSelectionView extends HookConsumerWidget {
                           AccountName(
                             textOverride: (sender.nick?.isNotEmpty == true)
                                 ? sender.nick
-                                : (sender.realmNick?.isNotEmpty == true)
-                                ? sender.realmNick
                                 : sender.account.nick,
                             account: sender.account,
                             style: Theme.of(context).textTheme.bodySmall

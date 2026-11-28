@@ -1,13 +1,10 @@
-import 'package:collection/collection.dart';
 import 'package:island/chat/backend/chat_api.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/pods/chat_room.dart';
-import 'package:island/core/network.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
-import 'package:island/realms/screens/realms.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -15,8 +12,6 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 /// The join affordance for a chat room the current user has not joined,
 /// rendered as a calm inset strip.
 ///
-/// Realm-linked rooms require a realm membership first: the strip explains
-/// that and offers to join the realm, chaining into the chat join after.
 /// Non-community rooms cannot be self-joined at all and say so instead.
 class ChatRoomJoinBar extends HookConsumerWidget {
   final SnChatRoom room;
@@ -28,14 +23,6 @@ class ChatRoomJoinBar extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final identity = ref.watch(chatRoomIdentityProvider(room.id));
-    final joinedRealms = ref.watch(realmsJoinedProvider);
-
-    final linkedRealm = room.realmId == null
-        ? null
-        : joinedRealms.value?.firstWhereOrNull(
-            (realm) => realm.id == room.realmId,
-          );
-    final needsRealmJoin = room.realmId != null && linkedRealm == null;
     final inviteOnly = !room.isCommunity;
 
     Future<void> joinRoom() async {
@@ -55,29 +42,9 @@ class ChatRoomJoinBar extends HookConsumerWidget {
       }
     }
 
-    Future<void> joinRealmThenRoom() async {
-      showLoadingModal(context);
-      try {
-        final client = ref.read(solarNetworkClientProvider);
-        await client.realms.joinRealm(linkedRealm!.slug);
-        ref.invalidate(realmsJoinedProvider);
-        if (context.mounted) hideLoadingModal(context);
-        await joinRoom();
-      } catch (err) {
-        if (context.mounted) {
-          hideLoadingModal(context);
-          showErrorAlert(err);
-        }
-      }
-    }
-
     if (identity.value != null || identity.isLoading) {
       return const SizedBox.shrink();
     }
-
-    final realmName = linkedRealm?.name.isNotEmpty == true
-        ? linkedRealm!.name
-        : linkedRealm?.slug ?? '';
 
     return SafeArea(
       top: false,
@@ -94,22 +61,14 @@ class ChatRoomJoinBar extends HookConsumerWidget {
         child: Row(
           children: [
             _JoinBadge(
-              picture: needsRealmJoin ? linkedRealm?.picture : room.picture,
-              icon: inviteOnly
-                  ? Symbols.lock
-                  : needsRealmJoin
-                  ? Symbols.public
-                  : Symbols.group,
+              picture: room.picture,
+              icon: inviteOnly ? Symbols.lock : Symbols.group,
             ),
             const Gap(12),
             Expanded(
               child: Text(
                 inviteOnly
                     ? 'chatJoinInviteOnlyHint'.tr()
-                    : needsRealmJoin
-                    ? 'chatJoinRealmRequiredHint'.tr(
-                        namedArgs: {'realm': realmName},
-                      )
                     : 'chatJoinHint'.tr(),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -119,16 +78,12 @@ class ChatRoomJoinBar extends HookConsumerWidget {
             const Gap(12),
             if (!inviteOnly)
               FilledButton.tonalIcon(
-                onPressed: needsRealmJoin ? joinRealmThenRoom : joinRoom,
+                onPressed: joinRoom,
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                 ),
                 icon: const Icon(Symbols.add, size: 18),
-                label: Text(
-                  needsRealmJoin
-                      ? 'chatJoinRealmAndChat'.tr()
-                      : 'chatJoin'.tr(),
-                ),
+                label: Text('chatJoin'.tr()),
               ),
           ],
         ),

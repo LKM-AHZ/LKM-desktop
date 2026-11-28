@@ -13,7 +13,6 @@ sealed class PostListQuery with _$PostListQuery {
   const factory PostListQuery({
     String? pubName,
     List<String>? publishers,
-    String? realm,
     int? type,
     List<String>? categories,
     List<String>? tags,
@@ -141,7 +140,6 @@ class PostListNotifier extends AsyncNotifier<PaginationState<SnPost>>
           'orderDesc': currentFilter.orderDesc,
           if (currentFilter.shuffle) 'shuffle': currentFilter.shuffle,
           'pub': publisherName,
-          if (currentFilter.realm != null) 'realm': currentFilter.realm,
           if (currentFilter.type != null) 'type': currentFilter.type,
           if (currentFilter.tags != null) 'tags': currentFilter.tags,
           if (currentFilter.categories != null)
@@ -197,7 +195,6 @@ class PostListNotifier extends AsyncNotifier<PaginationState<SnPost>>
         'orderDesc': currentFilter.orderDesc,
         if (currentFilter.shuffle) 'shuffle': currentFilter.shuffle,
         if (currentFilter.pubName != null) 'pub': currentFilter.pubName,
-        if (currentFilter.realm != null) 'realm': currentFilter.realm,
         if (currentFilter.type != null) 'type': currentFilter.type,
         if (currentFilter.tags != null) 'tags': currentFilter.tags,
         if (currentFilter.categories != null)

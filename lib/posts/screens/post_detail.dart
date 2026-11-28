@@ -222,51 +222,6 @@ bool openPostDetailAttentionModalForUri(Uri url) {
   return true;
 }
 
-class PostRealmBadge extends StatelessWidget {
-  final SnRealm realm;
-
-  const PostRealmBadge({super.key, required this.realm});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // A realm pill, not a panel: the fill carries the shape.
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: SolRadius.pillRadius,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        dense: true,
-        leading: ProfilePictureWidget(
-          file: realm.picture,
-          fallbackName: realm.name,
-          radius: 16,
-        ),
-        title: Text(
-          realm.name,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        subtitle: Text(
-          'realm'.tr(),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        trailing: FilledButton.tonal(
-          onPressed: () {
-            context.router.push(RealmDetailRoute(slug: realm.slug));
-          },
-          child: Text('open'.tr()),
-        ),
-      ),
-    );
-  }
-}
-
 class PostActionButtons extends HookConsumerWidget {
   final SnPost post;
   final EdgeInsets renderingPadding;
@@ -2186,10 +2141,6 @@ class _PostDetailLargeScreenLayout extends HookConsumerWidget {
                                                     ContentDetailRoute(id: id),
                                                   ),
                                             ).padding(top: 8, bottom: 8),
-                                          if (post.realm != null)
-                                            PostRealmBadge(
-                                              realm: post.realm!,
-                                            ).padding(top: 8, bottom: 8),
                                         ],
                                       ),
                                     ),
@@ -2478,8 +2429,6 @@ class _ArticleDetailLayout extends HookConsumerWidget {
                   padding: const EdgeInsets.only(top: 12),
                   child: PostCollectionNavigation(post: post),
                 ),
-              if (post.realm != null)
-                PostRealmBadge(realm: post.realm!).padding(top: 12),
               Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: PostReactionList(
@@ -2908,10 +2857,6 @@ class _BlogPostDetailLayout extends HookConsumerWidget {
                                         post: post,
                                       ),
                                     ),
-                                  if (post.realm != null)
-                                    PostRealmBadge(
-                                      realm: post.realm!,
-                                    ).padding(top: 8, bottom: 8),
                                   PostReactionList(
                                     padding: const EdgeInsets.only(top: 8),
                                     item: post,
@@ -3398,9 +3343,6 @@ class PostDetailBody extends HookConsumerWidget {
                 onReplyPosted: refreshPost,
                 collectionSection: postItem.publisherCollections.isNotEmpty
                     ? PostCollectionNavigation(post: postItem)
-                    : null,
-                realmSection: postItem.realm != null
-                    ? PostRealmBadge(realm: postItem.realm!)
                     : null,
                 actionBuilder: (context, onTranslate) => PostActionButtons(
                   post: postItem,

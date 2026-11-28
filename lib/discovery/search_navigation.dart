@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/route.gr.dart';
 
 /// Sections of the universal search page.
-enum SearchTab { posts, accounts, realms, messages }
+enum SearchTab { posts, accounts, messages }
 
 /// Section the universal search page focuses.
 ///

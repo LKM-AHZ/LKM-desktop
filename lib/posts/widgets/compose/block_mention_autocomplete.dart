@@ -307,15 +307,6 @@ class _MentionTile extends StatelessWidget {
           radius: 18,
         );
         break;
-      case 'realm':
-        final realm = SnRealm.fromJson(suggestion.data);
-        title = realm.name;
-        leading = ProfilePictureWidget(
-          file: realm.picture,
-          fallbackName: realm.name,
-          radius: 18,
-        );
-        break;
       case 'publisher':
         final publisher = SnPublisher.fromJson(suggestion.data);
         title = publisher.name;

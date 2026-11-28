@@ -86,10 +86,6 @@ class _OnboardingScreen extends HookWidget {
         title: 'onboardingWelcomeTitle'.tr(),
         description: 'onboardingWelcomeDesc'.tr(),
       ),
-      _OnboardingPageData(
-        title: 'onboardingRealmsTitle'.tr(),
-        description: 'onboardingRealmsDesc'.tr(),
-      ),
     ];
 
     return PopScope(

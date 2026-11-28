@@ -18,7 +18,6 @@ class ChatRoomAvatar extends StatelessWidget {
   final bool isDirect;
   final AsyncValue<SnChatSummary?> summary;
   final List<SnChatMember> validMembers;
-  final bool hideRealm;
   final double? radius;
 
   const ChatRoomAvatar({
@@ -27,7 +26,6 @@ class ChatRoomAvatar extends StatelessWidget {
     required this.isDirect,
     required this.summary,
     required this.validMembers,
-    this.hideRealm = false,
     this.radius,
   });
 
@@ -53,39 +51,6 @@ class ChatRoomAvatar extends StatelessWidget {
       label: unreadCount > 0 ? Text('$unreadCount') : null,
       child: avatarChild,
     );
-
-    // Show realm avatar as small overlay if chat belongs to a realm
-    if (room.realm != null && !hideRealm) {
-      return Stack(
-        children: [
-          badgeChild,
-          Positioned(
-            bottom: 0,
-            right: 0,
-            child: Container(
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.25),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: ProfilePictureWidget(
-                  file: room.realm!.picture,
-                  fallbackName: room.realm!.name,
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
 
     return badgeChild;
   }

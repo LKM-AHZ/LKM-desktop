@@ -23,7 +23,6 @@ import 'package:island/posts/widgets/compose/post_attachment_thumbnails.dart';
 import 'package:island/posts/widgets/compose/post_interactions.dart';
 import 'package:island/posts/widgets/compose/post_replies_sheet.dart';
 import 'package:island/shared/widgets/layouts/sidebar_panel_host.dart';
-import 'package:island/realms/widgets/realm_label.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/core/widgets/content/cloud_file_collection.dart';
@@ -1630,11 +1629,7 @@ class PostHeader extends HookConsumerWidget {
   String _getDisplayName(SnPost post) {
     // Handle publisher case
     if (post.publisher != null) {
-      final publisher = post.publisher!;
-      if (publisher.realmNick?.trim().isNotEmpty == true) {
-        return publisher.realmNick!.trim();
-      }
-      return publisher.effectiveName;
+      return post.publisher!.effectiveName;
     }
     return 'unknown'.tr();
   }
@@ -1657,10 +1652,6 @@ class PostHeader extends HookConsumerWidget {
 
   SnVerificationMark? _getVerification(SnPost post) {
     return post.publisher?.verification;
-  }
-
-  SnRealmLabel? _getRealmLabel(SnPost post) {
-    return post.publisher?.realmLabel;
   }
 
   Widget _buildHandleChip(BuildContext context, SnPost post) {
@@ -1771,53 +1762,16 @@ class PostHeader extends HookConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                               ).bold(),
                       ),
-                      if (_getRealmLabel(item) != null)
-                        RealmLabelWidget(
-                          label: _getRealmLabel(item)!,
-                          fontSize: 9,
-                        ),
                       if (_getVerification(item) != null)
                         VerificationMark(
                           mark: _getVerification(item)!,
                           hideOverlay: hideOverlay,
                         ),
-                      if (item.realm == null)
-                        Flexible(
-                          child: isCompact
-                              ? const SizedBox.shrink()
-                              : _buildHandleChip(context, item),
-                        )
-                      else
-                        ...([
-                          const Icon(Symbols.arrow_right, size: 14),
-                          Flexible(
-                            child: InkWell(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 5,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      item.realm!.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  ProfilePictureWidget(
-                                    file: item.realm!.picture,
-                                    fallbackIcon: Symbols.group,
-                                    radius: 9,
-                                  ),
-                                ],
-                              ),
-                              onTap: () {
-                                context.router.push(
-                                  RealmDetailRoute(slug: item.realm!.slug),
-                                );
-                              },
-                            ),
-                          ),
-                        ]),
+                      Flexible(
+                        child: isCompact
+                            ? const SizedBox.shrink()
+                            : _buildHandleChip(context, item),
+                      ),
                     ],
                   ),
                   Text(

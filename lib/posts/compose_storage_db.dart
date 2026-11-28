@@ -152,7 +152,6 @@ class ComposeStorageNotifier extends _$ComposeStorageNotifier {
       'type': draft.type,
       'tags': draft.tags.map((e) => e.slug).toList(),
       'categories': draft.categories.map((e) => e.slug).toList(),
-      if (draft.realm != null) 'realm_id': draft.realm?.id,
       if (draft.meta?['thumbnail'] != null)
         'thumbnail_id': draft.meta?['thumbnail'],
       if (draft.embedView != null) 'embed_view': draft.embedView!.toJson(),

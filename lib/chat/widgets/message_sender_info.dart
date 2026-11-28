@@ -7,9 +7,7 @@ import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/chat/widgets/chat_room_member_card.dart';
 import 'package:island/chat/widgets/online_avatar_badge.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
-import 'package:island/realms/widgets/realm_label.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
-import 'package:styled_widget/styled_widget.dart';
 
 class MessageSenderInfo extends HookConsumerWidget {
   final String roomId;
@@ -51,11 +49,9 @@ class MessageSenderInfo extends HookConsumerWidget {
     final aliasAsync = ref.watch(relationshipAliasProvider(s.accountId));
     final alias = aliasAsync.hasValue ? aliasAsync.value : null;
 
-    // Priority: chat nick > realm nick > relationship alias > account nick
+    // Priority: chat nick > relationship alias > account nick
     final displayName = (s.nick?.isNotEmpty == true)
         ? s.nick!
-        : (s.realmNick?.isNotEmpty == true)
-        ? s.realmNick!
         : (alias != null && alias.isNotEmpty)
         ? alias
         : s.account.nick;
@@ -97,8 +93,6 @@ class MessageSenderInfo extends HookConsumerWidget {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              if (s.realmLabel != null)
-                RealmLabelWidget(label: s.realmLabel!).padding(left: 6),
             ],
           ),
           const Gap(6),
@@ -141,8 +135,6 @@ class MessageSenderInfo extends HookConsumerWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    if (s.realmLabel != null)
-                      RealmLabelWidget(label: s.realmLabel!).padding(left: 6),
                   ],
                 ),
                 Text(
@@ -173,8 +165,6 @@ class MessageSenderInfo extends HookConsumerWidget {
                   account: s.account,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                if (s.realmLabel != null)
-                  RealmLabelWidget(label: s.realmLabel!).padding(left: 6),
               ],
             ),
             Text(

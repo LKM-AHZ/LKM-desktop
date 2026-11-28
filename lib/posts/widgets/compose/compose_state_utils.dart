@@ -212,9 +212,6 @@ class ComposeStateUtils {
     // Clear all embeds (surveys, funds, etc.)
     state.embeds.value = [];
 
-    // Clear realm
-    state.realm.value = null;
-
     // Clear the pending publish schedule
     state.scheduledAt.value = null;
 

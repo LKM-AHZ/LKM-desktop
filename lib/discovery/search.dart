@@ -21,7 +21,6 @@ import 'package:island/discovery/widgets/explore_card.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
-import 'package:island/realms/widgets/realm_list.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/empty_state.dart';
@@ -109,7 +108,7 @@ class UniversalSearchScreen extends HookConsumerWidget {
       };
     }, [searchQuery.value]);
 
-    // Follow section requests from outside the page (chat list, realms...).
+    // Follow section requests from outside the page (chat list, posts...).
     useEffect(() {
       if (activeTab.value != selectedTab) activeTab.value = selectedTab;
       return null;
@@ -126,7 +125,6 @@ class UniversalSearchScreen extends HookConsumerWidget {
       SearchTab.accounts => _AccountSearchTab(
         searchQuery: debouncedSearchQuery,
       ),
-      SearchTab.realms => _RealmsSearchTab(searchQuery: debouncedSearchQuery),
       SearchTab.messages => ChatMessageSearchView(
         searchQuery: debouncedSearchQuery,
         filtersVisible: filtersVisible,
@@ -339,39 +337,12 @@ const _searchSections = <_SearchSection>[
     label: 'accounts',
     icon: Symbols.person,
   ),
-  _SearchSection(tab: SearchTab.realms, label: 'realms', icon: Symbols.public),
   _SearchSection(
     tab: SearchTab.messages,
     label: 'messages',
     icon: Symbols.chat,
   ),
 ];
-
-class _RealmsSearchTab extends HookConsumerWidget {
-  final ValueNotifier<String> searchQuery;
-
-  const _RealmsSearchTab({required this.searchQuery});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return CustomScrollView(
-      slivers: [
-        // The pill's band lives inside the scroll view, so rows pass under
-        // the capsule instead of stopping at it.
-        SliverGap(_pillBand(context) + _kResultGap),
-        // The same gutter the posts rows and the explore feed use, so a card
-        SliverPadding(
-          padding: explorePageGutter(context),
-          sliver: SliverRealmList(
-            query: searchQuery.value,
-            key: ValueKey(searchQuery.value),
-          ),
-        ),
-        SliverGap(MediaQuery.of(context).padding.bottom + _kResultGap),
-      ],
-    );
-  }
-}
 
 class _PostsSearchTab extends HookConsumerWidget {
   final ValueNotifier<String> searchQuery;

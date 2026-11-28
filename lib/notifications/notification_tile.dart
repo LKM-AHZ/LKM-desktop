@@ -41,8 +41,6 @@ class NotificationTile extends ConsumerWidget {
         return Symbols.person_add;
       case 'invites.chat':
         return Symbols.chat;
-      case 'invites.realm':
-        return Symbols.domain;
       case 'auth.login':
         return Symbols.login;
       case 'posts.new':

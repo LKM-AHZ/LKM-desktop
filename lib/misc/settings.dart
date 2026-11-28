@@ -3382,11 +3382,6 @@ class _DatabaseResetSheet extends StatelessWidget {
         stats['chatMembers'] ?? 0,
       ),
       (
-        Symbols.public,
-        'settingsDatabaseResetStatRealms'.tr(),
-        stats['realms'] ?? 0,
-      ),
-      (
         Symbols.draft,
         'settingsDatabaseResetStatPostDrafts'.tr(),
         stats['postDrafts'] ?? 0,

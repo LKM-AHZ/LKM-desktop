@@ -156,7 +156,6 @@ class DiscoveryFeedbackWidget extends HookConsumerWidget {
       case 'category':
         return DiscoveryFeedbackKind.category;
       case 'post':
-      case 'realm':
       case 'account':
       case 'article':
       default:

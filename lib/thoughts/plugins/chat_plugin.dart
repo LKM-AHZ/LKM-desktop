@@ -256,7 +256,7 @@ Future<Object?> _send(Dio dio, String roomId, String content) => solarPost(
 
 /// One conversation as the model reads it.
 ///
-/// A room carries its realm, its encryption mode and its settings; only what
+/// A room carries its encryption mode and its settings; only what
 /// identifies it and its people answers what the user asked.
 Map<String, dynamic> _room(Object? json) {
   final members = solarList(json, 'members');

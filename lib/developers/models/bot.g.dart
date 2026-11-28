@@ -33,11 +33,6 @@ Map<String, dynamic> _$BotToJson(_Bot instance) => <String, dynamic>{
 _BotConfig _$BotConfigFromJson(Map<String, dynamic> json) => _BotConfig(
   isPublic: json['is_public'] as bool? ?? false,
   isInteractive: json['is_interactive'] as bool? ?? false,
-  allowedRealms:
-      (json['allowed_realms'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      const [],
   allowedChatTypes:
       (json['allowed_chat_types'] as List<dynamic>?)
           ?.map((e) => e as String)
@@ -50,7 +45,6 @@ Map<String, dynamic> _$BotConfigToJson(_BotConfig instance) =>
     <String, dynamic>{
       'is_public': instance.isPublic,
       'is_interactive': instance.isInteractive,
-      'allowed_realms': instance.allowedRealms,
       'allowed_chat_types': instance.allowedChatTypes,
       'metadata': instance.metadata,
     };

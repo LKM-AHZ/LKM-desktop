@@ -1111,7 +1111,7 @@ class AppWrapper extends HookConsumerWidget {
       return;
     }
 
-    final bottomNavRoutes = ['/', '/explore', '/chat', '/realms', '/account'];
+    final bottomNavRoutes = ['/', '/explore', '/chat', '/account'];
     if (bottomNavRoutes.contains(path)) {
       context.router.navigatePath(path);
       if (!kIsWeb &&

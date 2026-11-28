@@ -94,19 +94,8 @@ List<TabDestination> get allTabDestinations => [
     nativeSelectedSymbol: 'bubble.left.and.bubble.right.fill',
   ),
   TabDestination(
-    id: 'realms',
-    routeIndex: 4,
-    routePath: '/realms',
-    label: 'realms'.tr(),
-    navigationIcon: Symbols.groups_3,
-    iconBuilder: (selected) =>
-        Icon(Symbols.groups_3, fill: selected ? 1 : null),
-    nativeSymbol: 'person.3',
-    nativeSelectedSymbol: 'person.3.fill',
-  ),
-  TabDestination(
     id: 'account',
-    routeIndex: 5,
+    routeIndex: 4,
     routePath: '/account',
     label: 'account'.tr(),
     navigationIcon: Symbols.account_circle_rounded,
@@ -134,7 +123,7 @@ List<TabDestination> get allTabDestinations => [
   ),
   TabDestination(
     id: 'creators',
-    routeIndex: 6,
+    routeIndex: 5,
     routePath: '/creators',
     label: 'creatorHub'.tr(),
     navigationIcon: Symbols.design_services_rounded,
@@ -145,7 +134,7 @@ List<TabDestination> get allTabDestinations => [
   ),
   TabDestination(
     id: 'thoughts',
-    routeIndex: 7,
+    routeIndex: 6,
     routePath: '/thoughts',
     label: 'thoughts'.tr(),
     navigationIcon: Symbols.robot_2_rounded,

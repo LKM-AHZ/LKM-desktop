@@ -96,14 +96,11 @@ const kAppGlassEffects = 'app_glass_effects';
 const kAppShowChatEventMessages = kAppShowChatSystemMessages;
 const kAppChatEventMessageMode = 'app_chat_event_message_mode';
 const kAppPushProvider = 'app_push_provider';
-const kAppRealmDisplayMode = 'app_realm_display_mode';
 const kChatEventMessageModeVerbose = 'verbose';
 const kChatEventMessageModeImportant = 'important';
 const kChatEventMessageModeNone = 'none';
 const kAppDashboardConfig = 'app_dashboard_config';
 const kAppDashboardEnabled = 'app_dashboard_enabled';
-const kRealmDisplayModeList = 'list';
-const kRealmDisplayModeCard = 'card';
 const kAppExploreSettings = 'app_explore_settings';
 const kAppMediaProxyEnabled = 'app_media_proxy_enabled';
 const kAppFriendStatusDesktopNotification =
@@ -478,7 +475,6 @@ sealed class AppSettings with _$AppSettings {
     required bool askedReview,
     required String? dashSearchEngine,
     required String? defaultScreen,
-    required String realmDisplayMode,
     required String chatEventMessageMode,
     required bool showChatSystemMessages,
     required DashboardConfig? dashboardConfig,
@@ -515,6 +511,9 @@ class AppSettingsNotifier extends _$AppSettingsNotifier {
             ? kChatEventMessageModeVerbose
             : kChatEventMessageModeNone);
 
+    // 领域已移除：清掉旧的显示模式偏好。
+    prefs.remove('app_realm_display_mode');
+
     return AppSettings(
       dataSavingMode: prefs.getBool(kAppDataSavingMode) ?? false,
       weakConnectionMode: prefs.getBool(kAppWeakConnectionMode) ?? false,
@@ -544,8 +543,6 @@ class AppSettingsNotifier extends _$AppSettingsNotifier {
       firstLaunchAt: prefs.getString(kAppFirstLaunchAt),
       dashSearchEngine: prefs.getString(kAppDashSearchEngine),
       defaultScreen: prefs.getString(kAppDefaultScreen),
-      realmDisplayMode:
-          prefs.getString(kAppRealmDisplayMode) ?? kRealmDisplayModeCard,
       chatEventMessageMode: chatEventMessageMode,
       showChatSystemMessages: chatEventMessageMode != kChatEventMessageModeNone,
       dashboardConfig: _getDashboardConfigFromPrefs(prefs),
@@ -857,12 +854,6 @@ class AppSettingsNotifier extends _$AppSettingsNotifier {
       prefs.remove(kAppDashSearchEngine);
     }
     state = state.copyWith(dashSearchEngine: value);
-  }
-
-  void setRealmDisplayMode(String value) {
-    final prefs = ref.read(sharedPreferencesProvider);
-    prefs.setString(kAppRealmDisplayMode, value);
-    state = state.copyWith(realmDisplayMode: value);
   }
 
   void setShowChatSystemMessages(bool value) {

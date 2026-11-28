@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:island/chat/backend/chat_api.dart';
 import 'package:island/core/widgets/content/image_picker_editor.dart';
 import 'package:dio/dio.dart';
@@ -10,7 +9,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
-import 'package:island/realms/screens/realms.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
@@ -49,9 +47,6 @@ class EditChatScreen extends HookConsumerWidget {
 
     final chat = ref.watch(chatRoomProvider(id));
 
-    final joinedRealms = ref.watch(realmsJoinedProvider);
-    final currentRealm = useState<SnRealm?>(null);
-
     useEffect(() {
       if (chat.value != null) {
         nameController.text = chat.value!.name ?? '';
@@ -62,12 +57,9 @@ class EditChatScreen extends HookConsumerWidget {
         isPublic.value = chat.value!.isPublic;
         isCommunity.value = chat.value!.isCommunity;
         isReadReceiptsPublic.value = chat.value!.isReadReceiptsPublic;
-        currentRealm.value = joinedRealms.value?.firstWhereOrNull(
-          (realm) => realm.id == chat.value!.realmId,
-        );
       }
       return;
-    }, [chat, joinedRealms]);
+    }, [chat]);
 
     void setPicture(String position) async {
       final result = await showImagePickerEditor(
@@ -123,7 +115,6 @@ class EditChatScreen extends HookConsumerWidget {
             'slug': slugController.text.trim().toLowerCase(),
             'background_id': background.value?.id,
             'picture_id': picture.value?.id,
-            'realm_id': currentRealm.value?.id,
             'is_public': isPublic.value,
             'is_community': isCommunity.value,
             'is_read_receipts_public': isReadReceiptsPublic.value,
@@ -238,36 +229,6 @@ class EditChatScreen extends HookConsumerWidget {
                     maxLines: null,
                     onTapOutside: (_) =>
                         FocusManager.instance.primaryFocus?.unfocus(),
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<SnRealm>(
-                    value: currentRealm.value,
-                    decoration: InputDecoration(
-                      labelText: 'realm'.tr(),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    items: [
-                      DropdownMenuItem<SnRealm>(
-                        value: null,
-                        child: Text('none'.tr()),
-                      ),
-                      ...joinedRealms.maybeWhen(
-                        data: (realms) => realms.map(
-                          (realm) => DropdownMenuItem(
-                            value: realm,
-                            child: Text(realm.name),
-                          ),
-                        ),
-                        orElse: () => [],
-                      ),
-                    ],
-                    onChanged: joinedRealms.isLoading
-                        ? null
-                        : (SnRealm? value) {
-                            currentRealm.value = value;
-                          },
                   ),
                   const SizedBox(height: 16),
                   Card(

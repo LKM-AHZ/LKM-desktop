@@ -2477,17 +2477,6 @@ class ChatInput extends HookConsumerWidget {
                                     radius: 18,
                                   );
                                   break;
-                                case 'realm':
-                                  final realm = SnRealm.fromJson(
-                                    normalizedData,
-                                  );
-                                  title = realm.name;
-                                  leading = ProfilePictureWidget(
-                                    file: realm.picture,
-                                    fallbackName: realm.name,
-                                    radius: 18,
-                                  );
-                                  break;
                                 case 'publisher':
                                   final publisher = SnPublisher.fromJson(
                                     normalizedData,

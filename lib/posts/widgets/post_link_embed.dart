@@ -240,10 +240,7 @@ class _PostLinkEmbedHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final publisher = post.publisher;
-    final realmNick = publisher?.realmNick?.trim();
-    final name = (realmNick != null && realmNick.isNotEmpty)
-        ? realmNick
-        : publisher?.effectiveName ?? 'unknown'.tr();
+    final name = publisher?.effectiveName ?? 'unknown'.tr();
     final handle = publisher?.handle;
     final age = (post.publishedAt ?? post.createdAt)?.formatRelative(context);
     final subtitle = [

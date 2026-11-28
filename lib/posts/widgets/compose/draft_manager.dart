@@ -182,9 +182,7 @@ class _DraftItem extends StatelessWidget {
     final isCloudDraft = draft.draftedAt != null;
     final attachmentCount = (draft.attachments as List?)?.length ?? 0;
     final slug = (draft.slug as String?)?.trim() ?? '';
-    final realmName =
-        draft.realm?.name?.toString() ?? draft.realm?.slug?.toString() ?? '';
-    final tagSlugs = (draft.tags as List? ?? [])
+    final tagSlugs =(draft.tags as List? ?? [])
         .map((e) => e.slug?.toString() ?? '')
         .where((e) => e.isNotEmpty)
         .cast<String>()
@@ -256,7 +254,6 @@ class _DraftItem extends StatelessWidget {
                 ),
               ],
               if (slug.isNotEmpty ||
-                  realmName.isNotEmpty ||
                   tagSlugs.isNotEmpty ||
                   categorySlugs.isNotEmpty ||
                   attachmentCount > 0) ...[
@@ -274,12 +271,6 @@ class _DraftItem extends StatelessWidget {
                       ),
                     if (slug.isNotEmpty)
                       _metaChip(context, icon: Symbols.link, label: '/$slug'),
-                    if (realmName.isNotEmpty)
-                      _metaChip(
-                        context,
-                        icon: Symbols.language,
-                        label: realmName,
-                      ),
                     ...tagSlugs
                         .take(2)
                         .map(

@@ -10,14 +10,13 @@ const kTabRoutes = [
   '/explore',
   '/search',
   '/chat',
-  '/realms',
   '/account',
   '/files',
   '/creators',
   '/thoughts',
 ];
 
-const kWideScreenRouteStart = 6;
+const kWideScreenRouteStart = 5;
 
 String? _normalizeRoutePath(String? route) {
   if (route == null) return null;

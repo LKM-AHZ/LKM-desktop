@@ -556,8 +556,6 @@ class ChatReactionHistoryListItem extends StatelessWidget {
     final sender = reaction.sender;
     final displayName = sender.nick?.isNotEmpty == true
         ? sender.nick!
-        : sender.realmNick?.isNotEmpty == true
-        ? sender.realmNick!
         : sender.account.nick;
 
     return ListTile(

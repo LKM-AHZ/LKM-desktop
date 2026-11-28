@@ -686,12 +686,6 @@ class RealtimeMessageHandler {
     'timeout_until': null,
     'last_read_at': null,
     'status': null,
-    'realm_nick': null,
-    'realm_bio': null,
-    'realm_experience': null,
-    'realm_level': null,
-    'realm_leveling_progress': null,
-    'realm_label': null,
   };
 }
 

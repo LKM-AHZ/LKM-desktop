@@ -137,14 +137,6 @@ class AnalyticsService {
     });
   }
 
-  void logPostPinned(String postId, String pinMode, String realmId) {
-    logEvent('post_pinned', {
-      'post_id': postId,
-      'pin_mode': pinMode,
-      'realm_id': realmId,
-    });
-  }
-
   void logPostAwarded(
     String postId,
     double amount,
@@ -362,17 +354,6 @@ class AnalyticsService {
 
   void logFeedUnsubscribed(String feedId, String feedUrl) {
     logEvent('feed_unsubscribed', {'feed_id': feedId, 'feed_url': feedUrl});
-  }
-
-  void logRealmJoined(String realmSlug, String realmType) {
-    logEvent('realm_joined', {
-      'realm_slug': realmSlug,
-      'realm_type': realmType,
-    });
-  }
-
-  void logRealmLeft(String realmSlug) {
-    logEvent('realm_left', {'realm_slug': realmSlug});
   }
 
   void logFriendAdded(String friendId, String pickerMethod) {

@@ -35,8 +35,6 @@ void main() {
         '/chat/room-1/detail',
         '/chat/room-1/search',
         '/chat/search',
-        '/realms',
-        '/realms/foo',
         '/account/me/leveling',
         '/account/stickers',
         '/account/stickers/pack-1',
@@ -60,7 +58,6 @@ void main() {
       for (final path in [
         '/nonexistent',
         '/posts/123/extra',
-        '/realms/foo/bar',
         '/account/workspaces',
         '/account/me/leveling/extra',
         '/chat/room-1/unknown',

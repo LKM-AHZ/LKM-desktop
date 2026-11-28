@@ -52,8 +52,6 @@ String callKitHandleForRoom(SnChatRoom room, String? currentUserId) {
   if (room.type != 1) {
     final slug = room.slug?.trim();
     if (slug != null && slug.isNotEmpty) {
-      final scope = room.realm?.slug.trim();
-      if (scope != null && scope.isNotEmpty) return '$scope/$slug';
       for (final member in room.members ?? const <SnChatMember>[]) {
         if (member.accountId == room.accountId) {
           final ownerName = member.account.name.trim();

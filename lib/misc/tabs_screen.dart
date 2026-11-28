@@ -76,7 +76,6 @@ class TabsScreen extends StatelessWidget {
         ExploreRoute(),
         UniversalSearchRoute(),
         ChatRoute(),
-        RealmListRoute(),
         AccountRoute(),
         CreatorHubRoute(),
         ThoughtsRoute(),

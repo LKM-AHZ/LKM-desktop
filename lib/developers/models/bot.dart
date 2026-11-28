@@ -26,7 +26,6 @@ sealed class BotConfig with _$BotConfig {
   const factory BotConfig({
     @Default(false) bool isPublic,
     @Default(false) bool isInteractive,
-    @Default([]) List<String> allowedRealms,
     @Default([]) List<String> allowedChatTypes,
     @Default({}) Map<String, dynamic> metadata,
   }) = _BotConfig;

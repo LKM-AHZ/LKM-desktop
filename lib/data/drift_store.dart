@@ -18,7 +18,6 @@ class DriftStore {
     'chat_rooms',
     'chat_members',
     'chat_groups',
-    'realms',
     'post_drafts',
     'sticker_lookups',
     'relationships',
@@ -63,6 +62,8 @@ class DriftStore {
     await _connection.executor.runCustom(
       "DELETE FROM mini_app_workspaces WHERE app_id = 'starhope'",
     );
+    // 领域已移除：清掉旧的领域缓存表。
+    await _connection.executor.runCustom('DROP TABLE IF EXISTS realms');
     for (final table in _tables) {
       if (table == 'accounts') {
         await _connection.executor.runCustom('''

@@ -416,7 +416,7 @@ String? _resolveSenderNick({
       : null;
   if (sender == null) return null;
 
-  return (sender['nick']?.toString()) ?? (sender['realm_nick']?.toString());
+  return sender['nick']?.toString();
 }
 
 String? _resolveSenderAccountNick({
@@ -513,7 +513,6 @@ SnCloudFile? _extractProfilePicture({
 /// Extract display name from a member map.
 String? _extractName(Map<String, dynamic> member) {
   return member['nick']?.toString() ??
-      member['realm_nick']?.toString() ??
       (member['account'] is Map
           ? (member['account'] as Map)['nick']?.toString()
           : null);

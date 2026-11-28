@@ -382,10 +382,6 @@ class AppDatabase {
     return null;
   }
 
-  Future<List<SnRealm>> getAllRealms() => _read(_memory.getAllRealms);
-  Future<SnRealm?> getRealmById(String id) =>
-      _read(() => _memory.getRealmById(id));
-
   Future<List<SnPost>> getAllPostDrafts() => _read(_memory.getAllPostDrafts);
   Future<List<SnPost>> searchPostDrafts(String query) =>
       _read(() => _memory.searchPostDrafts(query));

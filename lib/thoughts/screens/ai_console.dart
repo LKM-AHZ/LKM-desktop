@@ -197,9 +197,8 @@ const _consoleScrollPadding = EdgeInsets.only(
 
 /// Centres tab content and pins it to a comfortable reading width.
 ///
-/// Mirrors how [RealmListScreen] wraps each list item in a [ConstrainedBox] and
-/// centres it: all four console tabs feel narrow and focused on a wide display
-/// while still filling the screen on a phone.
+/// Each console tab feels narrow and focused on a wide display while still
+/// filling the screen on a phone.
 class _ConsoleBody extends StatelessWidget {
   const _ConsoleBody({required this.children});
 

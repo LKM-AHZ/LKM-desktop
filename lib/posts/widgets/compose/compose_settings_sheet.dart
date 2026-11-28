@@ -10,9 +10,7 @@ import 'package:island/creators/screens/posts/post_collections_manage.dart';
 import 'package:island/posts/pods/post_categories.dart';
 import 'package:island/posts/widgets/compose/compose_schedule.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
-import 'package:island/realms/screens/realms.dart';
 import 'package:island/core/network.dart';
-import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/attention_modal.dart';
 import 'package:island/shared/widgets/typeahead_enter_handler.dart';
 import 'package:island/shared/widgets/layouts/attention_modal_scaffold.dart';
@@ -22,7 +20,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:island/core/theme.dart';
 
 /// The settings body of a composer: slug, tags, publish time, categories,
-/// collections, language, realm and visibility.
+/// collections, language and visibility.
 ///
 /// Only the content: [showComposeSettingsSheet] supplies the modal chrome, and
 /// the article sidebar embeds the same body in its settings tab.
@@ -60,10 +58,8 @@ class ComposeSettingsSheet extends HookConsumerWidget {
     final currentLanguage = useValueListenable(state.language);
     final currentCategories = useValueListenable(state.categories);
     final currentTags = useValueListenable(state.tags);
-    final currentRealm = useValueListenable(state.realm);
     final currentCollectionIds = useValueListenable(state.collectionIds);
     final postCategories = ref.watch(postCategoriesProvider);
-    final userRealms = ref.watch(realmsJoinedProvider);
     final publisherName = state.currentPublisher.value?.name;
     final isIndividualPublisher = state.currentPublisher.value?.type == 0;
     final publisherCollections =
@@ -488,127 +484,6 @@ class ComposeSettingsSheet extends HookConsumerWidget {
               return languages.map((lang) {
                 return Text(getLanguageDisplayName(lang.code));
               }).toList();
-            },
-            buttonStyleData: const FormFieldButtonStyleData(
-              padding: EdgeInsets.only(left: 16, right: 8),
-              height: 40,
-            ),
-            menuItemStyleData: const MenuItemStyleData(
-              padding: EdgeInsets.zero,
-            ),
-          ),
-
-          // Language selection            // Realm selection
-          DropdownButtonFormField2<SnRealm?>(
-            isExpanded: true,
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(vertical: 9),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            hint: Text('realm'.tr(), style: const TextStyle(fontSize: 15)),
-            items: [
-              DropdownItem<SnRealm?>(
-                value: null,
-                child: Row(
-                  children: [
-                    const CircleAvatar(
-                      radius: 16,
-                      child: Icon(Symbols.link_off, fill: 1),
-                    ),
-                    const SizedBox(width: 12),
-                    Text('postUnlinkRealm').tr(),
-                  ],
-                ).padding(left: 16, right: 8),
-              ),
-              // Include current realm if it's not null and not in joined realms
-              if (currentRealm != null &&
-                  !(userRealms.value ?? []).any((r) => r.id == currentRealm.id))
-                DropdownItem<SnRealm?>(
-                  value: currentRealm,
-                  child: Row(
-                    children: [
-                      ProfilePictureWidget(
-                        file: currentRealm.picture,
-                        fallbackIcon: Symbols.workspaces,
-                        radius: 16,
-                      ),
-                      const SizedBox(width: 12),
-                      Text(currentRealm.name),
-                    ],
-                  ).padding(left: 16, right: 8),
-                ),
-              if (userRealms.hasValue)
-                ...(userRealms.value ?? []).map(
-                  (realm) => DropdownItem<SnRealm?>(
-                    value: realm,
-                    child: Row(
-                      children: [
-                        ProfilePictureWidget(
-                          file: realm.picture,
-                          fallbackIcon: Symbols.workspaces,
-                          radius: 16,
-                        ),
-                        const SizedBox(width: 12),
-                        Text(realm.name),
-                      ],
-                    ).padding(left: 16, right: 8),
-                  ),
-                ),
-            ],
-            valueListenable: ValueNotifier(currentRealm),
-            onChanged: (value) {
-              state.realm.value = value;
-            },
-            selectedItemBuilder: (context) {
-              final items = <Widget>[];
-              items.add(
-                Row(
-                  children: [
-                    const CircleAvatar(
-                      radius: 16,
-                      child: Icon(Symbols.link_off, fill: 1),
-                    ),
-                    const SizedBox(width: 12),
-                    Text('postUnlinkRealm'.tr()),
-                  ],
-                ),
-              );
-              if (currentRealm != null &&
-                  !(userRealms.value ?? []).any(
-                    (r) => r.id == currentRealm.id,
-                  )) {
-                items.add(
-                  Row(
-                    children: [
-                      ProfilePictureWidget(
-                        file: currentRealm.picture,
-                        fallbackIcon: Symbols.workspaces,
-                        radius: 16,
-                      ),
-                      const SizedBox(width: 12),
-                      Text(currentRealm.name),
-                    ],
-                  ),
-                );
-              }
-              items.addAll(
-                (userRealms.value ?? []).map((realm) {
-                  return Row(
-                    children: [
-                      ProfilePictureWidget(
-                        file: realm.picture,
-                        fallbackIcon: Symbols.workspaces,
-                        radius: 16,
-                      ),
-                      const SizedBox(width: 12),
-                      Text(realm.name),
-                    ],
-                  );
-                }),
-              );
-              return items;
             },
             buttonStyleData: const FormFieldButtonStyleData(
               padding: EdgeInsets.only(left: 16, right: 8),

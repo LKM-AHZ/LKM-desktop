@@ -34,7 +34,6 @@ import 'package:island/discovery/widgets/pill_app_bar.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/core/utils/share_utils.dart';
 import 'package:island/data/database.dart';
-import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
@@ -57,22 +56,13 @@ class _CustomChatGroupSection {
   final List<SnChatRoom> rooms;
 }
 
-class _RealmChatGroupSection {
-  const _RealmChatGroupSection({required this.realm, required this.rooms});
-
-  final SnRealm? realm;
-  final List<SnChatRoom> rooms;
-}
-
 class _GroupedChatSections {
   const _GroupedChatSections({
     required this.customGroups,
-    required this.realmGroups,
     required this.ungroupedRooms,
   });
 
   final List<_CustomChatGroupSection> customGroups;
-  final List<_RealmChatGroupSection> realmGroups;
   final List<SnChatRoom> ungroupedRooms;
 }
 
@@ -414,30 +404,15 @@ _GroupedChatSections _buildGroupedChatSections(
     );
   }
 
-  final realmMap = <String, List<SnChatRoom>>{};
-  final realmLookup = <String, SnRealm?>{};
   final ungrouped = <SnChatRoom>[];
 
   for (final room in rooms) {
     if (assignedRoomIds.contains(room.id)) continue;
-    if (room.realmId != null) {
-      realmMap.putIfAbsent(room.realmId!, () => []).add(room);
-      realmLookup[room.realmId!] = room.realm;
-    } else {
-      ungrouped.add(room);
-    }
+    ungrouped.add(room);
   }
 
   return _GroupedChatSections(
     customGroups: customGroups,
-    realmGroups: realmMap.entries
-        .map(
-          (entry) => _RealmChatGroupSection(
-            realm: realmLookup[entry.key],
-            rooms: entry.value,
-          ),
-        )
-        .toList(),
     ungroupedRooms: ungrouped,
   );
 }
@@ -958,61 +933,6 @@ class ChatListBodyWidget extends HookConsumerWidget {
                                           title: 'No rooms assigned yet',
                                           compact: true,
                                         ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }
-
-                            for (final section in groupedSections.realmGroups) {
-                              final realm = section.realm;
-                              final rooms = section.rooms;
-                              final realmName = realm?.name ?? 'Unknown Realm';
-                              final totalUnread = _totalUnreadForRooms(
-                                rooms,
-                                summariesData,
-                              );
-
-                              children.add(
-                                Theme(
-                                  data: theme.copyWith(
-                                    dividerColor: Colors.transparent,
-                                  ),
-                                  child: ExpansionTile(
-                                    backgroundColor: colorScheme
-                                        .surfaceContainerHighest
-                                        .withOpacity(0.28),
-                                    collapsedBackgroundColor:
-                                        Colors.transparent,
-                                    collapsedShape: RoundedRectangleBorder(
-                                      borderRadius: const BorderRadius.all(
-                                        Radius.circular(SolRadius.control),
-                                      ),
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: const BorderRadius.all(
-                                        Radius.circular(SolRadius.control),
-                                      ),
-                                    ),
-                                    tilePadding: const EdgeInsets.fromLTRB(
-                                      28,
-                                      2,
-                                      20,
-                                      2,
-                                    ),
-                                    childrenPadding: EdgeInsets.zero,
-                                    title: buildSectionHeader(
-                                      leading: ProfilePictureWidget(
-                                        file: realm?.picture,
-                                        fallbackName: realm?.name,
-                                        radius: 15,
-                                      ),
-                                      title: realmName,
-                                      totalUnread: totalUnread,
-                                    ),
-                                    children: [
-                                      for (final room in rooms)
-                                        buildRoomTile(room),
                                     ],
                                   ),
                                 ),

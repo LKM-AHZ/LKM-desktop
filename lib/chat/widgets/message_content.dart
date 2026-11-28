@@ -450,8 +450,6 @@ class _VoiceMessageContent extends HookConsumerWidget {
     final sender = item.sender;
     final raw = sender.nick?.isNotEmpty == true
         ? sender.nick
-        : sender.realmNick?.isNotEmpty == true
-        ? sender.realmNick
         : sender.account.nick;
     final name = raw?.trim() ?? '';
     return name.isEmpty ? 'Audio' : name;

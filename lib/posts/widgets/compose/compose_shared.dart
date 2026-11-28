@@ -48,7 +48,6 @@ class ComposeState {
   final ValueNotifier<bool> submitting;
   final ValueNotifier<List<SnPostCategory>> categories;
   final ValueNotifier<List<String>> tags;
-  final ValueNotifier<SnRealm?> realm;
   final ValueNotifier<SnPostEmbedView?> embedView;
   final ValueNotifier<DateTime?> lastOwnPostPublishedAt;
   final ValueNotifier<bool> chainWithPrevious;
@@ -107,7 +106,6 @@ class ComposeState {
     required this.submitting,
     required this.tags,
     required this.categories,
-    required this.realm,
     required this.embedView,
     required this.draftId,
     String? cloudDraftId,
@@ -271,7 +269,6 @@ class ComposeSubmissionSnapshot {
   final SnPublisher? publisher;
   final List<String> tags;
   final List<SnPostCategory> categories;
-  final SnRealm? realm;
   final SnPostEmbedView? embedView;
   final int postType;
   final List<Map<String, dynamic>> embeds;
@@ -298,7 +295,6 @@ class ComposeSubmissionSnapshot {
     required this.publisher,
     required this.tags,
     required this.categories,
-    required this.realm,
     required this.embedView,
     required this.postType,
     required this.embeds,
@@ -421,7 +417,6 @@ class ComposeLogic {
       currentPublisher: ValueNotifier<SnPublisher?>(originalPost?.publisher),
       tags: ValueNotifier<List<String>>(tags),
       categories: ValueNotifier<List<SnPostCategory>>(categories),
-      realm: ValueNotifier(originalPost?.realm),
       embedView: ValueNotifier<SnPostEmbedView?>(originalPost?.embedView),
       draftId: id,
       cloudDraftId:
@@ -464,7 +459,6 @@ class ComposeLogic {
       currentPublisher: ValueNotifier<SnPublisher?>(null),
       tags: ValueNotifier<List<String>>(tags),
       categories: ValueNotifier<List<SnPostCategory>>(draft.categories),
-      realm: ValueNotifier(draft.realm),
       embedView: ValueNotifier<SnPostEmbedView?>(draft.embedView),
       draftId: draft.id,
       cloudDraftId: draft.draftedAt != null ? draft.id : null,
@@ -490,7 +484,6 @@ class ComposeLogic {
         .toList();
     state.tags.value = draft.tags.map((tag) => tag.slug).toList();
     state.categories.value = draft.categories;
-    state.realm.value = draft.realm;
     state.embedView.value = draft.embedView;
     state.embeds.value =
         (draft.meta?['embeds'] as List<dynamic>?)
@@ -537,7 +530,6 @@ class ComposeLogic {
       publisher: state.currentPublisher.value,
       tags: List<String>.from(state.tags.value),
       categories: List<SnPostCategory>.from(state.categories.value),
-      realm: state.realm.value,
       embedView: state.embedView.value,
       postType: state.postType,
       embeds: state.embeds.value
@@ -695,8 +687,6 @@ class ComposeLogic {
       forwardedPost: null,
       chainedPostId: null,
       chainedPost: null,
-      realmId: state.realm.value?.id,
-      realm: state.realm.value,
       attachments: state.attachments.value
           .map((e) => e.data)
           .whereType<SnCloudFileReference>()
@@ -706,7 +696,6 @@ class ComposeLogic {
         type: state.currentPublisher.value?.type ?? 0,
         name: state.currentPublisher.value?.name ?? '',
         nick: state.currentPublisher.value?.nick ?? '',
-        realmNick: state.currentPublisher.value?.realmNick,
         picture: state.currentPublisher.value?.picture,
         background: state.currentPublisher.value?.background,
         account: state.currentPublisher.value?.account,
@@ -714,13 +703,6 @@ class ComposeLogic {
         createdAt: state.currentPublisher.value?.createdAt ?? DateTime.now(),
         updatedAt: state.currentPublisher.value?.updatedAt ?? DateTime.now(),
         deletedAt: state.currentPublisher.value?.deletedAt,
-        realmId: state.currentPublisher.value?.realmId,
-        realmBio: state.currentPublisher.value?.realmBio,
-        realmExperience: state.currentPublisher.value?.realmExperience,
-        realmLevel: state.currentPublisher.value?.realmLevel,
-        realmLevelingProgress:
-            state.currentPublisher.value?.realmLevelingProgress,
-        realmLabel: state.currentPublisher.value?.realmLabel,
         verification: state.currentPublisher.value?.verification,
       ),
       reactions: [],
@@ -787,8 +769,6 @@ class ComposeLogic {
       forwardedPost: null,
       chainedPostId: snapshot.chainedPostId,
       chainedPost: null,
-      realmId: snapshot.realm?.id,
-      realm: snapshot.realm,
       attachments: attachments
           .map((e) => e.data)
           .whereType<SnCloudFileReference>()
@@ -839,7 +819,6 @@ class ComposeLogic {
       'type': state.postType,
       'tags': state.tags.value,
       'categories': state.categories.value.map((e) => e.slug).toList(),
-      if (state.realm.value != null) 'realm_id': state.realm.value?.id,
       if (state.embeds.value.isNotEmpty) 'embeds': state.embeds.value,
       if (state.postType == 1 && state.thumbnailId.value != null)
         'thumbnail_id': state.thumbnailId.value,
@@ -1675,7 +1654,6 @@ class ComposeLogic {
         if (!autoChain) 'auto_chain': false,
         'tags': state.tags.value,
         'categories': state.categories.value.map((e) => e.slug).toList(),
-        if (state.realm.value != null) 'realm_id': state.realm.value?.id,
         if (state.embeds.value.isNotEmpty) 'embeds': state.embeds.value,
         if (state.postType == 1 && state.thumbnailId.value != null)
           'thumbnail_id': state.thumbnailId.value,
@@ -2036,7 +2014,6 @@ class ComposeLogic {
         if (!snapshot.autoChain) 'auto_chain': false,
         'tags': snapshot.tags,
         'categories': snapshot.categories.map((e) => e.slug).toList(),
-        if (snapshot.realm != null) 'realm_id': snapshot.realm?.id,
         if (snapshot.embeds.isNotEmpty) 'embeds': snapshot.embeds,
         if (snapshot.postType == 1 && snapshot.thumbnailId != null)
           'thumbnail_id': snapshot.thumbnailId,
@@ -2336,7 +2313,6 @@ class ComposeLogic {
     state.currentPublisher.dispose();
     state.tags.dispose();
     state.categories.dispose();
-    state.realm.dispose();
     state.embedView.dispose();
     state.embeds.dispose();
     state.thumbnailId.dispose();

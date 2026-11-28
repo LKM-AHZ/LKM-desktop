@@ -292,9 +292,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(DashboardGrid), findsOneWidget);
     expect(find.byType(ExploreScreen), findsNothing);
-    // The dashboard is one of the eight navigation destinations.
+    // The dashboard is one of the seven navigation destinations.
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    expect(rail.destinations.length, 8);
+    expect(rail.destinations.length, 7);
 
     await _teardown(tester);
   });
@@ -310,7 +310,7 @@ void main() {
     expect(_router.currentPath, '/explore');
     // One fewer navigation destination: the dashboard is not reachable.
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    expect(rail.destinations.length, 7);
+    expect(rail.destinations.length, 6);
 
     await _teardown(tester);
   });
@@ -427,7 +427,7 @@ void main() {
 
     // Expanded: the whole reachable set, in rail order with the rest behind.
     expect(rail().extended, isTrue);
-    expect(rail().destinations.length, 7);
+    expect(rail().destinations.length, 6);
     expect(find.byType(Drawer), findsNothing);
 
     // A destination only the expanded rail offers is selectable, and picking
@@ -443,7 +443,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(_router.currentPath, '/creators');
     expect(rail().extended, isTrue);
-    expect(rail().destinations.length, 7);
+    expect(rail().destinations.length, 6);
 
     await _teardown(tester);
     debugDefaultTargetPlatformOverride = null;
@@ -573,7 +573,7 @@ void main() {
     // Creators is not carried. Selecting the first entry instead would paint
     // Explore as the current page while creators is open — and that first
     // entry is what a tap on the false selection navigates to.
-    tabs.setActiveIndex(6);
+    tabs.setActiveIndex(5);
     await tester.pumpAndSettle();
     expect(_router.currentPath, '/creators');
     expect(
@@ -609,7 +609,7 @@ void main() {
     // `UITabBarController` that echoes the index it is given back through
     // `onTap`, so handing it a fallback index 0 does not mean "nothing
     // selected" — it means Dashboard, and the echo sent the shell there.
-    tabs.setActiveIndex(7);
+    tabs.setActiveIndex(6);
     await tester.pumpAndSettle();
     expect(_router.currentPath, '/thoughts');
     expect(

@@ -85,8 +85,6 @@ import 'package:island/posts/screens/post_category_detail.dart' as _i56;
 import 'package:island/posts/screens/post_detail.dart' as _i28;
 import 'package:island/posts/screens/publisher_profile.dart' as _i60;
 import 'package:island/posts/widgets/compose/post_shuffle.dart' as _i58;
-import 'package:island/realms/screens/realm_detail.dart' as _i62;
-import 'package:island/realms/screens/realms.dart' as _i63;
 import 'package:island/stickers/screens/pack_detail.dart' as _i71;
 import 'package:island/stickers/screens/sticker_marketplace.dart' as _i72;
 import 'package:island/surveys/screens/survey_editor.dart' as _i74;
@@ -2801,73 +2799,6 @@ class QaDetailRouteArgs {
 
   @override
   int get hashCode => key.hashCode ^ id.hashCode;
-}
-
-/// generated route for
-/// [_i62.RealmDetailScreen]
-class RealmDetailRoute extends _i84.PageRouteInfo<RealmDetailRouteArgs> {
-  RealmDetailRoute({
-    _i85.Key? key,
-    required String slug,
-    List<_i84.PageRouteInfo>? children,
-  }) : super(
-         RealmDetailRoute.name,
-         args: RealmDetailRouteArgs(key: key, slug: slug),
-         rawPathParams: {'slug': slug},
-         initialChildren: children,
-       );
-
-  static const String name = 'RealmDetailRoute';
-
-  static _i84.PageInfo page = _i84.PageInfo(
-    name,
-    builder: (data) {
-      final pathParams = data.inheritedPathParams;
-      final args = data.argsAs<RealmDetailRouteArgs>(
-        orElse: () => RealmDetailRouteArgs(slug: pathParams.getString('slug')),
-      );
-      return _i62.RealmDetailScreen(key: args.key, slug: args.slug);
-    },
-  );
-}
-
-class RealmDetailRouteArgs {
-  const RealmDetailRouteArgs({this.key, required this.slug});
-
-  final _i85.Key? key;
-
-  final String slug;
-
-  @override
-  String toString() {
-    return 'RealmDetailRouteArgs{key: $key, slug: $slug}';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! RealmDetailRouteArgs) return false;
-    return key == other.key && slug == other.slug;
-  }
-
-  @override
-  int get hashCode => key.hashCode ^ slug.hashCode;
-}
-
-/// generated route for
-/// [_i63.RealmListScreen]
-class RealmListRoute extends _i84.PageRouteInfo<void> {
-  const RealmListRoute({List<_i84.PageRouteInfo>? children})
-    : super(RealmListRoute.name, initialChildren: children);
-
-  static const String name = 'RealmListRoute';
-
-  static _i84.PageInfo page = _i84.PageInfo(
-    name,
-    builder: (data) {
-      return const _i63.RealmListScreen();
-    },
-  );
 }
 
 /// generated route for

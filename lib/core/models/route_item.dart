@@ -57,25 +57,11 @@ final List<RouteItem> kAvailableRoutes = [
     icon: Symbols.category,
   ),
   RouteItem(
-    name: 'discoverRealms'.tr(),
-    path: '/realms',
-    description: 'discoverRealmsDescription'.tr(),
-    searchableAliases: ['realms', 'groups', 'communities'],
-    icon: Symbols.public,
-  ),
-  RouteItem(
     name: 'chat'.tr(),
     path: '/chat',
     description: 'chatDescription'.tr(),
     searchableAliases: ['chat', 'messages', 'conversations', 'dm'],
     icon: Symbols.chat,
-  ),
-  RouteItem(
-    name: 'realms'.tr(),
-    path: '/realms',
-    description: 'realmsDescription'.tr(),
-    searchableAliases: ['realms', 'groups', 'communities'],
-    icon: Symbols.group,
   ),
   RouteItem(
     name: 'account'.tr(),

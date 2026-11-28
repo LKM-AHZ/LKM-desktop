@@ -343,7 +343,7 @@ $SnDeveloperCopyWith<$Res>? get developer {
 /// @nodoc
 mixin _$BotConfig {
 
- bool get isPublic; bool get isInteractive; List<String> get allowedRealms; List<String> get allowedChatTypes; Map<String, dynamic> get metadata;
+ bool get isPublic; bool get isInteractive; List<String> get allowedChatTypes; Map<String, dynamic> get metadata;
 /// Create a copy of BotConfig
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -357,20 +357,20 @@ $BotConfigCopyWith<BotConfig> get copyWith => _$BotConfigCopyWithImpl<BotConfig>
 @override
 bool operator ==(Object other) {
   final _this = this as BotConfig;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BotConfig&&(identical(other.isPublic, _this.isPublic) || other.isPublic == _this.isPublic)&&(identical(other.isInteractive, _this.isInteractive) || other.isInteractive == _this.isInteractive)&&const DeepCollectionEquality().equals(other.allowedRealms, _this.allowedRealms)&&const DeepCollectionEquality().equals(other.allowedChatTypes, _this.allowedChatTypes)&&const DeepCollectionEquality().equals(other.metadata, _this.metadata));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BotConfig&&(identical(other.isPublic, _this.isPublic) || other.isPublic == _this.isPublic)&&(identical(other.isInteractive, _this.isInteractive) || other.isInteractive == _this.isInteractive)&&const DeepCollectionEquality().equals(other.allowedChatTypes, _this.allowedChatTypes)&&const DeepCollectionEquality().equals(other.metadata, _this.metadata));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as BotConfig;
-  return Object.hash(runtimeType,_this.isPublic,_this.isInteractive,const DeepCollectionEquality().hash(_this.allowedRealms),const DeepCollectionEquality().hash(_this.allowedChatTypes),const DeepCollectionEquality().hash(_this.metadata));
+  return Object.hash(runtimeType,_this.isPublic,_this.isInteractive,const DeepCollectionEquality().hash(_this.allowedChatTypes),const DeepCollectionEquality().hash(_this.metadata));
 }
 
 @override
 String toString() {
   final _this = this as BotConfig;
-  return 'BotConfig(isPublic: ${_this.isPublic}, isInteractive: ${_this.isInteractive}, allowedRealms: ${_this.allowedRealms}, allowedChatTypes: ${_this.allowedChatTypes}, metadata: ${_this.metadata})';
+  return 'BotConfig(isPublic: ${_this.isPublic}, isInteractive: ${_this.isInteractive}, allowedChatTypes: ${_this.allowedChatTypes}, metadata: ${_this.metadata})';
 }
 
 
@@ -381,7 +381,7 @@ abstract mixin class $BotConfigCopyWith<$Res>  {
   factory $BotConfigCopyWith(BotConfig value, $Res Function(BotConfig) _then) = _$BotConfigCopyWithImpl;
 @useResult
 $Res call({
- bool isPublic, bool isInteractive, List<String> allowedRealms, List<String> allowedChatTypes, Map<String, dynamic> metadata
+ bool isPublic, bool isInteractive, List<String> allowedChatTypes, Map<String, dynamic> metadata
 });
 
 
@@ -398,12 +398,11 @@ class _$BotConfigCopyWithImpl<$Res>
 
 /// Create a copy of BotConfig
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? isPublic = null,Object? isInteractive = null,Object? allowedRealms = null,Object? allowedChatTypes = null,Object? metadata = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? isPublic = null,Object? isInteractive = null,Object? allowedChatTypes = null,Object? metadata = null,}) {
   return _then(BotConfig(
 isPublic: null == isPublic ? _self.isPublic : isPublic // ignore: cast_nullable_to_non_nullable
 as bool,isInteractive: null == isInteractive ? _self.isInteractive : isInteractive // ignore: cast_nullable_to_non_nullable
-as bool,allowedRealms: null == allowedRealms ? _self.allowedRealms : allowedRealms // ignore: cast_nullable_to_non_nullable
-as List<String>,allowedChatTypes: null == allowedChatTypes ? _self.allowedChatTypes : allowedChatTypes // ignore: cast_nullable_to_non_nullable
+as bool,allowedChatTypes: null == allowedChatTypes ? _self.allowedChatTypes : allowedChatTypes // ignore: cast_nullable_to_non_nullable
 as List<String>,metadata: null == metadata ? _self.metadata : metadata // ignore: cast_nullable_to_non_nullable
 as Map<String, dynamic>,
   ));
@@ -487,10 +486,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool isPublic,  bool isInteractive,  List<String> allowedRealms,  List<String> allowedChatTypes,  Map<String, dynamic> metadata)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool isPublic,  bool isInteractive,  List<String> allowedChatTypes,  Map<String, dynamic> metadata)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BotConfig() when $default != null:
-return $default(_that.isPublic,_that.isInteractive,_that.allowedRealms,_that.allowedChatTypes,_that.metadata);case _:
+return $default(_that.isPublic,_that.isInteractive,_that.allowedChatTypes,_that.metadata);case _:
   return orElse();
 
 }
@@ -508,10 +507,10 @@ return $default(_that.isPublic,_that.isInteractive,_that.allowedRealms,_that.all
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool isPublic,  bool isInteractive,  List<String> allowedRealms,  List<String> allowedChatTypes,  Map<String, dynamic> metadata)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool isPublic,  bool isInteractive,  List<String> allowedChatTypes,  Map<String, dynamic> metadata)  $default,) {final _that = this;
 switch (_that) {
 case _BotConfig():
-return $default(_that.isPublic,_that.isInteractive,_that.allowedRealms,_that.allowedChatTypes,_that.metadata);}
+return $default(_that.isPublic,_that.isInteractive,_that.allowedChatTypes,_that.metadata);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -525,10 +524,10 @@ return $default(_that.isPublic,_that.isInteractive,_that.allowedRealms,_that.all
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool isPublic,  bool isInteractive,  List<String> allowedRealms,  List<String> allowedChatTypes,  Map<String, dynamic> metadata)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool isPublic,  bool isInteractive,  List<String> allowedChatTypes,  Map<String, dynamic> metadata)?  $default,) {final _that = this;
 switch (_that) {
 case _BotConfig() when $default != null:
-return $default(_that.isPublic,_that.isInteractive,_that.allowedRealms,_that.allowedChatTypes,_that.metadata);case _:
+return $default(_that.isPublic,_that.isInteractive,_that.allowedChatTypes,_that.metadata);case _:
   return null;
 
 }
@@ -540,18 +539,11 @@ return $default(_that.isPublic,_that.isInteractive,_that.allowedRealms,_that.all
 @JsonSerializable()
 
 class _BotConfig implements BotConfig {
-  const _BotConfig({this.isPublic = false, this.isInteractive = false,  List<String> allowedRealms = const [],  List<String> allowedChatTypes = const [],  Map<String, dynamic> metadata = const {}}): _allowedRealms = allowedRealms,_allowedChatTypes = allowedChatTypes,_metadata = metadata;
+  const _BotConfig({this.isPublic = false, this.isInteractive = false,  List<String> allowedChatTypes = const [],  Map<String, dynamic> metadata = const {}}): _allowedChatTypes = allowedChatTypes,_metadata = metadata;
   factory _BotConfig.fromJson(Map<String, dynamic> json) => _$BotConfigFromJson(json);
 
 @override@JsonKey() final  bool isPublic;
 @override@JsonKey() final  bool isInteractive;
- final  List<String> _allowedRealms;
-@override@JsonKey() List<String> get allowedRealms {
-  if (_allowedRealms is EqualUnmodifiableListView) return _allowedRealms;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_allowedRealms);
-}
-
  final  List<String> _allowedChatTypes;
 @override@JsonKey() List<String> get allowedChatTypes {
   if (_allowedChatTypes is EqualUnmodifiableListView) return _allowedChatTypes;
@@ -580,18 +572,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BotConfig&&(identical(other.isPublic, isPublic) || other.isPublic == isPublic)&&(identical(other.isInteractive, isInteractive) || other.isInteractive == isInteractive)&&const DeepCollectionEquality().equals(other.allowedRealms, _allowedRealms)&&const DeepCollectionEquality().equals(other.allowedChatTypes, _allowedChatTypes)&&const DeepCollectionEquality().equals(other.metadata, _metadata));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BotConfig&&(identical(other.isPublic, isPublic) || other.isPublic == isPublic)&&(identical(other.isInteractive, isInteractive) || other.isInteractive == isInteractive)&&const DeepCollectionEquality().equals(other.allowedChatTypes, _allowedChatTypes)&&const DeepCollectionEquality().equals(other.metadata, _metadata));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,isPublic,isInteractive,const DeepCollectionEquality().hash(_allowedRealms),const DeepCollectionEquality().hash(_allowedChatTypes),const DeepCollectionEquality().hash(_metadata));
+    return Object.hash(runtimeType,isPublic,isInteractive,const DeepCollectionEquality().hash(_allowedChatTypes),const DeepCollectionEquality().hash(_metadata));
 }
 
 @override
 String toString() {
-    return 'BotConfig(isPublic: $isPublic, isInteractive: $isInteractive, allowedRealms: $allowedRealms, allowedChatTypes: $allowedChatTypes, metadata: $metadata)';
+    return 'BotConfig(isPublic: $isPublic, isInteractive: $isInteractive, allowedChatTypes: $allowedChatTypes, metadata: $metadata)';
 }
 
 
@@ -602,7 +594,7 @@ abstract mixin class _$BotConfigCopyWith<$Res> implements $BotConfigCopyWith<$Re
   factory _$BotConfigCopyWith(_BotConfig value, $Res Function(_BotConfig) _then) = __$BotConfigCopyWithImpl;
 @override @useResult
 $Res call({
- bool isPublic, bool isInteractive, List<String> allowedRealms, List<String> allowedChatTypes, Map<String, dynamic> metadata
+ bool isPublic, bool isInteractive, List<String> allowedChatTypes, Map<String, dynamic> metadata
 });
 
 
@@ -619,12 +611,11 @@ class __$BotConfigCopyWithImpl<$Res>
 
 /// Create a copy of BotConfig
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? isPublic = null,Object? isInteractive = null,Object? allowedRealms = null,Object? allowedChatTypes = null,Object? metadata = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? isPublic = null,Object? isInteractive = null,Object? allowedChatTypes = null,Object? metadata = null,}) {
   return _then(_BotConfig(
 isPublic: null == isPublic ? _self.isPublic : isPublic // ignore: cast_nullable_to_non_nullable
 as bool,isInteractive: null == isInteractive ? _self.isInteractive : isInteractive // ignore: cast_nullable_to_non_nullable
-as bool,allowedRealms: null == allowedRealms ? _self._allowedRealms : allowedRealms // ignore: cast_nullable_to_non_nullable
-as List<String>,allowedChatTypes: null == allowedChatTypes ? _self._allowedChatTypes : allowedChatTypes // ignore: cast_nullable_to_non_nullable
+as bool,allowedChatTypes: null == allowedChatTypes ? _self._allowedChatTypes : allowedChatTypes // ignore: cast_nullable_to_non_nullable
 as List<String>,metadata: null == metadata ? _self._metadata : metadata // ignore: cast_nullable_to_non_nullable
 as Map<String, dynamic>,
   ));

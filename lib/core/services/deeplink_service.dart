@@ -313,7 +313,7 @@ Future<bool> handleActionUri(StackRouter router, String rawValue) async {
 }
 
 /// The web URL of a shareable chat room: `https://community.example/chat/<scope>/<slug>`
-/// where [scope] is the owner account name or the realm slug.
+/// where [scope] is the owner account name.
 Uri buildChatRoomShareUrl({required String scope, required String slug}) =>
     DeeplinkService().siteOrigin.replace(pathSegments: ['chat', scope, slug]);
 

@@ -15,15 +15,14 @@ import 'package:island/data/database.dart';
 import 'package:island/posts/widgets/compose/compose_schedule.dart';
 import 'package:island/posts/widgets/compose/compose_settings_sheet.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
-import 'package:island/realms/screens/realms.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
-/// Answers the settings sheet's own lookups (tag suggestions, realms,
-/// categories) with empty lists, and the publisher's collections with two
-/// entries, so nothing touches the network.
+/// Answers the settings sheet's own lookups (tag suggestions, categories)
+/// with empty lists, and the publisher's collections with two entries, so
+/// nothing touches the network.
 class _ScriptedAdapter implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
@@ -120,7 +119,6 @@ void main() {
               apiClientProvider.overrideWithValue(
                 Dio()..httpClientAdapter = _ScriptedAdapter(),
               ),
-              realmsJoinedProvider.overrideWith((ref) async => <SnRealm>[]),
             ],
             child: Builder(
               builder: (context) => MaterialApp(

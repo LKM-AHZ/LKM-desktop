@@ -39,11 +39,8 @@ import 'package:styled_widget/styled_widget.dart';
 part 'chat_detail_screen.freezed.dart';
 part 'chat_detail_screen.g.dart';
 
-/// The `<scope>` part of a chat room share link: the realm slug for
-/// realm-linked rooms, otherwise the owner account name.
+/// The `<scope>` part of a chat room share link: the owner account name.
 String? _chatRoomShareScope(SnChatRoom room) {
-  final realmSlug = room.realm?.slug;
-  if (realmSlug != null && realmSlug.isNotEmpty) return realmSlug;
   for (final member in room.members ?? const <SnChatMember>[]) {
     if (member.accountId == room.accountId && member.account.name.isNotEmpty) {
       return member.account.name;
@@ -337,7 +334,7 @@ class _ChatBasisWidget extends HookConsumerWidget {
                 roomIdentity.when(
                   data: (identity) {
                     if (identity == null) {
-                      // Not joined - show join bar (handles realm prerequisite)
+                      // Not joined - show join bar
                       return ChatRoomJoinBar(room: data);
                     }
                     return const SizedBox.shrink();

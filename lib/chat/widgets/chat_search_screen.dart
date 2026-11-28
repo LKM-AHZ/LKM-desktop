@@ -1798,7 +1798,6 @@ class _SearchRoomHeader extends ConsumerWidget {
                   summary: const AsyncValue.data(null),
                   validMembers: validMembers,
                   radius: 18,
-                  hideRealm: false,
                 )
               else
                 CircleAvatar(

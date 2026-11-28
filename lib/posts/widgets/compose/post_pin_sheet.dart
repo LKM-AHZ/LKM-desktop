@@ -57,29 +57,6 @@ class PostPinSheet extends HookConsumerWidget {
             },
           ),
 
-          // Realm page pin option (show always, but disabled when not available)
-          ListTile(
-            leading: Radio<int>(
-              value: 1,
-              groupValue: mode.value,
-              onChanged: post.realmId != null && post.realmId!.isNotEmpty
-                  ? (value) {
-                      mode.value = value!;
-                    }
-                  : null,
-            ),
-            title: Text('realmPage'.tr()),
-            subtitle: post.realmId != null && post.realmId!.isNotEmpty
-                ? Text('pinPostRealmHint'.tr())
-                : Text('pinPostRealmDisabledHint'.tr()),
-            onTap: post.realmId != null && post.realmId!.isNotEmpty
-                ? () {
-                    mode.value = 1;
-                  }
-                : null,
-            enabled: post.realmId != null && post.realmId!.isNotEmpty,
-          ),
-
           // Reply page pin option (show always, but disabled when not available)
           // Disabled for now because im being lazy
           // ListTile(

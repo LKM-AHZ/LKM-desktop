@@ -18,7 +18,6 @@ import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/services/timezone/native.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
-import 'package:island/realms/widgets/realm_label.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
@@ -177,7 +176,7 @@ class ChatRoomMemberCard extends HookConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Name row with realm label
+                      // Name row
                       Row(
                         children: [
                           if (effectiveMember.nick?.isNotEmpty == true)
@@ -207,10 +206,6 @@ class ChatRoomMemberCard extends HookConsumerWidget {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                          if (effectiveMember.realmLabel != null)
-                            RealmLabelWidget(
-                              label: effectiveMember.realmLabel!,
-                            ).padding(left: 6),
                         ],
                       ),
                       // Username
@@ -218,23 +213,6 @@ class ChatRoomMemberCard extends HookConsumerWidget {
                         '@${effectiveMember.account.name}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      // Realm bio if available
-                      if (effectiveMember.realmBio?.isNotEmpty == true)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            effectiveMember.realmBio!,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  fontStyle: FontStyle.italic,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
                     ],
                   ),
                 ),

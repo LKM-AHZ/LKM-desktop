@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:island/core/widgets/content/image_picker_editor.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -6,7 +5,6 @@ import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/realms/screens/realms.dart';
 import 'package:island/core/network.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -111,9 +109,6 @@ class EditPublisherScreen extends HookConsumerWidget {
     );
     final bioController = useTextEditingController(text: publisher.value?.bio);
 
-    final joinedRealms = ref.watch(realmsJoinedProvider);
-    final currentRealm = useState<SnRealm?>(null);
-
     useEffect(() {
       if (publisher.value != null) {
         picture.value = publisher.value!.picture?.id;
@@ -121,9 +116,6 @@ class EditPublisherScreen extends HookConsumerWidget {
         nameController.text = publisher.value!.name;
         nickController.text = publisher.value!.nick;
         bioController.text = publisher.value!.bio;
-        currentRealm.value = joinedRealms.value?.firstWhereOrNull(
-          (realm) => realm.id == publisher.value!.realmId,
-        );
       }
       return null;
     }, [publisher]);
@@ -135,11 +127,7 @@ class EditPublisherScreen extends HookConsumerWidget {
       try {
         final client = ref.watch(apiClientProvider);
         final resp = await client.request(
-          '/sphere${name == null
-              ? currentRealm.value == null
-                    ? '/publishers/individual'
-                    : '/publishers/organization/${currentRealm.value!.slug}'
-              : '/publishers/$name'}',
+          '/sphere${name == null ? '/publishers/individual' : '/publishers/$name'}',
           data: {
             if (name == null) 'name': nameController.text,
             'nick': nickController.text,
@@ -240,58 +228,20 @@ class EditPublisherScreen extends HookConsumerWidget {
                       onTapOutside: (_) =>
                           FocusManager.instance.primaryFocus?.unfocus(),
                     ),
-                    DropdownButtonFormField<SnRealm>(
-                      value: currentRealm.value,
-                      decoration: InputDecoration(labelText: 'realm'.tr()),
-                      items: [
-                        DropdownMenuItem<SnRealm>(
-                          value: null,
-                          child: Text('individual'.tr()),
-                        ),
-                        ...joinedRealms.maybeWhen(
-                          data: (realms) => realms.map(
-                            (realm) => DropdownMenuItem(
-                              value: realm,
-                              child: Text(realm.name),
-                            ),
-                          ),
-                          orElse: () => [],
-                        ),
-                      ],
-                      onChanged: joinedRealms.isLoading
-                          ? null
-                          : (SnRealm? value) {
-                              currentRealm.value = value;
-                            },
-                    ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         TextButton.icon(
                           onPressed: () {
-                            if (currentRealm.value == null) {
-                              final user = ref.watch(userInfoProvider);
-                              nameController.text = user.value!.name;
-                              nickController.text = user.value!.nick;
-                              bioController.text = user.value!.profile.bio;
-                              picture.value = user.value!.profile.picture?.id;
-                              background.value =
-                                  user.value!.profile.background?.id;
-                            } else {
-                              nameController.text = currentRealm.value!.slug;
-                              nickController.text = currentRealm.value!.name;
-                              bioController.text =
-                                  currentRealm.value!.description;
-                              picture.value = currentRealm.value!.picture?.id;
-                              background.value =
-                                  currentRealm.value!.background?.id;
-                            }
+                            final user = ref.watch(userInfoProvider);
+                            nameController.text = user.value!.name;
+                            nickController.text = user.value!.nick;
+                            bioController.text = user.value!.profile.bio;
+                            picture.value = user.value!.profile.picture?.id;
+                            background.value =
+                                user.value!.profile.background?.id;
                           },
-                          label: Text(
-                            currentRealm.value == null
-                                ? 'syncPublisher'
-                                : 'syncPublisherRealm',
-                          ).tr(),
+                          label: Text('syncPublisher').tr(),
                           icon: const Icon(Symbols.link),
                         ),
                         TextButton.icon(

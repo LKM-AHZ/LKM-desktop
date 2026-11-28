@@ -132,7 +132,7 @@ class AccountStatusInline extends StatelessWidget {
 }
 
 /// The status card, rendered once and reused everywhere a status is shown:
-/// profiles, chat and realm member rows, and the composer's live preview.
+/// profiles, chat member rows, and the composer's live preview.
 ///
 /// Sharing the renderer is what keeps the composer honest — the sheet previews
 /// the exact widget peers get, so the two can never drift apart.
