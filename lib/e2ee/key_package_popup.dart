@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
+import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/core/services/event_bus.dart';
-import 'package:island/core/websocket.dart';
+import 'package:island/notifications/notification.dart';
 import 'package:island/main.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:logging/logging.dart';
@@ -39,7 +40,7 @@ final mlsStatePopupProvider = NotifierProvider<MlsStatePopupNotifier, void>(
 );
 
 class MlsStatePopupNotifier extends Notifier<void> {
-  StreamSubscription? _subscription;
+  ProviderSubscription<AsyncValue<LkmWsEvent>>? _wsSubscription;
   StreamSubscription? _eventSubscription;
   MlsIdentityManager? _identityManager;
   int _activeSerial = 0;
@@ -47,7 +48,7 @@ class MlsStatePopupNotifier extends Notifier<void> {
   @override
   void build() {
     ref.onDispose(() {
-      _subscription?.cancel();
+      _wsSubscription?.close();
       _eventSubscription?.cancel();
       dismissSnackBar(_mlsSnackBarKey);
     });
@@ -59,11 +60,12 @@ class MlsStatePopupNotifier extends Notifier<void> {
   }
 
   void _setupListeners() {
-    final service = ref.read(websocketProvider);
-    _subscription = service.dataStream.listen((packet) {
-      if (packet.type == 'e2ee.kp.depleted') {
-        _handleKeyPackageDepleted(packet);
-      }
+    _wsSubscription = ref.listen(realtimeEventsProvider, (_, next) {
+      next.whenData((event) {
+        if (event.event == 'e2ee.kp.depleted') {
+          _handleKeyPackageDepleted(event.data);
+        }
+      });
     });
 
     _eventSubscription = eventBus.on<MlsExternalJoinStartedEvent>().listen((
@@ -100,14 +102,11 @@ class MlsStatePopupNotifier extends Notifier<void> {
     _showSnackBarState(state: state, deviceLabel: deviceLabel, count: count);
   }
 
-  void _handleKeyPackageDepleted(WebSocketPacket packet) {
-    if (packet.data == null) return;
-
+  void _handleKeyPackageDepleted(Map<String, dynamic> data) {
     final mlsDeviceId =
-        packet.data!['mls_device_id'] as String? ??
-        packet.data!['device_id'] as String?;
-    final availableCount = packet.data!['available_count'] as int? ?? 0;
-    final deviceLabel = packet.data!['device_label'] as String?;
+        data['mls_device_id'] as String? ?? data['device_id'] as String?;
+    final availableCount = data['available_count'] as int? ?? 0;
+    final deviceLabel = data['device_label'] as String?;
 
     if (mlsDeviceId == null) return;
 

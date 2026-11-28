@@ -94,13 +94,13 @@ void main() {
   });
 
   group('sha256 artwork', () {
-    test('resolves against the server presence artwork endpoint', () {
+    test('is skipped: LKM has no blob endpoint for the reference', () {
       expect(
         PulsarArtwork.resolve(
           'sha256:abc123',
           serverUrl: 'https://api.solian.app/',
         ),
-        ['https://api.solian.app/stargate/presence/artworks/sha256:abc123'],
+        isEmpty,
       );
       expect(PulsarArtwork.resolve('sha256:abc123'), isEmpty);
     });
@@ -131,7 +131,7 @@ void main() {
       ]);
     });
 
-    test('resolves sha256 and image_url fallback on top entity', () {
+    test('drops sha256 image_url on top entity', () {
       final entity = PulsarTopEntity.fromJson({
         'name': 'Album',
         'count': 5,
@@ -143,7 +143,7 @@ void main() {
           entity,
           serverUrl: 'https://api.solian.app',
         ),
-        ['https://api.solian.app/stargate/presence/artworks/sha256:deadbeef'],
+        isEmpty,
       );
     });
   });

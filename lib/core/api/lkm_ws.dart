@@ -35,6 +35,9 @@ class LkmWsEvent {
   }
 }
 
+/// Transport state of the LKM realtime socket.
+enum LkmWsStatus { connecting, connected, disconnected }
+
 /// Real-time push channel for notification + upload events.
 ///
 /// Not a delivery guarantee: the service publishes fire-and-forget over Redis
@@ -63,8 +66,17 @@ class LkmWsClient {
 
   final StreamController<LkmWsEvent> _events =
       StreamController<LkmWsEvent>.broadcast();
+  final StreamController<LkmWsStatus> _statusChanges =
+      StreamController<LkmWsStatus>.broadcast();
 
   Stream<LkmWsEvent> get events => _events.stream;
+
+  /// Replays the current state before live transitions, so a late subscriber
+  /// never sits on an empty stream waiting for the next change.
+  Stream<LkmWsStatus> get statusChanges async* {
+    yield _status;
+    yield* _statusChanges.stream;
+  }
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
@@ -72,23 +84,36 @@ class LkmWsClient {
   int _attempt = 0;
   bool _closed = false;
   String? _handshakeToken;
+  LkmWsStatus _status = LkmWsStatus.disconnected;
+
+  LkmWsStatus get status => _status;
 
   bool get isConnected => _channel != null;
+
+  void _emitStatus(LkmWsStatus status) {
+    if (_status == status || _statusChanges.isClosed) return;
+    _status = status;
+    _statusChanges.add(status);
+  }
 
   void connect() {
     if (_closed || _channel != null) return;
     final token = tokenProvider();
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty) {
+      _emitStatus(LkmWsStatus.disconnected);
+      return;
+    }
+    _emitStatus(LkmWsStatus.connecting);
     _handshakeToken = token;
-    final uri = Uri.parse(
-      '${_wsOrigin(serverUrl)}$kApiPathPrefix/ws/events',
-    ).replace(
-      queryParameters: {'token': token, 'channels': channels.join(',')},
-    );
+    final uri = Uri.parse('${_wsOrigin(serverUrl)}$kApiPathPrefix/ws/events')
+        .replace(
+          queryParameters: {'token': token, 'channels': channels.join(',')},
+        );
     try {
       final channel = _connect(uri);
       _channel = channel;
       _attempt = 0;
+      _emitStatus(LkmWsStatus.connected);
       _subscription = channel.stream.listen(
         _onFrame,
         onError: (Object _) => _onDisconnected(),
@@ -97,8 +122,31 @@ class LkmWsClient {
       );
     } catch (_) {
       _channel = null;
+      _emitStatus(LkmWsStatus.disconnected);
       _scheduleReconnect();
     }
+  }
+
+  /// Drops the live socket but keeps the client usable: the next [connect]
+  /// dials again immediately instead of waiting out the backoff.
+  void disconnect() {
+    if (_closed) return;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    final channel = _channel;
+    _channel = null;
+    _subscription?.cancel();
+    _subscription = null;
+    channel?.sink.close();
+    _emitStatus(LkmWsStatus.disconnected);
+  }
+
+  /// User-initiated reconnect: reset the backoff and dial now.
+  void reconnect() {
+    if (_closed) return;
+    disconnect();
+    _attempt = 0;
+    connect();
   }
 
   void _onFrame(dynamic raw) {
@@ -135,6 +183,7 @@ class LkmWsClient {
     _subscription?.cancel();
     _subscription = null;
     _channel = null;
+    _emitStatus(LkmWsStatus.disconnected);
     _scheduleReconnect();
   }
 
@@ -158,6 +207,8 @@ class LkmWsClient {
     _reconnectTimer?.cancel();
     await _subscription?.cancel();
     _channel = null;
+    _emitStatus(LkmWsStatus.disconnected);
+    await _statusChanges.close();
     await _events.close();
   }
 

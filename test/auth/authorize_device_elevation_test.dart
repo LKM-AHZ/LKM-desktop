@@ -6,6 +6,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/account_pod.dart';
+import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/api_session.dart';
 import 'package:island/core/auth_wiring.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
@@ -89,17 +91,13 @@ Map<String, dynamic> _factor(String id) => {
   'created_response': null,
 };
 
-Map<String, dynamic> _deviceCodeStatus(String clientId) => {
+Map<String, dynamic> _deviceCodeStatus() => {
+  'qr_challenge_id': 'qr-1',
   'user_code': 'ABCD-EFGH',
-  'client_id': clientId,
-  'client_name': 'Solar TV',
-  'client_slug': clientId,
-  'scopes': <String>['openid'],
   'status': 'pending',
+  'device_name': 'Solar TV',
+  'platform': 1,
   'expires_at': DateTime.utc(2026, 1, 1, 12).toIso8601String(),
-  'expires_in': 600,
-  'interval': 5,
-  'verification_uri': 'https://solian.app/auth/device',
 };
 
 class _StubUserInfo extends UserInfoNotifier {
@@ -131,19 +129,8 @@ void main() {
 
       final adapter = _StargateAdapter((options) {
         final path = options.path;
-        if (path == '/auth/open/device/code/ABCD-EFGH') {
-          return _json(_deviceCodeStatus('solar-tv'), 200);
-        }
-        if (path == '/auth/open/authorize') {
-          return _json({
-            'client_name': 'Solar TV',
-            'client_id': 'solar-tv',
-            'scopes': <String>['openid'],
-            'home_uri': 'https://solian.app',
-          }, 200);
-        }
-        if (path == '/develop/apps/solar-tv') {
-          return _json(<String, dynamic>{}, 404);
+        if (path == '/auth/qr/device-code/ABCD-EFGH/status') {
+          return _json(_deviceCodeStatus(), 200);
         }
         if (path.endsWith('/approve')) {
           approvals++;
@@ -177,8 +164,17 @@ void main() {
         ..httpClientAdapter = adapter;
       final apiDio = Dio(BaseOptions(baseUrl: 'https://api.test'))
         ..httpClientAdapter = adapter;
+      final lkmDio = Dio(BaseOptions(baseUrl: 'https://api.test'))
+        ..httpClientAdapter = adapter;
+      final lkmSession = ApiSession(
+        prefs: prefs,
+        serverUrl: 'https://api.test',
+        dio: lkmDio,
+        refreshDio: lkmDio,
+      );
       addTearDown(dio.close);
       addTearDown(apiDio.close);
+      addTearDown(lkmSession.dispose);
 
       tester.view.physicalSize = const Size(900, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -189,6 +185,7 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           stargateApiClientProvider.overrideWithValue(dio),
           apiClientProvider.overrideWithValue(apiDio),
+          lkmApiSessionProvider.overrideWithValue(lkmSession),
           userInfoProvider.overrideWith(_StubUserInfo.new),
           ...authHostOverrides() as dynamic,
         ],

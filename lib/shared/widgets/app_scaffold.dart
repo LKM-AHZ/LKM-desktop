@@ -9,8 +9,9 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/accounts/account_pod.dart';
-import 'package:island/core/websocket.dart';
+import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/core/services/responsive.dart';
+import 'package:island/notifications/notification.dart';
 import 'package:island/notifications/notification_overlay.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/task_overlay.dart';
@@ -407,7 +408,11 @@ class WebSocketIndicator extends HookConsumerWidget {
     final devicePadding = MediaQuery.of(context).padding;
 
     final user = ref.watch(userInfoProvider);
-    final websocketState = ref.watch(websocketStateProvider);
+    // The indicator reports the LKM push socket, the only realtime channel
+    // notifications and calls now travel on.
+    final wsStatus =
+        ref.watch(lkmRealtimeStatusProvider).asData?.value ??
+        LkmWsStatus.disconnected;
 
     Color indicatorColor;
     String indicatorText;
@@ -415,13 +420,13 @@ class WebSocketIndicator extends HookConsumerWidget {
     bool isInteractive = true;
     double opacity = 0.0;
 
-    if (websocketState == WebSocketState.connected()) {
+    if (wsStatus == LkmWsStatus.connected) {
       indicatorColor = Colors.green;
       indicatorText = 'connectionConnected';
       indicatorIcon = Icon(Symbols.power, color: Colors.white, size: 16);
       opacity = 0.0;
       isInteractive = false;
-    } else if (websocketState == WebSocketState.connecting()) {
+    } else if (wsStatus == LkmWsStatus.connecting) {
       indicatorColor = Colors.teal;
       indicatorText = 'connectionReconnecting';
       indicatorIcon = SizedBox(
@@ -435,24 +440,12 @@ class WebSocketIndicator extends HookConsumerWidget {
       );
       opacity = 1.0;
       isInteractive = false;
-    } else if (websocketState == WebSocketState.internetChanged()) {
-      indicatorColor = Colors.amber;
-      indicatorText = 'connectionInternetChanged';
-      indicatorIcon = Icon(Symbols.wifi, color: Colors.white, size: 16);
-      opacity = 1.0;
-      isInteractive = false;
-    } else if (websocketState == WebSocketState.serverDown()) {
-      indicatorColor = Colors.red;
-      indicatorText = 'connectionServerDown';
-      isInteractive = true;
-      indicatorIcon = Icon(Symbols.power_off, color: Colors.white, size: 16);
-      opacity = 1.0;
     } else {
       indicatorColor = Colors.red;
       indicatorText = 'connectionDisconnected';
       indicatorIcon = Icon(Symbols.power_off, color: Colors.white, size: 16);
       opacity = 1.0;
-      isInteractive = false;
+      isInteractive = true;
     }
 
     if (user.value == null) {
@@ -515,9 +508,7 @@ class WebSocketIndicator extends HookConsumerWidget {
                   clipBehavior: Clip.antiAlias,
                   child: GestureDetector(
                     onTap: () {
-                      ref
-                          .read(websocketStateProvider.notifier)
-                          .manualReconnect();
+                      ref.read(lkmWsClientProvider).reconnect();
                     },
                     child: Container(
                       padding: EdgeInsets.symmetric(

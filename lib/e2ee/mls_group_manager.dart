@@ -101,7 +101,7 @@ class MlsGroupManager {
     try {
       final deviceId = await _identityManager.getOrCreateDeviceId();
       await _apiClient.post(
-        '/messager/chat/$roomId/devices/me/joined',
+        '/chat/rooms/$roomId/devices/me/joined',
         data: {'mls_device_id': deviceId, 'epoch': epoch},
       );
       _mlsLog('Notified server of group join for room $roomId (epoch: $epoch)');
@@ -1107,6 +1107,7 @@ class MlsGroupManager {
     required String mlsGroupId,
     required String creatorAccountId,
     String reason = 'upgrade',
+    List<String>? memberAccountIds,
   }) async {
     final engineService = await MlsEngineService.getInstance();
     final engine = engineService.engine;
@@ -1142,9 +1143,12 @@ class MlsGroupManager {
 
     await bootstrapGroup(mlsGroupId, roomId: roomId, force: true);
 
-    // Fetch all members and re-add them to the new MLS group (excluding creator)
+    // Re-add room members to the new MLS group (excluding the creator). The
+    // caller can pass the roster it already has from Tinode; LKM has no
+    // server-side room membership to query.
     try {
-      final allMembers = await _fetchAllChatRoomMembers(roomId);
+      final allMembers =
+          memberAccountIds ?? await _fetchAllChatRoomMembers(roomId);
       final membersToAdd = allMembers
           .where((id) => id != creatorAccountId)
           .toList();
@@ -1167,36 +1171,12 @@ class MlsGroupManager {
   }
 
   Future<List<String>> _fetchAllChatRoomMembers(String roomId) async {
-    final List<String> allMembers = [];
-    int offset = 0;
-    const int pageSize = 100;
-
-    while (true) {
-      final response = await _apiClient.get(
-        '/messager/chat/$roomId/members',
-        queryParameters: {
-          'offset': offset.toString(),
-          'take': pageSize.toString(),
-        },
-      );
-
-      if (response.data is! List || response.data.isEmpty) break;
-
-      final members = (response.data as List)
-          .map((e) => e['account_id'] as String?)
-          .where((id) => id != null)
-          .cast<String>()
-          .toList();
-
-      allMembers.addAll(members);
-
-      final totalCount =
-          int.tryParse(response.headers.value('X-Total') ?? '') ?? 0;
-      if (allMembers.length >= totalCount) break;
-
-      offset += pageSize;
-    }
-
-    return allMembers;
+    // Room membership lives in Tinode; LKM has no server-side roster to read.
+    // Callers that already have the room (chat screen) pass the IDs in; the
+    // rest degrade to an empty roster and rely on reshare/join to converge.
+    _mlsLogWarn(
+      'No room member roster for $roomId: pass memberAccountIds from the chat layer',
+    );
+    return const [];
   }
 }

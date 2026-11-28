@@ -7,7 +7,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/core/config.dart';
-import 'package:island/core/network.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:open_meteo/open_meteo.dart';
@@ -312,13 +311,12 @@ class WeatherLocationException implements Exception {
   String toString() => messageKey;
 }
 
-Future<({double latitude, double longitude, String label})> _resolveLocation(
-  Dio apiClient, {
+Future<({double latitude, double longitude, String label})> _resolveLocation({
   required bool ipOnly,
 }) async {
   // "No geolocation for weather" keeps the card working without ever touching
   // the device's location services: the public IP decides the coordinates.
-  if (ipOnly) return _resolveIpLocation(apiClient);
+  if (ipOnly) return _resolveIpLocation();
 
   try {
     return await _resolveDeviceLocation();
@@ -328,7 +326,7 @@ Future<({double latitude, double longitude, String label})> _resolveLocation(
     debugPrint(
       'Weather device location failed, trying IP: $error\n$stackTrace',
     );
-    return _resolveIpLocation(apiClient);
+    return _resolveIpLocation();
   }
 }
 
@@ -363,20 +361,11 @@ _resolveDeviceLocation() async {
 
 /// Approximate location from the caller's public IP.
 ///
-/// Prefer Solar Network's public MaxMind lookup via [apiClient]; if that is
-/// unavailable (older server, outage), fall back to a free public geo endpoint.
-Future<({double latitude, double longitude, String label})> _resolveIpLocation(
-  Dio apiClient,
-) async {
+/// The Solar Network MaxMind route is gone; geojs is a free no-key endpoint
+/// with the same lat/lon/city shape the weather card needs.
+Future<({double latitude, double longitude, String label})>
+_resolveIpLocation() async {
   Object? lastError;
-
-  try {
-    return await _resolveIpLocationFromSolarNetwork(apiClient);
-  } catch (error) {
-    lastError = error;
-    debugPrint('Weather Solar Network IP geo failed: $error');
-  }
-
   try {
     return await _resolveIpLocationFromPublicApi();
   } catch (error) {
@@ -385,19 +374,6 @@ Future<({double latitude, double longitude, String label})> _resolveIpLocation(
   }
 
   throw StateError('weatherIpLocationEmpty: $lastError');
-}
-
-/// Solar Network public route — no auth required.
-/// (`/stargate/ip-check` remains admin-only diagnostics.)
-Future<({double latitude, double longitude, String label})>
-_resolveIpLocationFromSolarNetwork(Dio apiClient) async {
-  final response = await apiClient.get('/stargate/ip-check/geo');
-  final data = response.data;
-  if (data is! Map) {
-    throw StateError('weatherIpLocationEmpty');
-  }
-
-  return _locationFromGeoMap(Map<String, dynamic>.from(data));
 }
 
 /// Last-resort public IP geolocation (no API key).
@@ -441,28 +417,6 @@ _resolveIpLocationFromPublicApi() async {
   } finally {
     dio.close(force: true);
   }
-}
-
-({double latitude, double longitude, String label}) _locationFromGeoMap(
-  Map<String, dynamic> data,
-) {
-  final latitude = (data['latitude'] as num?)?.toDouble();
-  final longitude = (data['longitude'] as num?)?.toDouble();
-  if (latitude == null || longitude == null) {
-    throw StateError('weatherIpLocationMissingCoordinates');
-  }
-
-  final parts = [
-    data['city']?.toString().trim(),
-    data['subdivision']?.toString().trim(),
-    data['country']?.toString().trim(),
-  ].whereType<String>().where((e) => e.isNotEmpty).toList();
-
-  final label = parts.isNotEmpty
-      ? parts.join(', ')
-      : '${latitude.toStringAsFixed(2)}°, ${longitude.toStringAsFixed(2)}°';
-
-  return (latitude: latitude, longitude: longitude, label: label);
 }
 
 Future<String> _resolvePlaceName(double latitude, double longitude) async {
@@ -512,11 +466,10 @@ DateTime? _seriesDateTime(Map<DateTime, num> series, DateTime key) {
   return null;
 }
 
-Future<WeatherSnapshot> fetchWeatherSnapshot(
-  Dio apiClient, {
+Future<WeatherSnapshot> fetchWeatherSnapshot({
   bool useIpLocationOnly = false,
 }) async {
-  final location = await _resolveLocation(apiClient, ipOnly: useIpLocationOnly);
+  final location = await _resolveLocation(ipOnly: useIpLocationOnly);
 
   final weather = WeatherApi(
     userAgent: 'Solian/Island (https://solsynth.dev)',
@@ -695,11 +648,10 @@ Future<WeatherSnapshot> fetchWeatherSnapshot(
 final weatherSnapshotProvider = FutureProvider.autoDispose<WeatherSnapshot>((
   ref,
 ) async {
-  final apiClient = ref.watch(apiClientProvider);
   final useIpLocationOnly = ref.watch(
     appSettingsProvider.select((settings) => settings.weatherNoGeolocation),
   );
-  return fetchWeatherSnapshot(apiClient, useIpLocationOnly: useIpLocationOnly);
+  return fetchWeatherSnapshot(useIpLocationOnly: useIpLocationOnly);
 });
 
 // ---------------------------------------------------------------------------

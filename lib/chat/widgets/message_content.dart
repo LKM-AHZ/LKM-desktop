@@ -10,8 +10,7 @@ import 'package:island/chat/widgets/chat_message_reaction_sheet.dart';
 import 'package:island/chat/e2ee_message_display.dart';
 import 'package:gap/gap.dart';
 import 'package:island/chat/pods/call.dart';
-import 'package:island/core/config.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:island/shared/widgets/content/media_playback.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
@@ -457,8 +456,8 @@ class _VoiceMessageContent extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final serverUrl = ref.watch(serverUrlProvider);
-    final token = ref.watch(tokenProvider);
+    final serverUrl = ref.watch(lkmServerUrlProvider);
+    final token = ref.watch(lkmApiSessionProvider).cachedAccessToken;
     final playback = ref.watch(mediaPlaybackProvider);
     // Captured for the unmount cleanup: `ref` must not be touched then, and
     // provider modification must be deferred out of the lifecycle.
@@ -551,7 +550,7 @@ class _VoiceMessageContent extends HookConsumerWidget {
         }
         final headers = token == null
             ? null
-            : {'Authorization': 'Bearer ${token.token}'};
+            : {'Authorization': 'Bearer $token'};
         try {
           final downloaded = await DefaultCacheManager().downloadFile(
             mediaUrl,
@@ -561,7 +560,7 @@ class _VoiceMessageContent extends HookConsumerWidget {
         } catch (_) {}
       }());
       return null;
-    }, [mediaUrl, token?.token]);
+    }, [mediaUrl, token]);
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 320),

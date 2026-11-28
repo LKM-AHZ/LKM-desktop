@@ -13,7 +13,6 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/users_api.dart';
 import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/workbench_header.dart';
-import 'package:island/core/network.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/core/navigation/pill_bottom_nav.dart';
@@ -161,7 +160,7 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
   Widget _buildShell(BuildContext context) {
     final tabsRouter = AutoTabsRouter.of(context);
 
-    final token = ref.watch(tokenProvider);
+    final signedIn = ref.watch(lkmApiSessionProvider).isSignedIn;
     final userInfo = ref.watch(userInfoProvider);
     final me = ref.watch(lkmMeProvider).value;
     final notificationUnreadCount = ref.watch(notificationUnreadCountProvider);
@@ -341,8 +340,7 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (token != null &&
-                        userInfo.value?.profile.background != null)
+                    if (signedIn && userInfo.value?.profile.background != null)
                       CloudImageWidget(
                         file: userInfo.value!.profile.background!,
                         fit: BoxFit.cover,
@@ -365,7 +363,7 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          if (token != null && userInfo.value != null)
+                          if (signedIn && userInfo.value != null)
                             ProfilePictureWidget(
                               file: userInfo.value!.profile.picture,
                               fallbackName: userInfo.value!.nick,
@@ -375,14 +373,14 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
                             CircleAvatar(
                               radius: 18,
                               child: Icon(
-                                token != null
+                                signedIn
                                     ? Symbols.account_circle_rounded
                                     : Symbols.login_rounded,
                               ),
                             ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: token == null
+                            child: !signedIn
                                 ? Column(
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     crossAxisAlignment:

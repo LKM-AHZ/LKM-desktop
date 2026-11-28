@@ -28,19 +28,34 @@ final notificationApiProvider = Provider<NotificationApi>((ref) {
   return NotificationApi(ref.watch(lkmApiSessionProvider).client);
 });
 
-/// Live LKM push frames (`upload` + `notify`). Scoped to whoever listens, so
-/// the socket only stays open while a consumer is on screen. Delivery is
-/// best-effort — consumers also refresh on open.
-final realtimeEventsProvider = StreamProvider.autoDispose<LkmWsEvent>((ref) {
+/// The app's one LKM realtime socket (`upload` + `notify`). Scoped to whoever
+/// listens, so the socket only stays open while a consumer is on screen.
+/// Events and transport status derive from the same client so the connection
+/// indicator reports the channel notifications actually arrive on.
+final lkmWsClientProvider = Provider.autoDispose<LkmWsClient>((ref) {
   final session = ref.watch(lkmApiSessionProvider);
-  if (!session.isSignedIn) return const Stream<LkmWsEvent>.empty();
   final client = LkmWsClient(
     serverUrl: session.serverUrl,
     tokenProvider: () => session.cachedAccessToken,
   );
   ref.onDispose(client.close);
   client.connect();
-  return client.events;
+  return client;
+});
+
+/// Live LKM push frames (`upload` + `notify`). Delivery is best-effort —
+/// consumers also refresh on open.
+final realtimeEventsProvider = StreamProvider.autoDispose<LkmWsEvent>((ref) {
+  final session = ref.watch(lkmApiSessionProvider);
+  if (!session.isSignedIn) return const Stream<LkmWsEvent>.empty();
+  return ref.watch(lkmWsClientProvider).events;
+});
+
+/// Transport state of [lkmWsClientProvider], for the connection indicator.
+final lkmRealtimeStatusProvider = StreamProvider.autoDispose<LkmWsStatus>((
+  ref,
+) {
+  return ref.watch(lkmWsClientProvider).statusChanges;
 });
 
 class SkeletonNotificationTile extends StatelessWidget {

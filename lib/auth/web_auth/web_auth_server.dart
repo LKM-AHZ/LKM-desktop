@@ -4,9 +4,8 @@ import 'dart:convert';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/services/event_bus.dart';
-import 'package:island/core/services/udid.dart';
 import 'package:island/auth/web_auth/web_auth_app_info.dart';
 import 'package:logging/logging.dart';
 
@@ -121,11 +120,16 @@ class WebAuthServer {
     final token = authHeader.substring(7);
 
     try {
-      final dio = _ref.read(apiClientProvider);
+      // Fresh Dio: the session client's interceptor would overwrite the header
+      // with the desktop's own token; this endpoint must honour the token the
+      // web app presented.
+      final session = _ref.read(lkmApiSessionProvider);
+      final dio = Dio(BaseOptions(baseUrl: session.serverUrl));
       final response = await dio.get(
         '/stargate/accounts/me',
         options: Options(headers: {'Authorization': 'Bearer $token'}),
       );
+      dio.close();
 
       if (response.statusCode == 200 && response.data != null) {
         request.response.statusCode = HttpStatus.ok;
@@ -205,7 +209,7 @@ class WebAuthServer {
   }
 
   Future<WebAuthAppInfo?> _fetchAppInfoBySlug(String slug) async {
-    final dio = _ref.read(apiClientProvider);
+    final dio = _ref.read(lkmApiSessionProvider).client.dio;
     try {
       final response = await dio.get(
         '/develop/apps/${Uri.encodeComponent(slug)}',
@@ -266,10 +270,10 @@ class WebAuthServer {
     _challengeApp = null;
 
     try {
-      final dio = _ref.read(apiClientProvider);
+      final dio = _ref.read(lkmApiSessionProvider).client.dio;
 
       final validationResponse = await dio.post(
-        '/develop/connect/${Uri.encodeComponent(challengeApp.id)}/validate',
+        '/develop/connect/${Uri.encodeComponent(challengeApp.slug)}/validate',
         data: {
           'challenge': challenge,
           'signature': signedChallenge,
@@ -297,10 +301,11 @@ class WebAuthServer {
       Response<dynamic> response;
 
       response = await dio.post(
-        '/stargate/auth/login/session',
+        '/auth/open/session',
         data: {
-          'device_id': await getUdid(),
-          'device_name': await getDeviceName(),
+          'client_id': challengeApp.slug,
+          if (validationData['secret_id'] != null)
+            'secret_id': validationData['secret_id'],
         },
       );
 

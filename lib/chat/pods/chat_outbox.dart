@@ -9,7 +9,7 @@ import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/chat/send/message_send_session.dart';
 import 'package:island/chat/send/message_sender.dart';
-import 'package:island/core/config.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/services/ios_share_suggestions.dart';
 import 'package:island/data/message.dart';
 import 'package:island/e2ee/e2ee.dart';
@@ -587,7 +587,7 @@ class ChatOutboxNotifier extends Notifier<Map<String, List<ChatOutboxEntry>>> {
         currentAccountName: ref.read(chatSelfProfileProvider).name,
         currentAccountNick: ref.read(chatSelfProfileProvider).name,
         currentUser: null,
-        serverUrl: ref.read(serverUrlProvider),
+        serverUrl: ref.read(lkmServerUrlProvider),
       );
     } catch (error, stackTrace) {
       _logger.info(

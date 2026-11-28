@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/event_bus.dart';
@@ -360,12 +361,14 @@ class MlsClient {
     required String mlsGroupId,
     required String creatorAccountId,
     String reason = 'group_reset',
+    List<String>? memberAccountIds,
   }) async {
     await _groupManager.resetAndRebootstrapGroup(
       roomId: roomId,
       mlsGroupId: mlsGroupId,
       creatorAccountId: creatorAccountId,
       reason: reason,
+      memberAccountIds: memberAccountIds,
     );
   }
 
@@ -400,11 +403,12 @@ final mlsStorageProvider = Provider<MlsStorage>((ref) {
 final mlsClientProvider = Provider<MlsClient>((ref) {
   final storage = ref.watch(mlsStorageProvider);
   final stargateClient = ref.watch(stargateCompatDioProvider);
-  final solarClient = ref.watch(solarNetworkClientProvider);
+  // 房间成员/设备登记这类 chat 业务面在 LKM（/api/v1/chat/...），不再是老
+  // /messager 路径；用 LKM 会话的根 Dio（基址含 /api/v1）。
   final client = MlsClient(
     storage: storage,
     stargateClient: stargateClient,
-    apiClient: solarClient.dio,
+    apiClient: ref.watch(lkmApiSessionProvider).client.dio,
   );
   final subscription = ref.listen<AsyncValue<LkmWsEvent>>(
     realtimeEventsProvider,

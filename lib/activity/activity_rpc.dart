@@ -7,7 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/activity/pulsar_activity.dart';
-import 'package:island/core/websocket.dart';
+import 'package:island/notifications/notification.dart';
 import 'package:island_desktop_presence/activity_rpc_transport.dart';
 import 'package:logging/logging.dart';
 
@@ -628,14 +628,15 @@ Future<List<SnPresenceActivity>> presenceActivities(
 
   if (activities.isNotEmpty) {
     final accountId = activities.first.accountId;
-    final websocket = ref.watch(websocketProvider);
-    final subscription = websocket.dataStream.listen((packet) {
-      if (packet.type == 'account.presence.activities.updated' &&
-          packet.data?['account_id'] == accountId) {
-        ref.invalidateSelf();
-      }
+    final subscription = ref.listen(realtimeEventsProvider, (_, next) {
+      next.whenData((event) {
+        if (event.event == 'account.presence.activities.updated' &&
+            '${event.data['account_id']}' == accountId) {
+          ref.invalidateSelf();
+        }
+      });
     });
-    ref.onDispose(subscription.cancel);
+    ref.onDispose(subscription.close);
   }
 
   return activities;

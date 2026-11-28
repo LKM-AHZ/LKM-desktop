@@ -38,7 +38,7 @@ import 'package:gap/gap.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/core/lifecycle.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/services/event_bus.dart';
 import 'package:island/core/services/ios_share_suggestions.dart';
 import 'package:island/chat/backend/chat_realtime.dart';
@@ -75,7 +75,6 @@ class _DirectMessageConfirmationBanner extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isBusy = useState(false);
-    final client = ref.read(solarNetworkClientProvider);
     final peer = (chatRoom.members ?? const <SnChatMember>[])
         .where((member) => member.accountId != identity.accountId)
         .firstOrNull;
@@ -110,9 +109,21 @@ class _DirectMessageConfirmationBanner extends HookConsumerWidget {
       );
       if (!shouldBlock || !context.mounted) return;
 
+      final target = peer?.accountId;
+      if (target == null || target.isEmpty) {
+        showErrorAlert('Unable to identify the other member');
+        return;
+      }
+
       isBusy.value = true;
       try {
-        await client.chat.blockDirectChat(chatRoom.id);
+        // LKM 的直聊与 Solar 的“未确认直聊”模型不同：屏蔽即对该账号建立
+        // block 关系，通知与消息都会被 interaction 层抑制。
+        await ref
+            .read(lkmApiSessionProvider)
+            .client
+            .dio
+            .post('/users/${Uri.encodeComponent(target)}/block');
         ref.invalidate(chatRoomJoinedProvider);
         ref.invalidate(chatRoomProvider(chatRoom.id));
         ref.invalidate(chatRoomIdentityProvider(chatRoom.id));
@@ -269,7 +280,7 @@ class ChatRoomScreen extends HookConsumerWidget {
           currentAccountName: currentUser?.name,
           currentAccountNick: currentUser?.nick,
           currentUser: currentUser,
-          serverUrl: ref.read(serverUrlProvider),
+          serverUrl: ref.read(lkmServerUrlProvider),
         );
         donatedRoomId.value = room.id;
       });

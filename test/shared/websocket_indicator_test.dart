@@ -3,24 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/accounts/account_pod.dart';
-import 'package:island/core/websocket.dart';
+import 'package:island/core/api/lkm_ws.dart';
+import 'package:island/notifications/notification.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
-
-class _FakeWebSocketService extends SolarWebSocketService {
-  _FakeWebSocketService() : super(uri: () => Uri(), token: () async => null);
-
-  final _status = StreamController<WebSocketState>.broadcast();
-
-  @override
-  Stream<WebSocketState> get statusStream => _status.stream;
-
-  void emit(WebSocketState state) => _status.add(state);
-
-  @override
-  void close() {}
-}
 
 class _SignedInUserInfo extends UserInfoNotifier {
   @override
@@ -55,19 +42,19 @@ class _SignedInUserInfo extends UserInfoNotifier {
 }
 
 void main() {
-  late _FakeWebSocketService service;
+  late StreamController<LkmWsStatus> status;
 
   Future<void> pump(WidgetTester tester) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = const Size(400, 800);
     addTearDown(tester.view.reset);
-    service = _FakeWebSocketService();
-    addTearDown(service.close);
+    status = StreamController<LkmWsStatus>.broadcast();
+    addTearDown(status.close);
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          websocketProvider.overrideWithValue(service),
+          lkmRealtimeStatusProvider.overrideWith((ref) => status.stream),
           userInfoProvider.overrideWith(_SignedInUserInfo.new),
         ],
         child: const MaterialApp(
@@ -88,7 +75,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    service.emit(const WebSocketState.connected());
+    status.add(LkmWsStatus.connected);
     await tester.pumpAndSettle();
 
     expect(pillRect(tester).bottom, lessThan(0));
@@ -98,11 +85,11 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    service.emit(const WebSocketState.connected());
+    status.add(LkmWsStatus.connected);
     await tester.pumpAndSettle();
     expect(pillRect(tester).bottom, lessThan(0));
 
-    service.emit(const WebSocketState.serverDown());
+    status.add(LkmWsStatus.disconnected);
     await tester.pumpAndSettle();
 
     final shown = pillRect(tester);
@@ -124,12 +111,12 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    service.emit(const WebSocketState.serverDown());
+    status.add(LkmWsStatus.disconnected);
     await tester.pumpAndSettle();
     final shownTop = pillRect(tester).top;
     expect(shownTop, greaterThan(0));
 
-    service.emit(const WebSocketState.connected());
+    status.add(LkmWsStatus.connected);
     // One frame to deliver the stream event and rebuild, one to start the
     // implicit slide.
     await tester.pump();

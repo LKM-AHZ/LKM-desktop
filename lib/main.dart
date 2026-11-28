@@ -29,8 +29,6 @@ import 'package:island/core/config.dart';
 import 'package:island/core/auth_wiring.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/accounts/account_pod.dart';
-import 'package:island/core/websocket.dart';
-import 'package:island/posts/pods/realtime_posts.dart';
 import 'package:island/route.dart';
 import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/chat/pods/native_call_bridge.dart';
@@ -477,7 +475,6 @@ class IslandApp extends HookConsumerWidget {
         // The route changed, so every client built under the old overrides has
         // to be rebuilt (and flushed — see [refreshNetworkClients]).
         refreshNetworkClients(ref);
-        unawaited(ref.read(websocketProvider).reconnect());
       });
 
       if (!_firebaseIsReady ||
@@ -509,12 +506,6 @@ class IslandApp extends HookConsumerWidget {
     }, []);
 
     useEffect(() {
-      ref.listen(websocketStateProvider, (_, state) {
-        Logger.root.info('[WebSocket] $state');
-        if (state == WebSocketState.connected()) {
-          ref.read(realtimePostsProvider).startListening();
-        }
-      });
       ref.listen(userInfoProvider, (_, user) {
         if (user.value != null) {
           WidgetSyncService().sendCfgToAppGroup();

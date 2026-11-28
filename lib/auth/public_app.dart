@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:island/auth/web_auth/web_auth_app_info.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 
 /// Public app profile for a client slug (`GET /develop/apps/{slug}`).
 ///
@@ -16,7 +16,7 @@ final publicAppProvider = FutureProvider.autoDispose
       final trimmed = slug.trim();
       if (trimmed.isEmpty) return null;
 
-      final dio = ref.watch(solarNetworkClientProvider).dio;
+      final dio = ref.watch(lkmApiSessionProvider).client.dio;
       try {
         final response = await dio.get(
           '/develop/apps/${Uri.encodeComponent(trimmed)}',

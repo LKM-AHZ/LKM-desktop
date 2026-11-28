@@ -22,7 +22,6 @@ import 'package:island/auth/models/authorize_client_info.dart';
 import 'package:island/auth/public_app.dart';
 import 'package:island/auth/widgets/auth_consent.dart';
 import 'package:island/core/api/api_providers.dart';
-import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/network/api_error.dart';
 import 'package:island/core/services/deeplink_service.dart';
@@ -201,7 +200,7 @@ class AccountQrScreen extends HookConsumerWidget {
               embedImage: account.profilePicture != null
                   ? CloudImageWidget.provider(
                       file: account.profilePicture!,
-                      serverUrl: ref.watch(serverUrlProvider),
+                      serverUrl: ref.watch(lkmServerUrlProvider),
                     )
                   : null,
             ),
@@ -1202,13 +1201,26 @@ class _DeviceAuthRequest {
   final int pollIntervalSeconds;
   final AuthorizeClientInfo clientInfo;
 
+  /// LKM 的设备码只带请求设备信息，没有 OAuth client；展示时回落到设备名。
+  final String? deviceName;
+  final int? platform;
+
   const _DeviceAuthRequest({
     required this.userCode,
     required this.status,
     required this.clientInfo,
     this.expiresAt,
     this.pollIntervalSeconds = 3,
+    this.deviceName,
+    this.platform,
   });
+
+  String get displayName {
+    final name = clientInfo.clientName.trim();
+    if (name.isNotEmpty && name != 'Unknown App') return name;
+    final device = deviceName?.trim();
+    return device != null && device.isNotEmpty ? device : 'unknownDevice'.tr();
+  }
 
   bool get isPending => status == 'pending';
 
@@ -1226,6 +1238,8 @@ class _DeviceAuthRequest {
         10,
       ),
       clientInfo: AuthorizeClientInfo.fromJson(json),
+      deviceName: json['device_name'] as String?,
+      platform: (json['platform'] as num?)?.toInt(),
     );
   }
 
@@ -1246,9 +1260,9 @@ Future<_DeviceAuthRequest> _fetchDeviceAuthRequest(
   WidgetRef ref,
   String userCode,
 ) async {
-  final client = ref.read(solarNetworkClientProvider);
-  final response = await client.dio.get(
-    '/stargate/auth/open/device/code/${Uri.encodeComponent(userCode)}',
+  final client = ref.read(lkmApiSessionProvider).client.dio;
+  final response = await client.get(
+    '/auth/qr/device-code/${Uri.encodeComponent(userCode)}/status',
   );
   return _DeviceAuthRequest.fromJson(
     userCode,
@@ -1542,14 +1556,14 @@ class _DeviceAuthApprovalSheet extends HookConsumerWidget {
       isBusy.value = true;
       error.value = null;
       try {
-        final client = ref.read(solarNetworkClientProvider);
-        // Binding a device code to this session is elevation-gated like any
-        // other approval; the shared flow prompts and replays once.
+        final client = ref.read(lkmApiSessionProvider).client.dio;
+        // LKM 的设备码批准直接签发令牌，不额外要求提权；保留同一个重试包装，
+        // 以便服务端以后引入 step-up 时无需再改调用点。
         await withSudoRetry(
           context,
           ref,
-          () => client.dio.post(
-            '/stargate/auth/open/device/code/${Uri.encodeComponent(request.userCode)}'
+          () => client.post(
+            '/auth/qr/device-code/${Uri.encodeComponent(request.userCode)}'
             '/${approve ? 'approve' : 'decline'}',
           ),
           onBeforePrompt: () => isBusy.value = false,
@@ -1590,7 +1604,7 @@ class _DeviceAuthApprovalSheet extends HookConsumerWidget {
       );
     }
 
-    final appName = request.clientInfo.clientName;
+    final appName = request.displayName;
     final scopes = request.clientInfo.scopes;
 
     return SheetScaffold(

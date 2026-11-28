@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 
 enum DomainTrustLevel { blocked, neutral, verified }
 
@@ -71,6 +71,6 @@ class DomainTrustService {
 }
 
 final domainTrustServiceProvider = Provider<DomainTrustService>((ref) {
-  final dio = ref.watch(apiClientProvider);
+  final dio = ref.watch(lkmApiSessionProvider).client.dio;
   return DomainTrustService(dio);
 });

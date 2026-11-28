@@ -2,9 +2,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/core/config.dart';
+import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/core/network.dart';
-import 'package:island/core/websocket.dart';
+import 'package:island/notifications/notification.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:styled_widget/styled_widget.dart';
@@ -16,18 +17,19 @@ class NetworkStatusSheet extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ws = ref.watch(websocketProvider);
-    final wsState = ref.watch(websocketStateProvider);
+    final ws = ref.watch(lkmWsClientProvider);
+    final wsStatus =
+        ref.watch(lkmRealtimeStatusProvider).asData?.value ??
+        LkmWsStatus.disconnected;
+    final wsConnected = wsStatus == LkmWsStatus.connected;
     final apiState = ref.watch(networkStatusProvider);
     final connectivityStatus = ref.watch(connectivityStatusProvider);
     final hasConnectivity = hasNetworkConnectivityValue(connectivityStatus);
-    final serverUrl = ref.watch(serverUrlProvider);
-
-    final wsNotifier = ref.watch(websocketStateProvider.notifier);
+    final serverUrl = ref.watch(lkmServerUrlProvider);
 
     final checks = [
       hasConnectivity,
-      wsState == WebSocketState.connected(),
+      wsConnected,
       apiState == NetworkStatus.online,
     ];
 
@@ -36,7 +38,7 @@ class NetworkStatusSheet extends HookConsumerWidget {
 
       final checks = [
         hasConnectivity,
-        wsState == WebSocketState.connected(),
+        wsConnected,
         apiState == NetworkStatus.online,
       ];
       if (!checks.any((e) => !e)) {
@@ -46,7 +48,7 @@ class NetworkStatusSheet extends HookConsumerWidget {
       }
 
       return null;
-    }, [wsState, apiState, hasConnectivity]);
+    }, [wsConnected, apiState, hasConnectivity]);
 
     return SheetScaffold(
       heightFactor: 0.6,
@@ -132,43 +134,30 @@ class NetworkStatusSheet extends HookConsumerWidget {
               spacing: 8,
               children: [
                 Text('WebSocket').bold(),
-                wsState.when(
-                  connected: () => Text('connectionConnected').tr(),
-                  connecting: () => Text('connectionReconnecting').tr(),
-                  disconnected: () => Text('connectionDisconnected').tr(),
-                  internetChanged: () => Text('connectionInternetChanged').tr(),
-                  serverDown: () => Text('connectionServerDown').tr(),
-                  duplicateDevice: () => Text(
-                    'Another device has connected with the same account.',
-                  ),
-                  unauthorized: () => Text('connectionUnauthorized').tr(),
-                  error: (message) => Text('Connection error: $message'),
-                ),
-                if (ws.heartbeatDelay != null)
-                  Text('${ws.heartbeatDelay!.inMilliseconds}ms'),
+                Text(switch (wsStatus) {
+                  LkmWsStatus.connected => 'connectionConnected'.tr(),
+                  LkmWsStatus.connecting => 'connectionReconnecting'.tr(),
+                  LkmWsStatus.disconnected => 'connectionDisconnected'.tr(),
+                }),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
-                  child: wsState.when(
-                    connected: () => Icon(
+                  child: switch (wsStatus) {
+                    LkmWsStatus.connected => Icon(
                       Symbols.check_circle,
                       color: Colors.green,
                       size: 16,
                     ),
-                    connecting: () =>
-                        Icon(Symbols.sync, color: Colors.orange, size: 16),
-                    disconnected: () =>
-                        Icon(Symbols.wifi_off, color: Colors.grey, size: 16),
-                    internetChanged: () =>
-                        Icon(Symbols.wifi, color: Colors.amber, size: 16),
-                    serverDown: () =>
-                        Icon(Symbols.cloud_off, color: Colors.red, size: 16),
-                    duplicateDevice: () =>
-                        Icon(Symbols.devices, color: Colors.orange, size: 16),
-                    unauthorized: () =>
-                        Icon(Symbols.lock, color: Colors.red, size: 16),
-                    error: (message) =>
-                        Icon(Symbols.error, color: Colors.red, size: 16),
-                  ),
+                    LkmWsStatus.connecting => Icon(
+                      Symbols.sync,
+                      color: Colors.orange,
+                      size: 16,
+                    ),
+                    LkmWsStatus.disconnected => Icon(
+                      Symbols.wifi_off,
+                      color: Colors.grey,
+                      size: 16,
+                    ),
+                  },
                 ),
               ],
             ),
@@ -216,45 +205,17 @@ class NetworkStatusSheet extends HookConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               spacing: 8,
               children: [
-                if (wsState == WebSocketState.connected())
+                if (wsConnected)
                   OutlinedButton.icon(
                     icon: const Icon(Symbols.link_off),
                     label: const Text('Disconnect'),
-                    onPressed: () {
-                      wsNotifier.close();
-                    },
+                    onPressed: ws.disconnect,
                   ),
-                if (wsState != WebSocketState.connected())
-                  FilledButton.icon(
-                    icon: const Icon(Symbols.wifi),
-                    label: const Text('Connect'),
-                    onPressed: hasConnectivity
-                        ? () {
-                            wsNotifier.connect();
-                          }
-                        : null,
-                  ),
-                if (wsState == WebSocketState.connected() ||
-                    wsState == WebSocketState.disconnected() ||
-                    wsState.when(
-                      connected: () => false,
-                      connecting: () => false,
-                      disconnected: () => false,
-                      internetChanged: () => false,
-                      serverDown: () => false,
-                      duplicateDevice: () => false,
-                      unauthorized: () => true,
-                      error: (_) => true,
-                    ))
-                  FilledButton.icon(
-                    icon: const Icon(Symbols.sync),
-                    label: const Text('Reconnect'),
-                    onPressed: hasConnectivity
-                        ? () {
-                            wsNotifier.manualReconnect();
-                          }
-                        : null,
-                  ),
+                FilledButton.icon(
+                  icon: const Icon(Symbols.sync),
+                  label: Text(wsConnected ? 'Reconnect' : 'Connect'),
+                  onPressed: hasConnectivity ? ws.reconnect : null,
+                ),
               ],
             ),
           ],

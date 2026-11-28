@@ -9,8 +9,7 @@ import 'package:island/auth/models/authorize_client_info.dart';
 import 'package:island/auth/public_app.dart';
 import 'package:island/auth/web_auth/web_auth_app_info.dart';
 import 'package:island/auth/widgets/auth_consent.dart';
-import 'package:island/core/config.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -77,27 +76,18 @@ class _AuthorizeScreenState extends ConsumerState<AuthorizeScreen> {
       _error = null;
     });
     try {
-      final dio = ref.read(stargateApiClientProvider);
+      final dio = ref.read(lkmApiSessionProvider).client.dio;
       if (_isDeviceCode) {
         final deviceResp = await dio.get(
-          '/auth/open/device/code/${Uri.encodeComponent(widget.userCode!)}',
+          '/auth/qr/device-code/${Uri.encodeComponent(widget.userCode!)}/status',
         );
         final deviceData = Map<String, dynamic>.from(deviceResp.data as Map);
-        final clientId = deviceData['client_id'] as String?;
-        if (clientId == null || clientId.isEmpty) {
-          setState(() {
-            _error = 'Invalid device code';
-            _loading = false;
-          });
-          return;
-        }
-        final resp = await dio.get(
-          '/auth/open/authorize',
-          queryParameters: {'client_id': clientId},
-        );
         setState(() {
-          _clientInfo = AuthorizeClientInfo.fromJson(
-            Map<String, dynamic>.from(resp.data as Map),
+          _clientInfo = AuthorizeClientInfo(
+            clientName:
+                (deviceData['device_name'] as String?)?.trim().isNotEmpty == true
+                ? (deviceData['device_name'] as String).trim()
+                : 'Unknown App',
           );
           _loading = false;
         });
@@ -132,17 +122,15 @@ class _AuthorizeScreenState extends ConsumerState<AuthorizeScreen> {
       _error = null;
     });
     try {
-      final dio = ref.read(stargateApiClientProvider);
+      final dio = ref.read(lkmApiSessionProvider).client.dio;
       if (_isDeviceCode) {
         final action = authorize ? 'approve' : 'decline';
-        // Approving a device binds it to this session, so Stargate demands an
-        // elevation grant first. The shared flow prompts on
-        // AUTH_SUDO_REQUIRED and replays the decision exactly once.
+        // LKM 设备码批准不要求提权；保留同一个包装以便服务端将来加 step-up。
         await withSudoRetry(
           context,
           ref,
           () => dio.post(
-            '/auth/open/device/code/${Uri.encodeComponent(widget.userCode!)}/$action',
+            '/auth/qr/device-code/${Uri.encodeComponent(widget.userCode!)}/$action',
           ),
           onBeforePrompt: () {
             if (mounted) setState(() => _submitting = false);
@@ -198,8 +186,8 @@ class _AuthorizeScreenState extends ConsumerState<AuthorizeScreen> {
 
   String? _fileUrl(String? id) {
     if (id == null || id.isEmpty) return null;
-    final serverUrl = ref.read(serverUrlProvider);
-    return '$serverUrl/drive/files/$id';
+    final serverUrl = ref.read(lkmServerUrlProvider);
+    return '$serverUrl/api/v1/files/$id/preview';
   }
 
   @override

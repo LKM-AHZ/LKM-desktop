@@ -15,7 +15,6 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/notify.dart';
 import 'package:island/core/services/responsive.dart';
-import 'package:island/core/websocket.dart';
 import 'package:island/shared/widgets/app_startup_progress.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -85,13 +84,6 @@ class StartupSplashScreen extends HookConsumerWidget {
             await ref
                 .read(userInfoProvider.notifier)
                 .fetchUserForBootstrap(retryTimeouts: retryTimeouts);
-          },
-        ),
-        _BootstrapStage(
-          label: 'startupStageConnectGateway'.tr(),
-          isCritical: true,
-          action: () async {
-            await ref.read(websocketStateProvider.notifier).connect();
           },
         ),
         _BootstrapStage(

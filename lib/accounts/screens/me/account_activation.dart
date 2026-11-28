@@ -8,7 +8,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/accounts/screens/me/settings_contacts.dart';
 import 'package:island/core/api/api_providers.dart';
-import 'package:island/core/network.dart';
 import 'package:island/core/network/api_error.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
@@ -150,8 +149,11 @@ class AccountActivationScreen extends HookConsumerWidget {
       inviteError.value = null;
       inviteSuccess.value = null;
       try {
-        final client = ref.read(solarNetworkClientProvider);
-        await client.accounts.consumeRegistrationInvite(code);
+        final client = ref.read(lkmApiSessionProvider).client.dio;
+        await client.post(
+          '/stargate/affiliations/registration-invites/consume',
+          data: {'spell': code},
+        );
         inviteController.clear();
         inviteCode.value = '';
         await refresh();

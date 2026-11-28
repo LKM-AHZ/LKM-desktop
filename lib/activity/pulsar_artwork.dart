@@ -6,9 +6,6 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 /// which crops inside a portrait card but still reads as the game.
 const String _steamCdn = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
 
-/// `sha256:<hash>` artwork is a Stargate blob reference, not a URL.
-const String _presenceArtworkPath = '/stargate/presence/artworks/';
-
 /// One artwork location, in display priority order.
 ///
 /// The first entry is what the card tries to load; later entries are fallbacks
@@ -41,11 +38,10 @@ abstract final class PulsarArtwork {
     if (value == null || value.isEmpty) return const [];
     if (value.startsWith('discord:')) return const [];
 
-    if (value.startsWith('sha256:')) {
-      final server = _serverRoot(serverUrl);
-      if (server == null) return const [];
-      return ['$server$_presenceArtworkPath$value'];
-    }
+    // `sha256:` is a Stargate blob reference. LKM has no blob endpoint for it,
+    // so the old host would 404; skip instead of emitting a dead URL. Steam
+    // covers and absolute URLs above still render.
+    if (value.startsWith('sha256:')) return const [];
 
     if (value.startsWith('//')) return ['https:$value'];
     if (value.startsWith('http://') || value.startsWith('https://')) {
@@ -156,12 +152,6 @@ abstract final class PulsarArtwork {
   }) {
     final urls = collectionUrls(item, serverUrl: serverUrl);
     return urls.isEmpty ? null : urls.first;
-  }
-
-  static String? _serverRoot(String? serverUrl) {
-    final value = serverUrl?.trim();
-    if (value == null || value.isEmpty) return null;
-    return value.endsWith('/') ? value.substring(0, value.length - 1) : value;
   }
 
   static List<String> _dedupe(List<String> urls) {

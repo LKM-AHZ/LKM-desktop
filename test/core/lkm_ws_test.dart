@@ -169,6 +169,38 @@ void main() {
     expect(received.single.data['notification_id'], 'n1');
   });
 
+  test('status follows connect/disconnect and reconnect dials again', () async {
+    var attempts = 0;
+    final client = LkmWsClient(
+      serverUrl: 'https://community.example',
+      tokenProvider: () => 'tok',
+      connect: (_) {
+        attempts += 1;
+        return _FakeWsChannel();
+      },
+    );
+    addTearDown(client.close);
+
+    final statuses = <LkmWsStatus>[];
+    final subscription = client.statusChanges.listen(statuses.add);
+    addTearDown(subscription.cancel);
+    await Future<void>.delayed(Duration.zero);
+    expect(statuses.last, LkmWsStatus.disconnected);
+
+    client.connect();
+    await Future<void>.delayed(Duration.zero);
+    expect(statuses.last, LkmWsStatus.connected);
+
+    client.disconnect();
+    await Future<void>.delayed(Duration.zero);
+    expect(statuses.last, LkmWsStatus.disconnected);
+
+    client.reconnect();
+    await Future<void>.delayed(Duration.zero);
+    expect(attempts, 2);
+    expect(statuses.last, LkmWsStatus.connected);
+  });
+
   test('a dropped socket reconnects with backoff', () async {
     var attempts = 0;
     final channels = <_FakeWsChannel>[];

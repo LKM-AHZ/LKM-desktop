@@ -1,5 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 part 'link_preview.g.dart';
@@ -8,7 +8,7 @@ part 'link_preview.g.dart';
 class LinkPreview extends _$LinkPreview {
   @override
   Future<SnScrappedLink?> build(String url) async {
-    final client = ref.read(apiClientProvider);
+    final client = ref.read(lkmApiSessionProvider).client.dio;
 
     try {
       final response = await client.get(

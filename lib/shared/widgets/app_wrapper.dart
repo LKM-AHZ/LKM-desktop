@@ -14,7 +14,6 @@ import 'package:island/auth/web_auth/auth_request_sheet.dart';
 import 'package:island/auth/web_auth/web_auth_server.dart';
 import 'package:island/auth/challenge_approval_sheet.dart';
 import 'package:island/auth/challenge_ws_listener.dart';
-import 'package:island/accounts/progression_ws.dart';
 import 'package:island/accounts/pods/friend_status_listener.dart';
 import 'package:island/accounts/screens/me/account_qr.dart';
 import 'package:island/accounts/screens/me/account_settings.dart';
@@ -103,7 +102,7 @@ class AppWrapper extends HookConsumerWidget {
     final apiState = ref.watch(networkStatusProvider);
     final connectivityStatus = ref.watch(connectivityStatusProvider);
     final hasConnectivity = hasNetworkConnectivityValue(connectivityStatus);
-    final token = ref.watch(tokenProvider);
+    final signedIn = ref.watch(lkmApiSessionProvider).isSignedIn;
     final forceShowStartupSplash = ref.watch(forcedStartupSplashProvider);
     final isShowSnow = useState(false);
     final isSnowGone = useState(false);
@@ -116,8 +115,7 @@ class AppWrapper extends HookConsumerWidget {
     final shownChallengeIds = useRef(<String>{});
 
     // LKM push channel: the merged notification UI consumes the service's
-    // `notification_created` frames just like the Solar WebSocket fed the old
-    // implementation. Both listeners stay alive during the migration.
+    // `notification_created` frames.
     ref.listen(realtimeEventsProvider, (_, next) {
       next.whenData((event) {
         if (event.event != 'notification_created') return;
@@ -155,11 +153,6 @@ class AppWrapper extends HookConsumerWidget {
         await ref.read(callProvider.notifier).ensureMicrophoneEnabled();
       }());
     }
-
-    useEffect(() {
-      ref.read(progressionWebSocketProvider);
-      return null;
-    }, []);
 
     useEffect(() {
       ref.read(friendStatusListenerProvider);
@@ -344,22 +337,27 @@ class AppWrapper extends HookConsumerWidget {
         }
       }
 
-      final subscription = ref.read(websocketProvider).dataStream.listen((
-        packet,
-      ) {
-        if (packet.type != 'call.invited' || packet.data == null) return;
-        try {
-          final invite = IncomingCallInvite.fromJson(packet.data!);
-          unawaited(handleIncomingInvite(invite));
-        } catch (err) {
-          Logger.root.warning(
-            '[AppWrapper] Failed to parse call.invited packet: $err',
-          );
-        }
+      // Call invites arrive as an LKM `call_invited` notification; the payload
+      // carries the call identity the sheet and its dedupe key need.
+      ref.listen(realtimeEventsProvider, (_, next) {
+        next.whenData((event) {
+          if (event.event != 'notification_created') return;
+          if ('${event.data['type']}' != 'call_invited') return;
+          final payload = event.data['payload'];
+          if (payload is! Map) return;
+          try {
+            final invite = IncomingCallInvite.fromJson(
+              Map<String, dynamic>.from(payload),
+            );
+            unawaited(handleIncomingInvite(invite));
+          } catch (err) {
+            Logger.root.warning(
+              '[AppWrapper] Failed to parse call_invited notification: $err',
+            );
+          }
+        });
       });
-      return () {
-        subscription.cancel();
-      };
+      return null;
     }, []);
 
     // Keep the floating overlay independent from whichever room screen is
@@ -576,24 +574,11 @@ class AppWrapper extends HookConsumerWidget {
         Future.microtask(() {
           ref.read(networkStatusProvider.notifier).setOffline();
         });
-        return null;
-      }
-
-      if (token == null) return null;
-      final shouldReconnect = websocketState.maybeWhen(
-        disconnected: () => true,
-        serverDown: () => true,
-        error: (_) => true,
-        orElse: () => false,
-      );
-      if (shouldReconnect) {
-        Future(() => ref.read(websocketStateProvider.notifier).connect());
       }
       return null;
-    }, [hasConnectivity, token, websocketState]);
+    }, [hasConnectivity]);
 
     useEffect(() {
-      final ntySubs = setupNotificationListener(context, ref);
       final sharingService = SharingIntentService();
       final deeplinkService = DeeplinkService();
       deeplinkService.configureSiteUrl(() => ref.read(lkmServerUrlProvider));
@@ -699,7 +684,6 @@ class AppWrapper extends HookConsumerWidget {
             onTrayMenuItemClick: (menuItem) => {},
           ),
         );
-        ntySubs?.cancel();
         composeSheetSubs.cancel();
         notificationModalSubs.cancel();
         webAuthSubs.cancel();
@@ -727,7 +711,7 @@ class AppWrapper extends HookConsumerWidget {
         settings.festivalFeatures &&
         now.month == 12 &&
         (now.day >= 22 && now.day <= 28);
-    final shouldRunBootstrap = token != null && !bootstrapCompleted.value;
+    final shouldRunBootstrap = signedIn && !bootstrapCompleted.value;
     final shouldShowStartupSplash =
         !startupGateResolved.value ||
         forceShowStartupSplash ||
@@ -830,7 +814,7 @@ class AppWrapper extends HookConsumerWidget {
 
           final ctx = await waitForNavigatorContext();
           if (ctx != null && ctx.mounted) {
-            await showAppOnboardingSheet(ctx, suggestAuth: token == null);
+            await showAppOnboardingSheet(ctx, suggestAuth: !signedIn);
             await prefs.setBool(kOnboardingCompletedKey, true);
           } else {
             Logger.root.warning(
@@ -883,7 +867,7 @@ class AppWrapper extends HookConsumerWidget {
         unawaited(checkForUpdatesWhenReady());
       });
       return null;
-    }, [shouldShowStartupSplash, token]);
+    }, [shouldShowStartupSplash, signedIn]);
 
     return Container(
       key: appWrapperKey,

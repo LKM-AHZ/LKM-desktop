@@ -19,7 +19,7 @@ import 'package:island/core/services/deeplink_service.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:island/core/theme.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
-import 'package:island/core/config.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/network.dart';
 import 'package:island/e2ee/mls_client.dart';
 import 'package:island/route.gr.dart';
@@ -91,7 +91,7 @@ class _ChatRoomShareSheet extends HookConsumerWidget {
                       ? null
                       : CloudImageWidget.provider(
                           file: picture!,
-                          serverUrl: ref.watch(serverUrlProvider),
+                          serverUrl: ref.watch(lkmServerUrlProvider),
                         ),
                   embeddedImageStyle: const QrEmbeddedImageStyle(
                     size: Size(40, 40),
@@ -840,6 +840,11 @@ class _ChatRoomActionMenu extends HookConsumerWidget {
               roomId: id,
               mlsGroupId: mlsGroupId,
               creatorAccountId: currentAccountId,
+              // Tinode owns the roster; hand MLS the members we already have.
+              memberAccountIds: (chatRoom.value?.members ?? const [])
+                  .map((member) => member.accountId)
+                  .whereType<String>()
+                  .toList(),
             );
             ref.invalidate(chatRoomProvider(id));
             if (context.mounted) showSnackBar('E2EE reset successfully.');

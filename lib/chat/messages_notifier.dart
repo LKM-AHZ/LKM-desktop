@@ -22,6 +22,7 @@ import "package:island/data/database.dart";
 import "package:island/data/message.dart";
 import "package:island/core/config.dart";
 import "package:island/core/database.dart";
+import "package:island/core/api/api_providers.dart";
 import "package:island/core/network.dart";
 import "package:island/core/services/event_bus.dart";
 import "package:island/core/lifecycle.dart";
@@ -560,7 +561,7 @@ class MessagesNotifier extends _$MessagesNotifier
     if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
       return rawUrl;
     }
-    final serverUrl = ref.read(serverUrlProvider);
+    final serverUrl = ref.read(lkmServerUrlProvider);
     return '$serverUrl$rawUrl';
   }
 
@@ -568,10 +569,10 @@ class MessagesNotifier extends _$MessagesNotifier
     if (mediaUrl == null || mediaUrl.isEmpty) return;
     if (!_prefetchedVoiceUrls.add(mediaUrl)) return;
 
-    final token = ref.read(tokenProvider);
+    final token = ref.read(lkmApiSessionProvider).cachedAccessToken;
     final headers = token == null
         ? null
-        : <String, String>{'Authorization': 'Bearer ${token.token}'};
+        : <String, String>{'Authorization': 'Bearer $token'};
 
     final cache = DefaultCacheManager();
     try {
