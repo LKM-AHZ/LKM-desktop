@@ -14,7 +14,6 @@ import 'package:island/chat/widgets/chat_search_screen.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/search_api.dart';
-import 'package:island/core/network.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/discovery/search_navigation.dart';
 import 'package:island/discovery/widgets/explore_card.dart';
@@ -439,20 +438,19 @@ class _AccountSearchTab extends HookConsumerWidget {
 
       isSearching.value = true;
       try {
-        final apiClient = ref.read(apiClientProvider);
+        final session = ref.read(lkmApiSessionProvider);
         final results = await Future.wait<dynamic>([
           ref.read(searchAccountsProvider(query: normalizedQuery).future),
-          apiClient.get(
+          session.client.getList(
             '/sphere/publishers/search',
-            queryParameters: {'query': normalizedQuery},
+            query: {'query': normalizedQuery},
+            parseItem: SnPublisher.fromJson,
           ),
         ]);
 
         if (token == requestToken.value) {
           accountResults.value = results[0] as List<SnAccount>;
-          publisherResults.value = (results[1].data as List)
-              .map((json) => SnPublisher.fromJson(json))
-              .toList();
+          publisherResults.value = results[1] as List<SnPublisher>;
         }
       } catch (err) {
         if (token == requestToken.value) {

@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +15,8 @@ import 'package:island/posts/pods/post_list.dart';
 import 'package:island/creators/screens/stickers/stickers.dart';
 import 'package:island/creators/screens/survey/survey_list.dart';
 import 'package:island/stickers/models/sticker.dart';
+import 'package:island/core/api/api_client.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/posts/widgets/compose/filters/post_filter.dart';
@@ -747,8 +748,9 @@ enum _PublisherPublicationTab { posts, collections, stickers, surveys }
 
 @riverpod
 Future<SnPublisher> publisher(Ref ref, String uname) async {
-  final client = ref.watch(solarNetworkClientProvider);
-  return await client.sphere.getPublisher(uname);
+  final session = ref.watch(lkmApiSessionProvider);
+  final data = await session.client.getObject('/sphere/publishers/$uname');
+  return SnPublisher.fromJson(data);
 }
 
 @riverpod
@@ -769,19 +771,16 @@ Future<SnPublisherSubscriptionStatus?> publisherSubscriptionStatus(
   Ref ref,
   String pubName,
 ) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final session = ref.watch(lkmApiSessionProvider);
   try {
-    final resp = await client.dio.get(
-      "/sphere/publishers/$pubName/subscription",
+    final data = await session.client.getObject(
+      '/sphere/publishers/$pubName/subscription',
     );
-    return SnPublisherSubscriptionStatus.fromJson(resp.data);
-  } catch (err) {
-    if (err is DioException) {
-      if (err.response?.statusCode == 404) return null;
-      rethrow;
-    }
+    return SnPublisherSubscriptionStatus.fromJson(data);
+  } on ApiException catch (err) {
+    if (err.isNotFound) return null;
+    rethrow;
   }
-  return null;
 }
 
 @riverpod
@@ -789,13 +788,14 @@ Future<SnPublisherSubscriptionStatus?> publisherFollowRequest(
   Ref ref,
   String pubName,
 ) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final session = ref.watch(lkmApiSessionProvider);
   try {
-    return await client.sphere.getPublisherSubscriptionStatus(pubName);
-  } catch (err) {
-    if (err is DioException && err.response?.statusCode == 404) {
-      return null;
-    }
+    final data = await session.client.getObject(
+      '/sphere/publishers/$pubName/subscription',
+    );
+    return SnPublisherSubscriptionStatus.fromJson(data);
+  } on ApiException catch (err) {
+    if (err.isNotFound) return null;
     rethrow;
   }
 }
@@ -803,15 +803,20 @@ Future<SnPublisherSubscriptionStatus?> publisherFollowRequest(
 @riverpod
 Future<Map<String, bool>> publisherFeatures(Ref ref, String? uname) async {
   if (uname == null) return {};
-  final client = ref.watch(solarNetworkClientProvider);
-  final response = await client.dio.get('/sphere/publishers/$uname/features');
-  return Map<String, bool>.from(response.data);
+  final session = ref.watch(lkmApiSessionProvider);
+  final data = await session.client.getObject(
+    '/sphere/publishers/$uname/features',
+  );
+  return Map<String, bool>.from(data);
 }
 
 @riverpod
 Future<SnHeatmap?> publisherHeatmap(Ref ref, String uname) async {
-  final client = ref.watch(solarNetworkClientProvider);
-  return await client.sphere.getPublisherHeatmap(uname);
+  final session = ref.watch(lkmApiSessionProvider);
+  final data = await session.client.getObject(
+    '/sphere/publishers/$uname/heatmap',
+  );
+  return SnHeatmap.fromJson(data);
 }
 
 @riverpod
@@ -819,13 +824,14 @@ Future<SnPublisherRatingOverview?> publisherRatingOverview(
   Ref ref,
   String pubName,
 ) async {
-  final client = ref.watch(solarNetworkClientProvider);
+  final session = ref.watch(lkmApiSessionProvider);
   try {
-    return await client.sphere.getPublisherRatingOverview(pubName);
-  } catch (err) {
-    if (err is DioException && err.response?.statusCode == 404) {
-      return null;
-    }
+    final data = await session.client.getObject(
+      '/sphere/publishers/$pubName/rating/overview',
+    );
+    return SnPublisherRatingOverview.fromJson(data);
+  } on ApiException catch (err) {
+    if (err.isNotFound) return null;
     rethrow;
   }
 }
@@ -1406,10 +1412,10 @@ class PublisherProfileContent extends HookConsumerWidget {
     final headerTint = useState<Color?>(null);
 
     Future<void> subscribe() async {
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(lkmApiSessionProvider).client;
       subscribing.value = true;
       try {
-        await client.sphere.subscribeToPublisher(name);
+        await client.post('/sphere/publishers/$name/subscribe');
         ref.invalidate(publisherSubscriptionStatusProvider(name));
         ref.invalidate(publisherFollowRequestProvider(name));
         HapticFeedback.heavyImpact();
@@ -1428,10 +1434,10 @@ class PublisherProfileContent extends HookConsumerWidget {
       );
       if (confirm != true) return;
 
-      final client = ref.watch(solarNetworkClientProvider);
+      final client = ref.watch(lkmApiSessionProvider).client;
       subscribing.value = true;
       try {
-        await client.sphere.unsubscribeFromPublisher(name);
+        await client.post('/sphere/publishers/$name/unsubscribe');
         ref.invalidate(publisherSubscriptionStatusProvider(name));
         HapticFeedback.heavyImpact();
       } catch (err) {
@@ -1443,10 +1449,10 @@ class PublisherProfileContent extends HookConsumerWidget {
 
     Future<void> toggleNotify(bool currentNotify) async {
       try {
-        final client = ref.watch(solarNetworkClientProvider);
-        await client.sphere.updateSubscriptionNotify(
-          name,
-          notify: !currentNotify,
+        final client = ref.watch(lkmApiSessionProvider).client;
+        await client.patch(
+          '/sphere/publishers/$name/subscription/me/notify',
+          body: {'notify': !currentNotify},
         );
         ref.invalidate(publisherSubscriptionStatusProvider(name));
       } catch (err) {

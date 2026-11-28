@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/accounts/screens/credits.dart';
 import 'package:island/core/services/time.dart';
@@ -38,23 +38,16 @@ class LevelingHistoryNotifier
 
   @override
   Future<List<SnExperienceRecord>> fetch() async {
-    final client = ref.read(apiClientProvider);
+    final session = ref.read(lkmApiSessionProvider);
 
-    final queryParams = {'offset': fetchedCount.toString(), 'take': pageSize};
-
-    final response = await client.get(
+    final page = await session.client.getPage(
       '/stargate/accounts/me/leveling',
-      queryParameters: queryParams,
+      query: {'offset': fetchedCount, 'take': pageSize},
+      parseItem: SnExperienceRecord.fromJson,
     );
 
-    totalCount = int.parse(response.headers.value('X-Total') ?? '0');
-
-    final List<SnExperienceRecord> records = response.data
-        .map((json) => SnExperienceRecord.fromJson(json))
-        .cast<SnExperienceRecord>()
-        .toList();
-
-    return records;
+    totalCount = page.total;
+    return page.items;
   }
 }
 
@@ -188,9 +181,9 @@ class LevelingScreen extends HookConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'levelingProgressExperience'.tr(args: [
-                        _formatExp(currentExp),
-                      ]),
+                      'levelingProgressExperience'.tr(
+                        args: [_formatExp(currentExp)],
+                      ),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontFeatures: [const FontFeature.tabularFigures()],
@@ -241,10 +234,10 @@ class LevelingScreen extends HookConsumerWidget {
                   Text(
                     '${isGain ? '+' : ''}${record.delta}',
                     style: theme.textTheme.bodyMedium?.copyWith(
-                          fontFamily: 'monospace',
-                          fontFeatures: [const FontFeature.tabularFigures()],
-                          color: isGain ? null : colorScheme.error,
-                        ),
+                      fontFamily: 'monospace',
+                      fontFeatures: [const FontFeature.tabularFigures()],
+                      color: isGain ? null : colorScheme.error,
+                    ),
                   ),
                   if (record.bonusMultiplier != 1.0)
                     Text(

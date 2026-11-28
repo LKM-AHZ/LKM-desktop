@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/api/api_client.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/session_cookie.dart';
@@ -34,7 +36,7 @@ class UserInfoNotifier extends AsyncNotifier<SnAccount?> {
   }
 
   Future<SnAccount> _requestUser({Duration? timeout}) async {
-    final client = ref.read(solarNetworkClientProvider);
+    final session = ref.read(lkmApiSessionProvider);
     final options = timeout == null
         ? null
         : Options(
@@ -42,7 +44,11 @@ class UserInfoNotifier extends AsyncNotifier<SnAccount?> {
             sendTimeout: timeout,
             receiveTimeout: timeout,
           );
-    final user = await client.accounts.getCurrentAccount(options: options);
+    final response = await session.client.dio.get<Map<String, dynamic>>(
+      '/stargate/accounts/me',
+      options: options,
+    );
+    final user = SnAccount.fromJson(response.data!);
     await ref
         .read(databaseProvider)
         .saveAccount(user, source: '/stargate/accounts/me');
@@ -186,7 +192,8 @@ class UserInfoNotifier extends AsyncNotifier<SnAccount?> {
     // call is best-effort — a failed one still signs out here.
     unawaited(
       clearSharedSession(
-        serverUrl: prefs.getString(kNetworkServerStoreKey) ?? kNetworkServerDefault,
+        serverUrl:
+            prefs.getString(kNetworkServerStoreKey) ?? kNetworkServerDefault,
         token: stored,
       ),
     );
@@ -205,27 +212,21 @@ final userInfoProvider = AsyncNotifierProvider<UserInfoNotifier, SnAccount?>(
   UserInfoNotifier.new,
 );
 
-final accountInfoProvider = FutureProvider.family.autoDispose<SnAccount?, String>((
-  ref,
-  accountRef,
-) async {
-  final client = ref.watch(solarNetworkClientProvider);
-  try {
-    final account = await client.accounts.getAccountByUsername(accountRef);
-    await ref
-        .read(databaseProvider)
-        .saveAccount(account, source: '/stargate/accounts/$accountRef');
-    return account;
-  } catch (error, stackTrace) {
-    if (error is! DioException) {
-      developer.log(
-        'Account endpoint returned an invalid profile: /stargate/accounts/$accountRef',
-        name: 'AccountInfoProvider',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      Error.throwWithStackTrace(error, stackTrace);
-    }
-    return null;
-  }
-});
+final accountInfoProvider = FutureProvider.family
+    .autoDispose<SnAccount?, String>((ref, accountRef) async {
+      final session = ref.watch(lkmApiSessionProvider);
+      try {
+        final data = await session.client.getObject(
+          '/stargate/accounts/$accountRef',
+        );
+        final account = SnAccount.fromJson(data);
+        await ref
+            .read(databaseProvider)
+            .saveAccount(account, source: '/stargate/accounts/$accountRef');
+        return account;
+      } on ApiException {
+        return null;
+      } on ApiTransportException {
+        return null;
+      }
+    });
