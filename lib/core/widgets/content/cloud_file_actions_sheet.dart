@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/widgets/content/file_info_sheet.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
@@ -11,7 +12,6 @@ import 'package:island/shared/widgets/alert.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:url_launcher/url_launcher_string.dart';
-import 'package:island/core/config.dart';
 import 'package:island/route.gr.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -54,19 +54,21 @@ class CloudFileActionsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rootContext = Navigator.of(context, rootNavigator: true).context;
-    final serverUrl = ref.read(serverUrlProvider);
     final isMedia =
         item.mimeType.startsWith('image/') ||
         item.mimeType.startsWith('video/');
 
     String absoluteUrl(String? value) {
-      if (value == null || value.isEmpty) {
-        return '$serverUrl/drive/files/${item.id}';
+      final raw = value?.trim() ?? '';
+      final parsed = Uri.tryParse(raw);
+      if (parsed?.hasScheme == true) return raw;
+      // A relative path is served by the LKM deployment, not the old host.
+      if (raw.startsWith('/')) {
+        return '${ref.read(lkmApiSessionProvider).serverUrl}$raw';
       }
-      final parsed = Uri.tryParse(value);
-      if (parsed?.hasScheme == true) return value;
-      if (value.startsWith('/')) return '$serverUrl$value';
-      return '$serverUrl/drive/files/${item.id}';
+      // Only an id is known: the LKM library preview is the authenticated
+      // address for it (the old `/drive/files` route does not exist here).
+      return ref.read(filesApiProvider).previewUrl(item.id);
     }
 
     Future<void> closeAndRun(Future<void> Function() action) async {

@@ -31,6 +31,17 @@ class _FakeNotifications implements NotificationApi {
   Future<int> markRead({List<String> ids = const [], bool all = false}) async {
     return all ? 99 : ids.length;
   }
+
+  @override
+  Future<List<LkmNotificationPreference>> preferences() async => const [];
+
+  @override
+  Future<List<LkmNotificationPreference>> setPreferences(
+    Map<String, bool> updates,
+  ) async => const [];
+
+  @override
+  Future<int> deleteToken(String token) async => 0;
 }
 
 LkmNotification _notification(

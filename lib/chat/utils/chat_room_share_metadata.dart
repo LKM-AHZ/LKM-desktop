@@ -1,4 +1,13 @@
+import 'package:island/core/api/api_client.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+
+/// Library preview for a file id on the LKM deployment.
+///
+/// The consumers of these URLs (system share suggestions) fetch without a
+/// bearer; that is fine for public files, while private ones simply render no
+/// picture. The old `/drive/files` route does not exist on LKM-service.
+String _libraryPreviewUrl(String serverUrl, String fileId) =>
+    '${normalizeApiBase(serverUrl)}/files/$fileId/preview';
 
 String? getDirectChatCounterpartAccountName(
   SnChatRoom room,
@@ -64,7 +73,7 @@ String? getDirectChatCounterpartPictureUrl(
   for (final member in others) {
     final picture = member.account.profile.picture;
     if (picture == null) continue;
-    return '$serverUrl/drive/files/${picture.id}';
+    return _libraryPreviewUrl(serverUrl, picture.id);
   }
   return null;
 }
@@ -72,7 +81,7 @@ String? getDirectChatCounterpartPictureUrl(
 String? getAccountPictureUrl(SnAccount? account, String serverUrl) {
   final pictureId = account?.profile.picture?.id;
   if (pictureId == null || pictureId.isEmpty) return null;
-  return '$serverUrl/drive/files/$pictureId';
+  return _libraryPreviewUrl(serverUrl, pictureId);
 }
 
 String getChatRoomSuggestionDisplayName(

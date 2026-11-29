@@ -21,6 +21,8 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';
 
 import 'package:island/accounts/account_pod.dart';
+import 'package:island/accounts/widgets/account/account_authorized_apps.dart';
+import 'package:island/accounts/widgets/account/account_devices.dart';
 import 'package:island/auth/login_controller.dart';
 import 'package:island/auth/oauth_desktop.dart';
 import 'package:island/auth/totp_setup_dialog.dart';
@@ -33,6 +35,7 @@ import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/nfc_scan_service.dart';
 import 'package:island/core/theme.dart';
+import 'package:island/notifications/notification_preferences_sheet.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/empty_state.dart';
@@ -418,6 +421,15 @@ class _AccountSettingsContent extends HookConsumerWidget {
       await load();
     }
 
+    void openSheet(Widget sheet) {
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useRootNavigator: true,
+        builder: (_) => sheet,
+      );
+    }
+
     return AppScaffold(
       isNoBackground: false,
       appBar: AppBar(
@@ -681,6 +693,63 @@ class _AccountSettingsContent extends HookConsumerWidget {
                                 ),
                               ),
                             ],
+                          ),
+                          ListTile(
+                            minLeadingWidth: 44,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 2,
+                            ),
+                            leading: _buildLeadingIcon(
+                              context,
+                              Symbols.devices,
+                            ),
+                            title: Text('authSessions'.tr()),
+                            subtitle: Text(
+                              'authSessionsDescription'.tr(),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            trailing: const Icon(Symbols.chevron_right),
+                            onTap: () => openSheet(const AccountSessionSheet()),
+                          ),
+                          ListTile(
+                            minLeadingWidth: 44,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 2,
+                            ),
+                            leading: _buildLeadingIcon(context, Symbols.apps),
+                            title: Text('authorizedApps'.tr()),
+                            trailing: const Icon(Symbols.chevron_right),
+                            onTap: () =>
+                                openSheet(const AccountAuthorizedAppsSheet()),
+                          ),
+                        ],
+                      ),
+                      _SettingsSection(
+                        title: 'accountNotificationPreferencesTitle',
+                        children: [
+                          ListTile(
+                            minLeadingWidth: 44,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 2,
+                            ),
+                            leading: _buildLeadingIcon(
+                              context,
+                              Symbols.notifications,
+                            ),
+                            title: Text('notificationPreferences'.tr()),
+                            subtitle: Text(
+                              'notificationPreferencesDescription'.tr(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            trailing: const Icon(Symbols.chevron_right),
+                            onTap: () => openSheet(
+                              const NotificationPreferencesSheet(),
+                            ),
                           ),
                         ],
                       ),

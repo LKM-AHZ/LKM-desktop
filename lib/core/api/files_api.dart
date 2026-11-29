@@ -177,6 +177,11 @@ class FilesApi {
     return LkmFile.fromJson(await _client.getObject('/files/$fileId'));
   }
 
+  /// `POST /files/{id}/delete` — soft-deletes the uploader's own file.
+  Future<void> deleteFile(String fileId) async {
+    await _client.post('/files/$fileId/delete');
+  }
+
   /// `GET /files` — the library page, already visibility-filtered server-side.
   Future<ApiPage<LkmFile>> files({
     int page = 1,

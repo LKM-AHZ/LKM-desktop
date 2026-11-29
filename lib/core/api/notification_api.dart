@@ -48,6 +48,29 @@ class LkmNotification {
   }
 }
 
+/// One per-type push switch (`GET/PUT /notification/me/preferences`).
+///
+/// The service returns every known type, defaulting missing rows to enabled.
+class LkmNotificationPreference {
+  const LkmNotificationPreference({
+    required this.type,
+    required this.enabled,
+  });
+
+  final String type;
+  final bool enabled;
+
+  LkmNotificationPreference copyWith({bool? enabled}) =>
+      LkmNotificationPreference(type: type, enabled: enabled ?? this.enabled);
+
+  factory LkmNotificationPreference.fromJson(Map<String, dynamic> json) {
+    return LkmNotificationPreference(
+      type: '${json['type'] ?? ''}',
+      enabled: json['enabled'] != false,
+    );
+  }
+}
+
 /// `/notification` endpoints for the signed-in account.
 class NotificationApi {
   const NotificationApi(this._client);
@@ -85,5 +108,51 @@ class NotificationApi {
     );
     final updated = data is Map ? data['updated'] : null;
     return updated is num ? updated.toInt() : 0;
+  }
+
+  /// `GET /notification/me/preferences` — every known type plus its switch.
+  Future<List<LkmNotificationPreference>> preferences() async {
+    final data = await _client.getObject('/notification/me/preferences');
+    return _parsePreferences(data);
+  }
+
+  /// `PUT /notification/me/preferences` — partial update; the service returns
+  /// the full preference set after applying it.
+  Future<List<LkmNotificationPreference>> setPreferences(
+    Map<String, bool> updates,
+  ) async {
+    final data = await _client.put(
+      '/notification/me/preferences',
+      body: {
+        'items': [
+          for (final entry in updates.entries)
+            {'type': entry.key, 'enabled': entry.value},
+        ],
+      },
+    );
+    return _parsePreferences(
+      data is Map ? Map<String, dynamic>.from(data) : const {},
+    );
+  }
+
+  /// `DELETE /notification/me/tokens?token=…` — unregisters one push token.
+  Future<int> deleteToken(String token) async {
+    final data = await _client.delete(
+      '/notification/me/tokens',
+      query: {'token': token},
+    );
+    final updated = data is Map ? data['updated'] : null;
+    return updated is num ? updated.toInt() : 0;
+  }
+
+  static List<LkmNotificationPreference> _parsePreferences(
+    Map<String, dynamic> data,
+  ) {
+    final items = data['items'];
+    if (items is! List) return const [];
+    return [
+      for (final row in items.whereType<Map>())
+        LkmNotificationPreference.fromJson(Map<String, dynamic>.from(row)),
+    ];
   }
 }

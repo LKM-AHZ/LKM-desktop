@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/backend/chat_support_api.dart';
-import 'package:island/core/network.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -21,24 +20,10 @@ Future<List<SnAccount>> searchAccounts(Ref ref, {required String query}) async {
     return [];
   }
 
-  // LKM deployments answer the chat user search; older Solar ones still have
-  // the stargate path, so fall back rather than break pickers that share it.
-  try {
-    return await ref.read(chatSupportApiProvider).searchAccounts(query);
-  } catch (_) {
-    // Fall through to the legacy account directory.
-  }
-
-  final apiClient = ref.read(apiClientProvider);
-  final response = await apiClient.get(
-    '/stargate/accounts/search',
-    queryParameters: {'query': query},
-  );
-
-  return response.data!
-      .map((json) => SnAccount.fromJson(json))
-      .cast<SnAccount>()
-      .toList();
+  // LKM deployments only expose the chat user search. The old Solian account
+  // directory (`/stargate/accounts/search`) is not served here, so a failure is
+  // surfaced through the provider instead of silently retrying a dead host.
+  return ref.read(chatSupportApiProvider).searchAccounts(query);
 }
 
 class AccountPickerSheet extends HookConsumerWidget {
@@ -122,8 +107,22 @@ class AccountPickerSheet extends HookConsumerWidget {
                     ),
                     loading: () =>
                         const Center(child: CircularProgressIndicator()),
-                    error: (error, stack) =>
-                        Center(child: Text('Error: $error')),
+                    error: (error, stack) => Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('failedToLoad'.tr()),
+                          TextButton(
+                            onPressed: () => ref.invalidate(
+                              searchAccountsProvider(
+                                query: debouncedQuery.value,
+                              ),
+                            ),
+                            child: Text('retry'.tr()),
+                          ),
+                        ],
+                      ),
+                    ),
                   );
                 },
               ),

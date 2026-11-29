@@ -1540,11 +1540,16 @@ class ChatRoomScreen extends HookConsumerWidget {
                                                   );
                                               if (attachment.isOnCloud &&
                                                   !attachment.isLink) {
-                                                final client = ref.read(
-                                                  chatApiProvider,
+                                                final session = ref.read(
+                                                  lkmApiSessionProvider,
                                                 );
-                                                await client.delete(
-                                                  '/fs/files/${attachment.data.id}',
+                                                final api = ref.read(
+                                                  filesApiProvider,
+                                                );
+                                                await session.run(
+                                                  () => api.deleteFile(
+                                                    attachment.data.id,
+                                                  ),
                                                 );
                                               }
                                               final clone = List.of(

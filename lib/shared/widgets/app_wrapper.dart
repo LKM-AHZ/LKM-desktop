@@ -12,8 +12,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:island/auth/web_auth/auth_request_sheet.dart';
 import 'package:island/auth/web_auth/web_auth_server.dart';
-import 'package:island/auth/challenge_approval_sheet.dart';
-import 'package:island/auth/challenge_ws_listener.dart';
 import 'package:island/accounts/pods/friend_status_listener.dart';
 import 'package:island/accounts/screens/me/account_qr.dart';
 import 'package:island/accounts/screens/me/account_settings.dart';
@@ -112,7 +110,6 @@ class AppWrapper extends HookConsumerWidget {
     final activeInviteKey = useRef<String?>(null);
     final recentlyHandledInvites = useRef(<String, DateTime>{});
     final lastHandledAcceptedRoomId = useRef<String?>(null);
-    final shownChallengeIds = useRef(<String>{});
 
     // LKM push channel: the merged notification UI consumes the service's
     // `notification_created` frames.
@@ -648,31 +645,10 @@ class AppWrapper extends HookConsumerWidget {
         if (ctx.mounted) _showWebAuthSheet(ctx, event);
       });
 
-      ref.read(challengeWsListenerProvider).start();
-      final challengeSubs = eventBus.on<ChallengePendingEvent>().listen((
-        event,
-      ) {
-        final ctx = ref.read(routerProvider).navigatorKey.currentContext;
-        if (ctx != null && ctx.mounted) {
-          _maybeShowChallenge(ctx, event.challenge, shownChallengeIds);
-        }
-      });
-
-      // Catch-up fetch for challenges the WS push could not deliver: on cold
-      // start (the immediate fire re-checks the current socket state), on
-      // socket (re)connect, and on resume while the socket is down. Unlike the
-      // removed foreground poll this is event-driven, so a session that stays
-      // online with a healthy socket is never polled.
-      final challengeListener = ref.read(challengeWsListenerProvider);
-      final challengeWsStateSub = ref.listenManual(
-        websocketStateProvider,
-        (previous, next) => challengeListener.handleSocketState(next),
-        fireImmediately: true,
-      );
-      final challengeLifecycleSub = ref.listenManual(
-        appLifecycleStateProvider,
-        (previous, next) => challengeListener.handleLifecycle(next.value),
-      );
+      // The cross-device challenge flow belonged to the old Solar host: its
+      // websocket is never dialled here and the approval sheet targets
+      // `/stargate/auth/challenge/*`, which LKM-service does not serve.
+      // `challenge_ws_listener.dart` is kept for the legacy host only.
 
       return () {
         ref.read(rpcServerProvider).stop();
@@ -687,9 +663,6 @@ class AppWrapper extends HookConsumerWidget {
         composeSheetSubs.cancel();
         notificationModalSubs.cancel();
         webAuthSubs.cancel();
-        challengeSubs.cancel();
-        challengeWsStateSub.close();
-        challengeLifecycleSub.close();
       };
     }, []);
 
@@ -963,35 +936,6 @@ class AppWrapper extends HookConsumerWidget {
     final random = Random.secure();
     final values = List<int>.generate(32, (i) => random.nextInt(256));
     return base64Url.encode(values);
-  }
-
-  void _showChallengeApprovalSheet(
-    BuildContext context,
-    SnAuthChallenge challenge, {
-    VoidCallback? onResolved,
-  }) {
-    // Don't show if the challenge is already expired
-    if (challenge.expiredAt != null &&
-        challenge.expiredAt!.isBefore(DateTime.now())) {
-      return;
-    }
-    ChallengeApprovalSheet.show(context, challenge, onResolved: onResolved);
-  }
-
-  /// Shows the approval sheet for a pending challenge exactly once per id,
-  /// deduplicating repeated WS pushes and catch-up fetches for the same id.
-  void _maybeShowChallenge(
-    BuildContext context,
-    SnAuthChallenge challenge,
-    ObjectRef<Set<String>> shownChallengeIds,
-  ) {
-    if (shownChallengeIds.value.contains(challenge.id)) return;
-    shownChallengeIds.value.add(challenge.id);
-    _showChallengeApprovalSheet(
-      context,
-      challenge,
-      onResolved: () => shownChallengeIds.value.remove(challenge.id),
-    );
   }
 
   void _handleDeepLink(Uri uri, WidgetRef ref, BuildContext context) async {

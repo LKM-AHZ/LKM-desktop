@@ -15,6 +15,7 @@ import 'package:island/accounts/widgets/account/activity_presence.dart';
 import 'package:island/accounts/widgets/account/badge.dart';
 import 'package:island/accounts/widgets/account/status.dart';
 import 'package:island/chat/pods/chat_room.dart';
+import 'package:island/community/user_pod.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/services/timezone/native.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
@@ -117,7 +118,11 @@ class ChatRoomMemberCard extends HookConsumerWidget {
     final hasActiveTimeout =
         activeTimeoutUntil != null &&
         activeTimeoutUntil.isAfter(DateTime.now());
-    final canManageTarget = canModerate && !isSelf;
+    // 禁言/解禁 is platform-admin only on the backend, so an admin needs the
+    // action sheet even when they do not own the room. Membership actions stay
+    // on the owner/group check in [canModerate].
+    final isPlatformAdmin = ref.watch(lkmMeProvider).value?.role == 'admin';
+    final canManageTarget = (canModerate || isPlatformAdmin) && !isSelf;
     final isOwner = roomAsync.value?.accountId == effectiveMember.accountId;
 
     final width = math
@@ -650,6 +655,8 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
     final hasActiveTimeout =
         activeTimeoutUntil != null &&
         activeTimeoutUntil.isAfter(DateTime.now());
+    // The backend only lets platform admins timeout/untimeout members.
+    final isPlatformAdmin = ref.watch(lkmMeProvider).value?.role == 'admin';
 
     final timeoutActions = <Widget>[
       if (hasActiveTimeout)
@@ -762,7 +769,7 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
                 ],
               ),
             ),
-            if (canModerate && !isPendingInvite) ...[
+            if (isPlatformAdmin && !isPendingInvite) ...[
               _MemberActionSection(
                 title: 'timeoutActions'.tr(),
                 children: timeoutActions,

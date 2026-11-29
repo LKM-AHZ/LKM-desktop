@@ -81,7 +81,11 @@ Future<void> handleIncomingNotification(
   final img = notification.meta['images'] as List<dynamic>?;
   final actionUrl = notification.meta['action_uri'] as String?;
 
-  // Download and cache images
+  // Download and cache images.
+  // ponytail: these fetches carry no auth header, so the LKM authenticated
+  // `/files/{id}/preview` is unavailable for system notification images. Keep
+  // the legacy address for public files; upgrade by fetching bytes through
+  // FilesApi into a temp file when private-file thumbnails matter.
   String? imagePath;
   String? largeImagePath;
 

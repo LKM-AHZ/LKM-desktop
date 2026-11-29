@@ -10,11 +10,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/widgets/content/cloud_file_actions_sheet.dart';
 import 'package:island/core/widgets/content/exif_info_overlay.dart';
 import 'package:island/core/widgets/content/image_quality_loading.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
+import 'package:island/shared/widgets/content/image.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/content/video.dart';
 import 'package:island/shared/widgets/glass_effects.dart';
@@ -698,7 +700,7 @@ class _LightboxChrome extends HookConsumerWidget {
   }
 }
 
-class _LightboxVideoPage extends StatelessWidget {
+class _LightboxVideoPage extends ConsumerWidget {
   final IDisplayableCloudFile item;
   final String serverUrl;
   final bool isActive;
@@ -709,12 +711,6 @@ class _LightboxVideoPage extends StatelessWidget {
     required this.isActive,
   });
 
-  String get _uri => cloudFileUrl(
-    serverUrl: serverUrl,
-    id: item.id,
-    storageUrl: item.storageUrl,
-  );
-
   double get _ratio {
     final ratio = item.ratio;
     if (ratio == null || ratio == 0) return 16 / 9;
@@ -722,7 +718,18 @@ class _LightboxVideoPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final storageUrl = item.storageUrl?.trim() ?? '';
+    // An id-only reference has no absolute URL: use the LKM library preview
+    // instead of the removed `/drive/files` route on the old host.
+    final uri = storageUrl.isEmpty
+        ? ref.read(filesApiProvider).previewUrl(item.id)
+        : cloudFileUrl(
+            serverUrl: serverUrl,
+            id: item.id,
+            storageUrl: storageUrl,
+          );
+
     // Only mount the heavy player for the active page so swiping away stops
     // playback and frees the decoder.
     if (!isActive) {
@@ -736,7 +743,7 @@ class _LightboxVideoPage extends StatelessWidget {
           child: AspectRatio(
             aspectRatio: _ratio,
             child: UniversalVideo(
-              uri: _uri,
+              uri: uri,
               aspectRatio: _ratio,
               autoplay: true,
             ),
@@ -747,7 +754,7 @@ class _LightboxVideoPage extends StatelessWidget {
   }
 }
 
-class _LightboxVideoPlaceholder extends StatelessWidget {
+class _LightboxVideoPlaceholder extends ConsumerWidget {
   final IDisplayableCloudFile item;
   final String serverUrl;
 
@@ -757,18 +764,28 @@ class _LightboxVideoPlaceholder extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final thumbUri = '$serverUrl/drive/files/${item.id}?thumbnail=true';
+  Widget build(BuildContext context, WidgetRef ref) {
+    final storageUrl = item.storageUrl?.trim() ?? '';
+    // An id-only reference has no absolute URL: resolve it against the LKM
+    // library preview. UniversalImage attaches the LKM bearer for that host.
+    final thumbUri = storageUrl.isEmpty
+        ? ref.read(filesApiProvider).previewUrl(item.id)
+        : cloudFileUrl(
+            serverUrl: serverUrl,
+            id: item.id,
+            storageUrl: storageUrl,
+            thumbnail: true,
+          );
 
     return ColoredBox(
       color: Colors.black,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            thumbUri,
+          UniversalImage(
+            uri: thumbUri,
             fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) =>
+            errorBuilder: (context, error) =>
                 const ColoredBox(color: Colors.black),
           ),
           const Center(

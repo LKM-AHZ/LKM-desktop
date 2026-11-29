@@ -170,6 +170,11 @@ Future<List<DarwinNotificationAttachment>> _downloadDarwinAttachments(
 
   final futures = imageIds.map((imageId) async {
     try {
+      // ponytail: DefaultCacheManager's fetch carries no auth header, so the
+      // LKM authenticated `/files/{id}/preview` cannot be used for system
+      // notification attachments. Keep the legacy address for public files;
+      // upgrade by fetching bytes through FilesApi into a temp file when
+      // private-file thumbnails matter.
       final file = await DefaultCacheManager()
           .getSingleFile('$serverUrl/drive/files/$imageId')
           .timeout(const Duration(seconds: 10));
@@ -439,6 +444,7 @@ Future<void> handleIncomingNotification(
       notification.topic.startsWith('messages.') &&
       notification.meta['pfp'] is String) {
     try {
+      // Same unauthenticated-fetch constraint as the attachment download above.
       final file = await DefaultCacheManager().getSingleFile(
         '$serverUrl/drive/files/${notification.meta['pfp']}',
       );

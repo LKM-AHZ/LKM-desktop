@@ -1,5 +1,4 @@
 import 'package:easy_localization/easy_localization.dart';
-import 'package:island/chat/backend/chat_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -144,12 +143,17 @@ class ChatLinkAttachment extends HookConsumerWidget {
                               }
 
                               try {
-                                final client = ref.read(chatApiProvider);
-                                final response = await client.get(
-                                  '/fs/files/$fileId/info',
+                                final session = ref.read(
+                                  lkmApiSessionProvider,
                                 );
-                                final SnCloudFile cloudFile =
-                                    SnCloudFile.fromJson(response.data);
+                                final api = ref.read(filesApiProvider);
+                                final file = await session.run(
+                                  () => api.file(fileId),
+                                );
+                                final cloudFile = cloudFileFromLibrary(
+                                  file,
+                                  previewUrl: api.previewUrl(fileId),
+                                );
 
                                 if (context.mounted) {
                                   Navigator.of(context).pop(cloudFile);

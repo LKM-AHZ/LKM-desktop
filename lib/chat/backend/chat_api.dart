@@ -444,7 +444,9 @@ class ChatApiInterceptor extends Interceptor {
     }
 
     if (rest == 'pins') {
-      if (method == 'GET') return const _ApiResult([]);
+      if (method == 'GET') {
+        return _ApiResult(await _reconstructPins(topic));
+      }
       if (method == 'POST') {
         final messageId = '${body['message_id'] ?? ''}';
         await _backend.sendEvent(
@@ -627,6 +629,65 @@ class ChatApiInterceptor extends Interceptor {
   static int? _seqOf(String messageId) {
     final index = messageId.lastIndexOf(':');
     return index < 0 ? null : int.tryParse(messageId.substring(index + 1));
+  }
+
+  /// Replays pin/unpin events from recent history into the current pin set.
+  ///
+  /// Tinode has no server-side pin store: pins and unpins are ordinary event
+  /// messages, so the client rebuilds the list. [fetchMessages] returns newest
+  /// first, hence the reverse walk so the latest event wins.
+  Future<List<Map<String, dynamic>>> _reconstructPins(String topic) async {
+    // ponytail: only the latest 200 rows are scanned, so a pin whose events
+    // fall outside that window is invisible. Page deeper or keep a server-side
+    // pin table if long-lived pins become common.
+    final page = await _backend.fetchMessages(topic, offset: 0, take: 200);
+    final messagesById = {
+      for (final message in page.messages) message.id: message,
+    };
+    final pins = <String, Map<String, dynamic>>{};
+    for (final event in page.messages.reversed) {
+      final messageId = event.meta['message_id']?.toString();
+      if (messageId == null || messageId.isEmpty) continue;
+      if (event.type == 'messages.pinned') {
+        final summary = messagesById[messageId];
+        final expiresAt = _pinExpiresAt(event.meta['expires_at']);
+        pins[messageId] = {
+          'id': messageId,
+          'message_id': messageId,
+          'chat_room_id': topic,
+          'pinned_by_member_id': event.senderId,
+          'expires_at': ?expiresAt,
+          'created_at': event.createdAt.toIso8601String(),
+          'updated_at': event.updatedAt.toIso8601String(),
+          if (summary != null) 'message': summary.toJson(),
+        };
+      } else if (event.type == 'messages.unpinned') {
+        pins.remove(messageId);
+      }
+    }
+    return pins.values.toList(growable: false);
+  }
+
+  /// Normalizes a pin expiry (epoch millis or ISO string) back to ISO, the
+  /// shape [SnChatMessagePin.fromJson] expects.
+  static String? _pinExpiresAt(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is num) {
+      return DateTime.fromMillisecondsSinceEpoch(
+        raw.toInt(),
+        isUtc: true,
+      ).toIso8601String();
+    }
+    final value = raw.toString();
+    final parsed = DateTime.tryParse(value);
+    if (parsed != null) return parsed.toUtc().toIso8601String();
+    final millis = int.tryParse(value);
+    return millis == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(
+            millis,
+            isUtc: true,
+          ).toIso8601String();
   }
 
   Future<Map<String, dynamic>> _roomSync(

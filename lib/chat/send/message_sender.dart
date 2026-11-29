@@ -1,9 +1,9 @@
 import 'package:island/core/api/file_upload_service.dart';
 import 'dart:convert';
 import 'dart:async';
+import 'package:cross_file/cross_file.dart';
 import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:http_parser/http_parser.dart';
 import 'package:island/chat/data/message_cache.dart';
 import 'package:island/chat/data/message_repository.dart';
 import 'package:island/chat/e2ee_message_service.dart';
@@ -13,7 +13,6 @@ import 'package:island/chat/backend/chat_realtime.dart';
 import 'package:island/chat/backend/chat_api.dart';
 import 'package:island/data/message.dart';
 import 'package:logging/logging.dart';
-import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:uuid/uuid.dart';
@@ -300,40 +299,56 @@ class MessageSender {
       _pendingCache.add(pending);
       events.pendingCreated(pending);
 
-      // Upload voice file
-      final mimeType = lookupMimeType(request.voiceFilePath!) ?? 'audio/m4a';
-      final formData = FormData.fromMap({
-        'file': await MultipartFile.fromFile(
-          request.voiceFilePath!,
-          filename: p.basename(request.voiceFilePath!),
-          contentType: MediaType.parse(mimeType),
-        ),
+      // Upload the recording to the LKM file library, then send it as an
+      // ordinary chat message: Tinode has no dedicated voice endpoint.
+      final filePath = request.voiceFilePath!;
+      final cloudFile = await _ref
+          .read(fileUploadServiceProvider)
+          .createCloudFile(
+            fileData: UniversalFile(
+              data: XFile(filePath),
+              type: UniversalFileType.audio,
+              displayName: p.basename(filePath),
+            ),
+            usage: 'chat_message',
+          )
+          .future;
+      if (cloudFile == null) {
+        throw Exception('Failed to upload voice message');
+      }
+      final voiceUrl = cloudFile.storageUrl ?? '';
+
+      final payload = <String, dynamic>{
+        'type': 'voice',
+        'content': '',
         'client_message_id': clientMessageId,
-        if (request.replyingTo != null)
-          'repliedMessageId': request.replyingTo!.id,
-        if (request.forwardingTo != null)
-          'forwardedMessageId': request.forwardingTo!.id,
-        ...?request.voiceDurationMs == null
-            ? null
-            : {'durationMs': request.voiceDurationMs},
-      });
+        'attachments': [
+          {
+            'id': cloudFile.id,
+            'name': cloudFile.name,
+            'mime_type': cloudFile.mimeType,
+            'size': cloudFile.size,
+            if (voiceUrl.isNotEmpty) 'url': voiceUrl,
+          },
+        ],
+        'meta': {
+          if (voiceUrl.isNotEmpty) 'voice_url': voiceUrl,
+          if (request.voiceDurationMs != null)
+            'duration_ms': request.voiceDurationMs,
+          'file_name': p.basename(filePath),
+        },
+      };
 
-      final apiClient = _ref.read(chatApiProvider);
-      final response = await apiClient.post(
-        '/messager/chat/$_roomId/messages/voice',
-        data: formData,
-      );
-
-      final remoteMessage = SnChatMessage.fromJson(response.data);
+      final remoteMessage = await _sendToServer(payload: payload);
       final sent = LocalChatMessage.fromRemoteMessage(
         remoteMessage,
         MessageStatus.sent,
       );
 
       // Prefetch voice media
-      final voiceUrl = remoteMessage.meta['voice_url']?.toString();
-      if (voiceUrl != null) {
-        unawaited(_repository.prefetchVoiceMedia(voiceUrl));
+      final remoteVoiceUrl = remoteMessage.meta['voice_url']?.toString();
+      if (remoteVoiceUrl != null && remoteVoiceUrl.isNotEmpty) {
+        unawaited(_repository.prefetchVoiceMedia(remoteVoiceUrl));
       }
 
       _pendingCache.remove(pending.id);
