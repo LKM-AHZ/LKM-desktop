@@ -10,6 +10,12 @@ Future<void> adoptSharedSession({
   required String serverUrl,
 }) async {}
 
+/// No-op: the shared cookie only exists in a browser.
+Future<void> publishSharedSession({
+  required String serverUrl,
+  required String token,
+}) async {}
+
 /// No-op: logout on a native build clears its own store only.
 Future<void> clearSharedSession({
   required String serverUrl,

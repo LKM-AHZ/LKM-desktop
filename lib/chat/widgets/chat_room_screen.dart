@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:island/chat/backend/chat_backend.dart';
+import 'package:island/chat/models/redirect_data.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -935,18 +936,75 @@ class ChatRoomScreen extends HookConsumerWidget {
 
       if (!shouldProceed || !context.mounted) return;
 
+      showLoadingModal(context);
       try {
-        // ponytail: message migration needs a server-side move endpoint;
-        // Tinode has none, so the action reports it instead of half-working.
-        throw UnsupportedError('聊天记录迁移暂不可用');
+        final sourceRoom =
+            chatRoom.value ?? await ref.read(chatRoomProvider(id).future);
+        final selfMember =
+            chatIdentity.value ??
+            await ref.read(chatRoomIdentityProvider(id).future);
+        if (sourceRoom == null ||
+            selfMember == null ||
+            destinationRoom == null) {
+          throw StateError('redirect: missing room or identity');
+        }
+
+        final snapshots = [
+          for (final msg in selectedMessages)
+            {
+              'id': msg.id,
+              'sender_id': msg.senderId,
+              'content': msg.content ?? '',
+              'type': msg.type,
+              'created_at': msg.createdAt.millisecondsSinceEpoch,
+              'attachments': msg.attachments,
+              'meta': msg.meta,
+              if (msg.sender != null) 'sender': msg.sender!.toJson(),
+            },
+        ];
+        final senderMap = {
+          for (final msg in selectedMessages)
+            if (msg.sender != null) msg.senderId: msg.sender!.toJson(),
+        };
+        final backend = ref.read(chatBackendProvider);
+        // Tinode only accepts a publish on a subscribed topic; every room the
+        // picker offers is already joined, so subscribe is a no-op in practice.
+        await backend.subscribe(destinationRoomId);
+        await backend.sendEvent(
+          destinationRoomId,
+          type: 'text',
+          meta: {
+            'redirect': buildHistorySegmentRedirect(
+              sourceRoomId: id,
+              sourceRoom: sourceRoom.toJson(),
+              redirectedBy: selfMember.toJson(),
+              redirectedToRoom: destinationRoom.toJson(),
+              messages: snapshots,
+              senderMap: senderMap,
+            ),
+          },
+        );
+        chatStateNotifier.exitSelectionMode();
+        if (context.mounted) {
+          showSnackBar('chatRedirectSuccess'.tr(args: [countPhrase]));
+        }
       } catch (err) {
-        showErrorAlert(err);
+        if (context.mounted) showErrorAlert(err);
       } finally {
         if (context.mounted) {
           hideLoadingModal(context);
         }
       }
-    }, [selectedMessageIds, messages, ref, context, id, chatStateNotifier]);
+    }, [
+      selectedMessageIds,
+      messages,
+      ref,
+      context,
+      id,
+      chatStateNotifier,
+      chatRoom,
+      chatIdentity,
+    ]);
 
     final openRedirectSheet = useCallback(() async {
       if (selectedMessageIds.isEmpty) return;

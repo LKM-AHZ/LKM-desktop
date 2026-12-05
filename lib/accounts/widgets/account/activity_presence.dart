@@ -4,7 +4,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/activity/activity_rpc.dart';
-import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/content/image.dart';
 import 'package:island/shared/widgets/empty_state.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -152,10 +151,9 @@ class _ActivityPresenceWidgetState extends State<ActivityPresenceWidget>
 
   String _resolveArtworkUrl(WidgetRef ref, String? imageUri) {
     if (imageUri == null) return '';
-    if (imageUri.startsWith('sha256:')) {
-      final serverURL = ref.read(serverUrlProvider);
-      return '$serverURL/stargate/presence/artworks/$imageUri';
-    }
+    // `sha256:` is a Stargate blob reference; LKM has no artwork endpoint, so
+    // resolve to empty instead of pointing at the old Solian host.
+    if (imageUri.startsWith('sha256:')) return '';
     return imageUri;
   }
 
@@ -265,6 +263,7 @@ class _ActivityPresenceWidgetState extends State<ActivityPresenceWidget>
 
   Widget _buildCompactImage(SnPresenceActivity activity, WidgetRef ref) {
     final resolvedImage = _resolveArtworkUrl(ref, activity.largeImage);
+    if (resolvedImage.isEmpty) return const SizedBox.shrink();
     if (resolvedImage.startsWith('discord:')) {
       final key = resolvedImage.substring('discord:'.length);
       final urlAsync = ref.watch(discordAssetsUrlProvider(activity, key));

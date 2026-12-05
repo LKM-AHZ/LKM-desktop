@@ -89,8 +89,9 @@ class _ChatRoomShareSheet extends HookConsumerWidget {
                   errorCorrectionLevel: QrErrorCorrectLevel.H,
                   embeddedImage: picture == null
                       ? null
-                      : CloudImageWidget.provider(
-                          file: picture!,
+                      : libraryFileImageProvider(
+                          ref,
+                          picture!,
                           serverUrl: ref.watch(lkmServerUrlProvider),
                         ),
                   embeddedImageStyle: const QrEmbeddedImageStyle(

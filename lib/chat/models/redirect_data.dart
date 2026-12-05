@@ -640,3 +640,39 @@ SnAccount? _resolveSnAccount({
 bool _isValidSnCloudFile(Map<String, dynamic> json) {
   return json['created_at'] != null && json['updated_at'] != null;
 }
+
+/// Builds the `meta['redirect']` payload for a history-segment redirect (V2)
+/// from already-serialized source messages.
+///
+/// Tinode has no server-side "move/redirect" primitive, so the client snapshots
+/// the selected messages into the destination message's meta; every client
+/// renders the same card from [SnRedirectData]. Keys match the resolvers below
+/// (`sender_id`, `created_at`, `sender_map`, …).
+Map<String, dynamic> buildHistorySegmentRedirect({
+  required String sourceRoomId,
+  required Map<String, dynamic> sourceRoom,
+  required Map<String, dynamic> redirectedBy,
+  required Map<String, dynamic> redirectedToRoom,
+  required List<Map<String, dynamic>> messages,
+  required Map<String, dynamic> senderMap,
+}) {
+  final firstCreated = messages.first['created_at'];
+  final lastCreated = messages.last['created_at'];
+  return {
+    'version': 2,
+    'kind': 'history_segment',
+    'source_room_id': sourceRoomId,
+    'source_room': sourceRoom,
+    'redirected_by': redirectedBy,
+    'redirected_to_room': redirectedToRoom,
+    'range': {
+      'message_count': messages.length,
+      'first_message_id': messages.first['id'],
+      'last_message_id': messages.last['id'],
+      'first_created_at': firstCreated,
+      'last_created_at': lastCreated,
+    },
+    'messages': messages,
+    'sender_map': senderMap,
+  };
+}

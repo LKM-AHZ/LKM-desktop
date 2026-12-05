@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:island/core/api/api_client.dart';
+import 'package:island/core/session_cookie.dart';
 
 /// Preference key holding the LKM-service token pair.
 ///
@@ -269,10 +270,17 @@ class ApiSession {
         'Content-Type': 'application/json',
       },
     );
+    // On the web this opts into the shared-session cookie set by the auth API;
+    // native clients have no cookie jar and the helper is a no-op.
+    enableSharedCookieCredentials(dio);
   }
 
   /// Adopts a freshly issued pair (login / registration).
-  Future<void> adopt(LkmTokenPair pair) async {
+  ///
+  /// [shareWebSession] publishes the pair as the shared HttpOnly cookie so other
+  /// same-site LKM web pages can adopt it. Token rotation skips the publish: the
+  /// long-lived shared cookie already covers the identity.
+  Future<void> adopt(LkmTokenPair pair, {bool shareWebSession = true}) async {
     if (_disposed) throw const SessionExpiredException();
     final changed = _identity(_tokens) != _identity(pair);
     if (changed) _identityRevision++;
@@ -280,6 +288,11 @@ class ApiSession {
     _refreshInFlight = null;
     _tokens = pair;
     await _persist(pair);
+    if (shareWebSession) {
+      unawaited(
+        publishSharedSession(serverUrl: serverUrl, token: pair.accessToken),
+      );
+    }
     if (changed && !_disposed) onIdentityChanged?.call();
   }
 
@@ -289,6 +302,9 @@ class ApiSession {
   Future<void> signOut({bool revoke = true}) async {
     final access = _tokens?.accessToken;
     await _clear();
+    // The shared cookie is a browser-only concept; clear it even when the
+    // bearer revocation is skipped, or the next web boot would adopt it back.
+    unawaited(clearSharedSession(serverUrl: serverUrl, token: access));
     if (!revoke || access == null || access.isEmpty) return;
     try {
       // Local state is already cleared; carry the captured credential explicitly.
@@ -389,7 +405,7 @@ class ApiSession {
       );
       if (_disposed || generation != _generation) return false;
       final pair = _pairFromEnvelope(response);
-      await adopt(pair);
+      await adopt(pair, shareWebSession: false);
       return true;
     } on ApiException catch (error) {
       if (_disposed || generation != _generation) return false;

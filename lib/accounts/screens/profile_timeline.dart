@@ -6,7 +6,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:island/accounts/widgets/account/activity_presence.dart';
-import 'package:island/core/config.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/services/time.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -524,6 +523,10 @@ class AccountTimelineItem extends ConsumerWidget {
         final activity = item.activity!;
         final isSpotify = activity.manualId == 'spotify';
         final isSteam = activity.manualId == 'steam';
+        final artworkUrl = _resolveArtworkUrl(
+          ref,
+          activity.largeImage ?? activity.smallImage ?? '',
+        );
         return ExploreCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -593,16 +596,11 @@ class AccountTimelineItem extends ConsumerWidget {
                           ),
                       ],
                     ),
-                    if ((activity.largeImage != null ||
-                            activity.smallImage != null) &&
-                        !isSteam)
+                    if (artworkUrl.isNotEmpty && !isSteam)
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: CachedNetworkImage(
-                          imageUrl: _resolveArtworkUrl(
-                            ref,
-                            activity.largeImage ?? activity.smallImage!,
-                          ),
+                          imageUrl: artworkUrl,
                           width: 48,
                           height: 48,
                           fit: BoxFit.cover,
@@ -817,10 +815,9 @@ class AccountTimelineItem extends ConsumerWidget {
   }
 
   String _resolveArtworkUrl(WidgetRef ref, String imageUri) {
-    if (imageUri.startsWith('sha256:')) {
-      final serverURL = ref.read(serverUrlProvider);
-      return '$serverURL/stargate/presence/artworks/$imageUri';
-    }
+    // LKM has no Stargate artwork-blob endpoint for `sha256:` refs; render no
+    // image rather than a dead URL on the old host.
+    if (imageUri.startsWith('sha256:')) return '';
     return imageUri;
   }
 }

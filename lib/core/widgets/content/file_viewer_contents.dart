@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/network.dart';
@@ -28,13 +30,28 @@ class TextFileContent extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textFuture = useMemoized(
-      () => ref
-          .read(apiClientProvider)
-          .get(uri)
-          .then((response) => response.data as String),
-      [uri],
-    );
+    final textFuture = useMemoized(() async {
+      // LKM file previews need the LKM bearer; the old Solian client would
+      // send its own (absent) token at the same absolute URL and private files
+      // would fail. Public text files work either way, so pick by origin.
+      final parsed = Uri.tryParse(uri);
+      final lkmBase = Uri.tryParse(ref.read(lkmServerUrlProvider));
+      final onLkm =
+          parsed != null &&
+          lkmBase != null &&
+          parsed.hasScheme &&
+          (parsed.scheme == 'http' || parsed.scheme == 'https') &&
+          (lkmBase.scheme == 'http' || lkmBase.scheme == 'https') &&
+          parsed.origin == lkmBase.origin;
+      final dio = onLkm
+          ? ref.read(lkmApiSessionProvider).client.dio
+          : ref.read(apiClientProvider);
+      final response = await dio.get<dynamic>(
+        uri,
+        options: Options(responseType: ResponseType.plain),
+      );
+      return '${response.data ?? ''}';
+    }, [uri]);
 
     return FutureBuilder<String>(
       future: textFuture,
@@ -80,8 +97,9 @@ class ImageFileContent extends HookConsumerWidget {
     final showExif = useState(hasExifData);
     final safeBottom = MediaQuery.of(context).padding.bottom;
     final serverUrl = ref.watch(serverUrlProvider);
-    final imageProvider = CloudImageWidget.provider(
-      file: item,
+    final imageProvider = libraryFileImageProvider(
+      ref,
+      item,
       serverUrl: serverUrl,
       original: showOriginal.value,
     );

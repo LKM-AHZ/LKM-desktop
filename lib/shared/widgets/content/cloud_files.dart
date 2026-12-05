@@ -23,7 +23,12 @@ import 'package:solar_network_foundation/solar_network_foundation.dart';
 /// How a collection of cloud files lays its items out.
 enum FileListViewMode { list, columns, waterfall }
 
-String _libraryStorageUrl(
+/// The URL to fetch a cloud file from: the service-provided storage URL when
+/// present, otherwise the LKM file-library preview for its id.
+///
+/// Shared with the post media backdrops, which otherwise fall back to the old
+/// Solian `/drive/files/{id}` route — absent in an LKM-only deployment.
+String libraryStorageUrl(
   WidgetRef ref, {
   IDisplayableCloudFile? file,
   String? id,
@@ -32,6 +37,42 @@ String _libraryStorageUrl(
   if (raw != null && raw.isNotEmpty) return raw;
   final fileId = file?.id ?? id ?? '';
   return fileId.isEmpty ? '' : ref.read(filesApiProvider).previewUrl(fileId);
+}
+
+/// [libraryStorageUrl] as an [ImageProvider] for widgets that need one directly
+/// (PhotoView, QR embeds, header sampling) rather than a URL string.
+///
+/// LKM previews are bearer-gated: attach the session token and force the web
+/// HttpGet renderer, otherwise private files would 401 or be fetched with the
+/// old Solian token.
+ImageProvider libraryFileImageProvider(
+  WidgetRef ref,
+  IDisplayableCloudFile file, {
+  required String serverUrl,
+  bool original = false,
+}) {
+  final provided = file.storageUrl?.trim();
+  if (provided != null && provided.isNotEmpty) {
+    return cloudFileImageProvider(
+      serverUrl: serverUrl,
+      id: file.id,
+      storageUrl: provided,
+      original: original,
+    );
+  }
+  final lkmBase = ref.read(lkmServerUrlProvider);
+  final token = ref.read(lkmApiSessionProvider).cachedAccessToken;
+  return cloudFileImageProvider(
+    // The preview lives on LKM; its origin also selects the HttpGet renderer
+    // on web, which is the only renderer that carries the bearer header.
+    serverUrl: lkmBase,
+    id: file.id,
+    storageUrl: ref.read(filesApiProvider).previewUrl(file.id),
+    original: original,
+    headers: token != null && token.isNotEmpty
+        ? {'Authorization': 'Bearer $token'}
+        : null,
+  );
 }
 
 Widget _buildCloudImageLoadingIndicator(BuildContext _, double? progress) =>
@@ -65,7 +106,7 @@ class CloudFileWidget extends HookConsumerWidget {
     final uri = cloudFileUrl(
       serverUrl: serverUrl,
       id: item.id,
-      storageUrl: _libraryStorageUrl(ref, file: item),
+      storageUrl: libraryStorageUrl(ref, file: item),
       workspaceId: workspaceId,
     );
 
@@ -460,7 +501,7 @@ class CloudVideoWidget extends HookConsumerWidget {
     final uri = cloudFileUrl(
       serverUrl: serverUrl,
       id: item.id,
-      storageUrl: _libraryStorageUrl(ref, file: item),
+      storageUrl: libraryStorageUrl(ref, file: item),
       workspaceId: workspaceId,
     );
     final rootMeta = Map<String, dynamic>.from(item.fileMeta as Map? ?? {});
@@ -655,7 +696,7 @@ class CloudImageWidget extends ConsumerWidget {
     final uri = cloudFileUrl(
       serverUrl: serverUrl,
       id: file?.id ?? fileId ?? '',
-      storageUrl: _libraryStorageUrl(ref, file: file, id: fileId),
+      storageUrl: libraryStorageUrl(ref, file: file, id: fileId),
       workspaceId: workspaceId,
     );
 
@@ -772,7 +813,7 @@ class ProfilePictureWidget extends ConsumerWidget {
         : cloudFileReferenceUrl(
             serverUrl: serverUrl,
             id: file?.id ?? fileId,
-            storageUrl: _libraryStorageUrl(ref, file: file, id: fileId),
+            storageUrl: libraryStorageUrl(ref, file: file, id: fileId),
           );
 
     final blurHash = file?.blurhash;

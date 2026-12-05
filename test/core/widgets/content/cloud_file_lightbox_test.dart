@@ -5,7 +5,15 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/widgets/content/cloud_file_lightbox.dart';
 import 'package:photo_view/photo_view_gallery.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+
+/// The gallery resolves file ids through the LKM session, which reads app
+/// preferences; a bare ProviderScope would only have the throwing default.
+Future<SharedPreferences> _testPrefs() async {
+  SharedPreferences.setMockInitialValues({});
+  return SharedPreferences.getInstance();
+}
 
 /// Guards CloudFileLightbox against reconstructing the dismissible page.
 ///
@@ -31,10 +39,12 @@ void main() {
         ),
       ];
 
+      final prefs = await _testPrefs();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             serverUrlProvider.overrideWithValue('https://example.com'),
+            sharedPreferencesProvider.overrideWithValue(prefs),
           ],
           child: MaterialApp(
             home: CloudFileLightbox(items: items, initialIndex: 0),
@@ -91,10 +101,12 @@ void main() {
         ),
       ];
 
+      final prefs = await _testPrefs();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             serverUrlProvider.overrideWithValue('https://example.com'),
+            sharedPreferencesProvider.overrideWithValue(prefs),
           ],
           child: MaterialApp(home: CloudFileLightbox(items: items)),
         ),
@@ -103,7 +115,6 @@ void main() {
 
       expect(find.byTooltip('Compressed quality (SD)'), findsNothing);
     });
-
   });
 
   group('DismissiblePage zoom flip', () {
@@ -205,7 +216,6 @@ class _ProbePageState extends State<_ProbePage> {
 }
 
 class _ToggleHost extends StatefulWidget {
-
   const _ToggleHost({required this.enabledBuilder});
 
   final Widget Function(bool enabled) enabledBuilder;

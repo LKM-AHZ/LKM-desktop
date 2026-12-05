@@ -189,15 +189,14 @@ void main(List<String> args) async {
   Future<void> appRunner() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // A browser that just came back from the console's shared sign-in page
-    // holds its session cookie but no token pair yet. Trading the cookie for a
-    // pair here — before anything reads the store — means the app boots signed
-    // in, instead of showing the login screen to someone who just signed in.
+    // A browser that signed in on another LKM web property holds the shared
+    // session cookie but no token pair yet. Trading the cookie for a pair here
+    // — before anything reads the store — means the app boots signed in,
+    // instead of showing the login screen to someone who just signed in.
     // Native builds have no cookie jar; the helper is a no-op there.
     await adoptSharedSession(
       prefs: prefs,
-      serverUrl:
-          prefs.getString(kNetworkServerStoreKey) ?? kNetworkServerDefault,
+      serverUrl: prefs.getString(kLkmServerStoreKey) ?? kLkmServerDefault,
     );
 
     try {

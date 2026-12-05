@@ -7,7 +7,6 @@ import 'package:island/accounts/widgets/account/account_nameplate.dart';
 import 'package:island/core/services/nfc_scan_service.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:dio/dio.dart';
-import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
@@ -28,7 +27,6 @@ import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/core/services/event_bus.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/route.gr.dart';
-import 'package:island/misc/tabs_screen.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
@@ -41,7 +39,6 @@ import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
-import 'package:styled_widget/styled_widget.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 Color _monoInk(ThemeData theme) {
@@ -198,8 +195,9 @@ class AccountQrScreen extends HookConsumerWidget {
               data: profileUrl,
               theme: theme,
               embedImage: account.profilePicture != null
-                  ? CloudImageWidget.provider(
-                      file: account.profilePicture!,
+                  ? libraryFileImageProvider(
+                      ref,
+                      account.profilePicture!,
                       serverUrl: ref.watch(lkmServerUrlProvider),
                     )
                   : null,

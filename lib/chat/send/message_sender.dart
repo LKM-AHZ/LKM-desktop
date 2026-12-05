@@ -11,6 +11,7 @@ import 'package:island/chat/send/message_send_session.dart';
 import 'package:island/core/services/attachment_upload_manager.dart';
 import 'package:island/chat/backend/chat_realtime.dart';
 import 'package:island/chat/backend/chat_api.dart';
+import 'package:island/chat/tinode/tinode_provider.dart';
 import 'package:island/data/message.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
@@ -838,6 +839,10 @@ class MessageSender {
   /// [kind] - "streaming" or "uploading".
   /// Returns the created placeholder message with its ID.
   Future<SnChatMessage?> createPlaceholder(String kind) async {
+    // Tinode has no placeholder message: the chat interceptor rejects this
+    // endpoint, so skip the guaranteed failed round-trip. The caller falls back
+    // to a normal send (no transient "uploading" bubble).
+    if (_ref.read(tinodeClientProvider).value != null) return null;
     try {
       final dio = _ref.read(chatApiProvider);
       final response = await dio.post(

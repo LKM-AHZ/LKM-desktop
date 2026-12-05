@@ -1493,8 +1493,9 @@ class PublisherProfileContent extends HookConsumerWidget {
                   title: data.effectiveName,
                   background: _publisherHeaderImage(context, data),
                   samplingProvider: data.background != null
-                      ? CloudImageWidget.provider(
-                          file: data.background!,
+                      ? libraryFileImageProvider(
+                          ref,
+                          data.background!,
                           serverUrl: serverUrl,
                         )
                       : null,

@@ -310,7 +310,7 @@ class CloudFileLightbox extends HookConsumerWidget {
 /// The pannable photo/video gallery. Kept separate from [_LightboxChrome] so
 /// chrome-only state changes (controls auto-hide, EXIF toggle, quality
 /// progress) never rebuild the gallery pages.
-class _LightboxGallery extends StatelessWidget {
+class _LightboxGallery extends ConsumerWidget {
   final List<IDisplayableCloudFile> items;
   final PageController pageController;
   final List<PhotoViewController> photoViewControllers;
@@ -338,7 +338,7 @@ class _LightboxGallery extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return PhotoViewGallery.builder(
       key: ValueKey(items.length),
       pageController: pageController,
@@ -355,8 +355,9 @@ class _LightboxGallery extends StatelessWidget {
         final isActive = index == currentIndex;
 
         if (isImage) {
-          final imageProvider = CloudImageWidget.provider(
-            file: item,
+          final imageProvider = libraryFileImageProvider(
+            ref,
+            item,
             serverUrl: serverUrl,
             original: showOriginal,
           );
@@ -500,8 +501,9 @@ class _LightboxChrome extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final qualityProvider = useMemoized(
-      () => CloudImageWidget.provider(
-        file: currentItem,
+      () => libraryFileImageProvider(
+        ref,
+        currentItem,
         serverUrl: serverUrl,
         original: showOriginal,
       ),

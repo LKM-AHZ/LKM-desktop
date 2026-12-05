@@ -1851,7 +1851,7 @@ class FullBleedSingleAttachment extends ConsumerWidget {
       final thumbnailUri = cloudFileUrl(
         serverUrl: serverUrl,
         id: file.id,
-        storageUrl: file.storageUrl,
+        storageUrl: libraryStorageUrl(ref, file: file),
         thumbnail: true,
       );
       backdrop = Stack(
