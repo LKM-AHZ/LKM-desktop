@@ -46,6 +46,17 @@ bool Application::IsSingleInstance() const {
   return true;  // iOS apps are always single instance
 }
 
+bool Application::RequestSingleInstanceLock(const std::string&,
+                                            const std::vector<std::string>&) {
+  return false;
+}
+
+bool Application::HasSingleInstanceLock() const {
+  return false;
+}
+
+void Application::ReleaseSingleInstanceLock() {}
+
 // No application-level hiding here; see Application::Hide().
 bool Application::Show() {
   return false;
@@ -82,6 +93,19 @@ bool Application::SetBadgeLabel(const std::string& label) {
 bool Application::SetBrightness(Brightness brightness) {
   // Not applicable to iOS
   return false;
+}
+
+Brightness Application::GetSystemBrightness() const {
+  if (@available(iOS 13.0, *)) {
+    UIUserInterfaceStyle style = UIScreen.mainScreen.traitCollection.userInterfaceStyle;
+    if (style == UIUserInterfaceStyleDark) {
+      return Brightness::Dark;
+    }
+    if (style == UIUserInterfaceStyleLight) {
+      return Brightness::Light;
+    }
+  }
+  return Brightness::System;
 }
 
 bool Application::SetMenuBar(std::shared_ptr<Menu> menu) {

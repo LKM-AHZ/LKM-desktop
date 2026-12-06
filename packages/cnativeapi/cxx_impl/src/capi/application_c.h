@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include "common_c.h"
+#include "string_utils_c.h"
 typedef uint64_t native_event_request_t;
 typedef uint64_t native_menu_t;
 typedef uint64_t native_window_t;
@@ -17,6 +18,8 @@ typedef uint64_t native_window_t;
 
 #if _WIN32
 #define FFI_PLUGIN_EXPORT __declspec(dllexport)
+#elif defined(__GNUC__) || defined(__clang__)
+#define FFI_PLUGIN_EXPORT __attribute__((visibility("default")))
 #else
 #define FFI_PLUGIN_EXPORT
 #endif
@@ -38,6 +41,8 @@ typedef enum {
   NATIVE_APPLICATION_EVENT_TYPE_ACTIVATED = 2,
   NATIVE_APPLICATION_EVENT_TYPE_DEACTIVATED = 3,
   NATIVE_APPLICATION_EVENT_TYPE_QUIT_REQUESTED = 4,
+  NATIVE_APPLICATION_EVENT_TYPE_SYSTEM_BRIGHTNESS_CHANGED = 5,
+  NATIVE_APPLICATION_EVENT_TYPE_SECOND_INSTANCE = 6,
 } native_application_event_type_t;
 
 /// One ApplicationEvent, tagged by its concrete type.
@@ -53,6 +58,13 @@ typedef struct {
     struct {
       native_event_request_t request;
     } quit_requested;
+    struct {
+      native_brightness_t brightness;
+    } system_brightness_changed;
+    struct {
+      native_string_list_t arguments;
+      char* working_directory;
+    } second_instance;
   } data;
 } native_application_event_t;
 
@@ -73,6 +85,15 @@ bool native_application_is_running(void);
 
 FFI_PLUGIN_EXPORT
 bool native_application_is_single_instance(void);
+
+FFI_PLUGIN_EXPORT
+bool native_application_request_single_instance_lock(const char* identifier, native_string_list_t arguments);
+
+FFI_PLUGIN_EXPORT
+bool native_application_has_single_instance_lock(void);
+
+FFI_PLUGIN_EXPORT
+void native_application_release_single_instance_lock(void);
 
 FFI_PLUGIN_EXPORT
 bool native_application_show(void);
@@ -97,6 +118,9 @@ bool native_application_set_badge_label(const char* label);
 
 FFI_PLUGIN_EXPORT
 bool native_application_set_brightness(native_brightness_t brightness);
+
+FFI_PLUGIN_EXPORT
+native_brightness_t native_application_get_system_brightness(void);
 
 FFI_PLUGIN_EXPORT
 bool native_application_set_menu_bar(native_menu_t menu);

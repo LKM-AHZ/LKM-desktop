@@ -18,10 +18,13 @@ void main(List<String> args) async {
       return;
     }
     final targetOS = input.config.code.targetOS;
-    // This app reaches nativeapi through desktop tray integration. OHOS has
-    // no desktop tray; emit no desktop library and keep the existing backends
-    // for their supported platforms. TrayService guards all calls on OHOS.
+    // LKM: this app reaches nativeapi through desktop tray integration. OHOS
+    // has no desktop tray; emit no desktop library. TrayService guards calls.
     if (targetOS == OS.ohos) return;
+    if (_skippedPlatforms(input).contains(targetOS.name)) {
+      return;
+    }
+    final winui3 = _winui3Enabled(input) && targetOS == OS.windows;
     final core = _locateCore(input.packageRoot);
     final src = core.resolve('src/');
 
@@ -47,22 +50,31 @@ void main(List<String> args) async {
       ..._list(src, 'foundation/', '.cpp'),
       ..._list(src, 'capi/', '.cpp'),
       ..._list(src, 'platform/$platformDir/', apple ? '.mm' : '.cpp').where(
-        // The WinUI 3 backend is opt-in in core's CMake build and needs the
-        // Windows App SDK; the Win32 implementations stand in for it.
-        (path) => !RegExp(
-          r'(menu_winui3|message_dialog_winui3|window_winui3|winui3_runtime|view_winui3)_windows\.cpp$',
-        ).hasMatch(path),
+        winui3
+            ? (path) =>
+                  !RegExp(r'(^|[\\/])message_dialog_windows\.cpp$')
+                      .hasMatch(path)
+            :
+              // The WinUI 3 backend is opt-in in core's CMake build and needs
+              // the Windows App SDK; the Win32 implementations stand in for it.
+              (path) => !RegExp(
+                r'(menu_winui3|message_dialog_winui3|window_winui3|winui3_runtime|view_winui3)_windows\.cpp$',
+              ).hasMatch(path),
       ),
       shim.resolve(shimSource).toFilePath(),
     ];
 
     final flags = <String>[];
+    final defines = <String, String?>{};
     final libraries = <String>[];
     final libraryDirectories = <String>[];
     var frameworks = <String>[];
+    _WinUI3Paths? winui3Paths;
     switch (targetOS) {
       case OS.macOS:
         flags.addAll(_objectiveCpp);
+        flags.addAll(_sizeAndVisibilityFlags);
+        flags.addAll(_appleLinkerStripFlags);
         // SMAppService is macOS 13+, so link ServiceManagement weakly. With a
         // normal link dyld refuses to load the whole library on macOS 12,
         // even when the app never calls launch-at-login.
@@ -77,11 +89,26 @@ void main(List<String> args) async {
         ];
       case OS.iOS:
         flags.addAll(_objectiveCpp);
+        flags.addAll(_sizeAndVisibilityFlags);
+        flags.addAll(_appleLinkerStripFlags);
         frameworks = ['UIKit', 'Foundation', 'CoreGraphics'];
       case OS.linux:
-        flags.addAll(await _pkgConfig(['--cflags', ..._linuxPackages]));
+        final backend = _linuxBackend(input);
+        final linuxPackages = [
+          backend == 'gtk4' ? 'gtk4' : 'gtk+-3.0',
+          'x11',
+          'xi',
+        ];
+        flags.add(
+          backend == 'gtk4'
+              ? '-DNATIVEAPI_LINUX_GTK4'
+              : '-DNATIVEAPI_LINUX_GTK3',
+        );
+        flags.addAll(_sizeAndVisibilityFlags);
+        flags.addAll(_elfLinkerStripFlags);
+        flags.addAll(await _pkgConfig(['--cflags', ...linuxPackages]));
         // Libraries go after the sources, where --as-needed keeps them.
-        for (final flag in await _pkgConfig(['--libs', ..._linuxPackages])) {
+        for (final flag in await _pkgConfig(['--libs', ...linuxPackages])) {
           if (flag.startsWith('-l')) {
             libraries.add(flag.substring(2));
           } else if (flag.startsWith('-L')) {
@@ -92,6 +119,8 @@ void main(List<String> args) async {
         }
         flags.add('-pthread');
       case OS.android:
+        flags.addAll(_sizeAndVisibilityFlags);
+        flags.addAll(_elfLinkerStripFlags);
         libraries.addAll(['log', 'android']);
       case OS.windows:
         flags.addAll(['/EHsc', '/utf-8']);
@@ -108,6 +137,29 @@ void main(List<String> args) async {
           'version',
           'gdi32',
         ]);
+        if (winui3) {
+          winui3Paths = await _prepareWinUI3(input, output, core);
+          // Pass generated C++/WinRT and Windows App SDK include directories
+          // via /I flags rather than CBuilder.includes so CBuilder does not
+          // enumerate 1,500+ generated headers into HookOutput.dependencies.
+          // RestoreWinUI3.ps1 (with pinned SHA-256 hashes) is tracked instead.
+          flags.addAll([
+            '/MP',
+            '/bigobj',
+            '/I${winui3Paths.projectionDir}',
+            '/I${winui3Paths.includeDir}',
+          ]);
+          defines.addAll({'NATIVEAPI_ENABLE_WINUI3': null, 'NOMINMAX': null});
+          libraries.add('windowsapp');
+        }
+    }
+
+    if (targetOS == OS.linux || targetOS == OS.android) {
+      // libstdc++ marks some template instantiations default-visible even
+      // with -fvisibility=hidden. Keep the ELF export table to the C contract.
+      final exportMap = input.packageRoot.resolve('hook/cnativeapi.exports');
+      flags.add('-Wl,--version-script=${exportMap.toFilePath()}');
+      output.dependencies.add(exportMap);
     }
 
     final builder = CBuilder.library(
@@ -119,8 +171,17 @@ void main(List<String> args) async {
       libraries: libraries,
       libraryDirectories: libraryDirectories,
       flags: flags,
+      defines: defines,
       language: Language.cpp,
-      std: 'c++17',
+      // Under C++17, C++/WinRT's winrt/base.h includes <experimental/coroutine>,
+      // which MSVC 14.52+ (VS 18) rejects with STL1011; C++20 selects standard
+      // <coroutine>.
+      std: winui3 ? 'c++20' : 'c++17',
+      // MSVC's /Os is only a size preference, unlike Clang/GCC's -Os. Keep
+      // the existing /O2 optimization on Windows.
+      optimizationLevel: targetOS == OS.windows
+          ? OptimizationLevel.o3
+          : OptimizationLevel.oS,
       // Native assets package this one library; no Gradle CMake target supplies
       // libc++_shared.so. Keep the NDK runtime inside our Android library.
       cppLinkStdLib: targetOS == OS.android ? 'c++_static' : null,
@@ -132,6 +193,22 @@ void main(List<String> args) async {
         ..level = Level.ALL
         ..onRecord.listen((record) => print(record.message)),
     );
+
+    if (winui3Paths != null &&
+        input.config.code.linkModePreference != LinkModePreference.static) {
+      final stagedBootstrap = input.outputDirectory.resolve(
+        'Microsoft.WindowsAppRuntime.Bootstrap.dll',
+      );
+      winui3Paths.bootstrapDll.copySync(File.fromUri(stagedBootstrap).path);
+      output.assets.code.add(
+        CodeAsset(
+          package: input.packageName,
+          name: 'Microsoft.WindowsAppRuntime.Bootstrap.dll',
+          linkMode: DynamicLoadingBundled(),
+          file: stagedBootstrap,
+        ),
+      );
+    }
   });
 }
 
@@ -144,7 +221,247 @@ const _objectiveCpp = [
   '-DOBJC_OLD_DISPATCH_PROTOTYPES=0',
 ];
 
-const _linuxPackages = ['gtk+-3.0', 'x11', 'xi'];
+/// Hide internal C++ symbols so only FFI_PLUGIN_EXPORT / CNATIVEAPI_EXPORT /
+/// host-bridge entry points are exported, and place functions/data in separate
+/// sections so the linker can dead-strip unused code.
+const _sizeAndVisibilityFlags = [
+  '-fvisibility=hidden',
+  '-fvisibility-inlines-hidden',
+  '-ffunction-sections',
+  '-fdata-sections',
+];
+
+const _elfLinkerStripFlags = [
+  '-Wl,--gc-sections',
+  '-Wl,--exclude-libs,ALL',
+  '-Wl,--strip-all',
+];
+
+const _appleLinkerStripFlags = ['-Wl,-dead_strip', '-Wl,-x'];
+
+/// The Linux GTK backend to link against: `gtk3` (default, matching Flutter's
+/// Linux embedder) or `gtk4`. Configured via
+/// `hooks.user_defines.cnativeapi.linux_backend` or `NATIVEAPI_LINUX_BACKEND`.
+String _linuxBackend(BuildInput input) {
+  final defined = input.userDefines['linux_backend'];
+  final raw =
+      (defined ?? Platform.environment['NATIVEAPI_LINUX_BACKEND'] ?? 'gtk3')
+          .toString()
+          .toLowerCase();
+  if (raw == 'gtk3' || raw == 'gtk4') {
+    return raw;
+  }
+  throw FormatException(
+    'hooks.user_defines.cnativeapi.linux_backend must be "gtk3" or "gtk4"; got $raw',
+  );
+}
+
+/// Whether to build the optional Windows WinUI 3 backend (`false` by default),
+/// from `hooks.user_defines.cnativeapi.winui3` in the app's pubspec.
+bool _winui3Enabled(BuildInput input) {
+  final value = input.userDefines['winui3'];
+  if (value == null) {
+    return false;
+  }
+  if (value is bool) {
+    return value;
+  }
+  throw FormatException(
+    'hooks.user_defines.cnativeapi.winui3 must be a boolean; got $value',
+  );
+}
+
+final class _WinUI3Paths {
+  const _WinUI3Paths({
+    required this.includeDir,
+    required this.projectionDir,
+    required this.bootstrapDll,
+  });
+
+  final String includeDir;
+  final String projectionDir;
+  final File bootstrapDll;
+}
+
+/// Restores the pinned Windows App SDK 1.6, C++/WinRT and WebView2 NuGet
+/// packages into [BuildInput.outputDirectoryShared] and generates the C++/WinRT
+/// projection headers (matching `core/cmake/WinUI3.cmake`).
+Future<_WinUI3Paths> _prepareWinUI3(
+  BuildInput input,
+  BuildOutputBuilder output,
+  Uri core,
+) async {
+  final arch = switch (input.config.code.targetArchitecture) {
+    Architecture.x64 => 'x64',
+    Architecture.arm64 => 'arm64',
+    Architecture.ia32 => 'x86',
+    final other => throw UnsupportedError(
+      'WinUI 3 backend does not support target architecture $other',
+    ),
+  };
+
+  final restoreScript = core.resolve('cmake/RestoreWinUI3.ps1');
+  final restoreScriptFile = File.fromUri(restoreScript);
+  if (!restoreScriptFile.existsSync()) {
+    throw StateError(
+      'WinUI 3 restore script not found at ${restoreScriptFile.path}',
+    );
+  }
+  output.dependencies.add(restoreScript);
+  final scriptSignature = restoreScriptFile.readAsStringSync();
+
+  // Keep directory names short inside outputDirectoryShared so deep C++/WinRT
+  // header names stay well below Windows MAX_PATH.
+  final packagesDir = input.outputDirectoryShared.resolve('w3pkg/');
+  final projectionDir = input.outputDirectoryShared.resolve('w3proj/');
+  final stampFile = File.fromUri(
+    input.outputDirectoryShared.resolve('w3.stamp'),
+  );
+  final includeDir = packagesDir.resolve('winappsdk/include/');
+  final versionHeader = File.fromUri(
+    includeDir.resolve('WindowsAppSDK-VersionInfo.h'),
+  );
+  final cppwinrtExe = File.fromUri(
+    packagesDir.resolve('cppwinrt/bin/cppwinrt.exe'),
+  );
+  final webview2Winmd = File.fromUri(
+    packagesDir.resolve('webview2/lib/Microsoft.Web.WebView2.Core.winmd'),
+  );
+  final projectionBaseHeader = File.fromUri(
+    projectionDir.resolve('winrt/base.h'),
+  );
+  final bootstrapDll = File.fromUri(
+    packagesDir.resolve(
+      'winappsdk/runtimes/win-$arch/native/Microsoft.WindowsAppRuntime.Bootstrap.dll',
+    ),
+  );
+
+  final upToDate =
+      stampFile.existsSync() &&
+      stampFile.readAsStringSync() == scriptSignature &&
+      versionHeader.existsSync() &&
+      cppwinrtExe.existsSync() &&
+      webview2Winmd.existsSync() &&
+      projectionBaseHeader.existsSync() &&
+      bootstrapDll.existsSync();
+
+  if (!upToDate) {
+    final shell = await _findPowerShell();
+    final restore = await Process.run(
+      shell,
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        r"$env:PSModulePath = Join-Path $PSHOME 'Modules'; "
+            r'Import-Module Microsoft.PowerShell.Utility, Microsoft.PowerShell.Archive; '
+            r"$ProgressPreference = 'SilentlyContinue'; "
+            r'& $env:NATIVEAPI_RESTORE_SCRIPT '
+            r'-Destination $env:NATIVEAPI_RESTORE_DEST',
+      ],
+      environment: {
+        // Clear any inherited PSModulePath from a different PowerShell edition
+        // (e.g. pwsh 7 -> powershell 5.1 on CI) so built-in modules load cleanly.
+        'PSModulePath': '',
+        'NATIVEAPI_RESTORE_SCRIPT': restoreScriptFile.path,
+        'NATIVEAPI_RESTORE_DEST': _stripTrailingSlash(packagesDir.toFilePath()),
+      },
+    );
+    if (restore.exitCode != 0) {
+      throw StateError(
+        'RestoreWinUI3.ps1 failed (exit ${restore.exitCode}):\n'
+        '${restore.stdout}\n${restore.stderr}',
+      );
+    }
+
+    if (!versionHeader.existsSync() ||
+        !RegExp(r'WINDOWSAPPSDK_RELEASE_MAJORMINOR[ \t]+0x00010006')
+            .hasMatch(versionHeader.readAsStringSync())) {
+      throw StateError(
+        'The WinUI 3 backend currently supports Windows App SDK 1.6 packages',
+      );
+    }
+
+    Directory.fromUri(projectionDir).createSync(recursive: true);
+    final projection = await Process.run(cppwinrtExe.path, [
+      '-input',
+      'sdk',
+      '-input',
+      _stripTrailingSlash(
+        packagesDir.resolve('winappsdk/lib/uap10.0/').toFilePath(),
+      ),
+      '-input',
+      _stripTrailingSlash(
+        packagesDir.resolve('winappsdk/lib/uap10.0.17763/').toFilePath(),
+      ),
+      '-input',
+      webview2Winmd.path,
+      '-output',
+      _stripTrailingSlash(projectionDir.toFilePath()),
+    ]);
+    if (projection.exitCode != 0) {
+      throw StateError(
+        'cppwinrt.exe failed (exit ${projection.exitCode}):\n'
+        '${projection.stdout}\n${projection.stderr}',
+      );
+    }
+    stampFile.writeAsStringSync(scriptSignature);
+  }
+
+  if (!bootstrapDll.existsSync()) {
+    throw StateError(
+      'Microsoft.WindowsAppRuntime.Bootstrap.dll not found at '
+      '${bootstrapDll.path}',
+    );
+  }
+
+  return _WinUI3Paths(
+    includeDir: _stripTrailingSlash(includeDir.toFilePath()),
+    projectionDir: _stripTrailingSlash(projectionDir.toFilePath()),
+    bootstrapDll: bootstrapDll,
+  );
+}
+
+String _stripTrailingSlash(String path) =>
+    path.replaceFirst(RegExp(r'[\\/]+$'), '');
+
+Future<String> _findPowerShell() async {
+  try {
+    final probe = await Process.run(
+      'pwsh.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', 'exit 0'],
+      environment: const {'PSModulePath': ''},
+    );
+    if (probe.exitCode == 0) {
+      return 'pwsh.exe';
+    }
+  } on ProcessException {
+    // Fall back to Windows PowerShell 5.1 built into Windows.
+  }
+  return 'powershell.exe';
+}
+
+/// The platforms the app builds without the native library, from
+/// `hooks.user_defines.cnativeapi.skip_platforms` in its pubspec.
+Set<String> _skippedPlatforms(BuildInput input) {
+  final value = input.userDefines['skip_platforms'];
+  if (value == null) {
+    return const {};
+  }
+  final known = [
+    for (final os in [OS.android, OS.iOS, OS.linux, OS.macOS, OS.windows])
+      os.name,
+  ];
+  if (value is! List || !value.every(known.contains)) {
+    throw FormatException(
+      'hooks.user_defines.cnativeapi.skip_platforms must be a list of '
+      '${known.join(', ')}; got $value',
+    );
+  }
+  return value.cast<String>().toSet();
+}
 
 /// The core sources: a published package carries a copy in cxx_impl/ (vendored
 /// by the release workflow); inside the workspace repository the package
@@ -178,7 +495,7 @@ Future<List<String>> _pkgConfig(List<String> args) async {
   final result = await Process.run('pkg-config', args);
   if (result.exitCode != 0) {
     throw StateError(
-      'pkg-config ${args.join(' ')} failed; install the GTK 3, X11 and Xi '
+      'pkg-config ${args.join(' ')} failed; install the GTK, X11 and Xi '
       'development packages.\n${result.stderr}',
     );
   }

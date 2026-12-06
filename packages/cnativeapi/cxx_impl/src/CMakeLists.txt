@@ -6,6 +6,8 @@ cmake_minimum_required(VERSION 3.10)
 project(nativeapi VERSION 0.0.1 LANGUAGES CXX)
 
 option(NATIVEAPI_ENABLE_WINUI3 "Use WinUI 3 for Windows UI components (MSVC only)" OFF)
+set(NATIVEAPI_LINUX_BACKEND "GTK4" CACHE STRING "Linux GTK backend (GTK4 or GTK3)")
+set_property(CACHE NATIVEAPI_LINUX_BACKEND PROPERTY STRINGS GTK4 GTK3)
 
 # Enable Objective-C++
 if(APPLE)
@@ -24,15 +26,28 @@ list(FILTER COMMON_SOURCES EXCLUDE REGEX "platform/*")
 file(GLOB CAPI_SOURCES "capi/*.cpp" "capi/*.c")
 
 # Platform-specific source files
-if(ANDROID)
+if(EMSCRIPTEN)
+    file(GLOB PLATFORM_SOURCES "platform/wasm/*.cpp")
+elseif(ANDROID)
     file(GLOB PLATFORM_SOURCES "platform/android/*.cpp")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     file(GLOB PLATFORM_SOURCES "platform/ios/*.mm")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    string(TOUPPER "${NATIVEAPI_LINUX_BACKEND}" _NATIVEAPI_LINUX_BACKEND_UPPER)
+    if(_NATIVEAPI_LINUX_BACKEND_UPPER STREQUAL "GTK4")
+        set(NATIVEAPI_LINUX_GTK_PACKAGE "gtk4")
+        set(NATIVEAPI_LINUX_GTK_DEFINE "NATIVEAPI_LINUX_GTK4")
+    elseif(_NATIVEAPI_LINUX_BACKEND_UPPER STREQUAL "GTK3")
+        set(NATIVEAPI_LINUX_GTK_PACKAGE "gtk+-3.0")
+        set(NATIVEAPI_LINUX_GTK_DEFINE "NATIVEAPI_LINUX_GTK3")
+    else()
+        message(FATAL_ERROR
+            "Invalid NATIVEAPI_LINUX_BACKEND='${NATIVEAPI_LINUX_BACKEND}'. Expected GTK4 or GTK3.")
+    endif()
     file(GLOB PLATFORM_SOURCES "platform/linux/*.cpp")
     # Find packages for Linux
     find_package(PkgConfig REQUIRED)
-    pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
+    pkg_check_modules(GTK REQUIRED IMPORTED_TARGET ${NATIVEAPI_LINUX_GTK_PACKAGE})
     pkg_check_modules(X11 REQUIRED IMPORTED_TARGET x11)
     pkg_check_modules(XI REQUIRED IMPORTED_TARGET xi)
 elseif(APPLE)
@@ -70,6 +85,13 @@ endif()
 # could fail to compile in a target that links this library.
 target_compile_features(nativeapi PUBLIC cxx_std_17)
 
+if(EMSCRIPTEN)
+    # The common layer and generated C ABI catch exceptions. Emscripten disables
+    # catching by default; propagate the same setting to consumers and the link.
+    target_compile_options(nativeapi PUBLIC -fexceptions)
+    target_link_libraries(nativeapi PUBLIC -fexceptions)
+endif()
+
 set_target_properties(nativeapi PROPERTIES
   PUBLIC_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/../include/**/*.h"
 )
@@ -81,6 +103,7 @@ target_include_directories(nativeapi PUBLIC
 )
 
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_definitions(nativeapi PUBLIC ${NATIVEAPI_LINUX_GTK_DEFINE})
     target_include_directories(nativeapi PUBLIC ${GTK_INCLUDE_DIRS})
 endif ()
 

@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <commctrl.h>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -21,6 +22,20 @@
 namespace nativeapi {
 
 namespace {
+
+// Menu and submenu listeners are registered on the dispatcher window. Relay
+// lifecycle messages there while Windows tracks a popup for an app window.
+LRESULT CALLBACK ForwardPopupLifecycle(HWND hwnd,
+                                       UINT message,
+                                       WPARAM wparam,
+                                       LPARAM lparam,
+                                       UINT_PTR,
+                                       DWORD_PTR dispatcher) {
+  if (message == WM_INITMENUPOPUP || message == WM_UNINITMENUPOPUP) {
+    SendMessageW(reinterpret_cast<HWND>(dispatcher), message, wparam, lparam);
+  }
+  return DefSubclassProc(hwnd, message, wparam, lparam);
+}
 
 // Classic popup menus require the undocumented UxTheme dark-mode opt-in; DWM's
 // title-bar setting does not affect them. Resolve it only on Windows 10 1903+
@@ -617,6 +632,10 @@ class Menu::Impl {
 #endif
   bool wraps_native_ = false;
   bool opening_ = false;
+  bool defer_close_ = false;
+  bool pending_closed_ = false;
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+  HWND popup_owner_ = nullptr;
   // Set from WM_INITMENUPOPUP: the popup really appeared on screen.
   bool shown_ = false;
 #ifdef NATIVEAPI_ENABLE_WINUI3
@@ -632,6 +651,7 @@ class Menu::Impl {
   Impl(MenuId id, HMENU menu) : id_(id), hmenu_(menu), window_proc_handle_id_(-1) {}
 
   ~Impl() {
+    *alive_ = false;
     // Unregister window procedure handler
     if (window_proc_handle_id_ != -1) {
       WindowMessageDispatcher::GetInstance().UnregisterHandler(window_proc_handle_id_);
@@ -674,9 +694,11 @@ class Menu::Impl {
       HMENU popup_menu = reinterpret_cast<HMENU>(wparam);
 
       if (popup_menu == hmenu_) {
-        // This is our menu being closed
-        // Emit menu closed event via callback
-        if (closed_callback_) {
+        // Defer MenuClosedEvent while TrackPopupMenu is still unwinding so
+        // MenuItemClickedEvent always precedes MenuClosedEvent.
+        if (defer_close_) {
+          pending_closed_ = true;
+        } else if (closed_callback_) {
           closed_callback_(id_);
         }
       } else {
@@ -934,8 +956,13 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
   }
 #endif
 
-  // Set the host window as foreground to ensure menu can be displayed
-  SetForegroundWindow(host_window);
+  // A window-relative popup belongs to that window. Making the message-only
+  // dispatcher foreground would deactivate the app throughout menu tracking.
+  HWND owner = host_window;
+  if (const auto& window = strategy.GetRelativeWindow()) {
+    owner = GetAncestor(static_cast<HWND>(window->GetNativeObject()), GA_ROOT);
+    if (!owner || GetForegroundWindow() != owner) return false;
+  }
 
   // Determine alignment flags based on placement (both axes)
   // Horizontal:  TPM_LEFTALIGN | TPM_CENTERALIGN | TPM_RIGHTALIGN
@@ -980,7 +1007,7 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
       break;
   }
 
-  // Show the context menu using the host window
+  // Show the context menu using its owner.
   // Note: TrackPopupMenu is a blocking call
   // - WM_INITMENUPOPUP is sent when the menu opens (triggers MenuOpenedEvent)
   // - WM_UNINITMENUPOPUP is sent when the menu closes (triggers
@@ -992,27 +1019,49 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
   // NativeCallable.isolateLocal) then abort with "Cannot invoke native
   // callback outside an isolate". Emitting the click here, before Open()
   // returns, keeps every menu event inside the Open() call.
+  if (owner != host_window) {
+    DWORD_PTR existing = 0;
+    if (GetWindowSubclass(owner, ForwardPopupLifecycle, 0, &existing) ||
+        !SetWindowSubclass(owner, ForwardPopupLifecycle, 0,
+                           reinterpret_cast<DWORD_PTR>(host_window))) {
+      return false;
+    }
+  } else {
+    // Ownerless popups (including tray menus) still use the dispatcher.
+    SetForegroundWindow(host_window);
+  }
+  const auto alive = pimpl_->alive_;
   pimpl_->opening_ = true;
+  pimpl_->defer_close_ = true;
+  pimpl_->pending_closed_ = false;
+  pimpl_->popup_owner_ = owner;
   pimpl_->shown_ = false;
   UINT cmd;
   {
     // Scope the process-wide opt-in to the native modal menu loop and restore
     // the embedding application's policy before dispatching its click callback.
-    MenuThemeScope theme(host_window);
+    MenuThemeScope theme(owner);
     cmd = static_cast<UINT>(TrackPopupMenu(
-        pimpl_->hmenu_, uFlags | TPM_RETURNCMD, pt.x, pt.y, 0, host_window, nullptr));
+        pimpl_->hmenu_, uFlags | TPM_RETURNCMD, pt.x, pt.y, 0, owner, nullptr));
   }
+  if (owner != host_window && IsWindow(owner)) RemoveWindowSubclass(owner, ForwardPopupLifecycle, 0);
+  if (!*alive) {
+    return cmd != 0;
+  }
+  pimpl_->popup_owner_ = nullptr;
   pimpl_->opening_ = false;
+  pimpl_->defer_close_ = false;
   // With TPM_RETURNCMD, 0 means "dismissed without a pick" or "failed".
   // WM_INITMENUPOPUP tells them apart: a menu that never appeared is a failure.
   // (The last error code cannot: TrackPopupMenu runs a whole modal loop, whose
   // internal calls leave one set on success too.)
   if (cmd == 0 && !pimpl_->shown_) {
+    pimpl_->pending_closed_ = false;
     return false;
   }
 
   if (cmd != 0) {
-    // Find the item (searching submenus) and fire its click.
+    // Find the item (searching submenus) and fire its click before MenuClosedEvent.
     std::function<bool(const Menu&)> dispatch = [&](const Menu& menu) -> bool {
       for (const auto& item : menu.pimpl_->items_) {
         if (item->GetId() == cmd) {
@@ -1030,6 +1079,13 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
     dispatch(*this);
   }
 
+  if (*alive && pimpl_->pending_closed_) {
+    pimpl_->pending_closed_ = false;
+    if (pimpl_->closed_callback_) {
+      pimpl_->closed_callback_(pimpl_->id_);
+    }
+  }
+
   // Shown (and possibly dismissed without a pick): success, as before.
   return true;
 }
@@ -1038,14 +1094,10 @@ bool Menu::Close() {
 #ifdef NATIVEAPI_ENABLE_WINUI3
   if (pimpl_->modern_session_) return pimpl_->modern_session_->Close();
 #endif
-  // Send WM_CANCELMODE to close any open menus
-  HWND host_window = WindowMessageDispatcher::GetInstance().GetHostWindow();
-  if (host_window) {
-    // This will close the menu and trigger WM_UNINITMENUPOPUP
-    SendMessage(host_window, WM_CANCELMODE, 0, 0);
-    return true;
-  }
-  return false;
+  if (!IsWindow(pimpl_->popup_owner_)) return false;
+  // Cancel the active loop on the same window that owns it.
+  SendMessageW(pimpl_->popup_owner_, WM_CANCELMODE, 0, 0);
+  return true;
 }
 
 void* Menu::GetNativeObjectInternal() const {

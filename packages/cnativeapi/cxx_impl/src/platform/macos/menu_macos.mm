@@ -31,6 +31,8 @@ typedef void (^MenuClosedBlock)(nativeapi::MenuId menu_id);
 @interface NSMenuDelegateImpl : NSObject <NSMenuDelegate>
 @property(nonatomic, copy) MenuOpenedBlock openedBlock;
 @property(nonatomic, copy) MenuClosedBlock closedBlock;
+@property(nonatomic, assign) BOOL deferClose;
+@property(nonatomic, assign) BOOL pendingClose;
 @end
 
 namespace nativeapi {
@@ -178,12 +180,25 @@ std::pair<NSString*, NSUInteger> ConvertAccelerator(const KeyboardAccelerator& a
     if (!menu)
       return;
 
+    if (_deferClose) {
+      _pendingClose = YES;
+      return;
+    }
+
     if (_closedBlock) {
-      // Get the MenuId from the menu's associated object
+      // AppKit invokes menuDidClose: immediately before sending the chosen
+      // NSMenuItem's action. Deferring to the next main-queue turn ensures
+      // MenuItemClickedEvent arrives before MenuClosedEvent for menu bars and
+      // status items as well.
       NSNumber* menu_id_obj = objc_getAssociatedObject(menu, kMenuIdKey);
       if (menu_id_obj) {
         nativeapi::MenuId menu_id = static_cast<nativeapi::MenuId>([menu_id_obj longValue]);
-        _closedBlock(menu_id);
+        NSMenuDelegateImpl* delegate = self;
+        dispatch_async(dispatch_get_main_queue(), ^{
+          if (delegate.closedBlock) {
+            delegate.closedBlock(menu_id);
+          }
+        });
       }
     }
   } @catch (NSException* exception) {
@@ -516,6 +531,7 @@ class Menu::Impl {
   NSMenu* ns_menu_;
   NSMenuDelegateImpl* delegate_;
   std::vector<std::shared_ptr<MenuItem>> items_;
+  std::shared_ptr<uint64_t> open_generation_ = std::make_shared<uint64_t>(0);
 
   Impl(MenuId id, NSMenu* menu)
       : id_(id), ns_menu_(menu), delegate_([[NSMenuDelegateImpl alloc] init]) {
@@ -525,6 +541,7 @@ class Menu::Impl {
   }
 
   ~Impl() {
+    ++*open_generation_;
     // First, remove delegate to prevent callbacks during cleanup
     if (delegate_) {
       // Clean up blocks first
@@ -778,9 +795,25 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
 
   // Use dispatch to ensure menu popup happens on the main run loop
   // Show the menu using screen coordinates (inView:nil)
+  // Keep only the platform menu and cancellation token in the queued block.
+  // Close/destruction can invalidate a pending popup without a dangling `this`.
+  NSMenu* menu = pimpl_->ns_menu_;
+  NSMenuDelegateImpl* delegate = pimpl_->delegate_;
+  const MenuId menu_id = pimpl_->id_;
+  auto generation = pimpl_->open_generation_;
+  const uint64_t token = ++*generation;
   dispatch_async(dispatch_get_main_queue(), ^{
     @autoreleasepool {
-      [pimpl_->ns_menu_ popUpMenuPositioningItem:nil atLocation:point inView:nil];
+      if (*generation != token) return;
+      delegate.deferClose = YES;
+      delegate.pendingClose = NO;
+      [menu popUpMenuPositioningItem:nil atLocation:point inView:nil];
+      const BOOL shouldEmitClose = delegate.pendingClose;
+      delegate.deferClose = NO;
+      delegate.pendingClose = NO;
+      if (shouldEmitClose && delegate.closedBlock) {
+        delegate.closedBlock(menu_id);
+      }
     }
   });
 
@@ -788,6 +821,7 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
 }
 
 bool Menu::Close() {
+  ++*pimpl_->open_generation_;
   [pimpl_->ns_menu_ cancelTracking];
   return true;
 }

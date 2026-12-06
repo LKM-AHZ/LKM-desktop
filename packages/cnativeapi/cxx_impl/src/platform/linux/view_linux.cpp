@@ -10,17 +10,29 @@
 
 namespace nativeapi {
 
+// Shared layout batching; this backend schedules painting itself (or is a stub).
+void View::Impl::BeginNativeUpdates() {}
+void View::Impl::EndNativeUpdates(bool) {}
+
+bool View::Impl::RequestNativeUpdate() {
+  return PostUpdate();
+}
+
 namespace {
 
 using Impl = ViewInternal::Impl;
 
 /// Whether GTK has allocated `widget` yet: a fresh widget carries the
-/// placeholder allocation {-1, -1, 1, 1}.
+/// placeholder allocation {-1, -1, 1, 1} on GTK 3, or 0x0 on GTK 4.
 bool IsAllocated(GtkWidget* widget) {
+#if NATIVEAPI_GTK4
+  return gtk_widget_get_width(widget) > 0 || gtk_widget_get_height(widget) > 0;
+#else
   GtkAllocation allocation;
   gtk_widget_get_allocation(widget, &allocation);
   return !(allocation.x == -1 && allocation.y == -1 && allocation.width == 1 &&
            allocation.height == 1);
+#endif
 }
 
 /// The position of `child` inside its GtkFixed parent; (0, 0) elsewhere.
@@ -29,8 +41,39 @@ void GetFixedPosition(GtkWidget* child, int* x, int* y) {
   *y = 0;
   GtkWidget* parent = child ? gtk_widget_get_parent(child) : nullptr;
   if (parent && GTK_IS_FIXED(parent)) {
+#if NATIVEAPI_GTK4
+    double dx = 0.0;
+    double dy = 0.0;
+    gtk_fixed_get_child_position(GTK_FIXED(parent), child, &dx, &dy);
+    *x = static_cast<int>(std::lround(dx));
+    *y = static_cast<int>(std::lround(dy));
+#else
     gtk_container_child_get(GTK_CONTAINER(parent), child, "x", x, "y", y, nullptr);
+#endif
   }
+}
+
+void RemoveFromParent(GtkWidget* parent, GtkWidget* child) {
+  if (!parent || !child) {
+    return;
+  }
+#if NATIVEAPI_GTK4
+  if (GTK_IS_FIXED(parent)) {
+    gtk_fixed_remove(GTK_FIXED(parent), child);
+  } else if (GTK_IS_WINDOW(parent)) {
+    gtk_window_set_child(GTK_WINDOW(parent), nullptr);
+  } else if (GTK_IS_OVERLAY(parent)) {
+    if (gtk_overlay_get_child(GTK_OVERLAY(parent)) == child) {
+      gtk_overlay_set_child(GTK_OVERLAY(parent), nullptr);
+    } else {
+      gtk_overlay_remove_overlay(GTK_OVERLAY(parent), child);
+    }
+  } else {
+    gtk_widget_unparent(child);
+  }
+#else
+  gtk_container_remove(GTK_CONTAINER(parent), child);
+#endif
 }
 
 /// Re-appends `child` to `fixed` so it draws above every other child. GtkFixed
@@ -44,7 +87,7 @@ void MoveToEnd(GtkWidget* fixed, GtkWidget* child) {
   int y = 0;
   GetFixedPosition(child, &x, &y);
   g_object_ref(child);
-  gtk_container_remove(GTK_CONTAINER(fixed), child);
+  RemoveFromParent(fixed, child);
   gtk_fixed_put(GTK_FIXED(fixed), child, x, y);
   g_object_unref(child);
 }
@@ -65,12 +108,25 @@ std::string ToCssRgba(Color color) {
          std::to_string(color.b) + ", " + FormatDouble(color.a / 255.0) + ")";
 }
 
+std::string EscapeCssString(const std::string& value) {
+  std::string escaped;
+  escaped.reserve(value.size());
+  for (char ch : value) {
+    if (ch == '\\' || ch == '"') {
+      escaped.push_back('\\');
+    }
+    escaped.push_back(ch);
+  }
+  return escaped;
+}
+
 // ---------------------------------------------------------------------------
 // Signal handlers
 // ---------------------------------------------------------------------------
 
 void OnButtonClicked(GtkButton*, gpointer data) {
   auto* impl = static_cast<Impl*>(data);
+  std::shared_ptr<View> keep_alive = impl->owner ? impl->owner->shared_from_this() : nullptr;
   impl->Emit(ButtonClickedEvent(impl->id));
 }
 
@@ -80,11 +136,13 @@ void OnEntryChanged(GtkEditable*, gpointer data) {
   if (platform.suppress_changed > 0) {
     return;
   }
+  std::shared_ptr<View> keep_alive = impl->owner ? impl->owner->shared_from_this() : nullptr;
   impl->Emit(TextFieldChangedEvent(impl->id, ReadWidgetText(platform.widget, nullptr)));
 }
 
 void OnEntryActivate(GtkEntry*, gpointer data) {
   auto* impl = static_cast<Impl*>(data);
+  std::shared_ptr<View> keep_alive = impl->owner ? impl->owner->shared_from_this() : nullptr;
   impl->Emit(TextFieldSubmittedEvent(impl->id));
 }
 
@@ -94,20 +152,41 @@ void OnBufferChanged(GtkTextBuffer*, gpointer data) {
   if (platform.suppress_changed > 0) {
     return;
   }
+  std::shared_ptr<View> keep_alive = impl->owner ? impl->owner->shared_from_this() : nullptr;
   impl->Emit(TextFieldChangedEvent(impl->id, ReadWidgetText(nullptr, platform.text_view)));
 }
 
+void OnPlaceholderBufferChanged(GtkTextBuffer*, gpointer data) {
+  static_cast<Impl::Platform*>(data)->SyncPlaceholderVisibility();
+}
+
+#if NATIVEAPI_GTK4
+void OnFocusEnter(GtkEventControllerFocus*, gpointer data) {
+  auto* impl = static_cast<Impl*>(data);
+  std::shared_ptr<View> keep_alive = impl->owner ? impl->owner->shared_from_this() : nullptr;
+  impl->Emit(ViewFocusedEvent(impl->id));
+}
+
+void OnFocusLeave(GtkEventControllerFocus*, gpointer data) {
+  auto* impl = static_cast<Impl*>(data);
+  std::shared_ptr<View> keep_alive = impl->owner ? impl->owner->shared_from_this() : nullptr;
+  impl->Emit(ViewBlurredEvent(impl->id));
+}
+#else
 gboolean OnFocusIn(GtkWidget*, GdkEventFocus*, gpointer data) {
   auto* impl = static_cast<Impl*>(data);
+  std::shared_ptr<View> keep_alive = impl->owner ? impl->owner->shared_from_this() : nullptr;
   impl->Emit(ViewFocusedEvent(impl->id));
   return FALSE;  // let GTK's own handler run too
 }
 
 gboolean OnFocusOut(GtkWidget*, GdkEventFocus*, gpointer data) {
   auto* impl = static_cast<Impl*>(data);
+  std::shared_ptr<View> keep_alive = impl->owner ? impl->owner->shared_from_this() : nullptr;
   impl->Emit(ViewBlurredEvent(impl->id));
   return FALSE;
 }
+#endif
 
 gboolean RelayoutRootWhenIdle(gpointer data) {
   auto* impl = static_cast<Impl*>(data);
@@ -116,6 +195,23 @@ gboolean RelayoutRootWhenIdle(gpointer data) {
   return G_SOURCE_REMOVE;
 }
 
+#if NATIVEAPI_GTK4
+gboolean OnRootResizeTick(GtkWidget* widget, GdkFrameClock*, gpointer data) {
+  auto* impl = static_cast<Impl*>(data);
+  auto& platform = *impl->platform;
+  const int width = gtk_widget_get_width(widget);
+  const int height = gtk_widget_get_height(widget);
+  if ((width > 0 || height > 0) && (width != platform.last_width || height != platform.last_height)) {
+    platform.last_width = width;
+    platform.last_height = height;
+    if (platform.relayout_source_id == 0) {
+      platform.relayout_source_id =
+          g_idle_add_full(G_PRIORITY_HIGH_IDLE, RelayoutRootWhenIdle, impl, nullptr);
+    }
+  }
+  return G_SOURCE_CONTINUE;
+}
+#else
 /// A root's "size-allocate": lays the tree out again when the size changed.
 ///
 /// Not from inside the handler: GTK is in the middle of an allocation pass
@@ -147,6 +243,7 @@ gboolean OnDrawContainerBackground(GtkWidget* widget, cairo_t* cr, gpointer) {
                         gtk_widget_get_allocated_height(widget));
   return FALSE;  // the default handler draws the children
 }
+#endif
 
 }  // namespace
 
@@ -172,9 +269,11 @@ View::Impl::Platform::Platform(Impl* impl, GtkWidget* widget, bool owned)
     gtk_widget_set_name(widget, name);
     g_free(name);
   }
+#if !NATIVEAPI_GTK4
   if (GTK_IS_FIXED(widget)) {
     draw_id = g_signal_connect(widget, "draw", G_CALLBACK(OnDrawContainerBackground), this);
   }
+#endif
 }
 
 View::Impl::Platform::~Platform() {
@@ -182,17 +281,36 @@ View::Impl::Platform::~Platform() {
     g_source_remove(relayout_source_id);
     relayout_source_id = 0;
   }
+  if (placeholder_buffer) {
+    DisconnectSignal(placeholder_buffer, placeholder_buffer_changed_id);
+    placeholder_buffer = nullptr;
+  }
+  placeholder_label = nullptr;
   UnhookControl();
   if (widget) {
+#if NATIVEAPI_GTK4
+    if (resize_tick_id) {
+      gtk_widget_remove_tick_callback(widget, resize_tick_id);
+      resize_tick_id = 0;
+    }
+#else
     DisconnectSignal(widget, size_allocate_id);
     DisconnectSignal(widget, draw_id);
+#endif
   }
   if (css_provider) {
+    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    if (placeholder_css_widget) {
+      gtk_style_context_remove_provider(gtk_widget_get_style_context(placeholder_css_widget),
+                                        GTK_STYLE_PROVIDER(css_provider));
+      placeholder_css_widget = nullptr;
+    }
     if (css_widget) {
       gtk_style_context_remove_provider(gtk_widget_get_style_context(css_widget),
                                         GTK_STYLE_PROVIDER(css_provider));
       css_widget = nullptr;
     }
+    G_GNUC_END_IGNORE_DEPRECATIONS
     g_object_unref(css_provider);
     css_provider = nullptr;
   }
@@ -235,8 +353,16 @@ void View::Impl::Platform::HookControl() {
   }
   GtkWidget* focusable = FocusWidget();
   if (focusable && gtk_widget_get_can_focus(focusable)) {
+#if NATIVEAPI_GTK4
+    focus_controller = gtk_event_controller_focus_new();
+    focus_in_id = g_signal_connect(focus_controller, "enter", G_CALLBACK(OnFocusEnter), impl);
+    focus_out_id = g_signal_connect(focus_controller, "leave", G_CALLBACK(OnFocusLeave), impl);
+    focus_controller_widget = focusable;
+    gtk_widget_add_controller(focusable, focus_controller);
+#else
     focus_in_id = g_signal_connect(focusable, "focus-in-event", G_CALLBACK(OnFocusIn), impl);
     focus_out_id = g_signal_connect(focusable, "focus-out-event", G_CALLBACK(OnFocusOut), impl);
+#endif
   }
 }
 
@@ -254,6 +380,19 @@ void View::Impl::Platform::UnhookControl() {
   } else {
     buffer_changed_id = 0;
   }
+#if NATIVEAPI_GTK4
+  if (focus_controller) {
+    DisconnectSignal(focus_controller, focus_in_id);
+    DisconnectSignal(focus_controller, focus_out_id);
+    if (focus_controller_widget) {
+      gtk_widget_remove_controller(focus_controller_widget, focus_controller);
+    }
+    focus_controller = nullptr;
+    focus_controller_widget = nullptr;
+  } else {
+    focus_in_id = focus_out_id = 0;
+  }
+#else
   GtkWidget* focusable = FocusWidget();
   if (focusable) {
     DisconnectSignal(focusable, focus_in_id);
@@ -261,6 +400,7 @@ void View::Impl::Platform::UnhookControl() {
   } else {
     focus_in_id = focus_out_id = 0;
   }
+#endif
 }
 
 void View::Impl::Platform::ApplyCss() {
@@ -271,6 +411,7 @@ void View::Impl::Platform::ApplyCss() {
   if (!css_provider) {
     css_provider = gtk_css_provider_new();
   }
+  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   if (css_widget != target) {
     if (css_widget) {
       gtk_style_context_remove_provider(gtk_widget_get_style_context(css_widget),
@@ -286,18 +427,56 @@ void View::Impl::Platform::ApplyCss() {
     css_widget = target;
   }
 
-  std::string declarations;
+  GtkWidget* ph_target = placeholder_label ? GTK_WIDGET(placeholder_label) : nullptr;
+  if (placeholder_css_widget != ph_target) {
+    if (placeholder_css_widget) {
+      gtk_style_context_remove_provider(gtk_widget_get_style_context(placeholder_css_widget),
+                                        GTK_STYLE_PROVIDER(css_provider));
+    }
+    if (ph_target) {
+      gtk_style_context_add_provider(gtk_widget_get_style_context(ph_target),
+                                     GTK_STYLE_PROVIDER(css_provider),
+                                     GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
+    placeholder_css_widget = ph_target;
+  }
+  G_GNUC_END_IGNORE_DEPRECATIONS
+
+  std::string font_declarations;
+  if (font_size > 0.0) {
+    font_declarations += "font-size: " + FormatDouble(font_size) + "pt; ";
+  }
+  if (font_family && !font_family->empty() && *font_family != "system-ui") {
+    if (*font_family == "monospace" || *font_family == "ui-monospace") {
+      font_declarations += "font-family: monospace; ";
+    } else if (*font_family == "sans-serif") {
+      font_declarations += "font-family: sans-serif; ";
+    } else if (*font_family == "serif" || *font_family == "ui-serif") {
+      font_declarations += "font-family: serif; ";
+    } else {
+      font_declarations += "font-family: \"" + EscapeCssString(*font_family) + "\"; ";
+    }
+  }
+  if (font_weight > 0) {
+    font_declarations += "font-weight: " + std::to_string(std::clamp(font_weight, 100, 900)) + "; ";
+  }
+
+  std::string declarations = font_declarations;
   if (text_color.a != 0) {
     declarations += "color: " + ToCssRgba(text_color) + "; ";
   }
-  if (font_size > 0.0) {
-    declarations += "font-size: " + FormatDouble(font_size) + "pt; ";
+  const bool unbordered_field = !bordered && ((widget && GTK_IS_ENTRY(widget)) || text_view != nullptr);
+  if (unbordered_field) {
+    declarations +=
+        "border: none; box-shadow: none; outline: none; padding: 0; min-height: 0; min-width: 0; ";
   }
   if (background_color.a != 0) {
     // Themes paint buttons and entries with a gradient image; drop it or the
     // colour never shows.
     declarations +=
         "background-color: " + ToCssRgba(background_color) + "; background-image: none; ";
+  } else if (unbordered_field) {
+    declarations += "background-color: transparent; background-image: none; ";
   }
   std::string css;
   if (!declarations.empty()) {
@@ -307,7 +486,20 @@ void View::Impl::Platform::ApplyCss() {
     // it matches nothing on the other controls.
     css = selector + ", " + selector + " text { " + declarations + "}";
   }
+  if (ph_target && !font_declarations.empty()) {
+    if (!css.empty()) {
+      css += " ";
+    }
+    css += "label.dim-label { " + font_declarations +
+           "background-color: transparent; background-image: none; }";
+  }
+#if NATIVEAPI_GTK4
+  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+  gtk_css_provider_load_from_data(css_provider, css.c_str(), -1);
+  G_GNUC_END_IGNORE_DEPRECATIONS
+#else
   gtk_css_provider_load_from_data(css_provider, css.c_str(), -1, nullptr);
+#endif
   gtk_widget_queue_resize(target);
 }
 
@@ -331,6 +523,31 @@ void View::Impl::Platform::ScaleImage(int width, int height) {
     target_width = std::max(1, static_cast<int>(std::lround(source_width * scale)));
     target_height = std::max(1, static_cast<int>(std::lround(source_height * scale)));
   }
+#if NATIVEAPI_GTK4
+  if (target_width == scaled_width && target_height == scaled_height &&
+      gtk_image_get_paintable(GTK_IMAGE(widget)) != nullptr) {
+    return;
+  }
+  GdkPixbuf* src = pixbuf;
+  GdkPixbuf* scaled = nullptr;
+  if (target_width != source_width || target_height != source_height) {
+    scaled = gdk_pixbuf_scale_simple(pixbuf, target_width, target_height, GDK_INTERP_BILINEAR);
+    if (!scaled) {
+      return;
+    }
+    src = scaled;
+  }
+  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+  GdkTexture* texture = gdk_texture_new_for_pixbuf(src);
+  G_GNUC_END_IGNORE_DEPRECATIONS
+  if (texture) {
+    gtk_image_set_from_paintable(GTK_IMAGE(widget), GDK_PAINTABLE(texture));
+    g_object_unref(texture);
+  }
+  if (scaled) {
+    g_object_unref(scaled);
+  }
+#else
   if (target_width == scaled_width && target_height == scaled_height &&
       gtk_image_get_pixbuf(GTK_IMAGE(widget)) != nullptr) {
     return;
@@ -346,22 +563,65 @@ void View::Impl::Platform::ScaleImage(int width, int height) {
     gtk_image_set_from_pixbuf(GTK_IMAGE(widget), scaled);
     g_object_unref(scaled);
   }
+#endif
   scaled_width = target_width;
   scaled_height = target_height;
 }
 
+void View::Impl::Platform::SyncPlaceholderVisibility() {
+  if (!placeholder_label || !text_view) {
+    return;
+  }
+  const bool has_placeholder = placeholder.has_value() && !placeholder->empty();
+  const bool empty_text = ReadWidgetText(nullptr, text_view).empty();
+  gtk_label_set_text(placeholder_label, has_placeholder ? placeholder->c_str() : "");
+  gtk_widget_set_visible(GTK_WIDGET(placeholder_label),
+                         (has_placeholder && empty_text) ? TRUE : FALSE);
+}
+
 void View::Impl::Platform::ReplaceWidget(GtkWidget* replacement,
-                                         GtkTextView* replacement_text_view) {
+                                         GtkTextView* replacement_text_view,
+                                         GtkLabel* replacement_placeholder) {
   if (!replacement || replacement == widget) {
     return;
   }
   GtkWidget* old = widget;
   const bool had_focus = old && FocusWidget() && gtk_widget_is_focus(FocusWidget());
+#if NATIVEAPI_GTK4
+  const bool had_size_allocate = resize_tick_id != 0;
+  if (old && resize_tick_id) {
+    gtk_widget_remove_tick_callback(old, resize_tick_id);
+    resize_tick_id = 0;
+  }
+#else
+  const bool had_size_allocate = size_allocate_id != 0;
+  if (old) {
+    DisconnectSignal(old, size_allocate_id);
+  }
+#endif
+  if (relayout_source_id) {
+    g_source_remove(relayout_source_id);
+    relayout_source_id = 0;
+  }
+  if (placeholder_buffer) {
+    DisconnectSignal(placeholder_buffer, placeholder_buffer_changed_id);
+    placeholder_buffer = nullptr;
+  }
+  placeholder_label = nullptr;
   UnhookControl();
-  if (css_provider && css_widget) {
-    gtk_style_context_remove_provider(gtk_widget_get_style_context(css_widget),
-                                      GTK_STYLE_PROVIDER(css_provider));
-    css_widget = nullptr;
+  if (css_provider) {
+    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    if (placeholder_css_widget) {
+      gtk_style_context_remove_provider(gtk_widget_get_style_context(placeholder_css_widget),
+                                        GTK_STYLE_PROVIDER(css_provider));
+      placeholder_css_widget = nullptr;
+    }
+    if (css_widget) {
+      gtk_style_context_remove_provider(gtk_widget_get_style_context(css_widget),
+                                        GTK_STYLE_PROVIDER(css_provider));
+      css_widget = nullptr;
+    }
+    G_GNUC_END_IGNORE_DEPRECATIONS
   }
   g_object_ref_sink(replacement);
 
@@ -373,9 +633,14 @@ void View::Impl::Platform::ReplaceWidget(GtkWidget* replacement,
     gtk_widget_set_size_request(replacement, request_width, request_height);
     gtk_widget_set_sensitive(replacement, gtk_widget_get_sensitive(old));
     gtk_widget_set_visible(replacement, gtk_widget_get_visible(old));
+#if NATIVEAPI_GTK4
+    const char* tooltip = gtk_widget_get_tooltip_text(old);
+    gtk_widget_set_tooltip_text(replacement, tooltip);
+#else
     gchar* tooltip = gtk_widget_get_tooltip_text(old);
     gtk_widget_set_tooltip_text(replacement, tooltip);
     g_free(tooltip);
+#endif
     const gchar* name = gtk_widget_get_name(old);
     gtk_widget_set_name(replacement, name);
     if (replacement_text_view) {
@@ -390,6 +655,22 @@ void View::Impl::Platform::ReplaceWidget(GtkWidget* replacement,
       gtk_fixed_put(GTK_FIXED(parent), replacement, x, y);
       // Keep the z-order: whatever drew above the old widget goes back above
       // the replacement, which gtk_fixed_put has just appended.
+#if NATIVEAPI_GTK4
+      std::vector<GtkWidget*> after;
+      bool after_old = false;
+      for (GtkWidget* s = gtk_widget_get_first_child(parent); s;
+           s = gtk_widget_get_next_sibling(s)) {
+        if (s == old) {
+          after_old = true;
+        } else if (after_old && s != replacement) {
+          after.push_back(s);
+        }
+      }
+      for (GtkWidget* sibling : after) {
+        MoveToEnd(parent, sibling);
+      }
+      RemoveFromParent(parent, old);
+#else
       GList* children = gtk_container_get_children(GTK_CONTAINER(parent));
       bool after_old = false;
       for (GList* it = children; it; it = it->next) {
@@ -402,17 +683,33 @@ void View::Impl::Platform::ReplaceWidget(GtkWidget* replacement,
       }
       g_list_free(children);
       gtk_container_remove(GTK_CONTAINER(parent), old);
+#endif
     }
   }
 
   widget = replacement;
   text_view = replacement_text_view;
+  placeholder_label = replacement_placeholder;
+  if (text_view && placeholder_label) {
+    placeholder_buffer = gtk_text_view_get_buffer(text_view);
+    if (placeholder_buffer) {
+      placeholder_buffer_changed_id = g_signal_connect(
+          placeholder_buffer, "changed", G_CALLBACK(OnPlaceholderBufferChanged), this);
+    }
+    SyncPlaceholderVisibility();
+  }
   impl->native = replacement;
   if (old) {
     g_object_unref(old);
   }
-  if (css_provider) {
+  if (impl->accessibility_label) {
+    impl->SetNativeAccessibilityLabel(impl->accessibility_label);
+  }
+  if (css_provider || !bordered || font_size > 0.0 || font_weight > 0 || font_family.has_value()) {
     ApplyCss();
+  }
+  if (had_size_allocate) {
+    impl->ObserveNativeResize(true);
   }
   if (had_focus) {
     GtkWidget* focusable = FocusWidget();
@@ -453,7 +750,7 @@ View::Impl::~Impl() {
     }
     GtkWidget* parent = gtk_widget_get_parent(platform->widget);
     if (parent) {
-      gtk_container_remove(GTK_CONTAINER(parent), platform->widget);
+      RemoveFromParent(parent, platform->widget);
     }
   }
   platform.reset();
@@ -466,7 +763,7 @@ void* View::Impl::CreateNativeContainer() {
     return nullptr;
   }
   g_object_ref_sink(fixed);
-  gtk_widget_show(fixed);
+  gtk_widget_set_visible(fixed, TRUE);
   return fixed;
 }
 
@@ -496,6 +793,18 @@ Rectangle View::Impl::GetNativeFrame() const {
     return Rectangle{0, 0, 0, 0};
   }
   if (is_root) {
+#if NATIVEAPI_GTK4
+    int width = gtk_widget_get_width(widget);
+    int height = gtk_widget_get_height(widget);
+    if (!IsAllocated(widget)) {
+      width = 0;
+      height = 0;
+      GtkRoot* root = gtk_widget_get_root(widget);
+      if (root && GTK_IS_WINDOW(root)) {
+        gtk_window_get_default_size(GTK_WINDOW(root), &width, &height);
+      }
+    }
+#else
     GtkAllocation allocation;
     gtk_widget_get_allocation(widget, &allocation);
     int width = allocation.width;
@@ -509,6 +818,7 @@ Rectangle View::Impl::GetNativeFrame() const {
         gtk_window_get_size(GTK_WINDOW(toplevel), &width, &height);
       }
     }
+#endif
     return Rectangle{0, 0, static_cast<double>(width), static_cast<double>(height)};
   }
   int x = 0;
@@ -518,6 +828,15 @@ Rectangle View::Impl::GetNativeFrame() const {
   int height = -1;
   gtk_widget_get_size_request(widget, &width, &height);
   if (width < 0 || height < 0) {
+#if NATIVEAPI_GTK4
+    const bool allocated = IsAllocated(widget);
+    if (width < 0) {
+      width = allocated ? gtk_widget_get_width(widget) : 0;
+    }
+    if (height < 0) {
+      height = allocated ? gtk_widget_get_height(widget) : 0;
+    }
+#else
     GtkAllocation allocation;
     gtk_widget_get_allocation(widget, &allocation);
     const bool allocated = IsAllocated(widget);
@@ -527,6 +846,7 @@ Rectangle View::Impl::GetNativeFrame() const {
     if (height < 0) {
       height = allocated ? allocation.height : 0;
     }
+#endif
   }
   return Rectangle{static_cast<double>(x), static_cast<double>(y), static_cast<double>(width),
                    static_cast<double>(height)};
@@ -575,7 +895,7 @@ void View::Impl::AddNativeSubview(Impl& child, size_t index) {
   if (old_parent && old_parent != widget) {
     // The child's Platform holds its own reference, so the removal cannot
     // finalize it.
-    gtk_container_remove(GTK_CONTAINER(old_parent), child_widget);
+    RemoveFromParent(old_parent, child_widget);
   }
   if (gtk_widget_get_parent(child_widget) != widget) {
     // Position and size follow in the relayout the shared half runs next.
@@ -598,7 +918,7 @@ void View::Impl::RemoveNativeSubview(Impl& child) {
     return;
   }
   // The child's Platform keeps its reference: the widget survives for reuse.
-  gtk_container_remove(GTK_CONTAINER(widget), child_widget);
+  RemoveFromParent(widget, child_widget);
 }
 
 void View::Impl::SetNativeVisible(bool is_visible) {
@@ -635,6 +955,21 @@ void View::Impl::SetNativeTooltip(const std::optional<std::string>& tooltip) {
   }
 }
 
+void View::Impl::SetNativeAccessibilityLabel(const std::optional<std::string>& label) {
+  GtkWidget* target = platform->FocusWidget();
+  if (!target) {
+    return;
+  }
+#if NATIVEAPI_GTK4
+  gtk_accessible_update_property(GTK_ACCESSIBLE(target), GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                 label ? label->c_str() : "", -1);
+#else
+  if (AtkObject* accessible = gtk_widget_get_accessible(target)) {
+    atk_object_set_name(accessible, label ? label->c_str() : "");
+  }
+#endif
+}
+
 void View::Impl::NativeFocus() {
   GtkWidget* focusable = platform->FocusWidget();
   if (focusable && gtk_widget_get_can_focus(focusable)) {
@@ -647,10 +982,17 @@ void View::Impl::NativeBlur() {
   if (!focusable || !IsNativeFocused()) {
     return;
   }
+#if NATIVEAPI_GTK4
+  GtkRoot* root = gtk_widget_get_root(focusable);
+  if (root && GTK_IS_WINDOW(root)) {
+    gtk_window_set_focus(GTK_WINDOW(root), nullptr);
+  }
+#else
   GtkWidget* toplevel = gtk_widget_get_toplevel(focusable);
   if (toplevel && GTK_IS_WINDOW(toplevel)) {
     gtk_window_set_focus(GTK_WINDOW(toplevel), nullptr);
   }
+#endif
 }
 
 bool View::Impl::IsNativeFocused() const {
@@ -675,6 +1017,23 @@ void View::Impl::ObserveNativeResize(bool observe) {
   if (!widget) {
     return;
   }
+#if NATIVEAPI_GTK4
+  if (observe && platform->resize_tick_id == 0) {
+    platform->last_width = -1;
+    platform->last_height = -1;
+    platform->resize_tick_id =
+        gtk_widget_add_tick_callback(widget, OnRootResizeTick, this, nullptr);
+  } else if (!observe) {
+    if (platform->resize_tick_id) {
+      gtk_widget_remove_tick_callback(widget, platform->resize_tick_id);
+      platform->resize_tick_id = 0;
+    }
+    if (platform->relayout_source_id) {
+      g_source_remove(platform->relayout_source_id);
+      platform->relayout_source_id = 0;
+    }
+  }
+#else
   if (observe && platform->size_allocate_id == 0) {
     platform->last_width = -1;
     platform->last_height = -1;
@@ -689,6 +1048,7 @@ void View::Impl::ObserveNativeResize(bool observe) {
       platform->relayout_source_id = 0;
     }
   }
+#endif
 }
 
 bool View::IsSupported() {
@@ -738,15 +1098,23 @@ std::shared_ptr<View> Window::GetContentView() const {
     return nullptr;
   }
   GtkWidget* window = GTK_WIDGET(native);
+#if NATIVEAPI_GTK4
+  GtkWidget* child = gtk_window_get_child(GTK_WINDOW(window));
+#else
   GtkWidget* child = gtk_bin_get_child(GTK_BIN(window));
+#endif
   GtkWidget* fixed = nullptr;
   if (!child) {
     fixed = gtk_fixed_new();
     if (!fixed) {
       return nullptr;
     }
+#if NATIVEAPI_GTK4
+    gtk_window_set_child(GTK_WINDOW(window), fixed);
+#else
     gtk_container_add(GTK_CONTAINER(window), fixed);
     gtk_widget_show(fixed);
+#endif
   } else if (GTK_IS_FIXED(child)) {
     fixed = child;
   } else if (gpointer marked = g_object_get_data(G_OBJECT(child), kContentFixedKey)) {
@@ -758,6 +1126,17 @@ std::shared_ptr<View> Window::GetContentView() const {
       return nullptr;
     }
     g_object_ref(child);
+#if NATIVEAPI_GTK4
+    gtk_window_set_child(GTK_WINDOW(window), nullptr);
+    gtk_overlay_set_child(GTK_OVERLAY(overlay), child);
+    g_object_unref(child);
+    gtk_widget_set_halign(fixed, GTK_ALIGN_FILL);
+    gtk_widget_set_valign(fixed, GTK_ALIGN_FILL);
+    gtk_overlay_add_overlay(GTK_OVERLAY(overlay), fixed);
+    gtk_widget_set_can_target(fixed, FALSE);
+    g_object_set_data(G_OBJECT(overlay), kContentFixedKey, fixed);
+    gtk_window_set_child(GTK_WINDOW(window), overlay);
+#else
     gtk_container_remove(GTK_CONTAINER(window), child);
     gtk_container_add(GTK_CONTAINER(overlay), child);
     g_object_unref(child);
@@ -769,6 +1148,7 @@ std::shared_ptr<View> Window::GetContentView() const {
     gtk_widget_show(fixed);
     gtk_widget_show(overlay);
     gtk_container_add(GTK_CONTAINER(window), overlay);
+#endif
   }
   return ContentViewFor(fixed);
 }

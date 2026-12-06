@@ -83,14 +83,22 @@ struct View::Impl::Platform {
   // zero size can restore it.
   Color text_color{0, 0, 0, 0};
   double font_size = 0.0;
+  std::optional<std::string> font_family;
+  int font_weight = 0;
   TextAlignment text_alignment = TextAlignment::Start;
   std::optional<std::string> placeholder;
   bool editable = true;
   bool secure = false;
   bool multiline = false;
+  bool bordered = true;
+  bool has_acc_name = false;
   /// Set around a programmatic WM_SETTEXT so EN_CHANGE does not become a
   /// TextFieldChangedEvent.
   bool suppress_change = false;
+  /// Multiline EDIT controls receive no EM_SETCUEBANNER support from Win32;
+  /// EditSubclassProc paints their placeholder while empty and not composing.
+  bool ime_composing = false;
+  bool multiline_cue_drawn = false;
 
   // ImageView: the image and the bitmap rendered from it at the frame size.
   std::shared_ptr<Image> image;
@@ -134,7 +142,10 @@ inline double ScaleFor(HWND hwnd) {
 }
 
 inline int ToPixels(double points, double scale) {
-  return static_cast<int>(std::lround(points * scale));
+  // Half-away-from-zero rounding jumps an extra pixel when an integer
+  // translation crosses zero. Use the same tie direction on both sides;
+  // absorb sub-nanopixel error from equivalent layout arithmetic as well.
+  return static_cast<int>(std::floor(points * scale + 0.5 + 1e-8));
 }
 
 inline COLORREF ToColorRef(Color color) {

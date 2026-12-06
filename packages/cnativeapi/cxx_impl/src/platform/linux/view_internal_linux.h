@@ -1,9 +1,9 @@
 #pragma once
 
 // Shared between view_linux.cpp and view_controls_linux.cpp: the platform half
-// of View::Impl on GTK 3 and the helpers that turn widget signals into events.
+// of View::Impl on GTK 3 / GTK 4 and the helpers that turn widget signals into events.
 
-#include <gtk/gtk.h>
+#include "gtk_compat_linux.h"
 
 #include <memory>
 #include <optional>
@@ -34,6 +34,10 @@ struct View::Impl::Platform {
   /// The GtkTextView inside `widget` while a TextField is multi-line; owned by
   /// the scrolled window, never referenced separately.
   GtkTextView* text_view = nullptr;
+  /// Pass-through overlay label showing the placeholder of a multi-line field.
+  GtkLabel* placeholder_label = nullptr;
+  GtkTextBuffer* placeholder_buffer = nullptr;
+  gulong placeholder_buffer_changed_id = 0;
   bool listening = false;
 
   // Signal handler ids; 0 while not connected.
@@ -45,6 +49,11 @@ struct View::Impl::Platform {
   GtkTextBuffer* hooked_buffer = nullptr;
   gulong focus_in_id = 0;
   gulong focus_out_id = 0;
+#if NATIVEAPI_GTK4
+  GtkEventController* focus_controller = nullptr;
+  GtkWidget* focus_controller_widget = nullptr;
+  guint resize_tick_id = 0;
+#endif
   gulong size_allocate_id = 0;
   /// Idle source of a relayout the root's size-allocate asked for; 0 if none.
   guint relayout_source_id = 0;
@@ -62,8 +71,11 @@ struct View::Impl::Platform {
   // one of the three values changes. A zero alpha / zero size drops the rule.
   GtkCssProvider* css_provider = nullptr;
   GtkWidget* css_widget = nullptr;  // where the provider is currently added
+  GtkWidget* placeholder_css_widget = nullptr;
   Color text_color{0, 0, 0, 0};
   double font_size = 0.0;
+  std::optional<std::string> font_family;
+  int font_weight = 0;
   Color background_color{0, 0, 0, 0};
 
   // TextField state that the widget cannot hold itself, or that must survive
@@ -71,6 +83,7 @@ struct View::Impl::Platform {
   bool secure = false;
   bool multiline = false;
   bool editable = true;
+  bool bordered = true;
   TextAlignment text_alignment = TextAlignment::Start;
   std::optional<std::string> placeholder;
 
@@ -90,7 +103,10 @@ struct View::Impl::Platform {
   /// Swaps the native widget for `replacement`, keeping frame, parent,
   /// z-order, visibility, sensitivity, tooltip, stylesheet and the listening
   /// state. Used when a text field changes between single- and multi-line.
-  void ReplaceWidget(GtkWidget* replacement, GtkTextView* replacement_text_view);
+  void ReplaceWidget(GtkWidget* replacement,
+                     GtkTextView* replacement_text_view,
+                     GtkLabel* replacement_placeholder = nullptr);
+  void SyncPlaceholderVisibility();
   /// (Re)connects the signals that produce ViewEvents on the current widget.
   void HookControl();
   void UnhookControl();
@@ -126,7 +142,11 @@ inline std::string ReadWidgetText(GtkWidget* widget, GtkTextView* text_view) {
     return result;
   }
   if (widget && GTK_IS_ENTRY(widget)) {
+#if NATIVEAPI_GTK4
+    const gchar* text = gtk_editable_get_text(GTK_EDITABLE(widget));
+#else
     const gchar* text = gtk_entry_get_text(GTK_ENTRY(widget));
+#endif
     return text ? text : "";
   }
   return "";

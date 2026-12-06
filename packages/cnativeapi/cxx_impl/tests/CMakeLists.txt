@@ -1,3 +1,20 @@
+if(EMSCRIPTEN)
+  # Link every object, including the generated C ABI: building a static archive
+  # alone cannot detect missing platform implementations.
+  add_executable(wasm_smoke_test wasm_smoke_test.cpp wasm_c_smoke_test.c)
+  target_link_libraries(wasm_smoke_test PRIVATE
+    -Wl,--whole-archive nativeapi -Wl,--no-whole-archive -Wl,--no-gc-sections)
+  add_test(NAME wasm_smoke_test COMMAND wasm_smoke_test)
+
+  # These tests exercise shared arithmetic without desktop APIs or threads.
+  foreach(test window_shape view_layout screen_layout ohos_window_mask window_shadow_blur)
+    add_executable(${test}_test ${test}_test.cpp)
+    target_link_libraries(${test}_test PRIVATE nativeapi)
+    add_test(NAME ${test}_test COMMAND ${test}_test)
+  endforeach()
+  return()
+endif()
+
 # Objective-C++ tests, on macOS and the iOS clipboard host. The language must be
 # enabled in this directory: enable_language() in src/ is scoped to that sibling,
 # and a target here that compiles .mm or is marked LANGUAGE OBJCXX makes CMake
@@ -9,6 +26,10 @@ endif()
 add_executable(url_opener_test url_opener_test.cpp)
 target_link_libraries(url_opener_test PRIVATE nativeapi)
 add_test(NAME url_opener_test COMMAND url_opener_test)
+
+add_executable(protocol_handler_test protocol_handler_test.cpp)
+target_link_libraries(protocol_handler_test PRIVATE nativeapi)
+add_test(NAME protocol_handler_test COMMAND protocol_handler_test)
 
 add_executable(window_shape_test window_shape_test.cpp)
 target_link_libraries(window_shape_test PRIVATE nativeapi)
@@ -23,6 +44,13 @@ add_executable(view_layout_test view_layout_test.cpp)
 target_link_libraries(view_layout_test PRIVATE nativeapi)
 add_test(NAME view_layout_test COMMAND view_layout_test)
 
+if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
+  add_executable(view_api_test view_api_test.cpp)
+  target_link_libraries(view_api_test PRIVATE nativeapi)
+  add_test(NAME view_api_test COMMAND view_api_test)
+  set_tests_properties(view_api_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 20)
+endif()
+
 # Plain arithmetic behind the Windows screen coordinates; runs everywhere.
 add_executable(screen_layout_test screen_layout_test.cpp)
 target_link_libraries(screen_layout_test PRIVATE nativeapi)
@@ -30,14 +58,42 @@ add_test(NAME screen_layout_test COMMAND screen_layout_test)
 
 # window_manager#412 / #572 (#75): Maximize() before the first show.
 if(WIN32)
+  add_executable(window_cross_thread_dialog_windows_test window_cross_thread_dialog_windows_test.cpp)
+  target_link_libraries(window_cross_thread_dialog_windows_test PRIVATE nativeapi ole32 uuid)
+  add_test(NAME window_cross_thread_dialog_windows_test COMMAND window_cross_thread_dialog_windows_test)
+  set_tests_properties(window_cross_thread_dialog_windows_test PROPERTIES TIMEOUT 120)
+  add_executable(view_update_scheduler_windows_test view_update_scheduler_windows_test.cpp)
+  target_link_libraries(view_update_scheduler_windows_test PRIVATE nativeapi)
+  add_test(NAME view_update_scheduler_windows_test COMMAND view_update_scheduler_windows_test)
+  set_tests_properties(view_update_scheduler_windows_test PROPERTIES TIMEOUT 10)
+  add_executable(view_updates_windows_test view_updates_windows_test.cpp)
+  target_link_libraries(view_updates_windows_test PRIVATE nativeapi comctl32)
+  add_test(NAME view_updates_windows_test COMMAND view_updates_windows_test)
+  set_tests_properties(view_updates_windows_test PROPERTIES TIMEOUT 30)
   add_executable(tray_template_windows_test tray_template_windows_test.cpp)
   target_link_libraries(tray_template_windows_test PRIVATE nativeapi)
   add_test(NAME tray_template_windows_test COMMAND tray_template_windows_test)
   set_tests_properties(tray_template_windows_test PROPERTIES TIMEOUT 20)
+  add_executable(ui_thread_gdiplus_windows_test ui_thread_gdiplus_windows_test.cpp)
+  target_link_libraries(ui_thread_gdiplus_windows_test PRIVATE nativeapi gdiplus)
+  add_test(NAME ui_thread_gdiplus_windows_test COMMAND ui_thread_gdiplus_windows_test)
+  set_tests_properties(ui_thread_gdiplus_windows_test PROPERTIES TIMEOUT 20)
   add_executable(window_startup_maximize_windows_test window_startup_maximize_windows_test.cpp)
   target_link_libraries(window_startup_maximize_windows_test PRIVATE nativeapi comctl32)
   add_test(NAME window_startup_maximize_windows_test COMMAND window_startup_maximize_windows_test)
   set_tests_properties(window_startup_maximize_windows_test PROPERTIES TIMEOUT 20)
+  add_executable(window_geometry_coalesce_windows_test window_geometry_coalesce_windows_test.cpp)
+  target_link_libraries(window_geometry_coalesce_windows_test PRIVATE nativeapi comctl32)
+  add_test(NAME window_geometry_coalesce_windows_test COMMAND window_geometry_coalesce_windows_test)
+  set_tests_properties(window_geometry_coalesce_windows_test PROPERTIES TIMEOUT 20)
+  add_executable(window_hidden_titlebar_nccalcsize_windows_test window_hidden_titlebar_nccalcsize_windows_test.cpp)
+  target_link_libraries(window_hidden_titlebar_nccalcsize_windows_test PRIVATE nativeapi comctl32)
+  add_test(NAME window_hidden_titlebar_nccalcsize_windows_test COMMAND window_hidden_titlebar_nccalcsize_windows_test)
+  set_tests_properties(window_hidden_titlebar_nccalcsize_windows_test PROPERTIES TIMEOUT 20)
+  add_executable(drop_target_ui_thread_windows_test drop_target_ui_thread_windows_test.cpp)
+  target_link_libraries(drop_target_ui_thread_windows_test PRIVATE nativeapi ole32 uuid)
+  add_test(NAME drop_target_ui_thread_windows_test COMMAND drop_target_ui_thread_windows_test)
+  set_tests_properties(drop_target_ui_thread_windows_test PROPERTIES TIMEOUT 20)
 endif()
 
 # window_manager#569 (#77): WS_POPUP windows and their caption.
@@ -59,6 +115,11 @@ add_executable(window_maximize_button_test window_maximize_button_test.cpp)
 target_link_libraries(window_maximize_button_test PRIVATE nativeapi)
 add_test(NAME window_maximize_button_test COMMAND window_maximize_button_test)
 set_tests_properties(window_maximize_button_test PROPERTIES TIMEOUT 20)
+
+add_executable(window_taskbar_test window_taskbar_test.cpp)
+target_link_libraries(window_taskbar_test PRIVATE nativeapi)
+add_test(NAME window_taskbar_test COMMAND window_taskbar_test)
+set_tests_properties(window_taskbar_test PROPERTIES TIMEOUT 20)
 
 # Occlusion on a real desktop; puts windows on screen, so run by hand (77 = skipped).
 if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
@@ -150,6 +211,10 @@ if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
   add_executable(window_title_bar_double_click_macos_test window_title_bar_double_click_macos_test.mm)
   target_link_libraries(window_title_bar_double_click_macos_test PRIVATE nativeapi)
   add_test(NAME window_title_bar_double_click_macos_test COMMAND window_title_bar_double_click_macos_test)
+  add_executable(window_lifecycle_macos_test window_lifecycle_macos_test.mm)
+  target_link_libraries(window_lifecycle_macos_test PRIVATE nativeapi)
+  add_test(NAME window_lifecycle_macos_test COMMAND window_lifecycle_macos_test)
+  set_tests_properties(window_lifecycle_macos_test PROPERTIES TIMEOUT 10)
   add_executable(window_mouse_forwarding_macos_test window_mouse_forwarding_macos_test.mm)
   target_link_libraries(window_mouse_forwarding_macos_test PRIVATE nativeapi)
   add_test(NAME window_mouse_forwarding_macos_test COMMAND window_mouse_forwarding_macos_test)
@@ -303,8 +368,19 @@ if(WIN32)
   target_link_libraries(menu_theme_test PRIVATE nativeapi)
 endif()
 
-# Explicit desktop integration test; requires a running window manager.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  string(TOUPPER "${NATIVEAPI_LINUX_BACKEND}" _NATIVEAPI_TEST_LINUX_BACKEND)
+  if(_NATIVEAPI_TEST_LINUX_BACKEND STREQUAL "GTK3")
+    set(_NATIVEAPI_LINUX_GTK3 TRUE)
+  else()
+    set(_NATIVEAPI_LINUX_GTK3 FALSE)
+  endif()
+else()
+  set(_NATIVEAPI_LINUX_GTK3 FALSE)
+endif()
+
+# Explicit desktop integration test; requires a running window manager.
+if(_NATIVEAPI_LINUX_GTK3)
   # Inspect real server input regions without injecting input into the desktop.
   add_executable(window_title_bar_double_click_linux_test window_title_bar_double_click_linux_test.cpp)
   target_link_libraries(window_title_bar_double_click_linux_test PRIVATE nativeapi)
@@ -321,6 +397,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_libraries(window_system_menu_linux_test PRIVATE nativeapi)
   add_executable(window_size_constraints_linux_test window_size_constraints_linux_test.cpp)
   target_link_libraries(window_size_constraints_linux_test PRIVATE nativeapi)
+  add_executable(window_minimum_restore_linux_test window_minimum_restore_linux_test.cpp)
+  target_link_libraries(window_minimum_restore_linux_test PRIVATE nativeapi)
 endif()
 
 if(WIN32)
@@ -329,7 +407,7 @@ if(WIN32)
 endif()
 
 # Explicit desktop integration test; requires a running window manager.
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(_NATIVEAPI_LINUX_GTK3)
   add_executable(window_resizable_linux_test window_resizable_linux_test.cpp)
   target_link_libraries(window_resizable_linux_test PRIVATE nativeapi)
 endif()
@@ -343,21 +421,35 @@ if(WIN32 OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
   target_link_libraries(window_resizable_desktop_test PRIVATE nativeapi)
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(_NATIVEAPI_LINUX_GTK3)
   add_executable(window_controls_linux_test window_controls_linux_test.cpp)
   target_link_libraries(window_controls_linux_test PRIVATE nativeapi)
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(_NATIVEAPI_LINUX_GTK3)
   add_executable(window_restore_linux_test window_restore_linux_test.cpp)
   target_link_libraries(window_restore_linux_test PRIVATE nativeapi)
 endif()
 
 # Explicit desktop integration test; requires a running compositor (meant for one that
 # sends tiled states to floating windows, such as Hyprland).
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(_NATIVEAPI_LINUX_GTK3)
   add_executable(window_shadow_remap_linux_test window_shadow_remap_linux_test.cpp)
   target_link_libraries(window_shadow_remap_linux_test PRIVATE nativeapi)
+  add_executable(window_shadow_visual_linux_test window_shadow_visual_linux_test.cpp)
+  target_link_libraries(window_shadow_visual_linux_test PRIVATE nativeapi Xext)
+  # Real GTK helper/backend regression; skips when no display is available.
+  # Build the internal helper in one translation unit so its GDK writes can be
+  # counted without changing or interposing the public nativeapi library.
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(SHADOW_GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
+  add_executable(window_shadow_gutter_linux_test
+    window_shadow_gutter_linux_test.cpp ../src/window_shape.cpp ../src/window_shadow.cpp)
+  target_compile_features(window_shadow_gutter_linux_test PRIVATE cxx_std_17)
+  target_compile_definitions(window_shadow_gutter_linux_test PRIVATE NATIVEAPI_LINUX_GTK3)
+  target_link_libraries(window_shadow_gutter_linux_test PRIVATE PkgConfig::SHADOW_GTK)
+  add_test(NAME window_shadow_gutter_linux_test COMMAND window_shadow_gutter_linux_test)
+  set_tests_properties(window_shadow_gutter_linux_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 10)
 endif()
 
 # Explicit desktop integration test; creates windows but sends no input.
@@ -369,7 +461,7 @@ if(WIN32 OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
   target_link_libraries(window_aspect_ratio_desktop_test PRIVATE nativeapi)
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(_NATIVEAPI_LINUX_GTK3)
   add_executable(window_aspect_ratio_linux_test window_aspect_ratio_linux_test.cpp)
   target_link_libraries(window_aspect_ratio_linux_test PRIVATE nativeapi)
 endif()
@@ -396,7 +488,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # Explicit desktop regression; --clicks is driven by the guarded GUI harness.
-if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(WIN32 OR _NATIVEAPI_LINUX_GTK3)
   add_executable(window_focus_policy_test window_focus_policy_test.cpp)
   target_link_libraries(window_focus_policy_test PRIVATE nativeapi)
   # Focus()/Blur() across processes; changes the foreground window, run by hand.
@@ -441,6 +533,10 @@ if(WIN32)
   target_link_libraries(window_close_windows_test PRIVATE nativeapi Threads::Threads)
   add_test(NAME window_close_windows_test COMMAND window_close_windows_test)
   set_tests_properties(window_close_windows_test PROPERTIES TIMEOUT 10)
+  add_executable(window_destroy_quit_windows_test window_destroy_quit_windows_test.cpp)
+  target_link_libraries(window_destroy_quit_windows_test PRIVATE nativeapi comctl32)
+  add_test(NAME window_destroy_quit_windows_test COMMAND window_destroy_quit_windows_test)
+  set_tests_properties(window_destroy_quit_windows_test PROPERTIES TIMEOUT 15)
   # WindowManager first touched from a thread that never reads Win32 messages: the
   # WinEvent hooks and the geometry subclass still have to end up on the thread
   # that owns the windows.
@@ -494,7 +590,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     MACOSX_BUNDLE_BUNDLE_VERSION 1)
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(_NATIVEAPI_LINUX_GTK3)
   # Explicit private Xvfb integration; changes that display's clipboard.
   add_executable(clipboard_linux_test clipboard_linux_test.cpp)
   target_link_libraries(clipboard_linux_test PRIVATE nativeapi)
@@ -548,7 +644,7 @@ add_test(NAME ohos_shadow_raster_test COMMAND ohos_shadow_raster_test)
 
 # Migrated appbar, keyboard-grab and macOS frame/space capabilities. Manual:
 # creates windows and briefly reserves desktop space; sends no synthetic input.
-if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
+if(WIN32 OR _NATIVEAPI_LINUX_GTK3 OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
   if(APPLE)
     set_source_files_properties(window_migration_test.cpp PROPERTIES LANGUAGE OBJCXX)
   endif()
@@ -571,7 +667,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # Manual no-input caption group/policy checks; requires a desktop compositor.
-if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
+if(WIN32 OR _NATIVEAPI_LINUX_GTK3 OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
   if(APPLE)
     set_source_files_properties(window_controls_test.cpp PROPERTIES LANGUAGE OBJCXX)
   endif()
@@ -579,9 +675,52 @@ if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR (APPLE AND NOT CMAKE_SYSTEM_NA
   target_link_libraries(window_controls_test PRIVATE nativeapi)
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(_NATIVEAPI_LINUX_GTK3)
   add_executable(window_startup_state_linux_test window_startup_state_linux_test.cpp)
   target_link_libraries(window_startup_state_linux_test PRIVATE nativeapi)
   add_executable(window_controls_x11_test window_controls_x11_test.cpp)
   target_link_libraries(window_controls_x11_test PRIVATE nativeapi)
+endif()
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Private display integration; never sends synthetic input. Skip without GTK.
+  add_executable(tray_context_menu_linux_test tray_context_menu_linux_test.cpp)
+  target_link_libraries(tray_context_menu_linux_test PRIVATE nativeapi)
+  add_test(NAME tray_context_menu_linux_test COMMAND tray_context_menu_linux_test)
+  set_tests_properties(tray_context_menu_linux_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 20)
+endif()
+
+add_executable(message_dialog_extended_test message_dialog_extended_test.cpp)
+target_link_libraries(message_dialog_extended_test PRIVATE nativeapi)
+add_test(NAME message_dialog_extended_test COMMAND message_dialog_extended_test)
+set_tests_properties(message_dialog_extended_test PROPERTIES TIMEOUT 10)
+
+if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  add_executable(message_dialog_macos_sheet_test message_dialog_macos_sheet_test.mm)
+  target_compile_options(message_dialog_macos_sheet_test PRIVATE -fobjc-arc)
+  target_link_libraries(message_dialog_macos_sheet_test PRIVATE nativeapi "-framework Cocoa")
+  add_test(NAME message_dialog_macos_sheet_test COMMAND message_dialog_macos_sheet_test)
+  set_tests_properties(message_dialog_macos_sheet_test PROPERTIES TIMEOUT 15)
+endif()
+
+if(WIN32)
+  add_executable(window_fullscreen_hidden_titlebar_windows_test
+                 window_fullscreen_hidden_titlebar_windows_test.cpp)
+  target_link_libraries(window_fullscreen_hidden_titlebar_windows_test PRIVATE nativeapi)
+  add_test(NAME window_fullscreen_hidden_titlebar_windows_test
+           COMMAND window_fullscreen_hidden_titlebar_windows_test)
+  set_tests_properties(window_fullscreen_hidden_titlebar_windows_test PROPERTIES TIMEOUT 20)
+  add_executable(window_geometry_and_shadow_windows_test
+                 window_geometry_and_shadow_windows_test.cpp)
+  target_link_libraries(window_geometry_and_shadow_windows_test PRIVATE nativeapi)
+  add_test(NAME window_geometry_and_shadow_windows_test
+           COMMAND window_geometry_and_shadow_windows_test)
+  set_tests_properties(window_geometry_and_shadow_windows_test PROPERTIES TIMEOUT 30)
+endif()
+
+if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
+  add_executable(application_single_instance_test application_single_instance_test.cpp)
+  target_link_libraries(application_single_instance_test PRIVATE nativeapi)
+  add_test(NAME application_single_instance_test COMMAND application_single_instance_test)
+  set_tests_properties(application_single_instance_test PROPERTIES TIMEOUT 20)
 endif()

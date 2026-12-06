@@ -27,6 +27,8 @@
 #include "window_shadow_c.h"
 #include "../view.h"
 #include "view_c.h"
+#include "../window_taskbar.h"
+#include "window_taskbar_c.h"
 #include "../window.h"
 
 native_window_t native_window_create(void) {
@@ -1567,6 +1569,19 @@ bool native_window_is_visible_in_taskbar(native_window_t window) {
   }
 }
 
+native_window_taskbar_t native_window_get_taskbar(native_window_t window) {
+  auto self = nativeapi::HandleTable::GetInstance().Resolve<nativeapi::Window>(window);
+  if (!self) {
+    return 0;
+  }
+  try {
+    return nativeapi::HandleTable::GetInstance().Insert(self->GetTaskbar());
+  } catch (...) {
+    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_window_get_taskbar");
+    return 0;
+  }
+}
+
 bool native_window_set_ignore_mouse_events(native_window_t window, bool is_ignore_mouse_events, bool forward) {
   auto self = nativeapi::HandleTable::GetInstance().Resolve<nativeapi::Window>(window);
   if (!self) {
@@ -1934,6 +1949,11 @@ bool to_c_window_event(const nativeapi::WindowEvent& event, native_window_event_
   if (const auto* typed = dynamic_cast<const nativeapi::WindowUndockedEvent*>(&event)) {
     out->type = NATIVE_WINDOW_EVENT_TYPE_UNDOCKED;
     (void)typed;
+    return true;
+  }
+  if (const auto* typed = dynamic_cast<const nativeapi::WindowScaleFactorChangedEvent*>(&event)) {
+    out->type = NATIVE_WINDOW_EVENT_TYPE_SCALE_FACTOR_CHANGED;
+    out->data.scale_factor_changed.scale_factor = typed->GetScaleFactor();
     return true;
   }
   return false;

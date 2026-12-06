@@ -2,6 +2,8 @@
 
 #include "../../view.h"
 
+#include <algorithm>
+#include <cstring>
 #include <string>
 
 #include "view_internal_linux.h"
@@ -19,7 +21,7 @@ using Platform = ViewInternal::Impl::Platform;
 ViewInternal::NativeControl Adopt(GtkWidget* widget) {
   if (widget) {
     g_object_ref_sink(widget);
-    gtk_widget_show(widget);
+    gtk_widget_set_visible(widget, TRUE);
   }
   return ViewInternal::NativeControl{widget};
 }
@@ -29,8 +31,13 @@ GtkWidget* MakeLabel(const std::string& text) {
   if (!label) {
     return nullptr;
   }
+#if NATIVEAPI_GTK4
+  gtk_label_set_wrap(GTK_LABEL(label), TRUE);
+  gtk_label_set_wrap_mode(GTK_LABEL(label), PANGO_WRAP_WORD_CHAR);
+#else
   gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
   gtk_label_set_line_wrap_mode(GTK_LABEL(label), PANGO_WRAP_WORD_CHAR);
+#endif
   gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
   gtk_label_set_yalign(GTK_LABEL(label), 0.0f);
   return label;
@@ -42,7 +49,12 @@ GtkWidget* MakeEntry(const std::string& text, const Platform* platform) {
   if (!entry) {
     return nullptr;
   }
+#if NATIVEAPI_GTK4
+  gtk_editable_set_text(GTK_EDITABLE(entry), text.c_str());
+#else
   gtk_entry_set_text(GTK_ENTRY(entry), text.c_str());
+#endif
+  gtk_entry_set_has_frame(GTK_ENTRY(entry), (!platform || platform->bordered) ? TRUE : FALSE);
   if (platform) {
     gtk_entry_set_visibility(GTK_ENTRY(entry), platform->secure ? FALSE : TRUE);
     gtk_entry_set_input_purpose(GTK_ENTRY(entry), platform->secure ? GTK_INPUT_PURPOSE_PASSWORD
@@ -55,29 +67,40 @@ GtkWidget* MakeEntry(const std::string& text, const Platform* platform) {
   return entry;
 }
 
-/// A multi-line field: a GtkTextView in a GtkScrolledWindow. The scrolled
-/// window is the view's widget; the text view is handed back through
-/// `text_view`.
+/// A multi-line field: a GtkTextView in a GtkScrolledWindow wrapped by a
+/// GtkOverlay so a pass-through label can render its placeholder text.
 GtkWidget* MakeTextView(const std::string& text,
                         const Platform& platform,
-                        GtkTextView** text_view) {
+                        GtkTextView** text_view,
+                        GtkLabel** placeholder_label) {
   *text_view = nullptr;
+  *placeholder_label = nullptr;
+  GtkWidget* overlay = gtk_overlay_new();
+#if NATIVEAPI_GTK4
+  GtkWidget* scrolled = gtk_scrolled_window_new();
+#else
   GtkWidget* scrolled = gtk_scrolled_window_new(nullptr, nullptr);
+#endif
   GtkWidget* view = gtk_text_view_new();
-  if (!scrolled || !view) {
-    if (scrolled) {
-      g_object_ref_sink(scrolled);
-      g_object_unref(scrolled);
-    }
-    if (view) {
-      g_object_ref_sink(view);
-      g_object_unref(view);
+  GtkWidget* label = gtk_label_new(platform.placeholder ? platform.placeholder->c_str() : "");
+  if (!overlay || !scrolled || !view || !label) {
+    for (GtkWidget* candidate : {overlay, scrolled, view, label}) {
+      if (candidate) {
+        g_object_ref_sink(candidate);
+        g_object_unref(candidate);
+      }
     }
     return nullptr;
   }
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled), GTK_POLICY_AUTOMATIC,
                                  GTK_POLICY_AUTOMATIC);
-  gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(scrolled), GTK_SHADOW_IN);
+#if NATIVEAPI_GTK4
+  gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(scrolled),
+                                    platform.bordered ? TRUE : FALSE);
+#else
+  gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(scrolled),
+                                      platform.bordered ? GTK_SHADOW_IN : GTK_SHADOW_NONE);
+#endif
   gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(view), GTK_WRAP_WORD_CHAR);
   gtk_text_view_set_editable(GTK_TEXT_VIEW(view), platform.editable ? TRUE : FALSE);
   gtk_text_view_set_justification(GTK_TEXT_VIEW(view), ToGtkJustification(platform.text_alignment));
@@ -85,16 +108,41 @@ GtkWidget* MakeTextView(const std::string& text,
   if (buffer) {
     gtk_text_buffer_set_text(buffer, text.c_str(), -1);
   }
+#if NATIVEAPI_GTK4
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), view);
+#else
   gtk_container_add(GTK_CONTAINER(scrolled), view);
   gtk_widget_show(view);
+  gtk_widget_show(scrolled);
+#endif
+
+  gtk_label_set_xalign(GTK_LABEL(label), ToGtkXAlign(platform.text_alignment));
+  gtk_widget_set_halign(label, GTK_ALIGN_FILL);
+  gtk_widget_set_valign(label, GTK_ALIGN_START);
+  gtk_widget_set_margin_start(label, platform.bordered ? 6 : 0);
+  gtk_widget_set_margin_end(label, platform.bordered ? 6 : 0);
+  gtk_widget_set_margin_top(label, platform.bordered ? 4 : 0);
+#if NATIVEAPI_GTK4
+  gtk_widget_add_css_class(label, "dim-label");
+  gtk_overlay_set_child(GTK_OVERLAY(overlay), scrolled);
+  gtk_overlay_add_overlay(GTK_OVERLAY(overlay), label);
+  gtk_widget_set_can_target(label, FALSE);
+#else
+  gtk_style_context_add_class(gtk_widget_get_style_context(label), "dim-label");
+  gtk_container_add(GTK_CONTAINER(overlay), scrolled);
+  gtk_overlay_add_overlay(GTK_OVERLAY(overlay), label);
+  gtk_overlay_set_overlay_pass_through(GTK_OVERLAY(overlay), label, TRUE);
+#endif
+
   *text_view = GTK_TEXT_VIEW(view);
-  return scrolled;
+  *placeholder_label = GTK_LABEL(label);
+  return overlay;
 }
 
 // The text properties shared by Label and TextField.
 
 void SetFieldTextColor(Impl& impl, Color color) {
-  if (!impl.platform->widget) {
+  if (!impl.platform->widget || impl.platform->text_color.ToRGBA() == color.ToRGBA()) {
     return;
   }
   impl.platform->text_color = color;
@@ -102,10 +150,30 @@ void SetFieldTextColor(Impl& impl, Color color) {
 }
 
 void SetFieldFontSize(Impl& impl, double size) {
-  if (!impl.platform->widget) {
+  const double clamped = size < 0 ? 0 : size;
+  if (!impl.platform->widget || impl.platform->font_size == clamped) {
     return;
   }
-  impl.platform->font_size = size < 0 ? 0 : size;
+  impl.platform->font_size = clamped;
+  impl.platform->ApplyCss();
+  impl.InvalidateIntrinsicSize();
+}
+
+void SetControlFontFamily(Impl& impl, const std::optional<std::string>& family) {
+  if (!impl.platform->widget || impl.platform->font_family == family) {
+    return;
+  }
+  impl.platform->font_family = family;
+  impl.platform->ApplyCss();
+  impl.InvalidateIntrinsicSize();
+}
+
+void SetControlFontWeight(Impl& impl, int weight) {
+  const int clamped = weight <= 0 ? 0 : std::clamp(weight, 100, 900);
+  if (!impl.platform->widget || impl.platform->font_weight == clamped) {
+    return;
+  }
+  impl.platform->font_weight = clamped;
   impl.platform->ApplyCss();
   impl.InvalidateIntrinsicSize();
 }
@@ -152,6 +220,22 @@ double Label::GetFontSize() const {
   return pimpl_->platform->font_size;
 }
 
+void Label::SetFontFamily(const std::optional<std::string>& family) {
+  SetControlFontFamily(*pimpl_, family);
+}
+
+std::optional<std::string> Label::GetFontFamily() const {
+  return pimpl_->platform->font_family;
+}
+
+void Label::SetFontWeight(int weight) {
+  SetControlFontWeight(*pimpl_, weight);
+}
+
+int Label::GetFontWeight() const {
+  return pimpl_->platform->font_weight;
+}
+
 void Label::SetTextAlignment(TextAlignment alignment) {
   GtkWidget* widget = pimpl_->platform->widget;
   if (!widget || !GTK_IS_LABEL(widget)) {
@@ -192,6 +276,30 @@ std::string Button::GetText() const {
   return text ? text : "";
 }
 
+void Button::SetFontSize(double size) {
+  SetFieldFontSize(*pimpl_, size);
+}
+
+double Button::GetFontSize() const {
+  return pimpl_->platform->font_size;
+}
+
+void Button::SetFontFamily(const std::optional<std::string>& family) {
+  SetControlFontFamily(*pimpl_, family);
+}
+
+std::optional<std::string> Button::GetFontFamily() const {
+  return pimpl_->platform->font_family;
+}
+
+void Button::SetFontWeight(int weight) {
+  SetControlFontWeight(*pimpl_, weight);
+}
+
+int Button::GetFontWeight() const {
+  return pimpl_->platform->font_weight;
+}
+
 // ---------------------------------------------------------------------------
 // TextField
 // ---------------------------------------------------------------------------
@@ -200,7 +308,7 @@ TextField::TextField(const std::string& text) : View(Adopt(MakeEntry(text, nullp
 
 void TextField::SetText(const std::string& text) {
   auto& platform = *pimpl_->platform;
-  if (!platform.widget) {
+  if (!platform.widget || ReadWidgetText(platform.widget, platform.text_view) == text) {
     return;
   }
   // A programmatic change is not user input: hold the "changed" signals back.
@@ -211,7 +319,11 @@ void TextField::SetText(const std::string& text) {
       gtk_text_buffer_set_text(buffer, text.c_str(), -1);
     }
   } else if (GTK_IS_ENTRY(platform.widget)) {
+#if NATIVEAPI_GTK4
+    gtk_editable_set_text(GTK_EDITABLE(platform.widget), text.c_str());
+#else
     gtk_entry_set_text(GTK_ENTRY(platform.widget), text.c_str());
+#endif
   }
   --platform.suppress_changed;
 }
@@ -237,11 +349,30 @@ double TextField::GetFontSize() const {
   return pimpl_->platform->font_size;
 }
 
+void TextField::SetFontFamily(const std::optional<std::string>& family) {
+  SetControlFontFamily(*pimpl_, family);
+}
+
+std::optional<std::string> TextField::GetFontFamily() const {
+  return pimpl_->platform->font_family;
+}
+
+void TextField::SetFontWeight(int weight) {
+  SetControlFontWeight(*pimpl_, weight);
+}
+
+int TextField::GetFontWeight() const {
+  return pimpl_->platform->font_weight;
+}
+
 void TextField::SetTextAlignment(TextAlignment alignment) {
   auto& platform = *pimpl_->platform;
   platform.text_alignment = alignment;
   if (platform.text_view) {
     gtk_text_view_set_justification(platform.text_view, ToGtkJustification(alignment));
+    if (platform.placeholder_label) {
+      gtk_label_set_xalign(platform.placeholder_label, ToGtkXAlign(alignment));
+    }
   } else if (platform.widget && GTK_IS_ENTRY(platform.widget)) {
     gtk_entry_set_alignment(GTK_ENTRY(platform.widget), ToGtkXAlign(alignment));
   }
@@ -253,10 +384,13 @@ TextAlignment TextField::GetTextAlignment() const {
 
 void TextField::SetPlaceholder(const std::optional<std::string>& placeholder) {
   auto& platform = *pimpl_->platform;
+  if (platform.placeholder == placeholder) {
+    return;
+  }
   platform.placeholder = placeholder;
-  // GtkTextView has no placeholder: a multi-line field only remembers it, for
-  // the entry it turns back into.
-  if (platform.widget && GTK_IS_ENTRY(platform.widget)) {
+  if (platform.placeholder_label) {
+    platform.SyncPlaceholderVisibility();
+  } else if (platform.widget && GTK_IS_ENTRY(platform.widget)) {
     gtk_entry_set_placeholder_text(GTK_ENTRY(platform.widget),
                                    placeholder ? placeholder->c_str() : nullptr);
   }
@@ -308,8 +442,9 @@ void TextField::SetMultiline(bool is_multiline) {
   const std::string text = ReadWidgetText(platform.widget, platform.text_view);
   GtkWidget* replacement = nullptr;
   GtkTextView* replacement_text_view = nullptr;
+  GtkLabel* replacement_placeholder = nullptr;
   if (is_multiline) {
-    replacement = MakeTextView(text, platform, &replacement_text_view);
+    replacement = MakeTextView(text, platform, &replacement_text_view, &replacement_placeholder);
   } else {
     replacement = MakeEntry(text, &platform);
   }
@@ -317,12 +452,166 @@ void TextField::SetMultiline(bool is_multiline) {
     return;
   }
   platform.multiline = is_multiline;
-  platform.ReplaceWidget(replacement, replacement_text_view);
+  platform.ReplaceWidget(replacement, replacement_text_view, replacement_placeholder);
   pimpl_->InvalidateIntrinsicSize();
 }
 
 bool TextField::IsMultiline() const {
   return pimpl_->platform->multiline;
+}
+
+void TextField::SetBordered(bool is_bordered) {
+  auto& platform = *pimpl_->platform;
+  if (platform.bordered == is_bordered) {
+    return;
+  }
+  platform.bordered = is_bordered;
+#if NATIVEAPI_GTK4
+  if (platform.text_view && platform.widget && GTK_IS_OVERLAY(platform.widget)) {
+    GtkWidget* scrolled = gtk_overlay_get_child(GTK_OVERLAY(platform.widget));
+    if (scrolled && GTK_IS_SCROLLED_WINDOW(scrolled)) {
+      gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(scrolled),
+                                        is_bordered ? TRUE : FALSE);
+    }
+    if (platform.placeholder_label) {
+      GtkWidget* lbl = GTK_WIDGET(platform.placeholder_label);
+      gtk_widget_set_margin_start(lbl, is_bordered ? 6 : 0);
+      gtk_widget_set_margin_end(lbl, is_bordered ? 6 : 0);
+      gtk_widget_set_margin_top(lbl, is_bordered ? 4 : 0);
+    }
+  } else if (platform.widget && GTK_IS_ENTRY(platform.widget)) {
+    gtk_entry_set_has_frame(GTK_ENTRY(platform.widget), is_bordered ? TRUE : FALSE);
+  }
+#else
+  if (platform.text_view && platform.widget && GTK_IS_BIN(platform.widget)) {
+    GtkWidget* scrolled = gtk_bin_get_child(GTK_BIN(platform.widget));
+    if (scrolled && GTK_IS_SCROLLED_WINDOW(scrolled)) {
+      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(scrolled),
+                                          is_bordered ? GTK_SHADOW_IN : GTK_SHADOW_NONE);
+    }
+    if (platform.placeholder_label) {
+      GtkWidget* lbl = GTK_WIDGET(platform.placeholder_label);
+      gtk_widget_set_margin_start(lbl, is_bordered ? 6 : 0);
+      gtk_widget_set_margin_end(lbl, is_bordered ? 6 : 0);
+      gtk_widget_set_margin_top(lbl, is_bordered ? 4 : 0);
+    }
+  } else if (platform.widget && GTK_IS_ENTRY(platform.widget)) {
+    gtk_entry_set_has_frame(GTK_ENTRY(platform.widget), is_bordered ? TRUE : FALSE);
+  }
+#endif
+  platform.ApplyCss();
+  pimpl_->InvalidateIntrinsicSize();
+}
+
+bool TextField::IsBordered() const {
+  return pimpl_->platform->bordered;
+}
+
+namespace {
+
+size_t Utf16OffsetToCharOffset(const std::string& utf8, size_t utf16_target) {
+  size_t utf16_pos = 0;
+  size_t char_pos = 0;
+  const char* p = utf8.c_str();
+  while (*p && utf16_pos < utf16_target) {
+    gunichar ch = g_utf8_get_char(p);
+    utf16_pos += (ch > 0xFFFF) ? 2 : 1;
+    ++char_pos;
+    p = g_utf8_next_char(p);
+  }
+  return char_pos;
+}
+
+size_t CharOffsetToUtf16Offset(const std::string& utf8, size_t char_target) {
+  size_t utf16_pos = 0;
+  size_t char_pos = 0;
+  const char* p = utf8.c_str();
+  while (*p && char_pos < char_target) {
+    gunichar ch = g_utf8_get_char(p);
+    utf16_pos += (ch > 0xFFFF) ? 2 : 1;
+    ++char_pos;
+    p = g_utf8_next_char(p);
+  }
+  return utf16_pos;
+}
+
+}  // namespace
+
+void TextField::SetSelection(TextRange range) {
+  auto& platform = *pimpl_->platform;
+  const std::string text = ReadWidgetText(platform.widget, platform.text_view);
+  const int start_char = static_cast<int>(Utf16OffsetToCharOffset(text, range.start));
+  const int end_char = static_cast<int>(Utf16OffsetToCharOffset(text, range.start + range.length));
+  if (platform.text_view) {
+    GtkTextBuffer* buffer = gtk_text_view_get_buffer(platform.text_view);
+    if (!buffer) {
+      return;
+    }
+    GtkTextIter start_iter;
+    GtkTextIter end_iter;
+    gtk_text_buffer_get_iter_at_offset(buffer, &start_iter, start_char);
+    gtk_text_buffer_get_iter_at_offset(buffer, &end_iter, end_char);
+    gtk_text_buffer_select_range(buffer, &start_iter, &end_iter);
+  } else if (platform.widget && GTK_IS_ENTRY(platform.widget)) {
+    gtk_editable_select_region(GTK_EDITABLE(platform.widget), start_char, end_char);
+  }
+}
+
+TextRange TextField::GetSelection() const {
+  auto& platform = *pimpl_->platform;
+  const std::string text = ReadWidgetText(platform.widget, platform.text_view);
+  if (platform.text_view) {
+    GtkTextBuffer* buffer = gtk_text_view_get_buffer(platform.text_view);
+    if (!buffer) {
+      return TextRange{0, 0};
+    }
+    GtkTextIter start_iter;
+    GtkTextIter end_iter;
+    if (gtk_text_buffer_get_selection_bounds(buffer, &start_iter, &end_iter)) {
+      const size_t s =
+          CharOffsetToUtf16Offset(text, static_cast<size_t>(gtk_text_iter_get_offset(&start_iter)));
+      const size_t e =
+          CharOffsetToUtf16Offset(text, static_cast<size_t>(gtk_text_iter_get_offset(&end_iter)));
+      return TextRange{s, e > s ? e - s : 0};
+    }
+    GtkTextMark* insert_mark = gtk_text_buffer_get_insert(buffer);
+    if (insert_mark) {
+      gtk_text_buffer_get_iter_at_mark(buffer, &start_iter, insert_mark);
+      const size_t pos =
+          CharOffsetToUtf16Offset(text, static_cast<size_t>(gtk_text_iter_get_offset(&start_iter)));
+      return TextRange{pos, 0};
+    }
+    return TextRange{0, 0};
+  }
+  if (platform.widget && GTK_IS_ENTRY(platform.widget)) {
+    gint start_pos = 0;
+    gint end_pos = 0;
+    if (gtk_editable_get_selection_bounds(GTK_EDITABLE(platform.widget), &start_pos, &end_pos)) {
+      const size_t s = CharOffsetToUtf16Offset(text, start_pos > 0 ? static_cast<size_t>(start_pos) : 0);
+      const size_t e = CharOffsetToUtf16Offset(text, end_pos > 0 ? static_cast<size_t>(end_pos) : 0);
+      return TextRange{s, e > s ? e - s : 0};
+    }
+    const gint pos = gtk_editable_get_position(GTK_EDITABLE(platform.widget));
+    return TextRange{CharOffsetToUtf16Offset(text, pos > 0 ? static_cast<size_t>(pos) : 0), 0};
+  }
+  return TextRange{0, 0};
+}
+
+bool TextField::IsComposing() const {
+#if !NATIVEAPI_GTK4
+  auto& platform = *pimpl_->platform;
+  if (platform.widget && GTK_IS_ENTRY(platform.widget)) {
+    PangoLayout* layout = gtk_entry_get_layout(GTK_ENTRY(platform.widget));
+    if (layout) {
+      const char* layout_text = pango_layout_get_text(layout);
+      const char* entry_text = gtk_entry_get_text(GTK_ENTRY(platform.widget));
+      if (layout_text && entry_text && gtk_entry_get_visibility(GTK_ENTRY(platform.widget))) {
+        return std::strlen(layout_text) != std::strlen(entry_text);
+      }
+    }
+  }
+#endif
+  return false;
 }
 
 // ---------------------------------------------------------------------------

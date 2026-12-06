@@ -168,7 +168,7 @@ PATH="/usr/bin:$PATH" flutter test --no-pub \
 - 针对两个官方域名设置 Git User-Agent 后，真实克隆已成功。SDK 已撤销本地临时 override、恢复原始 Git 依赖并完成解析；业务插件已按原有固定提交获取并解析。
 - 官方 Linux Command Line Tools 26.0.0.865 已安装，包含 API 26 SDK / NDK；OHPM、Hvigor、HDC、JDK 21、内置 Node 和 Rust ARM64 OHOS 已配置。最小 Flutter debug、profile、release HAP 均已在本机编译成功；均未签名，尚未做真机验证。
 - GitHub Actions 的标准 Flutter 安装已同步到 3.50.0（build/analyze）；OHOS 定制 SDK 仍由 `.flutter-version` 固定。本机完整版本、校验和产物见 [Linux 本机构建记录](HARMONYOS_LINUX_BUILD.md)。
-- 为 Dart 3.14 适配，`nativeapi` 0.5.10 vendored 到 `packages/nativeapi`，并回移上游 0.6.3 的导出拆分（`runNativeApp` 移到 `standalone.dart`）；其余依赖与固定提交不变。
+- 为 Dart 3.14 适配，`tray_manager` 0.9.2 / `nativeapi` 0.6.3 / `nativeapi_flutter` 0.6.3 直接采用上游新链；vendored `packages/cnativeapi` 同步升级到 0.6.3，只保留 OHOS 不构建桌面托盘库的 hook 分支。
 
 ### Linux 本机构建路径
 

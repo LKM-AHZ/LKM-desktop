@@ -29,6 +29,7 @@
 #include "../src/placement.h"
 #include "../src/positioning_strategy.h"
 #include "../src/preferences.h"
+#include "../src/protocol_handler.h"
 #include "../src/secure_storage.h"
 #include "../src/shortcut.h"
 #include "../src/shortcut_manager.h"
@@ -41,6 +42,7 @@
 #include "../src/window_manager.h"
 #include "../src/window_shadow.h"
 #include "../src/window_shape.h"
+#include "../src/window_taskbar.h"
 #endif
 
 // C API (usable from both C and C++)
@@ -69,6 +71,7 @@
 #include "../src/capi/placement_c.h"
 #include "../src/capi/positioning_strategy_c.h"
 #include "../src/capi/preferences_c.h"
+#include "../src/capi/protocol_handler_c.h"
 #include "../src/capi/secure_storage_c.h"
 #include "../src/capi/shortcut_c.h"
 #include "../src/capi/shortcut_manager_c.h"
@@ -82,3 +85,4 @@
 #include "../src/capi/window_manager_c.h"
 #include "../src/capi/window_shadow_c.h"
 #include "../src/capi/window_shape_c.h"
+#include "../src/capi/window_taskbar_c.h"

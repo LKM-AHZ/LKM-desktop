@@ -267,6 +267,14 @@ bool Application::IsSingleInstance() const {
   });
   return result;
 }
+bool Application::RequestSingleInstanceLock(const std::string&,
+                                            const std::vector<std::string>&) {
+  return false;
+}
+bool Application::HasSingleInstanceLock() const {
+  return false;
+}
+void Application::ReleaseSingleInstanceLock() {}
 
 bool Application::Show() {
   return Visibility(pimpl_->state, true);
@@ -358,6 +366,23 @@ bool Application::SetBrightness(Brightness brightness) {
         ohos::js::Property(env, module, "ColorMode", colors) &&
         ohos::js::Property(env, colors, key, mode))
       result = ohos::js::Call(env, app_context, "setColorMode", {mode}, ignored);
+  });
+  return result;
+}
+Brightness Application::GetSystemBrightness() const {
+  Brightness result = Brightness::System;
+  ohos::WithContext([&](napi_env env, napi_value context) {
+    napi_value config = nullptr, mode_val = nullptr;
+    int32_t mode = -1;
+    if (ohos::js::Property(env, context, "config", config) &&
+        ohos::js::Property(env, config, "colorMode", mode_val) &&
+        napi_get_value_int32(env, mode_val, &mode) == napi_ok) {
+      if (mode == 0) {
+        result = Brightness::Dark;
+      } else if (mode == 1) {
+        result = Brightness::Light;
+      }
+    }
   });
   return result;
 }

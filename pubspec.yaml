@@ -149,7 +149,7 @@ dependencies:
   material_color_utilities: ^0.13.0
   screenshot: ^3.0.0
   file_saver: ^0.7.0
-  tray_manager: ^0.8.3
+  tray_manager: ^0.9.2
   flutter_webrtc: ^1.6.3
   # Upstream pins 22.3.3 because 23.0.2 needs androidx.core >= 1.19. The vendored
   # 23.0.0 carries the OHOS backend and the app uses no 23-only API, so keep it.
@@ -416,10 +416,6 @@ dependency_overrides:
     path: packages/native_toolchain_c
   cnativeapi:
     path: packages/cnativeapi
-  # 0.5.10 + backported 0.6.3 export split: Dart 3.14 removed the VM APIs
-  # behind runNativeApp, so the ordinary import must not reach that file.
-  nativeapi:
-    path: packages/nativeapi
   openmls:
     path: packages/openmls
   audio_session:

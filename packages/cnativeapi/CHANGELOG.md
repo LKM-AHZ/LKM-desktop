@@ -1,3 +1,31 @@
+## 0.6.3
+
+- Add FFI bindings for cross-platform single-instance locking and IPC (`Application`), Windows `WindowTaskbar` (progress, overlay icons, thumbnail toolbar buttons, and custom thumbnails with Aero Peek live preview), and extended desktop `MessageDialog` options.
+- Linux: support both GTK 3 (default for Dart/Flutter) and opt-in GTK 4 via `linux_backend` build hook user define or `NATIVEAPI_LINUX_BACKEND=GTK4`.
+- Windows: add opt-in WinUI 3 backend support to the build hook ([#63](https://github.com/libnativeapi/nativeapi/issues/63)), and allow apps to skip building the native library on chosen platforms ([#56](https://github.com/libnativeapi/nativeapi/issues/56)).
+- Windows: ensure STA COM initialization in `FileDialog::Open`, fix maximized hidden-title-bar `WM_NCCALCSIZE` monitor lookup ([#53](https://github.com/libnativeapi/nativeapi/issues/53)), only post `WM_QUIT` when the primary `Application::Run` window closes, marshal `DropTarget` registration to the window thread and throttle `DragOver` ([#57](https://github.com/libnativeapi/nativeapi/issues/57)), defer approved `WM_CLOSE` delivery ([#59](https://github.com/libnativeapi/nativeapi/issues/59)), sync fullscreen client size and preserve hidden-title-bar DWM borders ([#60](https://github.com/libnativeapi/nativeapi/issues/60)), and restore window frames before geometry changes ([#69](https://github.com/libnativeapi/nativeapi/pull/69)).
+
+## 0.6.2
+
+- Reduce native library size on Android, iOS, Linux, and macOS by hiding internal C++ symbols and removing unused code.
+- Add FFI bindings for system brightness, native view typography and accessibility, text selection and IME state, and rich text and custom clipboard formats.
+- **Breaking for raw FFI consumers:** `native_clipboard_data_t` now includes an `rtf` pointer. Use the matching native library when exchanging this struct.
+- Windows: resolve the current process window across Dart isolate threads and hidden startup windows, including after a Flutter hot restart ([#49](https://github.com/libnativeapi/nativeapi/issues/49)).
+- Windows 11: suppress the DWM border for explicit frameless windows when they gain or lose focus; restore normal frame rendering when frameless mode is disabled ([#50](https://github.com/libnativeapi/nativeapi/issues/50)).
+
+## 0.6.1
+
+- Windows: keep the owning window active while tracking a window-relative popup menu ([nativeapi-core#94](https://github.com/libnativeapi/nativeapi-core/pull/94)).
+
+## 0.6.0
+
+- **Breaking:** requires Flutter 3.50 / Dart 3.14.
+- macOS: preserve a pending Flutter quit decision when AppKit acknowledges synchronous cancellation, so approving the later Dart response exits normally ([nativeapi-core#65](https://github.com/libnativeapi/nativeapi-core/issues/65)).
+- Linux: implement tray context menu popups and dismissal on X11, including double-click triggers. Document the native Wayland requirement to use host-rendered `Clicked` or `RightClicked` menus ([nativeapi-core#88](https://github.com/libnativeapi/nativeapi-core/issues/88)).
+- Windows: closing a window whose close request a listener approved asynchronously no longer crashes the Dart VM with `Dart_EnterIsolate expects there to be no current isolate`. Acknowledging an event now resolves its vote from the main loop, so the approved close no longer runs, and tears down the Flutter engine, inside `native_event_delivery_complete` ([window_manager#593](https://github.com/leanflutter/window_manager/issues/593)).
+- Linux: keep the hidden-title-bar shadow gutter transparent when KDE injects high-priority GTK styles ([window_manager#594](https://github.com/leanflutter/window_manager/issues/594)).
+- Linux: use the current GTK allocation when updating a shadow input region, so the right and bottom content edges remain clickable after resize ([window_manager#595](https://github.com/leanflutter/window_manager/issues/595)).
+
 ## 0.5.10
 
 - Linux: clear the automatically generated shadow input region when restoring the title bar, so enlarged windows receive input beyond their former picture-in-picture bounds. Preserve explicit input shapes and mouse pass-through policies ([nativeapi-core#90](https://github.com/libnativeapi/nativeapi-core/pull/90)).

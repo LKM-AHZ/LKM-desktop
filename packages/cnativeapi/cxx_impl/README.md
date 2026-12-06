@@ -1,5 +1,7 @@
 # nativeapi
 
+> **Issues:** Please report bugs and feature requests in [nativeapi issues](https://github.com/libnativeapi/nativeapi/issues). Include the package name, version, operating system, and a minimal reproduction.
+
 A cross-platform C++ library providing unified access to native system APIs — windows, tray icons, menus, displays, keyboard, dialogs, storage and more. It also exposes a C ABI that the language bindings are generated from.
 
 | Linux | macOS | Windows |
@@ -12,7 +14,7 @@ Language bindings: [Flutter](https://github.com/libnativeapi/nativeapi-flutter) 
 
 ## Installation
 
-Requires CMake 3.10+ and a C++17 compiler. On Linux, install the GTK 3 headers (`sudo apt install libgtk-3-dev`).
+Requires CMake 3.10+ and a C++17 compiler. On Linux, install the GTK 4 headers (`sudo apt install libgtk-4-dev`; or `libgtk-3-dev` when configuring with `-DNATIVEAPI_LINUX_BACKEND=GTK3` — see [docs/linux-gtk.md](docs/linux-gtk.md)).
 
 Add the repository to your project and link the `nativeapi` target:
 
@@ -24,6 +26,10 @@ target_link_libraries(your_app PRIVATE nativeapi)
 On Windows, configure with `-DNATIVEAPI_ENABLE_WINUI3=ON` to use the WinUI 3 backends for menus, dialogs, title bars and notifications — see [docs/winui3.md](docs/winui3.md).
 
 On Linux, window control policies depend on the window manager and decoration type — see [docs/linux-window-controls.md](docs/linux-window-controls.md) for supported behavior and compositor limitations.
+
+WebAssembly compilation of the C++ API and C ABI is supported with Emscripten.
+This is a compile-only backend; native desktop services are unavailable. See
+[docs/wasm.md](docs/wasm.md) for build commands, embedding and limitations.
 
 ## Quick Start
 
@@ -61,9 +67,7 @@ git clone --recursive https://github.com/libnativeapi/nativeapi.git
 
 Files marked `AUTO-GENERATED. DO NOT EDIT.` are generated from the C++ headers in [nativeapi](https://github.com/libnativeapi/nativeapi-core). To change the API, send a pull request there; maintainers regenerate the bindings.
 
-- API requests and native behavior bugs → [nativeapi-core issues](https://github.com/libnativeapi/nativeapi-core/issues)
-- Bugs specific to one binding → [nativeapi issues](https://github.com/libnativeapi/nativeapi/issues)
-- Not sure → [nativeapi-core issues](https://github.com/libnativeapi/nativeapi-core/issues)
+Report all bugs and feature requests in [nativeapi issues](https://github.com/libnativeapi/nativeapi/issues). Include the affected package or binding, its version, your operating system, and a minimal reproduction.
 
 ## License
 

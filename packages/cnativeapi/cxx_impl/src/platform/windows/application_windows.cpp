@@ -1,10 +1,13 @@
 // clang-format off
 #include <windows.h>
+#include <commctrl.h>
 #include <shellapi.h>
 #include <shobjidl.h>
 #include <dwmapi.h>
 // clang-format on
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -14,7 +17,10 @@
 #include "../../menu.h"
 #include "../../window_manager.h"
 #include "application_theme_windows.h"
+#include "dpi_utils_windows.h"
+#include "single_instance_windows.h"
 #include "string_utils_windows.h"
+#include "window_taskbar_windows.h"
 
 #pragma comment(lib, "dwmapi.lib")
 
@@ -110,19 +116,77 @@ static bool SystemPrefersDark() {
   return status == ERROR_SUCCESS && light == 0;
 }
 
+// Posted callbacks precede native input in GetMessage's default ordering.
+// A rendering callback that re-posts itself can therefore leave old wheel/key
+// messages waiting even while the window keeps painting. Drain ready input
+// first, with a bounded slice so continuous input cannot starve publication.
+class ApplicationMessages {
+ public:
+  ApplicationMessages() {
+    QueryPerformanceFrequency(&frequency_);
+    wchar_t path[32768];
+    const auto length = GetEnvironmentVariableW(L"NATIVEAPI_MESSAGE_TRACE_PATH", path, 32768);
+    if (length && length < 32768) { path_.assign(path, length); records_.reserve(100000); }
+  }
+  ~ApplicationMessages() {
+    if (path_.empty()) return;
+    std::ofstream output{std::filesystem::path(path_)};
+    output << "frequency," << frequency_.QuadPart << ",pid," << GetCurrentProcessId()
+           << ",overflow," << overflow_ << '\n';
+    output << "start_qpc,end_qpc,message,tag,queued_ms,input_first,wheel_delta\n";
+    for (const auto& r : records_)
+      output << r.start << ',' << r.end << ',' << r.message << ',' << r.tag << ','
+             << r.queued_ms << ',' << r.input_first << ',' << r.wheel_delta << '\n';
+    output << "complete\n";
+  }
+  BOOL Next(MSG* message) {
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    if (!input_started_) input_started_ = now.QuadPart;
+    if (now.QuadPart - input_started_ < frequency_.QuadPart / 250 &&
+        PeekMessage(message, nullptr, 0, 0, PM_REMOVE | PM_QS_INPUT)) {
+      RecordMessage(*message, now.QuadPart, true);
+      return message->message == WM_QUIT ? 0 : 1;
+    }
+    input_started_ = 0;
+    const auto result = GetMessage(message, nullptr, 0, 0);
+    if (result >= 0) RecordMessage(*message, now.QuadPart, false);
+    return result;
+  }
+ private:
+  struct Record { int64_t start, end; UINT message; uint64_t tag; DWORD queued_ms; bool input_first; int wheel_delta; };
+  std::wstring path_;
+  std::vector<Record> records_;
+  bool overflow_ = false;
+  void RecordMessage(const MSG& message, int64_t start, bool input_first) {
+    if (path_.empty()) return;
+    if (records_.size() >= 100000) { overflow_ = true; return; }
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    records_.push_back({start, now.QuadPart, message.message,
+      static_cast<uint64_t>(GetMessageExtraInfo()), GetTickCount() - message.time, input_first,
+      message.message == WM_MOUSEWHEEL || message.message == WM_MOUSEHWHEEL
+        ? static_cast<short>(HIWORD(message.wParam)) : 0});
+  }
+  LARGE_INTEGER frequency_{};
+  int64_t input_started_ = 0;
+};
+
 class Application::Impl {
  public:
   Impl(Application* app) : app_(app), hinstance_(GetModuleHandle(nullptr)) {}
   ~Impl() {
-    if (badge_icon_) {
-      DestroyIcon(badge_icon_);
+    if (big_icon_) {
+      DestroyIcon(big_icon_);
     }
-    if (taskbar_) {
-      taskbar_->Release();
+    if (small_icon_) {
+      DestroyIcon(small_icon_);
     }
   }
 
   bool Initialize() {
+    EnsureProcessDpiAwareness();
+
     // Initialize COM
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (FAILED(hr)) {
@@ -134,11 +198,12 @@ class Application::Impl {
 
   int Run() {
     MSG msg = {};
+    ApplicationMessages messages;
     int exit_code = 0;
 
     while (true) {
       // Get message from the message queue
-      BOOL result = GetMessage(&msg, nullptr, 0, 0);
+      BOOL result = messages.Next(&msg);
 
       if (result == -1) {
         // Error occurred
@@ -158,6 +223,15 @@ class Application::Impl {
     return exit_code;
   }
 
+  static LRESULT CALLBACK PrimaryWindowQuitProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
+                                                UINT_PTR subclass_id, DWORD_PTR) {
+    if (msg == WM_NCDESTROY) {
+      RemoveWindowSubclass(hwnd, PrimaryWindowQuitProc, subclass_id);
+      PostQuitMessage(0);
+    }
+    return DefSubclassProc(hwnd, msg, wp, lp);
+  }
+
   int Run(std::shared_ptr<Window> window) {
     if (!window) {
       return -1;
@@ -166,17 +240,40 @@ class Application::Impl {
     // Set the window as primary window
     app_->SetPrimaryWindow(window);
 
+    // End the Run(window) loop when the primary window itself is destroyed,
+    // matching Linux's gtk_application_add_window semantics without letting
+    // secondary or transient windows terminate the loop.
+    HWND primary_hwnd = static_cast<HWND>(window->GetNativeObject());
+    struct PrimaryWindowQuitGuard {
+      HWND hwnd = nullptr;
+      bool installed = false;
+      explicit PrimaryWindowQuitGuard(HWND target) : hwnd(target) {
+        if (hwnd && IsWindow(hwnd)) {
+          installed =
+              SetWindowSubclass(hwnd, PrimaryWindowQuitProc,
+                                reinterpret_cast<UINT_PTR>(&PrimaryWindowQuitProc), 0) != FALSE;
+        }
+      }
+      ~PrimaryWindowQuitGuard() {
+        if (installed && hwnd && IsWindow(hwnd)) {
+          RemoveWindowSubclass(hwnd, PrimaryWindowQuitProc,
+                               reinterpret_cast<UINT_PTR>(&PrimaryWindowQuitProc));
+        }
+      }
+    } quit_guard(primary_hwnd);
+
     // Show the window
     window->Show();
     window->Focus();
 
     // Start the message loop
     MSG msg = {};
+    ApplicationMessages messages;
     int exit_code = 0;
 
     while (true) {
       // Get message from the message queue
-      BOOL result = GetMessage(&msg, nullptr, 0, 0);
+      BOOL result = messages.Next(&msg);
 
       if (result == -1) {
         // Error occurred
@@ -293,28 +390,15 @@ class Application::Impl {
 
   bool SetProgressBar(double progress) {
     HWND hwnd = TaskbarTargetWindow();
-    ITaskbarList3* taskbar = Taskbar();
-    if (!hwnd || !taskbar) {
+    if (!hwnd) {
       return false;
     }
-    HRESULT hr;
-    if (progress < 0) {
-      hr = taskbar->SetProgressState(hwnd, TBPF_NOPROGRESS);
-    } else if (progress > 1) {
-      hr = taskbar->SetProgressState(hwnd, TBPF_INDETERMINATE);
-    } else {
-      hr = taskbar->SetProgressState(hwnd, TBPF_NORMAL);
-      if (SUCCEEDED(hr)) {
-        hr = taskbar->SetProgressValue(hwnd, static_cast<ULONGLONG>(progress * 100), 100);
-      }
-    }
-    return SUCCEEDED(hr);
+    return detail::ApplyApplicationProgressToWindow(hwnd, progress);
   }
 
   bool SetBadgeLabel(const std::string& label) {
     HWND hwnd = TaskbarTargetWindow();
-    ITaskbarList3* taskbar = Taskbar();
-    if (!hwnd || !taskbar) {
+    if (!hwnd) {
       return false;
     }
 
@@ -328,14 +412,7 @@ class Application::Impl {
       }
     }
 
-    HRESULT hr = taskbar->SetOverlayIcon(hwnd, icon, icon ? description.c_str() : nullptr);
-
-    // The taskbar copies the icon, so the previous one can go now.
-    if (badge_icon_) {
-      DestroyIcon(badge_icon_);
-    }
-    badge_icon_ = icon;
-    return SUCCEEDED(hr);
+    return detail::ApplyApplicationOverlayIconToWindow(hwnd, icon, description);
   }
 
   bool SetBrightness(Brightness brightness) {
@@ -381,6 +458,43 @@ class Application::Impl {
     return update.ok;
   }
 
+  Brightness GetSystemBrightness() const {
+    DWORD value = 1;
+    DWORD size = sizeof(value);
+    LSTATUS status = RegGetValueW(
+        HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size);
+    if (status == ERROR_SUCCESS && value == 0) {
+      return Brightness::Dark;
+    }
+    return Brightness::Light;
+  }
+
+  void StartEventMonitoring() {
+    if (theme_hwnd_) {
+      return;
+    }
+    last_system_brightness_ = GetSystemBrightness();
+    const wchar_t* kClassName = L"NativeApiApplicationThemeWindow";
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = ThemeWndProc;
+    wc.hInstance = hinstance_;
+    wc.lpszClassName = kClassName;
+    RegisterClassExW(&wc);
+    // Top-level hidden window (not HWND_MESSAGE) so it receives broadcast WM_SETTINGCHANGE.
+    theme_hwnd_ = CreateWindowExW(0, kClassName, L"", WS_OVERLAPPED, 0, 0, 0, 0, nullptr, nullptr,
+                                  hinstance_, this);
+  }
+
+  void StopEventMonitoring() {
+    if (theme_hwnd_) {
+      DestroyWindow(theme_hwnd_);
+      theme_hwnd_ = nullptr;
+    }
+  }
+
   bool SetMenuBar(std::shared_ptr<Menu> menu) {
     if (!menu) {
       return false;
@@ -411,21 +525,52 @@ class Application::Impl {
   }
 
   void CleanupEventMonitoring() {
+    StopEventMonitoring();
     // Clean up Windows-specific event monitoring
-    if (mutex_) {
-      CloseHandle(mutex_);
-      mutex_ = nullptr;
-    }
+    single_instance_.ReleaseLock();
 
     CoUninitialize();
   }
 
+  bool RequestSingleInstanceLock(const std::string& identifier,
+                                 const std::vector<std::string>& arguments) {
+    return single_instance_.RequestLock(
+        identifier, arguments,
+        [this](std::vector<std::string> args, std::string cwd) {
+          app_->NotifySecondInstance(std::move(args), std::move(cwd));
+        });
+  }
+
+  bool HasSingleInstanceLock() const { return single_instance_.HasLock(); }
+
+  void ReleaseSingleInstanceLock() { single_instance_.ReleaseLock(); }
+
  private:
+  static LRESULT CALLBACK ThemeWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_NCCREATE) {
+      auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
+      SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
+      return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+    auto* self = reinterpret_cast<Impl*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (self && msg == WM_SETTINGCHANGE) {
+      const wchar_t* section = reinterpret_cast<const wchar_t*>(lp);
+      if (!section || _wcsicmp(section, L"ImmersiveColorSet") == 0) {
+        Brightness current = self->GetSystemBrightness();
+        if (current != self->last_system_brightness_) {
+          self->last_system_brightness_ = current;
+          self->app_->Emit<ApplicationSystemBrightnessChangedEvent>(current);
+        }
+      }
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+  }
+
   Application* app_;
   HINSTANCE hinstance_;
-  HANDLE mutex_ = nullptr;
-  ITaskbarList3* taskbar_ = nullptr;
-  HICON badge_icon_ = nullptr;
+  detail::SingleInstanceWindows single_instance_;
+  HWND theme_hwnd_ = nullptr;
+  Brightness last_system_brightness_ = Brightness::System;
   // SetIcon()'s icons, held by the windows they were set on.
   HICON big_icon_ = nullptr;
   HICON small_icon_ = nullptr;
@@ -470,23 +615,6 @@ class Application::Impl {
     HWND hwnd = static_cast<HWND>(window->GetNativeObject());
     return (hwnd && IsWindow(hwnd)) ? hwnd : nullptr;
   }
-
-  ITaskbarList3* Taskbar() {
-    if (taskbar_) {
-      return taskbar_;
-    }
-    HRESULT hr = CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER,
-                                  IID_PPV_ARGS(&taskbar_));
-    if (FAILED(hr) || !taskbar_) {
-      taskbar_ = nullptr;
-      return nullptr;
-    }
-    if (FAILED(taskbar_->HrInit())) {
-      taskbar_->Release();
-      taskbar_ = nullptr;
-    }
-    return taskbar_;
-  }
 };
 
 Application::Application()
@@ -499,6 +627,7 @@ Application::Application()
 }
 
 Application::~Application() {
+  ReleaseSingleInstanceLock();
   ShutdownEmitter();
   InvalidateQuitRequest();
   // Clean up platform-specific event monitoring
@@ -555,7 +684,20 @@ bool Application::IsRunning() const {
 }
 
 bool Application::IsSingleInstance() const {
-  return false;
+  return HasSingleInstanceLock();
+}
+
+bool Application::RequestSingleInstanceLock(const std::string& identifier,
+                                            const std::vector<std::string>& arguments) {
+  return pimpl_->RequestSingleInstanceLock(identifier, arguments);
+}
+
+bool Application::HasSingleInstanceLock() const {
+  return pimpl_->HasSingleInstanceLock();
+}
+
+void Application::ReleaseSingleInstanceLock() {
+  pimpl_->ReleaseSingleInstanceLock();
 }
 
 // No application-level hiding here; see Application::Hide().
@@ -591,6 +733,10 @@ bool Application::SetBrightness(Brightness brightness) {
   return pimpl_->SetBrightness(brightness);
 }
 
+Brightness Application::GetSystemBrightness() const {
+  return pimpl_->GetSystemBrightness();
+}
+
 bool Application::SetMenuBar(std::shared_ptr<Menu> menu) {
   return pimpl_->SetMenuBar(menu);
 }
@@ -608,8 +754,30 @@ std::vector<std::shared_ptr<Window>> Application::GetAllWindows() const {
   return window_manager.GetAll();
 }
 
-void Application::StartEventListening() {}
+void Application::StartEventListening() {
+  auto update = CreateGuardedCallback<>(std::function<void()>([this] {
+    if (pimpl_ && GetTotalListenerCount() > 0) {
+      pimpl_->StartEventMonitoring();
+    }
+  }));
+  if (IsMainThread()) {
+    update();
+  } else {
+    (void)RunOnMainThread(std::move(update));
+  }
+}
 
-void Application::StopEventListening() {}
+void Application::StopEventListening() {
+  auto update = CreateGuardedCallback<>(std::function<void()>([this] {
+    if (pimpl_ && GetTotalListenerCount() == 0) {
+      pimpl_->StopEventMonitoring();
+    }
+  }));
+  if (IsMainThread()) {
+    update();
+  } else {
+    (void)RunOnMainThread(std::move(update));
+  }
+}
 
 }  // namespace nativeapi

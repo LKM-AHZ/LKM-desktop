@@ -23,11 +23,11 @@
   `Invalid SDK hash`。`buildtools/patch-ohos-dart-sdk-hash.py` 只改宿主
   `frontend_server_aot.dart.snapshot`；HAP 使用的 `dart-sdk-ohos` 保留 fork
   hash（OHOS 引擎需要它），不受影响。该补丁已使 `flutter test` 正常加载内核。
-- **依赖适配**：`nativeapi` 0.5.10 已 vendored 到 `packages/nativeapi`，并按上游
-  0.6.3 把 `runNativeApp` 的导出移到 `standalone.dart`。Dart 3.14 移除了
-  `Isolate.create` / `runSync` / `runEventLoopSync`，若主库仍导出该文件，
-  `kernel_snapshot_program` 会报 `Member not found: 'Isolate.create'`。
-  其余文件与 0.5.10 相同，见该包的 `UPSTREAM.md`。
+- **依赖升级**：`tray_manager` 0.9.2、`nativeapi` / `nativeapi_flutter` 0.6.3
+  直接使用上游为 Dart 3.14 调整后的库拆分（`runNativeApp` 只在
+  `standalone.dart`），不再保留 0.5.10 兼容副本。vendored
+  `packages/cnativeapi` 同步升级到 0.6.3，仅保留「OHOS 不构建桌面托盘库」的
+  hook 分支，见该包 `UPSTREAM.md`。
 - 下载引擎工件时若 Google Storage 过慢，可设置
   `FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn` 使用官方镜像。
 - 3.50 在找不到 HarmonyOS SDK 时会让 `flutter pub get` 退出非零（即使依赖已
@@ -358,10 +358,10 @@ flutter pub get
 [GitCode 官方状态码说明](https://docs.gitcode.com/docs/apis/)将 418 归为请求被拒绝、疑似不安全。该说明没有公开本次请求具体触发了哪条规则；上述根因定位来自本机对照测试。
 
 
-使用本机系统头文件和 glibc：
-
-- [sysroot 修复](../buildtools/patches/dart-linux-no-sysroot.patch) 使未启用 CIPD sysroot 时不再读取其元数据，不伪造版本文件。
-- [快照目标修复](../buildtools/patches/dart-linux-ohos-snapshot.patch) 允许 Linux 宿主生成 OHOS 目标快照，保持同一份 Dart 源码。
+3.47 时代为本地编译 Dart 3.13.4 使用的 `dart-linux-no-sysroot.patch` 与
+`dart-linux-ohos-snapshot.patch` 已随 3.50 升级删除：3.50 的 Linux x64 定制
+Dart SDK 由 Release 直接提供，不再需要本地构建。下面的 `create_most_sdk`
+命令仅作为 3.47 的历史记录保留。
 
 宿主 SDK 使用 `create_most_sdk` 构建，未构建额外的 sanitizer runtime 和 `wasm-opt` 优化器：
 

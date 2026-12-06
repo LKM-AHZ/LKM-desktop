@@ -89,6 +89,19 @@ enum class TextAlignment {
 };
 
 /**
+ * @brief A UTF-16 code-unit selection or caret range inside a TextField.
+ *
+ * `start` is the zero-based offset from the beginning of the text and `length`
+ * is the number of selected code units (0 for a collapsed caret).
+ */
+struct TextRange {
+  /** Zero-based start offset in UTF-16 code units. */
+  size_t start = 0;
+  /** Number of selected UTF-16 code units; 0 represents a caret. */
+  size_t length = 0;
+};
+
+/**
  * @brief Which toolkit draws a view's controls.
  *
  * A view keeps the backend it was created with. Views of different backends
@@ -189,6 +202,38 @@ class TextFieldSubmittedEvent : public ViewEvent {
   std::string GetTypeName() const override { return "TextFieldSubmittedEvent"; }
 };
 
+/**
+ * @brief A requested view update is ready to publish on the owning UI thread.
+ *
+ * Repeated RequestUpdate calls coalesce. Listeners publish their current state;
+ * a request made by a listener is delivered in a later update, never recursively.
+ */
+class ViewUpdatingEvent : public ViewEvent {
+ public:
+  explicit ViewUpdatingEvent(ViewId view_id) : ViewEvent(view_id) {}
+  std::string GetTypeName() const override { return "ViewUpdatingEvent"; }
+};
+
+/**
+ * @brief A view's frame size changed after native layout or allocation.
+ *
+ * On a window's root view, emitted after any Row or Column subview layout pass
+ * triggered by the resize has completed, so listeners reading GetFrame() on
+ * subviews observe updated geometry.
+ */
+class ViewResizedEvent : public ViewEvent {
+ public:
+  ViewResizedEvent(ViewId view_id, Size new_size)
+      : ViewEvent(view_id), new_size_(new_size) {}
+
+  Size GetNewSize() const { return new_size_; }
+
+  std::string GetTypeName() const override { return "ViewResizedEvent"; }
+
+ private:
+  Size new_size_;
+};
+
 // ---------------------------------------------------------------------------
 // View: the container and the base of every control
 // ---------------------------------------------------------------------------
@@ -287,6 +332,74 @@ class View : public EventEmitter<ViewEvent>,
    *         SetDefaultBackend() says otherwise; Native everywhere else.
    */
   static ViewBackend GetDefaultBackend();
+
+  /**
+   * @brief Begins a nested batch of view updates on the current UI thread.
+   *
+   * All views on this thread participate, including detached and borrowed views.
+   * Layout is coalesced until the matching outermost EndUpdates(). Stored
+   * properties change immediately; native geometry may lag until the batch ends.
+   * Pair every call with EndUpdates() on the same thread, without pumping the
+   * event loop inside the batch. This is not a rollback transaction.
+   *
+   * @note Platform availability:
+   * - macOS: Fully supported - Coalesces the shared view layout.
+   * - Windows: Fully supported - Also batches Win32 moves and defers geometry
+   *   and visibility repaint; other control properties may update immediately.
+   *   WinUI3 coalesces shared layout and uses its native rendering scheduler.
+   * - Linux: Fully supported - Coalesces shared layout; GTK schedules painting.
+   * - Android: Not applicable - Views are unsupported.
+   * - iOS: Not applicable - Views are unsupported.
+   * - OpenHarmony: Fully supported - Coalesces layout on the owning UI thread.
+   */
+  static void BeginUpdates();
+
+  /**
+   * @brief Ends a batch, applying pending layout at the outermost boundary.
+   *
+   * An unmatched call is ignored. Win32 repaint is scheduled, never forced
+   * synchronously, so callers can finish publishing their own drawing first.
+   * @param redraw Whether the outermost call requests Win32 geometry and
+   *        visibility repaint. Pass false when a host renderer publishes its
+   *        own damage. Inner calls do not change the outer call's choice.
+   *        Other backends retain their native paint scheduling.
+   * @see BeginUpdates() for platform availability and pairing requirements.
+   */
+  static void EndUpdates(bool redraw = true);
+
+  /**
+   * @brief Checks if this UI thread has an open view update batch.
+   * @return true between BeginUpdates() and its matching EndUpdates().
+   */
+  static bool IsUpdating();
+
+  /**
+   * @brief Requests a coalesced asynchronous ViewUpdatingEvent.
+   *
+   * Call on the owning UI thread. The view must have shared ownership. This
+   * schedules state publication, not an animation or a continuous frame loop.
+   * Destruction or CancelUpdate cancels delivery. Listeners must not pump events.
+   * @return false if unsupported, not shared-owned, or scheduling failed.
+   * @note Platform availability:
+   * - macOS: Supported - Coalesced main-thread dispatch; AppKit owns painting.
+   * - Windows: Supported for Win32 - Coalesced per UI thread using the observed
+   *   desktop refresh period (60 Hz fallback), followed by pending native paint.
+   *   Input may defer delivery. This is not a vsync or frame-rate guarantee.
+   * - Linux: Supported - Coalesced main-thread dispatch; GTK owns painting.
+   * - Android: Not applicable - Views are unsupported; returns false.
+   * - iOS: Not applicable - Views are unsupported; returns false.
+   * - OpenHarmony: Supported - Coalesced dispatch through the initialized UI host.
+   */
+  bool RequestUpdate();
+
+  /** @brief Cancels this view's pending update without running its listeners. */
+  void CancelUpdate();
+
+  /**
+   * @brief Checks if a requested update is awaiting delivery.
+   * @return true after a successful RequestUpdate until delivery or cancellation.
+   */
+  bool IsUpdatePending() const;
 
   /**
    * @brief Creates an empty container.
@@ -604,6 +717,28 @@ class View : public EventEmitter<ViewEvent>,
   std::optional<std::string> GetTooltip() const;
 
   /**
+   * @brief Sets the accessible name announced by assistive technologies.
+   *
+   * @param label The accessible label, or std::nullopt to restore the control's
+   *        default accessible name.
+   * @note Platform availability:
+   * - macOS: ✅ Native NSAccessibility label.
+   * - Windows: ✅ MSAA / UI Automation accessible name for Win32 and WinUI 3.
+   * - Linux: ✅ ATK accessible object name.
+   * - Android: ❌ Stores the value without applying it.
+   * - iOS: ❌ Stores the value without applying it.
+   * - OpenHarmony: ✅ Native ArkUI NODE_ACCESSIBILITY_TEXT attribute.
+   */
+  void SetAccessibilityLabel(const std::optional<std::string>& label);
+
+  /**
+   * @brief Gets the accessible name set on this view.
+   *
+   * @return The text set by SetAccessibilityLabel(), or std::nullopt.
+   */
+  std::optional<std::string> GetAccessibilityLabel() const;
+
+  /**
    * @brief Gives the view keyboard focus. Ignored for views that cannot take
    * focus, such as a container or a label.
    */
@@ -706,6 +841,36 @@ class Label : public View {
   double GetFontSize() const;
 
   /**
+   * @brief Sets the font family name.
+   *
+   * @param family Family name (for example "Menlo" or "monospace"), or
+   *        std::nullopt to restore the platform UI font.
+   */
+  void SetFontFamily(const std::optional<std::string>& family);
+
+  /**
+   * @brief Gets the font family name.
+   *
+   * @return The family set by SetFontFamily(), or std::nullopt for the default.
+   */
+  std::optional<std::string> GetFontFamily() const;
+
+  /**
+   * @brief Sets the numeric font weight.
+   *
+   * @param weight OpenType/CSS weight in 100..900 (400 regular, 700 bold);
+   *        0 restores the platform default weight.
+   */
+  void SetFontWeight(int weight);
+
+  /**
+   * @brief Gets the numeric font weight.
+   *
+   * @return The weight in 100..900, or 0 while at the platform default.
+   */
+  int GetFontWeight() const;
+
+  /**
    * @brief Sets the horizontal placement of the text.
    *
    * @param alignment Start by default.
@@ -749,6 +914,50 @@ class Button : public View {
    * @return The current title.
    */
   std::string GetText() const;
+
+  /**
+   * @brief Sets the font size.
+   *
+   * @param size Size in points; 0 restores the platform default.
+   */
+  void SetFontSize(double size);
+
+  /**
+   * @brief Gets the font size.
+   *
+   * @return The size in points; 0 while at the platform default.
+   */
+  double GetFontSize() const;
+
+  /**
+   * @brief Sets the font family name.
+   *
+   * @param family Family name (for example "Menlo" or "monospace"), or
+   *        std::nullopt to restore the platform UI font.
+   */
+  void SetFontFamily(const std::optional<std::string>& family);
+
+  /**
+   * @brief Gets the font family name.
+   *
+   * @return The family set by SetFontFamily(), or std::nullopt for the default.
+   */
+  std::optional<std::string> GetFontFamily() const;
+
+  /**
+   * @brief Sets the numeric font weight.
+   *
+   * @param weight OpenType/CSS weight in 100..900 (400 regular, 700 bold);
+   *        0 restores the platform default weight.
+   */
+  void SetFontWeight(int weight);
+
+  /**
+   * @brief Gets the numeric font weight.
+   *
+   * @return The weight in 100..900, or 0 while at the platform default.
+   */
+  int GetFontWeight() const;
 };
 
 /**
@@ -809,6 +1018,36 @@ class TextField : public View {
    * @return The size in points; 0 while at the platform default.
    */
   double GetFontSize() const;
+
+  /**
+   * @brief Sets the font family name.
+   *
+   * @param family Family name (for example "Menlo" or "monospace"), or
+   *        std::nullopt to restore the platform UI font.
+   */
+  void SetFontFamily(const std::optional<std::string>& family);
+
+  /**
+   * @brief Gets the font family name.
+   *
+   * @return The family set by SetFontFamily(), or std::nullopt for the default.
+   */
+  std::optional<std::string> GetFontFamily() const;
+
+  /**
+   * @brief Sets the numeric font weight.
+   *
+   * @param weight OpenType/CSS weight in 100..900 (400 regular, 700 bold);
+   *        0 restores the platform default weight.
+   */
+  void SetFontWeight(int weight);
+
+  /**
+   * @brief Gets the numeric font weight.
+   *
+   * @return The weight in 100..900, or 0 while at the platform default.
+   */
+  int GetFontWeight() const;
 
   /**
    * @brief Sets the horizontal placement of the text.
@@ -885,6 +1124,59 @@ class TextField : public View {
    * @return true after SetMultiline(true).
    */
   bool IsMultiline() const;
+
+  /**
+   * @brief Sets whether the field draws its standard system border and bezel.
+   *
+   * @param is_bordered true for the standard border (the default), false for a
+   *        chromeless field embedded inside custom host drawing.
+   */
+  void SetBordered(bool is_bordered);
+
+  /**
+   * @brief Checks if the field draws its standard system border.
+   *
+   * @return true unless SetBordered(false) was called.
+   */
+  bool IsBordered() const;
+
+  /**
+   * @brief Sets the text selection or caret position in UTF-16 code units.
+   *
+   * Out-of-bounds offsets are clamped to the current text length.
+   *
+   * @param range Start offset and selection length in UTF-16 code units.
+   * @note Platform availability:
+   * - macOS: ✅ Supported while the field is being edited (has an active field editor).
+   * - Windows: ✅ Fully supported on Win32 and WinUI 3.
+   * - Linux: ✅ Fully supported on single-line and multi-line fields.
+   * - Android: ❌ Not applicable - Ignored.
+   * - iOS: ❌ Not applicable - Ignored.
+   * - OpenHarmony: ❌ Not implemented - Ignored.
+   */
+  void SetSelection(TextRange range);
+
+  /**
+   * @brief Gets the current text selection or caret range in UTF-16 code units.
+   *
+   * @return The selected range, or `{0, 0}` when unavailable.
+   * @see SetSelection() for platform availability.
+   */
+  TextRange GetSelection() const;
+
+  /**
+   * @brief Checks if an input method (IME) composition is currently active.
+   *
+   * @return true while uncommitted IME preedit text is present, false otherwise.
+   * @note Platform availability:
+   * - macOS: ✅ Checks NSTextInputClient hasMarkedText on the active field editor.
+   * - Windows: ✅ Checks IMM32 composition string on Win32; false on WinUI 3.
+   * - Linux: ⚠️ Tracks GTK preedit state on single-line entries.
+   * - Android: ❌ Always false.
+   * - iOS: ❌ Always false.
+   * - OpenHarmony: ❌ Always false.
+   */
+  bool IsComposing() const;
 };
 
 /**
