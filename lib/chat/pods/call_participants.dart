@@ -46,7 +46,6 @@ class CallParticipantAccountCache extends _$CallParticipantAccountCache {
     }
 
     _cache[identity] = const AsyncLoading();
-    state = Map.unmodifiable(_cache);
 
     try {
       // LiveKit identities are Tinode uids, not usernames; resolve them through

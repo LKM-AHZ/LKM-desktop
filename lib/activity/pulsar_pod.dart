@@ -159,6 +159,7 @@ class PulsarClient {
     String kind = PulsarCollectionKind.watchlist,
     String? description,
     bool isPublic = true,
+    String? artworkUrl,
   }) async {
     final resp = await _dio.post(
       '/pulsar/collections',
@@ -169,9 +170,36 @@ class PulsarClient {
         if (description != null && description.isNotEmpty)
           'description': description,
         'is_public': isPublic,
+        if (artworkUrl != null && artworkUrl.isNotEmpty)
+          'artwork_url': artworkUrl,
       },
     );
     return PulsarCollection.fromJson(Map<String, dynamic>.from(resp.data));
+  }
+
+  Future<PulsarCollection> updateCollection(
+    String id, {
+    required String name,
+    String? description,
+    required bool isPublic,
+    String? artworkUrl,
+  }) async {
+    final resp = await _dio.put(
+      '/pulsar/collections/${Uri.encodeComponent(id)}',
+      data: {
+        'name': name,
+        // The server treats an empty string as "clear this field"; omitting
+        // it would leave the old description or artwork in place.
+        'description': description ?? '',
+        'is_public': isPublic,
+        'artwork_url': artworkUrl ?? '',
+      },
+    );
+    return PulsarCollection.fromJson(Map<String, dynamic>.from(resp.data));
+  }
+
+  Future<void> deleteCollection(String id) async {
+    await _dio.delete('/pulsar/collections/${Uri.encodeComponent(id)}');
   }
 
   Future<PulsarCollectionItem> addCollectionItem(
@@ -226,6 +254,26 @@ class PulsarClient {
     return PulsarCollectionItem.fromJson(Map<String, dynamic>.from(resp.data));
   }
 
+  Future<void> removeCollectionItem(String collectionId, String itemId) async {
+    await _dio.delete(
+      '/pulsar/collections/${Uri.encodeComponent(collectionId)}/items/${Uri.encodeComponent(itemId)}',
+    );
+  }
+
+  Future<PulsarCatalogItem?> getCatalogItem(String id) async {
+    if (id.isEmpty) return null;
+    try {
+      final resp = await _dio.get(
+        '/pulsar/catalog/${Uri.encodeComponent(id)}',
+      );
+      if (resp.data is! Map) return null;
+      return PulsarCatalogItem.fromJson(Map<String, dynamic>.from(resp.data));
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   Future<List<PulsarCatalogItem>> searchCatalog(
     String query, {
     String? domain,
@@ -245,6 +293,56 @@ class PulsarClient {
         if (item is Map)
           PulsarCatalogItem.fromJson(Map<String, dynamic>.from(item)),
     ];
+  }
+
+  Future<PulsarWorkReviewStats> getReviewStats(String catalogId) async {
+    if (catalogId.isEmpty) return const PulsarWorkReviewStats();
+    try {
+      final resp = await _dio.get(
+        '/pulsar/reviews/stats',
+        queryParameters: {'catalog_id': catalogId},
+      );
+      if (resp.data is! Map) return const PulsarWorkReviewStats();
+      return PulsarWorkReviewStats.fromJson(
+        Map<String, dynamic>.from(resp.data),
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const PulsarWorkReviewStats();
+      rethrow;
+    }
+  }
+
+  Future<List<PulsarReview>> listReviews(
+    String catalogId, {
+    bool friendsOnly = false,
+    int offset = 0,
+    int take = 30,
+  }) async {
+    if (catalogId.isEmpty) return const [];
+    try {
+      final resp = await _dio.get(
+        '/pulsar/reviews',
+        queryParameters: {
+          'catalog_id': catalogId,
+          if (friendsOnly) 'friends_only': 'true',
+          'offset': offset,
+          'take': take,
+        },
+      );
+      final raw = resp.data;
+      final list = raw is List
+          ? raw
+          : (raw is Map && raw['items'] is List ? raw['items'] as List : null);
+      if (list == null) return const [];
+      return [
+        for (final item in list)
+          if (item is Map)
+            PulsarReview.fromJson(Map<String, dynamic>.from(item)),
+      ];
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const [];
+      rethrow;
+    }
   }
 
   Future<PulsarReview?> getMyReview(String catalogId) async {
@@ -412,10 +510,71 @@ final pulsarFavouritesProvider = FutureProvider.autoDispose
       return ref.watch(pulsarClientProvider).getFavourites(domain: domain);
     });
 
-/// Loads the current user's non-favourites collections together with their items
-/// so work statuses (`watching`, `plan_to_watch`, `completed`, `on_hold`,
-/// `dropped`) can be viewed and edited in place.
-final pulsarMyWorkCollectionsProvider =
+final pulsarCatalogItemProvider = FutureProvider.autoDispose
+    .family<PulsarCatalogItem?, String>((ref, id) async {
+      if (id.isEmpty) return null;
+      try {
+        return await ref.watch(pulsarClientProvider).getCatalogItem(id);
+      } catch (_) {
+        return null;
+      }
+    });
+
+final pulsarWorkStatsProvider = FutureProvider.autoDispose
+    .family<PulsarWorkReviewStats, String>((ref, catalogId) async {
+      if (catalogId.isEmpty) return const PulsarWorkReviewStats();
+      try {
+        return await ref.watch(pulsarClientProvider).getReviewStats(catalogId);
+      } catch (_) {
+        return const PulsarWorkReviewStats();
+      }
+    });
+
+final pulsarWorkReviewsProvider = FutureProvider.autoDispose
+    .family<List<PulsarReview>, String>((ref, catalogId) async {
+      if (catalogId.isEmpty) return const [];
+      try {
+        return await ref
+            .watch(pulsarClientProvider)
+            .listReviews(catalogId, take: 50);
+      } catch (_) {
+        return const [];
+      }
+    });
+
+final pulsarWorkFriendReviewsProvider = FutureProvider.autoDispose
+    .family<List<PulsarReview>, String>((ref, catalogId) async {
+      if (catalogId.isEmpty) return const [];
+      try {
+        return await ref
+            .watch(pulsarClientProvider)
+            .listReviews(catalogId, friendsOnly: true, take: 30);
+      } catch (_) {
+        return const [];
+      }
+    });
+
+final pulsarMyReviewProvider = FutureProvider.autoDispose
+    .family<PulsarReview?, String>((ref, catalogId) async {
+      if (catalogId.isEmpty) return null;
+      try {
+        return await ref.watch(pulsarClientProvider).getMyReview(catalogId);
+      } catch (_) {
+        return null;
+      }
+    });
+
+/// One collection with its items, used by the collection detail sheet so an
+/// edit or item removal can refresh just that collection.
+final pulsarCollectionProvider = FutureProvider.autoDispose
+    .family<PulsarCollection, String>((ref, id) async {
+      return ref.watch(pulsarClientProvider).getCollection(id);
+    });
+
+/// Loads the current user's non-favourites collections together with their
+/// items, so both the collection manager and the work-status views can edit
+/// them in place.
+final pulsarMyCollectionsProvider =
     FutureProvider.autoDispose<List<PulsarCollection>>((ref) async {
       final client = ref.watch(pulsarClientProvider);
       final summaries = await client.listMyCollections(take: 50);
@@ -425,3 +584,8 @@ final pulsarMyWorkCollectionsProvider =
       if (nonFav.isEmpty) return const [];
       return Future.wait(nonFav.map((c) => client.getCollection(c.id)));
     });
+
+/// Kept as an alias because profile and compose code ask for the collection
+/// list under the work-status name. Invalidating either name invalidates the
+/// same provider.
+final pulsarMyWorkCollectionsProvider = pulsarMyCollectionsProvider;

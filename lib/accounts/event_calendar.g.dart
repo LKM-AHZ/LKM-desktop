@@ -73,7 +73,7 @@ final class EventCalendarProvider
   }
 }
 
-String _$eventCalendarHash() => r'634eacca82ace3c047cb5254f36d3d47cf914e8e';
+String _$eventCalendarHash() => r'793a76ea65eb657a27172608e94d1a00438d8882';
 
 /// Provider for fetching event calendar data
 /// This can be used anywhere in the app where calendar data is needed
@@ -170,7 +170,7 @@ final class MergedCalendarProvider
   }
 }
 
-String _$mergedCalendarHash() => r'8c1563f4ead595f75f04bf5603dd9b08886a8d83';
+String _$mergedCalendarHash() => r'3969ea7b17d1c5d19c93e0140189c676fe546c7b';
 
 /// Provider for fetching merged calendar for a specific month
 
@@ -266,7 +266,7 @@ final class CalendarEventsProvider
   }
 }
 
-String _$calendarEventsHash() => r'6c431c6c85f140c100b2854decb3719d06249286';
+String _$calendarEventsHash() => r'3e0e7e5f2993a250efb68e6750bcc40939cec09b';
 
 /// Provider for listing user's calendar events
 
@@ -356,7 +356,7 @@ final class CalendarEventProvider
   }
 }
 
-String _$calendarEventHash() => r'ec9b54062c6be0ef862a38d2e8a2bd32e0f6889b';
+String _$calendarEventHash() => r'a0f0307945b78db26b884c0066ceed70a14e6fea';
 
 /// Provider for a single calendar event
 
@@ -423,7 +423,7 @@ final class CalendarSubscriptionsProvider
 }
 
 String _$calendarSubscriptionsHash() =>
-    r'00c449239ed0a938fb553d079f280800bda3db3e';
+    r'c38de94d48eae4a54b307f8c7b4fffcaee6cd25c';
 
 /// Checks if the current user is subscribed to a specific account's calendar
 
@@ -546,7 +546,7 @@ final class UsedCalendarTagsProvider
   }
 }
 
-String _$usedCalendarTagsHash() => r'8e1795f4fe61ebc073589277e7a2a635c386b223';
+String _$usedCalendarTagsHash() => r'11b73bfa1a4d41bc461d772ff597596664f36800';
 
 /// Provider for searching calendar events + notable days
 
@@ -610,7 +610,7 @@ final class CalendarSearchProvider
   }
 }
 
-String _$calendarSearchHash() => r'41318711e8dabd4cbc06171dd4122c0040207aca';
+String _$calendarSearchHash() => r'86db7d81dcaa27c4d362458e1672b9b77f7cb426';
 
 /// Provider for searching calendar events + notable days
 

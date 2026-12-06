@@ -41,7 +41,7 @@ final class NativeCallBridgeProvider
   }
 }
 
-String _$nativeCallBridgeHash() => r'2bf7a9b34d2303fd975e9dd073f8e2b0125ebf7e';
+String _$nativeCallBridgeHash() => r'55e8b3aa5b6f81f9d632636914b0972b67666350';
 
 abstract class _$NativeCallBridge extends $Notifier<NativeCallState> {
   NativeCallState build();

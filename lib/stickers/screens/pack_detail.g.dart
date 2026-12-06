@@ -77,7 +77,7 @@ final class MarketplaceStickerPackContentProvider
 }
 
 String _$marketplaceStickerPackContentHash() =>
-    r'b5c9e3e25e0cca7fc2022edce656246bb48a7415';
+    r'688b5b9d56c8e1bb753b8ba9c597975307665142';
 
 /// Marketplace version of sticker pack detail page (no publisher dependency).
 /// Shows all stickers in the pack and provides a button to add the sticker.
@@ -157,7 +157,7 @@ final class MarketplaceStickerPackOwnershipProvider
 }
 
 String _$marketplaceStickerPackOwnershipHash() =>
-    r'7d71ddcff83b1e01c593c59f5c9b80b6d691bd30';
+    r'e94b2b3c44e2741f09a920b99dc112e0da7842ae';
 
 final class MarketplaceStickerPackOwnershipFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<bool>, String> {

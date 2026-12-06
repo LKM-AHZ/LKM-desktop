@@ -53,7 +53,7 @@ final class ChatOnlineCountNotifierProvider
 }
 
 String _$chatOnlineCountNotifierHash() =>
-    r'a4553dfe12786b84bc0e0ad90285d028a1f00553';
+    r'4f91a3677e9699481d1ded10a40e6f853a72869a';
 
 final class ChatOnlineCountNotifierFamily extends $Family
     with

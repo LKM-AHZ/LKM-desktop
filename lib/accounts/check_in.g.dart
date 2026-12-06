@@ -86,7 +86,7 @@ final class NextNotableDayProvider
   }
 }
 
-String _$nextNotableDayHash() => r'86e3793c048cc3e04c10abdde9e80b2833146371';
+String _$nextNotableDayHash() => r'ea5d06d217299efae475cf3c1720cd4d08b2f470';
 
 @ProviderFor(recentNotableDay)
 final recentNotableDayProvider = RecentNotableDayProvider._();
@@ -125,7 +125,7 @@ final class RecentNotableDayProvider
   }
 }
 
-String _$recentNotableDayHash() => r'34280316562a9ef58d2f266f37150f47ce2acd6f';
+String _$recentNotableDayHash() => r'e26924cf4ecc78c67deff0c716b5a08ff5bcce85';
 
 @ProviderFor(randomFortuneSaying)
 final randomFortuneSayingProvider = RandomFortuneSayingProvider._();
@@ -165,4 +165,4 @@ final class RandomFortuneSayingProvider
 }
 
 String _$randomFortuneSayingHash() =>
-    r'dbad2a75f3eebe9ef713cb0b8520e871b85dced7';
+    r'2e275ea95045f75207ce6e0c4588384eeb3a5d32';

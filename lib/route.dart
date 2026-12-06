@@ -1,9 +1,37 @@
 import 'dart:io' show Platform;
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/mini_apps/mini_apps_screen.dart';
+
+Widget _callScreenTransition(
+  BuildContext context,
+  Animation<double> animation,
+  Animation<double> secondaryAnimation,
+  Widget child,
+) {
+  final curved = CurvedAnimation(
+    parent: animation,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+  return FadeTransition(
+    opacity: curved,
+    child: SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(0, 0.08),
+        end: Offset.zero,
+      ).animate(curved),
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+        alignment: Alignment.bottomCenter,
+        child: child,
+      ),
+    ),
+  );
+}
 
 bool get supportsAnalytics =>
     kIsWeb || Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
@@ -48,6 +76,13 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: ColumnDetailRoute.page, path: '/hub/columns/:id'),
     AutoRoute(page: ProjectDetailRoute.page, path: '/hub/projects/:id'),
     AutoRoute(page: BoardDetailRoute.page, path: '/hub/boards/:id'),
+    CustomRoute(
+      page: CallRoute.page,
+      path: '/call',
+      transitionsBuilder: _callScreenTransition,
+      duration: const Duration(milliseconds: 280),
+      reverseDuration: const Duration(milliseconds: 240),
+    ),
     AutoRoute(page: SettingsRoute.page, path: '/settings'),
     AutoRoute(page: MyContentRoute.page, path: '/my/content'),
     AutoRoute(page: MyFollowRoute.page, path: '/my/following'),

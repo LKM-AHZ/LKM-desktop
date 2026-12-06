@@ -70,7 +70,7 @@ final class AuthSessionsProvider
   }
 }
 
-String _$authSessionsHash() => r'7972776de3ad3c47cab3c95def7ba3fbf85a2919';
+String _$authSessionsHash() => r'6dd9d59eaf687b07c5a3b37ab64ff2052568a7aa';
 
 /// Provider for root sessions only (sessions without parent or with children)
 
@@ -160,7 +160,7 @@ final class SessionChildrenProvider
   }
 }
 
-String _$sessionChildrenHash() => r'7115723dfce5f03945eddb06a7cabb503a331d9f';
+String _$sessionChildrenHash() => r'fafa1f7f59130186f39ea75e268aa09a26c551cb';
 
 /// Provider for child sessions of a specific parent session
 

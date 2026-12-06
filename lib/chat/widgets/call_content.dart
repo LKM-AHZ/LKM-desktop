@@ -13,7 +13,6 @@ import 'package:island/chat/widgets/call_participant_tile.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart'
     show ProfilePictureWidget;
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
-import 'package:livekit_client/livekit_client.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
 
@@ -137,16 +136,8 @@ class _ToolParticipantListTile extends HookConsumerWidget {
   }
 }
 
-bool _hasActiveVideo(CallParticipantLive participant) {
-  return participant.hasVideo &&
-      participant.remoteParticipant.trackPublications.values.any(
-        (publication) =>
-            publication.track != null &&
-            publication.kind == TrackType.VIDEO &&
-            !publication.muted &&
-            !publication.isDisposed,
-      );
-}
+bool _hasActiveVideo(CallParticipantLive participant) =>
+    participant.hasActiveVideo;
 
 class CallStageView extends HookConsumerWidget {
   final List<CallParticipantLive> participants;
@@ -262,17 +253,24 @@ class CallContent extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final callState = ref.watch(callProvider);
+    final slice = ref.watch(
+      callProvider.select(
+        (s) => (
+          viewMode: s.viewMode,
+          hasJoined: s.hasJoined,
+          isReconnecting: s.isReconnecting,
+          participantSyncVersion: s.participantSyncVersion,
+        ),
+      ),
+    );
     final callNotifier = ref.read(callProvider.notifier);
-    final viewMode = callState.viewMode;
+    final viewMode = slice.viewMode;
 
     final participants = callNotifier.participants
         .where((participant) => !isToolCallParticipant(participant))
         .toList();
     final hasRenderableCall =
-        participants.isNotEmpty ||
-        callState.hasJoined ||
-        callState.isReconnecting;
+        participants.isNotEmpty || slice.hasJoined || slice.isReconnecting;
 
     if (!hasRenderableCall) {
       return const Center(child: CircularProgressIndicator());
@@ -281,7 +279,7 @@ class CallContent extends HookConsumerWidget {
     if (participants.isEmpty) {
       return Center(
         child: Text(
-          callState.isReconnecting
+          slice.isReconnecting
               ? 'Reconnecting call...'
               : 'Waiting for participants...',
         ),

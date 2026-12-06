@@ -64,7 +64,7 @@ final class PublisherProvider
   }
 }
 
-String _$publisherHash() => r'687cd9a3ad3ff085a4a70613ecc74fe2b2d36169';
+String _$publisherHash() => r'9ea6c29615186b53617e3fb55bcae1bc8cef0337';
 
 final class PublisherFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnPublisher>, String> {
@@ -141,7 +141,7 @@ final class PublisherBadgesProvider
   }
 }
 
-String _$publisherBadgesHash() => r'8adae5716f4a9fc7bddd77d8c11ea8a9c1e2fa15';
+String _$publisherBadgesHash() => r'a1d6ce5065f28e987d2f401caee15a419d1ea9ac';
 
 final class PublisherBadgesFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<SnAccountBadge>>, String> {
@@ -221,7 +221,7 @@ final class PublisherSubscriptionStatusProvider
 }
 
 String _$publisherSubscriptionStatusHash() =>
-    r'43bbb9b1c3ffddc0529977772a349e881ba7e2c2';
+    r'25a47ebdb0a57c445da4785a4f3ecf4623ba1ec2';
 
 final class PublisherSubscriptionStatusFamily extends $Family
     with
@@ -304,7 +304,7 @@ final class PublisherFollowRequestProvider
 }
 
 String _$publisherFollowRequestHash() =>
-    r'f402599a9d51aa951df7fc4a1c2ff038705a2160';
+    r'f310474df58a100b45b393257e49915e17868019';
 
 final class PublisherFollowRequestFamily extends $Family
     with
@@ -385,7 +385,7 @@ final class PublisherFeaturesProvider
   }
 }
 
-String _$publisherFeaturesHash() => r'5e6d5102c9f3b6a062fffa960ecb1a6b24302516';
+String _$publisherFeaturesHash() => r'6293fee9a839cc9f92a2bd127fdffe5cab92078b';
 
 final class PublisherFeaturesFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<Map<String, bool>>, String?> {
@@ -459,7 +459,7 @@ final class PublisherHeatmapProvider
   }
 }
 
-String _$publisherHeatmapHash() => r'33ff67e1066474dc54ed49811830934084b947e9';
+String _$publisherHeatmapHash() => r'6851e09f66a64ae30c999dd636fcf00bdf174aff';
 
 final class PublisherHeatmapFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnHeatmap?>, String> {
@@ -538,7 +538,7 @@ final class PublisherRatingOverviewProvider
 }
 
 String _$publisherRatingOverviewHash() =>
-    r'08a2873ff1048ba140c3df74b5f07cf73e0bac45';
+    r'b1e59e23fc978dbcd29b91150fa4e09beca8f092';
 
 final class PublisherRatingOverviewFamily extends $Family
     with

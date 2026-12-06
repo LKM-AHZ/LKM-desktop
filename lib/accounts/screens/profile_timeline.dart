@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -15,7 +16,10 @@ import 'package:gap/gap.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:island/shared/widgets/confuse_spinner.dart';
 import 'package:island/core/theme.dart';
+import 'package:island/activity/pulsar_artwork.dart';
 import 'package:island/discovery/widgets/explore_card.dart';
+import 'package:island/discovery/widgets/friend_presence_widgets.dart';
+import 'package:island/discovery/widgets/service_event_item.dart';
 
 enum TimelineFilter { all, status, gaming, music, workout, other }
 
@@ -178,12 +182,15 @@ class AccountTimelineList extends HookConsumerWidget {
               (item.activity?.type == 'workout' ||
                   item.activity?.type == 'fitness');
         case TimelineFilter.other:
-          return item.eventType == 1 &&
-              (item.activity == null ||
-                  (item.activity!.type != 'gaming' &&
-                      item.activity!.type != 'music' &&
-                      item.activity!.type != 'workout' &&
-                      item.activity!.type != 'fitness'));
+          // Service events (event type 2) have no filter of their own, so
+          // they surface under "other" next to uncategorised activities.
+          return item.eventType == 2 ||
+              (item.eventType == 1 &&
+                  (item.activity == null ||
+                      (item.activity!.type != 'gaming' &&
+                          item.activity!.type != 'music' &&
+                          item.activity!.type != 'workout' &&
+                          item.activity!.type != 'fitness')));
         default:
           return true;
       }
@@ -339,30 +346,41 @@ class AccountTimelineItem extends ConsumerWidget {
     switch (item.eventType) {
       case 0:
         final status = item.status!;
+        final statusColor = _getStatusColor(status);
+        final statusText = status.label.isNotEmpty
+            ? status.label
+            : 'statusChange'.tr();
         return ExploreCard(
           child: Padding(
-            padding: const EdgeInsets.all(SolSpace.md),
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.lg,
+              SolSpace.md,
+              SolSpace.lg,
+              SolSpace.md,
+            ),
             child: Row(
               spacing: SolSpace.md,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Stack(
+                  clipBehavior: Clip.none,
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
-                        color: _getStatusColor(status).withOpacity(0.15),
+                        color: statusColor.withValues(alpha: 0.14),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         _getStatusIcon(status),
-                        size: 20,
-                        color: _getStatusColor(status),
+                        size: 18,
+                        color: statusColor,
                       ),
                     ),
                     Positioned(
-                      right: 0,
-                      bottom: 0,
+                      right: -2,
+                      bottom: -2,
                       child: Container(
                         width: 12,
                         height: 12,
@@ -370,9 +388,7 @@ class AccountTimelineItem extends ConsumerWidget {
                           color: status.isOnline ? Colors.green : Colors.grey,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerLow,
+                            color: theme.colorScheme.surfaceContainerLow,
                             width: 2,
                           ),
                         ),
@@ -383,44 +399,46 @@ class AccountTimelineItem extends ConsumerWidget {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        spacing: 6,
                         children: [
                           if (status.symbol != null &&
                               status.symbol!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: Text(
-                                status.symbol!,
-                                style: const TextStyle(fontSize: 16),
+                            Text(
+                              status.symbol!,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                height: 1.1,
                               ),
                             ),
                           Expanded(
                             child: Text(
-                              status.label.isNotEmpty
-                                  ? status.label
-                                  : 'statusChange'.tr(),
+                              statusText,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w500,
+                                color: theme.colorScheme.onSurface,
+                                height: 1.35,
                               ),
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
                       ),
-                      const Gap(2),
-                      Row(
+                      const Gap(4),
+                      Wrap(
                         spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Expanded(
-                            child: Text(
-                              '${createdAt.toLocal().formatRelative(context)} · ${createdAt.toLocal().formatSystem()}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          Text(
+                            '${createdAt.toLocal().formatRelative(context)} · ${createdAt.toLocal().formatSystem()}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.8),
                             ),
                           ),
                           if (status.appIdentifier != null &&
@@ -428,12 +446,14 @@ class AccountTimelineItem extends ConsumerWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
-                                vertical: 2,
+                                vertical: 1,
                               ),
                               decoration: BoxDecoration(
                                 color:
                                     theme.colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(
+                                  SolRadius.xs,
+                                ),
                               ),
                               child: Text(
                                 status.appIdentifier!,
@@ -473,11 +493,11 @@ class AccountTimelineItem extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
-                      vertical: 4,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: SolRadius.pillRadius,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -485,7 +505,7 @@ class AccountTimelineItem extends ConsumerWidget {
                       children: [
                         Icon(
                           Symbols.smart_toy,
-                          size: 14,
+                          size: 13,
                           color: theme.colorScheme.onSecondaryContainer,
                         ),
                         Text(
@@ -499,19 +519,19 @@ class AccountTimelineItem extends ConsumerWidget {
                   ),
                 if (duplicateCount > 1)
                   Container(
-                    margin: const EdgeInsets.only(left: 8),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
-                      vertical: 4,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: SolRadius.pillRadius,
                     ),
                     child: Text(
                       'x$duplicateCount',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -523,10 +543,11 @@ class AccountTimelineItem extends ConsumerWidget {
         final activity = item.activity!;
         final isSpotify = activity.manualId == 'spotify';
         final isSteam = activity.manualId == 'steam';
-        final artworkUrl = _resolveArtworkUrl(
-          ref,
-          activity.largeImage ?? activity.smallImage ?? '',
-        );
+        final activityColor = presenceActivityColor(activity.type);
+        final serverUrl = ref.watch(serverUrlProvider);
+        final artworkUrls = isSteam
+            ? const <String>[]
+            : PulsarArtwork.presenceUrls(activity, serverUrl: serverUrl);
         return ExploreCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -536,80 +557,135 @@ class AccountTimelineItem extends ConsumerWidget {
                   meta: activity.meta as Map<String, dynamic>,
                 ),
               Padding(
-                padding: const EdgeInsets.all(SolSpace.md),
+                padding: const EdgeInsets.fromLTRB(
+                  SolSpace.lg,
+                  SolSpace.md,
+                  SolSpace.lg,
+                  SolSpace.md,
+                ),
                 child: Row(
                   spacing: SolSpace.md,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Stack(
+                      clipBehavior: Clip.none,
                       children: [
                         Container(
-                          width: 40,
-                          height: 40,
+                          width: 36,
+                          height: 36,
                           decoration: BoxDecoration(
-                            color: _getActivityColor(
-                              activity.type,
-                            ).withOpacity(0.15),
+                            color: activityColor.withValues(alpha: 0.14),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
-                            _getActivityIcon(activity.type),
-                            size: 20,
-                            color: _getActivityColor(activity.type),
+                            presenceActivityIcon(activity.type),
+                            size: 18,
+                            color: activityColor,
                           ),
                         ),
-                        if (isSpotify)
+                        if (isSpotify || isSteam)
                           Positioned(
-                            right: 0,
-                            bottom: 0,
+                            right: -2,
+                            bottom: -2,
                             child: Container(
                               width: 16,
                               height: 16,
-                              decoration: const BoxDecoration(
-                                color: Colors.green,
+                              decoration: BoxDecoration(
+                                color: isSpotify
+                                    ? Colors.green
+                                    : const Color(0xFF1B2838),
                                 shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: theme.colorScheme.surfaceContainerLow,
+                                  width: 1.5,
+                                ),
                               ),
-                              child: const Icon(
-                                Symbols.music_note,
-                                size: 10,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        if (isSteam)
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              width: 16,
-                              height: 16,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF1B2838),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Symbols.sports_esports,
-                                size: 10,
+                              child: Icon(
+                                isSpotify
+                                    ? Symbols.music_note
+                                    : Symbols.sports_esports,
+                                size: 9,
                                 color: Colors.white,
                               ),
                             ),
                           ),
                       ],
                     ),
-                    if (artworkUrl.isNotEmpty && !isSteam)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: CachedNetworkImage(
-                          imageUrl: artworkUrl,
-                          width: 48,
-                          height: 48,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
+                          Row(
+                            spacing: 6,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: activityColor.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(
+                                    SolRadius.chip,
+                                  ),
+                                ),
+                                child: Text(
+                                  presenceActivityTypeKey(activity.type),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: activityColor,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 10,
+                                  ),
+                                ).tr(),
+                              ),
+                              if (duplicateCount > 1 && !isSpotify)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primaryContainer,
+                                    borderRadius: BorderRadius.circular(
+                                      SolRadius.chip,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'x$duplicateCount',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color:
+                                          theme.colorScheme.onPrimaryContainer,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ),
+                              if (duration != null)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: 2,
+                                  children: [
+                                    Icon(
+                                      Symbols.schedule,
+                                      size: 12,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    Text(
+                                      duration!.abs().formatDuration(),
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                            fontSize: 10,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                          const Gap(3),
                           Row(
                             spacing: 4,
                             children: [
@@ -617,7 +693,7 @@ class AccountTimelineItem extends ConsumerWidget {
                                 child: Text(
                                   activity.title ?? 'unknown'.tr(),
                                   style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w500,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -625,20 +701,26 @@ class AccountTimelineItem extends ConsumerWidget {
                               ),
                               if (activity.titleUrl != null &&
                                   activity.titleUrl!.isNotEmpty)
-                                GestureDetector(
+                                InkWell(
                                   onTap: () =>
                                       launchUrlString(activity.titleUrl!),
-                                  child: Icon(
-                                    Symbols.launch_rounded,
-                                    size: 14,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                  borderRadius: BorderRadius.circular(
+                                    SolRadius.xs,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(2),
+                                    child: Icon(
+                                      Symbols.open_in_new,
+                                      size: 13,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
                             ],
                           ),
                           if (activity.subtitle != null &&
                               activity.subtitle!.isNotEmpty) ...[
-                            const Gap(2),
+                            const Gap(1),
                             Row(
                               spacing: 4,
                               children: [
@@ -654,105 +736,138 @@ class AccountTimelineItem extends ConsumerWidget {
                                 ),
                                 if (activity.subtitleUrl != null &&
                                     activity.subtitleUrl!.isNotEmpty)
-                                  GestureDetector(
+                                  InkWell(
                                     onTap: () =>
                                         launchUrlString(activity.subtitleUrl!),
-                                    child: Icon(
-                                      Symbols.launch_rounded,
-                                      size: 14,
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                    borderRadius: BorderRadius.circular(
+                                      SolRadius.xs,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(2),
+                                      child: Icon(
+                                        Symbols.open_in_new,
+                                        size: 13,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
                                     ),
                                   ),
                               ],
                             ),
                           ],
                           if (activity.caption != null &&
-                              activity.caption!.isNotEmpty) ...[
-                            const Gap(2),
+                              activity.caption!.isNotEmpty &&
+                              activity.caption != activity.subtitle) ...[
+                            const Gap(1),
                             Text(
                               activity.caption!,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontStyle: FontStyle.italic,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.75),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ],
-                          const Gap(2),
+                          const Gap(3),
                           Text(
                             '${createdAt.toLocal().formatRelative(context)} · ${createdAt.toLocal().formatSystem()}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.75),
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          if (duration != null) ...[
-                            const Gap(4),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 2,
-                              children: [
-                                Icon(
-                                  Symbols.schedule,
-                                  size: 12,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                Text(
-                                  duration!.abs().formatDuration(),
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
                         ],
                       ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 6,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.tertiaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            presenceActivityTypeKey(activity.type),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onTertiaryContainer,
-                            ),
-                          ).tr(),
-                        ),
-                        if (duplicateCount > 1 && !isSpotify)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              'x$duplicateCount',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onPrimaryContainer,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                    if (artworkUrls.isNotEmpty)
+                      _ActivityArtworkThumb(
+                        urls: artworkUrls,
+                        fallbackIcon: presenceActivityIcon(activity.type),
+                        accentColor: activityColor,
+                      ),
                   ],
                 ),
               ),
             ],
+          ),
+        );
+      case 2:
+        final event = item.event;
+        final eventType = event?.eventType ?? '';
+        final payload = asStringKeyedMap(event?.payload);
+        final workStatus = payload['status'] as String?;
+        final accentColor = serviceEventAccentColor(
+          context,
+          eventType,
+          workStatus: workStatus,
+        );
+        final detailCard = buildServiceEventDetailCard(eventType, payload);
+        return ExploreCard(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.lg,
+              SolSpace.md,
+              SolSpace.lg,
+              SolSpace.md,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  spacing: SolSpace.md,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        serviceEventIcon(eventType, workStatus: workStatus),
+                        size: 18,
+                        fill: 1,
+                        color: accentColor,
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            serviceEventLabel(eventType),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const Gap(2),
+                          Text(
+                            '${createdAt.toLocal().formatRelative(context)} · ${createdAt.toLocal().formatSystem()}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.8),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (detailCard != null) ...[
+                  const Gap(10),
+                  detailCard,
+                ],
+              ],
+            ),
           ),
         );
       default:
@@ -785,40 +900,53 @@ class AccountTimelineItem extends ConsumerWidget {
         return Symbols.circle;
     }
   }
+}
 
-  Color _getActivityColor(String type) {
-    switch (type) {
-      case 'gaming':
-        return Colors.purple;
-      case 'music':
-        return Colors.green;
-      case 'workout':
-      case 'fitness':
-        return Colors.orange;
-      default:
-        return Colors.blue;
-    }
-  }
+class _ActivityArtworkThumb extends StatelessWidget {
+  final List<String> urls;
+  final IconData fallbackIcon;
+  final Color accentColor;
+  final int index;
 
-  IconData _getActivityIcon(String type) {
-    switch (type) {
-      case 'gaming':
-        return Symbols.play_arrow;
-      case 'music':
-        return Symbols.music_note;
-      case 'workout':
-      case 'fitness':
-        return Symbols.fitness_center;
-      default:
-        return Symbols.category;
-    }
-  }
+  const _ActivityArtworkThumb({
+    required this.urls,
+    required this.fallbackIcon,
+    required this.accentColor,
+    this.index = 0,
+  });
 
-  String _resolveArtworkUrl(WidgetRef ref, String imageUri) {
-    // LKM has no Stargate artwork-blob endpoint for `sha256:` refs; render no
-    // image rather than a dead URL on the old host.
-    if (imageUri.startsWith('sha256:')) return '';
-    return imageUri;
+  @override
+  Widget build(BuildContext context) {
+    if (index >= urls.length) return const SizedBox.shrink();
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(SolRadius.xs),
+      child: CachedNetworkImage(
+        imageUrl: urls[index],
+        width: 48,
+        height: 48,
+        memCacheWidth: 96,
+        fit: BoxFit.cover,
+        placeholder: (context, _) => Container(
+          width: 48,
+          height: 48,
+          color: colorScheme.surfaceContainerHighest,
+          alignment: Alignment.center,
+          child: Icon(
+            fallbackIcon,
+            size: 18,
+            color: accentColor.withValues(alpha: 0.7),
+          ),
+        ),
+        errorWidget: (context, _, _) => _ActivityArtworkThumb(
+          urls: urls,
+          fallbackIcon: fallbackIcon,
+          accentColor: accentColor,
+          index: index + 1,
+        ),
+      ),
+    );
   }
 }
 
@@ -839,6 +967,7 @@ class _SteamBackgroundImage extends StatelessWidget {
       imageUrl: heroUrl,
       height: 120,
       width: double.infinity,
+      memCacheWidth: 768,
       fit: BoxFit.cover,
       placeholder: (context, url) => Container(
         height: 80,
@@ -896,6 +1025,9 @@ class AccountTimelineNotifier
     final response = await client.get(
       '/stargate/accounts/$arg/timeline',
       queryParameters: queryParams,
+      options: Options(
+        headers: {'X-Client-Capabilities': 'timeline.service-events'},
+      ),
     );
 
     totalCount = int.parse(response.headers.value('X-Total') ?? '0');

@@ -64,7 +64,7 @@ final class AccountStatusProvider
   }
 }
 
-String _$accountStatusHash() => r'be6cea60b33efbce087438757b69e285908f62dc';
+String _$accountStatusHash() => r'da813065bd39719ab4579b2cc6af5cba1a887b51';
 
 final class AccountStatusFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnAccountStatus?>, String> {

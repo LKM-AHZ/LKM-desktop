@@ -333,7 +333,7 @@ void main() {
         observer: observer,
       );
       await tester.tap(find.byType(PostLinkEmbed));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(pushed, contains('attention-modal:post-detail:$_id'));
     });

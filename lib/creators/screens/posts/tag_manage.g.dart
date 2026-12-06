@@ -67,7 +67,7 @@ final class PublisherTagQuotaProvider
   }
 }
 
-String _$publisherTagQuotaHash() => r'd54cac8f76e035c2897fbf23ed95e125960a783a';
+String _$publisherTagQuotaHash() => r'a9e6ed1d61a62071ca5248571a0c2282ed133b96';
 
 /// Protected-tag quota and owned tags for a publisher.
 
@@ -146,7 +146,7 @@ final class CreatorPublisherProvider
   }
 }
 
-String _$creatorPublisherHash() => r'1121366a23e3585ba2a110e051c7000b4a756314';
+String _$creatorPublisherHash() => r'c9bd0b0ee95a71f0f9450e86d1b12390cc88bf9f';
 
 final class CreatorPublisherFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnPublisher>, String> {

@@ -59,7 +59,7 @@ final class ChatSubscribeNotifierProvider
 }
 
 String _$chatSubscribeNotifierHash() =>
-    r'b3368a3e47cdecebfd3a6697ffe76a6093320803';
+    r'9226fcc9d2dac2f84ee4a7a74c13b4a46d0bcaa3';
 
 final class ChatSubscribeNotifierFamily extends $Family
     with

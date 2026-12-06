@@ -46,4 +46,4 @@ final class FeaturedPostsProvider
   }
 }
 
-String _$featuredPostsHash() => r'535c670bb3eb3007889f6e5f041c1546eb65e2ac';
+String _$featuredPostsHash() => r'e27d7d79f9edef281c4ac843c43406f916f02980';

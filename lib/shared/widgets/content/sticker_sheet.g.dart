@@ -69,7 +69,7 @@ final class StickerPackByPrefixProvider
 }
 
 String _$stickerPackByPrefixHash() =>
-    r'5f73a6d7fa437478cb403ad2453769fd4c59f349';
+    r'38618e9e7aa7c7e30e4376bce20b158e624c7350';
 
 /// Provider to fetch sticker pack by prefix
 
@@ -154,7 +154,7 @@ final class StickerPackContentProvider
 }
 
 String _$stickerPackContentHash() =>
-    r'1f78e8ba3ca1ede79527ff9ac6dbb6ec7fe13d22';
+    r'145cada8a5dbeb7e7524c28a49ef3590294dc091';
 
 /// Provider to fetch stickers in a pack
 
@@ -233,7 +233,7 @@ final class StickerPackOwnershipProvider
 }
 
 String _$stickerPackOwnershipHash() =>
-    r'c6f5a4f8ed503b94603061424cac53e6cff54103';
+    r'd266cdf1a604ad8cbcc6efbb015186315d82c21d';
 
 /// Provider to check if user owns the sticker pack
 

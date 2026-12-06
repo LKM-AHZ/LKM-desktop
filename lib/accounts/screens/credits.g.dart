@@ -40,4 +40,4 @@ final class SocialCreditsProvider
   }
 }
 
-String _$socialCreditsHash() => r'09dc8034b93773ed4c17a85af09d51a4c581a29a';
+String _$socialCreditsHash() => r'8f740137fff70271f6f0b4932204a1efb6fa436c';

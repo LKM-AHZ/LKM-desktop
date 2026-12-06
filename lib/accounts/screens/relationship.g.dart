@@ -48,4 +48,4 @@ final class FriendRequestProvider
   }
 }
 
-String _$friendRequestHash() => r'68bc584e5c62c443ebad14adc71d02e3b32efa41';
+String _$friendRequestHash() => r'2ae0540084aa16e160253cab7a2fd5c14924383d';

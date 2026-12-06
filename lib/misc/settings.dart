@@ -29,8 +29,8 @@ import 'package:island/core/navigation/tab_destinations.dart';
 import 'package:solsynth_express/solsynth_express.dart';
 import 'package:island/activity/activity_rpc.dart';
 import 'package:island/discovery/widgets/discovery_profile_sheet.dart';
+import 'package:island/misc/about.dart';
 import 'package:island/misc/connectivity_self_check_screen.dart';
-import 'package:island/misc/about_content.dart';
 import 'package:island/misc/widgets/relay_route_sheet.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart' hide PageBackButton;
@@ -1768,8 +1768,6 @@ class SettingsScreen extends HookConsumerWidget {
           'automatic upload',
           'upload attachments',
           'settingsDisableAnimation',
-          'settingsGlassEffects',
-          'settingsGlassEffectsHelper',
           'settingsDefaultScreen',
           'settingsWeatherNoGeolocation',
           'settingsWeatherNoGeolocationHelper',
@@ -1788,19 +1786,6 @@ class SettingsScreen extends HookConsumerWidget {
                 ref
                     .read(appSettingsProvider.notifier)
                     .setDisableAnimation(value);
-              },
-            ),
-          ),
-          ListTile(
-            minLeadingWidth: 48,
-            title: Text('settingsGlassEffects').tr(),
-            subtitle: Text('settingsGlassEffectsHelper').tr(),
-            contentPadding: _kSettingsTilePadding,
-            leading: const Icon(Symbols.blur_on),
-            trailing: Switch(
-              value: settings.glassEffects,
-              onChanged: (value) {
-                ref.read(appSettingsProvider.notifier).setGlassEffects(value);
               },
             ),
           ),
@@ -2283,7 +2268,7 @@ class SettingsScreen extends HookConsumerWidget {
           'credits',
         ],
         embedInWide: isWide,
-        wideContent: (context) => const AboutContent(),
+        wideContent: (context) => const AboutScreen(),
         children: const [],
       ),
     );

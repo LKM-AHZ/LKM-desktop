@@ -1,0 +1,778 @@
+import 'package:auto_route/auto_route.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:gap/gap.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/accounts/account_pod.dart';
+import 'package:island/accounts/widgets/account/account_name.dart';
+import 'package:island/accounts/widgets/account/account_pfc.dart';
+import 'package:island/activity/pulsar_artwork.dart';
+import 'package:island/activity/pulsar_models.dart';
+import 'package:island/activity/pulsar_pod.dart';
+import 'package:island/activity/work_detail_screen.dart';
+import 'package:island/core/config.dart';
+import 'package:island/core/network.dart';
+import 'package:island/core/services/time.dart';
+import 'package:island/core/theme.dart';
+import 'package:island/discovery/widgets/friend_presence_widgets.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart';
+import 'package:island/route.gr.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:solar_network_sdk/solar_network_sdk.dart';
+
+/// Localized action label for any fleet timeline service event type.
+String serviceEventLabel(String? eventType) => switch (eventType) {
+  'profile.updated' => 'timelineEventProfileUpdated'.tr(),
+  'name.changed' => 'timelineEventNameChanged'.tr(),
+  'scrobble.created' => 'timelineEventScrobbleCreated'.tr(),
+  'realm.created' => 'timelineEventRealmCreated'.tr(),
+  'realm.joined' => 'timelineEventRealmJoined'.tr(),
+  'work.reviewed' => 'timelineEventWorkReviewed'.tr(),
+  'work.review_deleted' => 'timelineEventWorkReviewDeleted'.tr(),
+  'work.status_updated' => 'timelineEventWorkStatusUpdated'.tr(),
+  _ => 'timelineEventGeneric'.tr(),
+};
+
+/// Localized label for a Pulsar work status slug in a timeline event payload.
+String? serviceEventWorkStatusLabel(String? workStatus) => switch (workStatus) {
+  'plan_to_watch' => 'workStatusPlanToWatch'.tr(),
+  'watching' => 'workStatusWatching'.tr(),
+  'completed' => 'workStatusCompleted'.tr(),
+  'on_hold' => 'workStatusOnHold'.tr(),
+  'dropped' => 'workStatusDropped'.tr(),
+  _ => null,
+};
+
+/// Semantic icon for a fleet timeline service event.
+IconData serviceEventIcon(String? eventType, {String? workStatus}) =>
+    switch (eventType) {
+      'profile.updated' => Symbols.person_edit,
+      'name.changed' => Symbols.badge,
+      'scrobble.created' => Symbols.music_note,
+      'realm.created' || 'realm.joined' => Symbols.group_add,
+      'work.reviewed' => Symbols.star_rounded,
+      'work.review_deleted' => Symbols.rate_review,
+      'work.status_updated' => workStatus != null
+          ? PulsarWorkStatus.icon(workStatus)
+          : Symbols.bookmark_added,
+      _ => Symbols.bolt,
+    };
+
+/// Semantic accent color for a fleet timeline service event.
+Color serviceEventAccentColor(
+  BuildContext context,
+  String? eventType, {
+  String? workStatus,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  return switch (eventType) {
+    'profile.updated' || 'name.changed' => scheme.secondary,
+    'scrobble.created' => Colors.green,
+    'realm.created' || 'realm.joined' => scheme.tertiary,
+    'work.reviewed' => Colors.amber.shade700,
+    'work.review_deleted' => scheme.onSurfaceVariant,
+    'work.status_updated' => workStatus != null
+        ? PulsarWorkStatus.color(context, workStatus)
+        : scheme.primary,
+    _ => scheme.primary,
+  };
+}
+
+/// Builds the rich embedded detail card for a timeline service event when its
+/// payload carries work, realm, or name-change details; returns null otherwise.
+Widget? buildServiceEventDetailCard(
+  String eventType,
+  Map<String, dynamic> payload,
+) {
+  final workStatus = payload['status'] as String?;
+  final statusLabel = serviceEventWorkStatusLabel(workStatus);
+  final catalogId = payload['catalog_id'] as String?;
+  final rating = _asInt(payload['rating']);
+  final reviewBody = (payload['body'] as String?)?.trim();
+  final realmSlug = payload['slug'] as String?;
+  final realmFallbackName = payload['name'] as String?;
+
+  final isWorkEvent =
+      eventType == 'work.reviewed' ||
+      eventType == 'work.review_deleted' ||
+      eventType == 'work.status_updated';
+  final isRealmEvent =
+      eventType == 'realm.created' || eventType == 'realm.joined';
+
+  final embeddedWork = _embeddedWorkFromPayload(payload, catalogId);
+  if (isWorkEvent &&
+      (embeddedWork != null || (catalogId != null && catalogId.isNotEmpty))) {
+    return _WorkEventCard(
+      catalogId: catalogId ?? '',
+      embeddedWork: embeddedWork,
+      eventType: eventType,
+      rating: eventType == 'work.reviewed' ? rating : null,
+      reviewBody:
+          eventType == 'work.reviewed' &&
+              reviewBody != null &&
+              reviewBody.isNotEmpty
+          ? reviewBody
+          : null,
+      workStatus: eventType == 'work.status_updated' ? workStatus : null,
+      statusLabel: eventType == 'work.status_updated' ? statusLabel : null,
+    );
+  }
+  if (isRealmEvent && realmSlug != null && realmSlug.isNotEmpty) {
+    return _RealmEventCard(
+      slug: realmSlug,
+      fallbackName: realmFallbackName,
+    );
+  }
+  return null;
+}
+
+/// One excerpt from the fleet timeline event log, interleaved into the
+/// explorable feed by Sphere (`type: "service.event"`). [data] carries
+/// `{source, event_type, account_id, payload}`.
+class ServiceEventItem extends ConsumerWidget {
+  final Map<String, dynamic> data;
+  final DateTime createdAt;
+
+  const ServiceEventItem({
+    super.key,
+    required this.data,
+    required this.createdAt,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final eventType = data['event_type'] as String? ?? '';
+    final payload = asStringKeyedMap(data['payload']);
+    final accountId = data['account_id'] as String? ?? '';
+
+    final currentUser = ref.watch(userInfoProvider).value;
+    final friendMap = ref.watch(friendAccountMapProvider);
+    final cachedAccount = currentUser?.id == accountId
+        ? currentUser
+        : friendMap[accountId];
+    final fetchedAccount = cachedAccount == null && accountId.isNotEmpty
+        ? ref.watch(_serviceEventAccountProvider(accountId)).value
+        : null;
+    final account = cachedAccount ?? fetchedAccount;
+
+    final label = serviceEventLabel(eventType);
+    final workStatus = payload['status'] as String?;
+    final statusLabel = serviceEventWorkStatusLabel(workStatus);
+    final accentColor = serviceEventAccentColor(
+      context,
+      eventType,
+      workStatus: workStatus,
+    );
+    final icon = serviceEventIcon(eventType, workStatus: workStatus);
+    final detailCard = buildServiceEventDetailCard(eventType, payload);
+
+    final actorHeader = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: SolSpace.md,
+      children: [
+        _EventActorAvatar(
+          account: account,
+          accentColor: accentColor,
+          badgeIcon: icon,
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  if (account != null)
+                    Flexible(
+                      child: AccountName(
+                        account: account,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        hideOverlay: true,
+                      ),
+                    )
+                  else
+                    Text(
+                      '…',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  const Gap(4),
+                  Text(
+                    '·',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.5,
+                      ),
+                    ),
+                  ),
+                  const Gap(4),
+                  Text(
+                    createdAt.toLocal().formatRelative(context),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.75,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const Gap(2),
+              Row(
+                spacing: 6,
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (detailCard == null && statusLabel != null)
+                    _WorkStatusPill(
+                      status: workStatus,
+                      label: statusLabel,
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.lg,
+        SolSpace.md,
+        SolSpace.lg,
+        SolSpace.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (account != null)
+            AccountPfcRegion(uname: account.name, child: actorHeader)
+          else
+            actorHeader,
+          if (detailCard != null) ...[
+            const Gap(10),
+            detailCard,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EventActorAvatar extends StatelessWidget {
+  final SnAccount? account;
+  final Color accentColor;
+  final IconData badgeIcon;
+
+  const _EventActorAvatar({
+    required this.account,
+    required this.accentColor,
+    required this.badgeIcon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        if (account != null)
+          ProfilePictureWidget(
+            file: account!.profile.picture,
+            fallbackName: account!.nick,
+            radius: 18,
+          )
+        else
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(badgeIcon, size: 18, color: accentColor, fill: 1),
+          ),
+        Positioned(
+          right: -3,
+          bottom: -3,
+          child: Container(
+            width: 18,
+            height: 18,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: accentColor,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: colorScheme.surfaceContainerLow,
+                width: 2,
+              ),
+            ),
+            child: Icon(badgeIcon, size: 10, color: Colors.white, fill: 1),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Embedded work card inside a `work.reviewed`, `work.review_deleted`, or
+/// `work.status_updated` service event. Uses embedded payload metadata when
+/// available and falls back to fetching the catalog entry for older events.
+class _WorkEventCard extends ConsumerWidget {
+  final String catalogId;
+  final PulsarCatalogItem? embeddedWork;
+  final String eventType;
+  final int? rating;
+  final String? reviewBody;
+  final String? workStatus;
+  final String? statusLabel;
+
+  const _WorkEventCard({
+    required this.catalogId,
+    this.embeddedWork,
+    required this.eventType,
+    this.rating,
+    this.reviewBody,
+    this.workStatus,
+    this.statusLabel,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final serverUrl = ref.watch(serverUrlProvider);
+    final workAsync = embeddedWork == null && catalogId.isNotEmpty
+        ? ref.watch(pulsarCatalogItemProvider(catalogId))
+        : null;
+    final work = embeddedWork ?? workAsync?.value;
+    final isLoading = embeddedWork == null && (workAsync?.isLoading ?? false);
+
+    final isSquareCover = work?.domain == PulsarDomain.music;
+    final coverWidth = isSquareCover ? 52.0 : 46.0;
+    final coverHeight = isSquareCover ? 52.0 : 64.0;
+    final artworkUrls = PulsarArtwork.catalogUrls(work, serverUrl: serverUrl);
+
+    final subtitleParts = <String>[
+      if (work != null) PulsarDomain.label(work.domain),
+      if (work?.subtitle?.trim().isNotEmpty == true) work!.subtitle!.trim(),
+    ];
+
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(SolRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: catalogId.isNotEmpty
+            ? () => WorkDetailScreen.show(
+                context,
+                catalogId: catalogId,
+                initialWork: work,
+              )
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.all(SolSpace.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: SolSpace.md,
+                children: [
+                  _CatalogCoverThumb(
+                    urls: artworkUrls,
+                    domain: work?.domain,
+                    width: coverWidth,
+                    height: coverHeight,
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (work != null && work.title.isNotEmpty)
+                          Text(
+                            work.title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              height: 1.25,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        else if (isLoading)
+                          Container(
+                            width: 140,
+                            height: 14,
+                            margin: const EdgeInsets.only(top: 2, bottom: 4),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        if (subtitleParts.isNotEmpty) ...[
+                          const Gap(2),
+                          Row(
+                            spacing: 4,
+                            children: [
+                              if (work != null)
+                                Icon(
+                                  PulsarDomain.icon(work.domain),
+                                  size: 13,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              Expanded(
+                                child: Text(
+                                  subtitleParts.join(' · '),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (rating != null || statusLabel != null) ...[
+                          const Gap(6),
+                          Wrap(
+                            spacing: SolSpace.xs,
+                            runSpacing: SolSpace.xs,
+                            children: [
+                              if (rating != null)
+                                _WorkRatingPill(rating: rating!),
+                              if (statusLabel != null)
+                                _WorkStatusPill(
+                                  status: workStatus,
+                                  label: statusLabel!,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (catalogId.isNotEmpty)
+                    Icon(
+                      Symbols.chevron_right,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.65,
+                      ),
+                    ),
+                ],
+              ),
+              if (reviewBody != null && reviewBody!.isNotEmpty) ...[
+                const Gap(8),
+                Text(
+                  reviewBody!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurface,
+                    height: 1.45,
+                  ),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkRatingPill extends StatelessWidget {
+  final int rating;
+
+  const _WorkRatingPill({required this.rating});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final starColor = Colors.amber.shade700;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: SolSpace.sm, vertical: 2),
+      decoration: BoxDecoration(
+        color: starColor.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(SolRadius.chip),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 3,
+        children: [
+          Icon(Symbols.star_rounded, size: 13, fill: 1, color: starColor),
+          Text(
+            '$rating/10',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: starColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkStatusPill extends StatelessWidget {
+  final String? status;
+  final String label;
+
+  const _WorkStatusPill({required this.status, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final statusColor = PulsarWorkStatus.color(context, status);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: SolSpace.sm, vertical: 2),
+      decoration: BoxDecoration(
+        color: statusColor.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(SolRadius.chip),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          Icon(
+            PulsarWorkStatus.icon(status),
+            size: 13,
+            fill: 1,
+            color: statusColor,
+          ),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: statusColor,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cover artwork with fallback across [PulsarArtwork] candidate URLs and a
+/// domain-icon placeholder when no image is available.
+class _CatalogCoverThumb extends StatelessWidget {
+  final List<String> urls;
+  final String? domain;
+  final double width;
+  final double height;
+  final int index;
+
+  const _CatalogCoverThumb({
+    required this.urls,
+    required this.domain,
+    required this.width,
+    required this.height,
+    this.index = 0,
+  });
+
+  Widget _placeholder(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(SolRadius.xs),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        PulsarDomain.icon(domain),
+        size: 20,
+        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (index >= urls.length) return _placeholder(context);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(SolRadius.xs),
+      child: CachedNetworkImage(
+        imageUrl: urls[index],
+        width: width,
+        height: height,
+        memCacheWidth: (width * 2).round().clamp(64, 256),
+        fit: BoxFit.cover,
+        placeholder: (context, _) => _placeholder(context),
+        errorWidget: (context, _, _) => _CatalogCoverThumb(
+          urls: urls,
+          domain: domain,
+          width: width,
+          height: height,
+          index: index + 1,
+        ),
+      ),
+    );
+  }
+}
+
+/// Embedded realm card inside `realm.created` and `realm.joined` service
+/// events. Tapping navigates to the realm detail page.
+class _RealmEventCard extends ConsumerWidget {
+  final String slug;
+  final String? fallbackName;
+
+  const _RealmEventCard({required this.slug, this.fallbackName});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final realm = ref.watch(_serviceEventRealmProvider(slug)).value;
+    final displayName = realm?.name.trim().isNotEmpty == true
+        ? realm!.name
+        : (fallbackName?.trim().isNotEmpty == true ? fallbackName! : slug);
+    final description = realm?.description.trim();
+
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(SolRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.router.push(RealmDetailRoute(slug: slug)),
+        child: Padding(
+          padding: const EdgeInsets.all(SolSpace.md),
+          child: Row(
+            spacing: SolSpace.md,
+            children: [
+              ProfilePictureWidget(
+                file: realm?.picture,
+                fallbackName: displayName,
+                fallbackIcon: Symbols.group,
+                radius: 20,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      spacing: 6,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            displayName,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(
+                          '@$slug',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                    if (description != null && description.isNotEmpty) ...[
+                      const Gap(2),
+                      Text(
+                        description,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Icon(
+                Symbols.chevron_right,
+                size: 18,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+PulsarCatalogItem? _embeddedWorkFromPayload(
+  Map<String, dynamic> payload,
+  String? catalogId,
+) {
+  final title = (payload['work_title'] as String?)?.trim();
+  if (title == null || title.isEmpty) return null;
+  return PulsarCatalogItem(
+    id: catalogId ?? '',
+    domain: (payload['work_domain'] as String?)?.trim().isNotEmpty == true
+        ? (payload['work_domain'] as String).trim()
+        : PulsarDomain.custom,
+    provider: (payload['work_provider'] as String?)?.trim() ?? '',
+    providerKey: (payload['work_provider_key'] as String?)?.trim(),
+    title: title,
+    subtitle: (payload['work_subtitle'] as String?)?.trim(),
+    artworkUrl: (payload['work_artwork_url'] as String?)?.trim(),
+  );
+}
+
+int? _asInt(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value);
+  return null;
+}
+
+/// Resolves the actor of a feed service event by account id.
+final _serviceEventAccountProvider = FutureProvider.autoDispose
+    .family<SnAccount?, String>((ref, accountId) async {
+      if (accountId.isEmpty) return null;
+      final client = ref.read(apiClientProvider);
+      try {
+        final response = await client.get('/stargate/accounts/$accountId');
+        return SnAccount.fromJson(response.data as Map<String, dynamic>);
+      } catch (_) {
+        return null;
+      }
+    });
+
+/// Resolves a realm referenced by a `realm.created` or `realm.joined` event.
+final _serviceEventRealmProvider = FutureProvider.autoDispose
+    .family<SnRealm?, String>((ref, slug) async {
+      if (slug.isEmpty) return null;
+      final client = ref.read(solarNetworkClientProvider);
+      try {
+        return await client.realms.getRealm(slug);
+      } catch (_) {
+        return null;
+      }
+    });

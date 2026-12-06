@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:island/core/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -136,6 +137,62 @@ class CloudFileWidget extends HookConsumerWidget {
         unlocked.value = true;
       },
     );
+
+    // Folders have no inherent dimensions, so they render as a compact
+    // fixed-height tile instead of falling into the generic file card below.
+    if (item.isFolder) {
+      final colorScheme = Theme.of(context).colorScheme;
+      // Stacked sheets behind the icon: contents peeking out of a folder.
+      // The badge encodes "contains things", not just "is a folder".
+      final count = item.childrenCount;
+      final badge = Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(SolRadius.sm),
+        ),
+        child: Icon(
+          Symbols.folder,
+          fill: 1,
+          size: 26,
+          color: colorScheme.primary,
+        ),
+      );
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: colorScheme.primaryContainer.withOpacity(0.28),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            badge,
+            const Gap(14),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name.isEmpty ? 'untitled'.tr() : item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  Text(
+                    count > 0 ? 'folderItem'.plural(count) : 'folder'.tr(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     if (item.mimeType.startsWith('text/') == true) {
       return Container(
@@ -1076,7 +1133,7 @@ class CloudFileTile extends ConsumerWidget {
               color: theme.colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: getFileIcon(file, size: 22),
+            child: getFileIcon(file, size: 22).clipRRect(all: SolRadius.sm),
           ),
         ),
         title: Text(
@@ -1158,7 +1215,11 @@ class CloudFileTile extends ConsumerWidget {
         previewWidget = CloudVideoWidget(item: file);
         break;
       default:
-        previewWidget = getFileIcon(file, size: 48);
+        previewWidget = Container(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          alignment: Alignment.center,
+          child: getFileIcon(file, size: 48, tinyPreview: false),
+        );
         break;
     }
 
@@ -1189,7 +1250,17 @@ class CloudFileTile extends ConsumerWidget {
             ),
             Row(
               children: [
-                getFileIcon(file, size: 22, tinyPreview: false),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: getFileIcon(file, size: 18, tinyPreview: false),
+                ),
                 const Gap(10),
                 Expanded(
                   child: Column(

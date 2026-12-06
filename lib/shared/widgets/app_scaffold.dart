@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/chat/widgets/call_dock.dart';
 import 'package:island/core/config.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/core/api/lkm_ws.dart';
@@ -87,6 +88,7 @@ class WindowScaffold extends HookConsumerWidget {
           Column(
             children: [
               Expanded(child: child),
+              const CallDock(),
               const MediaPlaybackDock(),
             ],
           ),

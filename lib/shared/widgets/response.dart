@@ -18,12 +18,14 @@ class ResponseErrorWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Icon(Symbols.error_outline, size: 48),
-        const Gap(4),
-        if (error is DioException && error.response?.statusCode == 401)
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Symbols.error_outline, size: 48),
+          const Gap(4),
+          if (error is DioException && error.response?.statusCode == 401)
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 320),
             child: Column(
@@ -59,9 +61,10 @@ class ResponseErrorWidget extends StatelessWidget {
               style: const TextStyle(color: Color(0xFF757575)),
             ),
           ).center(),
-        const Gap(8),
-        TextButton(onPressed: onRetry, child: const Text('retry').tr()),
-      ],
+          const Gap(8),
+          TextButton(onPressed: onRetry, child: const Text('retry').tr()),
+        ],
+      ),
     );
   }
 }

@@ -64,7 +64,7 @@ final class PostCategoryProvider
   }
 }
 
-String _$postCategoryHash() => r'e7e69d5fcae11f276d027b766b7edbe334e6543f';
+String _$postCategoryHash() => r'6aefbcfcd58468f02d30cb54e30cf989aca24362';
 
 final class PostCategoryFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnPostCategory>, String> {
@@ -138,7 +138,7 @@ final class PostTagProvider
   }
 }
 
-String _$postTagHash() => r'fa337421ae0326806dbd75e89fd2385b8ce7895c';
+String _$postTagHash() => r'51a9d196374300706f5e456dedc627a322f93d7d';
 
 final class PostTagFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnPostTag>, String> {
@@ -217,7 +217,7 @@ final class PostCategorySubscriptionProvider
 }
 
 String _$postCategorySubscriptionHash() =>
-    r'94a3d750093738b1dd74feac72f9d8b1abfa01f4';
+    r'ed361608725d3605980b0f02d668f0d4dadfeb46';
 
 final class PostCategorySubscriptionFamily extends $Family
     with

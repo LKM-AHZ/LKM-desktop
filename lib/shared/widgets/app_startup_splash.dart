@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -12,11 +13,14 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/core/audio.dart';
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
+import 'package:island/core/services/landing_splash_service.dart';
 import 'package:island/core/services/notify.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/shared/widgets/app_startup_progress.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Flip to `true` to keep the splash stuck on its final bootstrap stage
 /// (cannot be skipped), for previewing the startup UI.
@@ -43,6 +47,32 @@ const kSplashImageTopInset = 32.0;
 /// size. The artwork is capped by its aspect ratio, so this only has to keep
 /// it clear of the progress cluster; the bottom scrim fades its lower edge.
 const kSplashImageBottomInset = 200.0;
+
+const _kLandscapeLandingAssets = <_LandingAsset>[
+  _LandingAsset(
+    path: 'assets/images/landing/landscape-01.webp',
+    backgroundColor: Color(0xFFF7EBCF),
+  ),
+  _LandingAsset(
+    path: 'assets/images/landing/landscape-02.webp',
+    backgroundColor: Color(0xFFF6E9CB),
+  ),
+  _LandingAsset(
+    path: 'assets/images/landing/landscape-03.webp',
+    backgroundColor: Color(0xFFF6EACC),
+  ),
+];
+
+const _kVerticalLandingAssets = <_LandingAsset>[
+  _LandingAsset(
+    path: 'assets/images/landing/vertical-01.webp',
+    backgroundColor: Color(0xFFF6E8CA),
+  ),
+  _LandingAsset(
+    path: 'assets/images/landing/vertical-02.webp',
+    backgroundColor: Color(0xFFF6E9CA),
+  ),
+];
 
 class StartupSplashScreen extends HookConsumerWidget {
   final bool runBootstrap;
@@ -264,7 +294,58 @@ class StartupSplashScreen extends HookConsumerWidget {
         ? 0.0
         : (periodCursor.value + (isBusy.value ? 0.5 : 1.0)) / stages.length;
     final percentage = (progress * 100).round();
-    final wide = isWideScreen(context);
+    final screenSize = MediaQuery.sizeOf(context);
+    final isLandscape = screenSize.width > screenSize.height;
+
+    final prefs = useMemoized<SharedPreferences?>(() {
+      try {
+        return ref.read(sharedPreferencesProvider);
+      } catch (_) {
+        return null;
+      }
+    }, const []);
+
+    useEffect(() {
+      if (!runBootstrap || !hasConnectivity || kIsWeb || prefs == null) {
+        return null;
+      }
+      final apiClient = ref.read(apiClientProvider);
+      unawaited(
+        syncLandingSplashAssets(
+          apiClient: apiClient,
+          prefs: prefs,
+        ).catchError((_) {}),
+      );
+      return null;
+    }, [runBootstrap, hasConnectivity, prefs]);
+
+    final fallbackAsset = useMemoized(
+      () {
+        final candidates = isLandscape
+            ? _kLandscapeLandingAssets
+            : _kVerticalLandingAssets;
+        return candidates[math.Random().nextInt(candidates.length)];
+      },
+      [isLandscape],
+    );
+    final landingAsset = useMemoized(
+      () {
+        final cloudAsset = resolveLocalLandingAsset(
+          prefs: prefs,
+          isLandscape: isLandscape,
+        );
+        if (cloudAsset != null && cloudAsset.localPath != null) {
+          return _LandingAsset(
+            path: cloudAsset.localPath!,
+            backgroundColor:
+                cloudAsset.backgroundColor ?? fallbackAsset.backgroundColor,
+            isLocalFile: true,
+          );
+        }
+        return fallbackAsset;
+      },
+      [isLandscape, prefs, fallbackAsset],
+    );
 
     return Material(
       color: colorScheme.surface,
@@ -281,36 +362,38 @@ class StartupSplashScreen extends HookConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Top section: future artwork
+            // Top section: landing artwork
             Expanded(
               child: ColoredBox(
-                color: colorScheme.surfaceContainer,
+                color: landingAsset.backgroundColor,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                  ClipRect(
-                    child: wide
-                        ? Center(
-                            child: AspectRatio(
-                              aspectRatio: 9 / 16,
-                              child: Image.asset(
-                                'assets/images/michan/landing.webp',
-                                key: const Key('startup-portrait-image'),
-                                fit: BoxFit.cover,
-                                width: double.infinity,
-                                height: double.infinity,
-                              ),
-                            ),
-                          )
-                        : Image.asset(
-                            'assets/images/michan/landing.webp',
-                            key: const Key('startup-portrait-image'),
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            height: double.infinity,
-                            alignment: Alignment.center,
-                          ),
-                  ),
+                    if (landingAsset.isLocalFile && !kIsWeb)
+                      Image.file(
+                        File(landingAsset.path),
+                        key: const Key('startup-portrait-image'),
+                        fit: BoxFit.contain,
+                        width: double.infinity,
+                        height: double.infinity,
+                        alignment: Alignment.center,
+                        errorBuilder: (_, _, _) => Image.asset(
+                          fallbackAsset.path,
+                          fit: BoxFit.contain,
+                          width: double.infinity,
+                          height: double.infinity,
+                          alignment: Alignment.center,
+                        ),
+                      )
+                    else
+                      Image.asset(
+                        landingAsset.path,
+                        key: const Key('startup-portrait-image'),
+                        fit: BoxFit.contain,
+                        width: double.infinity,
+                        height: double.infinity,
+                        alignment: Alignment.center,
+                      ),
                   // Progress indicator label (bottom-right above the divider)
                   Positioned(
                     right: 16,
@@ -558,6 +641,18 @@ class _StageInfo extends StatelessWidget {
       ),
     );
   }
+}
+
+class _LandingAsset {
+  final String path;
+  final Color backgroundColor;
+  final bool isLocalFile;
+
+  const _LandingAsset({
+    required this.path,
+    required this.backgroundColor,
+    this.isLocalFile = false,
+  });
 }
 
 class _BootstrapStage {

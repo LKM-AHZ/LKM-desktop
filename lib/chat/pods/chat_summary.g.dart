@@ -34,7 +34,7 @@ final class ChatUnreadCountNotifierProvider
 }
 
 String _$chatUnreadCountNotifierHash() =>
-    r'd102ada37d5a3e9f1f841d380dc54c8907484d2d';
+    r'bdf12eff53391a405c8bdece71969685ecc27945';
 
 abstract class _$ChatUnreadCountNotifier extends $AsyncNotifier<int> {
   FutureOr<int> build();
@@ -78,7 +78,7 @@ final class ChatSummaryProvider
   ChatSummary create() => ChatSummary();
 }
 
-String _$chatSummaryHash() => r'65828eceabd51d7e1f95df27917100ad3b3e690b';
+String _$chatSummaryHash() => r'4f2bce4b4084e063d63b394221fd486d90f6b612';
 
 abstract class _$ChatSummary
     extends $AsyncNotifier<Map<String, SnChatSummary>> {

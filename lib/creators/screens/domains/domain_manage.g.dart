@@ -66,7 +66,7 @@ final class PublisherDomainsProvider
   }
 }
 
-String _$publisherDomainsHash() => r'1d90b5bb703377e0571e601f5de3e9c32dd2531f';
+String _$publisherDomainsHash() => r'5ee4e5fc94f3a19c4c61c7d013726c231aee486f';
 
 final class PublisherDomainsFamily extends $Family
     with

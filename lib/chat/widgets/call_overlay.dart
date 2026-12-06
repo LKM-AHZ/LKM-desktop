@@ -1,24 +1,20 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'package:easy_localization/easy_localization.dart';
-import 'package:island/chat/backend/chat_backend.dart';
-import 'package:island/chat/backend/chat_api.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/chat/backend/chat_backend.dart';
 import 'package:island/chat/pods/call.dart';
 import 'package:island/chat/pods/call_participants.dart';
 import 'package:island/chat/widgets/call_button.dart';
 import 'package:island/chat/widgets/call_chrome.dart';
 import 'package:island/chat/widgets/call_participant_tile.dart';
-import 'package:island/chat/widgets/call_screen.dart';
-import 'package:island/chat/widgets/call_window.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/main.dart';
 import 'package:island/route.dart';
+import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:logging/logging.dart';
@@ -34,16 +30,42 @@ bool _callOverlayInsertionScheduled = false;
 SnChatRoom? _pendingCallOverlayRoom;
 final ProviderContainer _overlayContainer = ProviderContainer();
 
-// Track if the full-screen CallScreen is active to prevent overlay from showing
-bool _isCallScreenActive = false;
+// Track if the full-screen CallScreen is active to prevent overlay/dock from showing
+final ValueNotifier<bool> callScreenActiveNotifier = ValueNotifier<bool>(false);
+bool get _isCallScreenActive => callScreenActiveNotifier.value;
 String? _pendingCallScreenRoomId;
 
-/// Set whether the full-screen CallScreen is currently active.
-/// When active, the floating overlay will not be shown.
-void setCallScreenActive(bool active) {
-  _isCallScreenActive = active;
-  if (active) {
-    hideCallOverlay();
+/// Which call screen instance currently owns the active state.
+///
+/// Each owner gets a token and only its own clear is honored, so a screen
+/// that is popping cannot cancel a newer one that already mounted (and the
+/// other way around). A plain boolean here once got stuck `true` when push
+/// and pop overlapped, which kept the docked bar hidden forever.
+int _callScreenOwnerSeq = 0;
+int? _callScreenOwnerToken;
+
+/// Marks the full-screen call UI active and hides the floating overlay.
+///
+/// Returns a token the caller must pass to [clearCallScreenActive] when the
+/// screen goes away.
+int markCallScreenActive() {
+  final token = ++_callScreenOwnerSeq;
+  _callScreenOwnerToken = token;
+  if (!callScreenActiveNotifier.value) {
+    callScreenActiveNotifier.value = true;
+  }
+  hideCallOverlay();
+  return token;
+}
+
+/// Releases the active state previously claimed by [markCallScreenActive].
+///
+/// Ignored when a newer call screen has already taken ownership.
+void clearCallScreenActive(int token) {
+  if (_callScreenOwnerToken != token) return;
+  _callScreenOwnerToken = null;
+  if (callScreenActiveNotifier.value) {
+    callScreenActiveNotifier.value = false;
   }
 }
 
@@ -56,22 +78,44 @@ Future<bool> pushCallScreenOnce(
   bool cameraEnabled = false,
   bool microphoneEnabled = true,
 }) async {
-  if (_isCallScreenActive || _pendingCallScreenRoomId == room.id) return true;
+  final router = ref.read(routerProvider);
+  if (_isCallScreenActive ||
+      _pendingCallScreenRoomId == room.id ||
+      router.current.name == CallRoute.name) {
+    return true;
+  }
   _pendingCallScreenRoomId = room.id;
-  try {
-    await ref
-        .read(routerProvider)
-        .pushWidget(
-          CallScreen(
+  // Wait for the current frame to settle so any closing modal bottom sheet
+  // (e.g. PendingJoinSheet) finishes popping before AutoRoute pushes CallRoute.
+  await WidgetsBinding.instance.endOfFrame;
+  if (_isCallScreenActive || router.current.name == CallRoute.name) {
+    _pendingCallScreenRoomId = null;
+    return true;
+  }
+  // Pre-mark so the dock starts collapsing while the route transition runs:
+  // the dock lives in the shell below the pushed page, so waiting for the
+  // screen's own effect would leave the docked bar visible underneath the
+  // expanding call screen. The screen replaces this owner with its own token
+  // when it mounts; if the push never produces a screen, the whenComplete
+  // below releases the pre-mark so the dock is not stuck hidden.
+  final pendingToken = markCallScreenActive();
+  unawaited(
+    router
+        .push(
+          CallRoute(
             room: room,
             cameraEnabled: cameraEnabled,
             microphoneEnabled: microphoneEnabled,
           ),
-        );
-    return true;
-  } finally {
-    _pendingCallScreenRoomId = null;
-  }
+        )
+        .whenComplete(() {
+          if (_pendingCallScreenRoomId == room.id) {
+            _pendingCallScreenRoomId = null;
+          }
+          clearCallScreenActive(pendingToken);
+        }),
+  );
+  return true;
 }
 
 final _callOverlayStateProvider =
@@ -329,7 +373,7 @@ class _CallOverlayPanelState extends ConsumerState<_CallOverlayPanel>
     final callState = ref.watch(callProvider);
     final isConnected = callState.isConnected;
     final isReconnecting = callState.isReconnecting;
-    final duration = callState.duration;
+    final joinedAt = callState.joinedAt;
     final isMicrophoneEnabled = callState.isMicrophoneEnabled;
     final callNotifier = ref.read(callProvider.notifier);
     final participants = callNotifier.participants;
@@ -449,7 +493,7 @@ class _CallOverlayPanelState extends ConsumerState<_CallOverlayPanel>
                 ref,
                 theme,
                 chatRoomName,
-                duration,
+                joinedAt,
                 participants,
                 lastSpeaker,
                 callNotifier,
@@ -512,7 +556,7 @@ class _CallOverlayPanelState extends ConsumerState<_CallOverlayPanel>
     WidgetRef ref,
     ThemeData theme,
     String chatRoomName,
-    Duration duration,
+    DateTime? joinedAt,
     List<CallParticipantLive> participants,
     CallParticipantLive lastSpeaker,
     CallNotifier callNotifier,
@@ -523,16 +567,13 @@ class _CallOverlayPanelState extends ConsumerState<_CallOverlayPanel>
       onTap: () {
         // The overlay state can be overwritten by whichever room screen was
         // last focused; always expand into the room the call session
-        // actually belongs to.
+        // actually belongs to. Since the overlay belongs to the main engine's
+        // live CallNotifier, always re-open CallScreen in this engine rather
+        // than spawning a duplicate separate window.
         final target = callNotifier.chatRoom ?? room;
         if (target == null) return;
         hideCallOverlay();
-        if (!kIsWeb &&
-            (Platform.isMacOS || Platform.isLinux || Platform.isWindows)) {
-          createCallWindow(target);
-        } else {
-          pushCallScreenOnce(ref, target);
-        }
+        pushCallScreenOnce(ref, target);
       },
       child: _buildPanelContainer(
         context,
@@ -566,8 +607,8 @@ class _CallOverlayPanelState extends ConsumerState<_CallOverlayPanel>
                         : theme.colorScheme.error,
                   ),
                   const Gap(4),
-                  Text(
-                    formatDuration(duration),
+                  CallDurationText(
+                    joinedAt: joinedAt,
                     style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
                   ),
                   const Gap(4),
@@ -623,7 +664,17 @@ class CallControlsBar extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final callState = ref.watch(callProvider);
+    final controls = ref.watch(
+      callProvider.select(
+        (s) => (
+          isCameraEnabled: s.isCameraEnabled,
+          isScreenSharing: s.isScreenSharing,
+          isMicrophoneEnabled: s.isMicrophoneEnabled,
+          isSpeakerphone: s.isSpeakerphone,
+          viewMode: s.viewMode,
+        ),
+      ),
+    );
     final callNotifier = ref.read(callProvider.notifier);
 
     return LayoutBuilder(
@@ -642,13 +693,13 @@ class CallControlsBar extends HookConsumerWidget {
           children: [
             _CallControlButton(
               size: size,
-              icon: callState.isCameraEnabled
+              icon: controls.isCameraEnabled
                   ? Symbols.videocam
                   : Symbols.videocam_off,
-              tone: callState.isCameraEnabled
+              tone: controls.isCameraEnabled
                   ? _CallControlTone.neutral
                   : _CallControlTone.muted,
-              tooltip: callState.isCameraEnabled
+              tooltip: controls.isCameraEnabled
                   ? 'Turn camera off'
                   : 'Turn camera on',
               onPressed: callNotifier.toggleCamera,
@@ -657,26 +708,26 @@ class CallControlsBar extends HookConsumerWidget {
             ),
             _CallControlButton(
               size: size,
-              icon: callState.isScreenSharing
+              icon: controls.isScreenSharing
                   ? Symbols.stop_screen_share
                   : Symbols.screen_share,
-              tone: callState.isScreenSharing
+              tone: controls.isScreenSharing
                   ? _CallControlTone.active
                   : _CallControlTone.neutral,
-              tooltip: callState.isScreenSharing
+              tooltip: controls.isScreenSharing
                   ? 'Stop sharing screen'
                   : 'Share screen',
               onPressed: () => callNotifier.toggleScreenShare(context),
             ),
             _CallControlButton(
               size: size,
-              icon: callState.isMicrophoneEnabled
+              icon: controls.isMicrophoneEnabled
                   ? Symbols.mic
                   : Symbols.mic_off,
-              tone: callState.isMicrophoneEnabled
+              tone: controls.isMicrophoneEnabled
                   ? _CallControlTone.neutral
                   : _CallControlTone.muted,
-              tooltip: callState.isMicrophoneEnabled ? 'Mute' : 'Unmute',
+              tooltip: controls.isMicrophoneEnabled ? 'Mute' : 'Unmute',
               onPressed: callNotifier.toggleMicrophone,
               onPickDevice: () =>
                   _showDeviceSelectionDialog(context, ref, 'audioinput'),
@@ -684,13 +735,13 @@ class CallControlsBar extends HookConsumerWidget {
             if (showSpeakerToggle)
               _CallControlButton(
                 size: size,
-                icon: callState.isSpeakerphone
+                icon: controls.isSpeakerphone
                     ? Symbols.mobile_speaker
                     : Symbols.ear_sound,
-                tone: callState.isSpeakerphone
+                tone: controls.isSpeakerphone
                     ? _CallControlTone.active
                     : _CallControlTone.neutral,
-                tooltip: callState.isSpeakerphone
+                tooltip: controls.isSpeakerphone
                     ? 'Use earpiece'
                     : 'Use speaker',
                 onPressed: callNotifier.toggleSpeakerphone,
@@ -698,11 +749,11 @@ class CallControlsBar extends HookConsumerWidget {
             if (showViewToggle)
               _CallControlButton(
                 size: size,
-                icon: callState.viewMode == ViewMode.grid
+                icon: controls.viewMode == ViewMode.grid
                     ? Symbols.grid_view
                     : Symbols.view_list,
                 tone: _CallControlTone.neutral,
-                tooltip: callState.viewMode == ViewMode.grid
+                tooltip: controls.viewMode == ViewMode.grid
                     ? 'Stage view'
                     : 'Grid view',
                 onPressed: callNotifier.toggleViewMode,
@@ -730,20 +781,18 @@ class CallControlsBar extends HookConsumerWidget {
     );
     if (!confirmed || !context.mounted) return;
 
-    final apiClient = ref.read(chatApiProvider);
-    try {
-      showLoadingModal(context);
-      await apiClient.delete('/messager/chat/realtime/${callNotifier.roomId}');
-      await callNotifier.disconnect();
-      callNotifier.dispose();
-      if (context.mounted && popOnLeaves) {
-        final router = ref.read(routerProvider);
-        if (router.canPop()) router.pop();
+    final roomId = callNotifier.roomId;
+    // Optimistically leave and dismiss the UI immediately while LiveKit
+    // teardown and server notification finish concurrently in the background.
+    unawaited(callNotifier.leave());
+    if (roomId != null && roomId.isNotEmpty) {
+      ref.invalidate(activeCallParticipantCountProvider(roomId));
+    }
+    if (context.mounted && popOnLeaves) {
+      final router = ref.read(routerProvider);
+      if (router.canPop()) {
+        unawaited(router.maybePop());
       }
-    } catch (err) {
-      showErrorAlert(err);
-    } finally {
-      if (context.mounted) hideLoadingModal(context);
     }
   }
 
@@ -967,19 +1016,22 @@ class _CallOverlayBarState extends ConsumerState<CallOverlayBar> {
       data: (count) => count > 0,
       orElse: () => false,
     );
-    final shouldShowOverlay =
-        callState.isConnected ||
-        callState.isReconnecting ||
-        (!callState.hasJoined && hasActiveCall);
+    final shouldShowJoinPrompt =
+        !callState.isConnected &&
+        !callState.isReconnecting &&
+        !callState.hasJoined &&
+        hasActiveCall;
 
-    if (shouldShowOverlay) {
+    if (shouldShowJoinPrompt) {
       showCallOverlay(widget.room);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final callState = ref.watch(callProvider);
+    final callFlags = ref.watch(
+      callProvider.select((s) => (s.isConnected, s.isReconnecting, s.hasJoined)),
+    );
     final activeParticipantCount = ref.watch(
       activeCallParticipantCountProvider(widget.room.id),
     );
@@ -987,21 +1039,16 @@ class _CallOverlayBarState extends ConsumerState<CallOverlayBar> {
       data: (count) => count > 0,
       orElse: () => false,
     );
-    final shouldShowOverlay =
-        callState.isConnected ||
-        callState.isReconnecting ||
-        (!callState.hasJoined && hasActiveCall);
+    final shouldShowJoinPrompt =
+        !callFlags.$1 && !callFlags.$2 && !callFlags.$3 && hasActiveCall;
 
     ref.listen(callProvider, (previous, current) {
-      final wasVisible =
-          previous?.isConnected == true || previous?.isReconnecting == true;
-      final isVisible = current.isConnected || current.isReconnecting;
-      if (isVisible && !wasVisible && !_isCallScreenActive) {
-        showCallOverlay(widget.room);
+      if (current.isConnected || current.isReconnecting) {
+        hideCallOverlay();
       }
     });
 
-    if (!_isCallScreenActive && shouldShowOverlay) {
+    if (!_isCallScreenActive && shouldShowJoinPrompt) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_callOverlayEntry == null) {
           showCallOverlay(widget.room);

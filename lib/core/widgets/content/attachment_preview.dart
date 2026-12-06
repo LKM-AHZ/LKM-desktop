@@ -609,66 +609,81 @@ class AttachmentPreview extends HookConsumerWidget {
               color: colorScheme.scrim.withValues(alpha: 0.38),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest.withValues(
-                      alpha: 0.92,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        (progress != null && progress! > 0)
-                            ? '${(progress!.clamp(0.0, 1.0) * 100).toStringAsFixed(0)}%'
-                            : 'processing'.tr(),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Very short or narrow previews cannot fit the stage
+                    // label next to the bar; keep only the bar there.
+                    final showLabel =
+                        constraints.maxHeight >= 68 &&
+                        constraints.maxWidth >= 160;
+                    return Container(
+                      padding: showLabel
+                          ? const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            )
+                          : const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest.withValues(
+                          alpha: 0.92,
                         ),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      const Gap(8),
-                      SizedBox(
-                        width: 120,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: progress != null && progress! > 0
-                              ? TweenAnimationBuilder<double>(
-                                  tween: Tween<double>(
-                                    begin: 0.0,
-                                    end: progress!.clamp(0.0, 1.0),
-                                  ),
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut,
-                                  builder: (context, value, child) =>
-                                      LinearProgressIndicator(
-                                        value: value,
-                                        backgroundColor:
-                                            colorScheme.surfaceContainerHigh,
-                                        valueColor: AlwaysStoppedAnimation(
-                                          colorScheme.primary,
-                                        ),
-                                        minHeight: 6,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (showLabel) ...[
+                            Text(
+                              (progress != null && progress! > 0)
+                                  ? '${(progress!.clamp(0.0, 1.0) * 100).toStringAsFixed(0)}%'
+                                  : 'processing'.tr(),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Gap(8),
+                          ],
+                          SizedBox(
+                            width: 120,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: progress != null && progress! > 0
+                                  ? TweenAnimationBuilder<double>(
+                                      tween: Tween<double>(
+                                        begin: 0.0,
+                                        end: progress!.clamp(0.0, 1.0),
                                       ),
-                                )
-                              : LinearProgressIndicator(
-                                  value: null,
-                                  backgroundColor:
-                                      colorScheme.surfaceContainerHigh,
-                                  valueColor: AlwaysStoppedAnimation(
-                                    colorScheme.primary,
-                                  ),
-                                  minHeight: 6,
-                                ),
-                        ),
+                                      duration: const Duration(
+                                        milliseconds: 300,
+                                      ),
+                                      curve: Curves.easeInOut,
+                                      builder: (context, value, child) =>
+                                          LinearProgressIndicator(
+                                            value: value,
+                                            backgroundColor: colorScheme
+                                                .surfaceContainerHigh,
+                                            valueColor: AlwaysStoppedAnimation(
+                                              colorScheme.primary,
+                                            ),
+                                            minHeight: 6,
+                                          ),
+                                    )
+                                  : LinearProgressIndicator(
+                                      value: null,
+                                      backgroundColor:
+                                          colorScheme.surfaceContainerHigh,
+                                      valueColor: AlwaysStoppedAnimation(
+                                        colorScheme.primary,
+                                      ),
+                                      minHeight: 6,
+                                    ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
             ),

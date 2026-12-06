@@ -37,7 +37,7 @@ final class ChatGlobalSyncNotifierProvider
 }
 
 String _$chatGlobalSyncNotifierHash() =>
-    r'98056a29054479d3d46885568d7aa7b9e3ae305a';
+    r'e3fa953e2b04f175a589649cf5f3be9bb25dc926';
 
 /// Global chat sync notifier that syncs messages from all chat rooms
 
@@ -84,7 +84,7 @@ final class ChatRoomJoinedNotifierProvider
 }
 
 String _$chatRoomJoinedNotifierHash() =>
-    r'a18cdd0743f64792996284980b227129cf36dbfe';
+    r'6e94090713459d52ea82d062be46505efa200999';
 
 abstract class _$ChatRoomJoinedNotifier
     extends $StreamNotifier<List<SnChatRoom>> {
@@ -147,7 +147,7 @@ final class ChatRoomNotifierProvider
   }
 }
 
-String _$chatRoomNotifierHash() => r'642e490b4928f6c53b9eb57a9be5a8f481d5c0f3';
+String _$chatRoomNotifierHash() => r'370aea86c36749dd30bfcec7fd2158b7c4d3f9a2';
 
 final class ChatRoomNotifierFamily extends $Family
     with
@@ -238,7 +238,7 @@ final class ChatRoomIdentityNotifierProvider
 }
 
 String _$chatRoomIdentityNotifierHash() =>
-    r'3e8d33f64d276f8f08d0a0535f4898970e6f11b1';
+    r'8bd34fba3a84509c6422dcbedd7dae3e28d209c5';
 
 final class ChatRoomIdentityNotifierFamily extends $Family
     with
@@ -326,4 +326,4 @@ final class ChatroomInvitesProvider
   }
 }
 
-String _$chatroomInvitesHash() => r'fc23231d5f111b1c3796ffae2b471384b951861a';
+String _$chatroomInvitesHash() => r'52d58a5651896fee9454d5a01fc2ab65b7c60876';

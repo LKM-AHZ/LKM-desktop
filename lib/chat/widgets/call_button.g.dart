@@ -64,7 +64,7 @@ final class OngoingCallProvider
   }
 }
 
-String _$ongoingCallHash() => r'3d1efaaca2981ebf698e9241453dbf2b2f13bfe3';
+String _$ongoingCallHash() => r'9ae6f919e17144acbfb6a9aebf21bf10222842bd';
 
 final class OngoingCallFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnRealtimeCall?>, String> {

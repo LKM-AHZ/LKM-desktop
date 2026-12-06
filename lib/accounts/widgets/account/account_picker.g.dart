@@ -64,7 +64,7 @@ final class SearchAccountsProvider
   }
 }
 
-String _$searchAccountsHash() => r'70960eded34048df04dafd0da30752752f06b1ad';
+String _$searchAccountsHash() => r'a89accc57a8015dec864ec94dd5bab536a30f791';
 
 final class SearchAccountsFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<SnAccount>>, String> {

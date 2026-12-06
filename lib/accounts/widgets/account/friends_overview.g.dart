@@ -48,4 +48,4 @@ final class FriendsOverviewProvider
   }
 }
 
-String _$friendsOverviewHash() => r'0a6b4ddfe08b3fa5481ba965d11710b38ca163c6';
+String _$friendsOverviewHash() => r'ef057f552d2c01b2b01818f9db5524ebd371ce18';

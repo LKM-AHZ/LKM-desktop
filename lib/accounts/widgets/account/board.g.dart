@@ -48,7 +48,7 @@ final class BoardWidgetAppsProvider
   }
 }
 
-String _$boardWidgetAppsHash() => r'3653159be327eae3048d1f38f4a4a4cc00b00f3a';
+String _$boardWidgetAppsHash() => r'26ce1ca514a1b162c0ce518f75fddf04d3b15538';
 
 @ProviderFor(boardWidgetByAppSlug)
 final boardWidgetByAppSlugProvider = BoardWidgetByAppSlugFamily._();
@@ -106,7 +106,7 @@ final class BoardWidgetByAppSlugProvider
 }
 
 String _$boardWidgetByAppSlugHash() =>
-    r'd06704974c8cfe19a513f8146436512b9a764353';
+    r'43f89533f42435ed849e8d38be8d4337d13919ab';
 
 final class BoardWidgetByAppSlugFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<BoardWidgetApp?>, String> {

@@ -167,6 +167,7 @@ class _ActivityPresenceWidgetState extends State<ActivityPresenceWidget>
         imageUrl: steamUrl,
         width: width,
         height: height,
+        memCacheWidth: (width * 2).round().clamp(64, 256),
         fit: BoxFit.cover,
         placeholder: (context, url) => Container(
           width: width,
@@ -227,6 +228,7 @@ class _ActivityPresenceWidgetState extends State<ActivityPresenceWidget>
                     imageUrl: url,
                     width: 64,
                     height: 64,
+                    memCacheWidth: 128,
                   ),
                 )
               : const SizedBox.shrink(),
@@ -271,7 +273,12 @@ class _ActivityPresenceWidgetState extends State<ActivityPresenceWidget>
         data: (url) => url != null
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: CachedNetworkImage(imageUrl: url, width: 32, height: 32),
+                child: CachedNetworkImage(
+                  imageUrl: url,
+                  width: 32,
+                  height: 32,
+                  memCacheWidth: 64,
+                ),
               )
             : const SizedBox.shrink(),
         loading: () => const SizedBox(

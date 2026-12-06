@@ -58,7 +58,7 @@ final class TranslateStringProvider
   }
 }
 
-String _$translateStringHash() => r'51d638cf07cbf3ffa9469298f5bd9c667bc0ccb7';
+String _$translateStringHash() => r'ffe50f276f7714e72931c12f96e523849bd59f86';
 
 final class TranslateStringFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<String>, TranslateQuery> {

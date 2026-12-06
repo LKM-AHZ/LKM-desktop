@@ -255,11 +255,20 @@ void main() {
       size: const Size(360, 780),
     );
 
+    // The lucky grid and action card live behind the "Fortune Details"
+    // toggle; expand it so the narrow-phone audit covers the full report.
+    await tester.tap(find.text('Fortune Details'));
+    await tester.pumpAndSettle();
+
     expect(tester.takeException(), isNull);
     expect(find.byType(FortuneCard), findsOneWidget);
     expect(find.byType(FortuneGuidanceCard), findsOneWidget);
-    expect(find.byType(FortuneLuckyGrid), findsOneWidget);
-    expect(find.byType(FortuneActionCard), findsOneWidget);
+    // Lucky/action details are rows inside the expanded section now.
+    expect(find.textContaining('Deep indigo'), findsOneWidget);
+    expect(
+      find.textContaining('Start the thing you keep postponing'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('every fortune level fits a phone-width card', (tester) async {

@@ -112,6 +112,7 @@ void main(List<String> args) async {
           // Minimal init for call window — skip Firebase, plugins, full router
           await windowManager.ensureInitialized();
           final callPrefs = await SharedPreferences.getInstance();
+          HttpOverrides.global = createAppHttpOverridesFromPrefs(callPrefs);
           final savedSize = callPrefs.getString('callWindowSize');
           Size initialSize = const Size(1100, 760);
           if (savedSize != null) {
@@ -147,20 +148,25 @@ void main(List<String> args) async {
                 : TitleBarStyle.normal,
             windowButtonVisibility: true,
           );
-          await windowManager.waitUntilReadyToShow(windowOptions, () async {
-            await windowManager.show();
-            await windowManager.focus();
-            await windowManager.setAlwaysOnTop(true);
-            await windowManager.setResizable(true);
-            // ponytail: prevent maximize — call window should stay compact
-            await windowManager.setMaximizable(false);
-          });
+          try {
+            await windowManager.waitUntilReadyToShow(windowOptions, () async {
+              await windowManager.show();
+              await windowManager.focus();
+              await windowManager.setAlwaysOnTop(true);
+              await windowManager.setResizable(true);
+              // ponytail: prevent maximize — call window should stay compact
+              await windowManager.setMaximizable(false);
+            });
+          } catch (e) {
+            Logger.root.warning('[CallWindow] windowManager init failed: $e');
+          }
           await EasyLocalization.ensureInitialized();
           EasyLocalization.logger.enableBuildModes = [];
           runApp(
             ProviderScope(
               overrides: [
                 sharedPreferencesProvider.overrideWithValue(callPrefs),
+                ...authHostOverrides(),
               ],
               child: CallWindowApp(args: callArgs),
             ),
@@ -558,33 +564,27 @@ class IslandApp extends HookConsumerWidget {
           child: Builder(
             builder: (bridgeContext) {
               final legacyTheme = legacy_material.Theme.of(bridgeContext);
-              return GlassEffects(
-                // One scope for every glass surface in the app:
-                // flipping the setting repaints the pills and the
-                // composers solid without touching their layouts.
-                enabled: settings.glassEffects,
-                child: legacy_material.Theme(
-                  data: legacyTheme.copyWith(
-                    inputDecorationTheme: _toLegacyInputDecoration(
-                      Theme.of(bridgeContext).inputDecorationTheme,
-                    ),
+              return legacy_material.Theme(
+                data: legacyTheme.copyWith(
+                  inputDecorationTheme: _toLegacyInputDecoration(
+                    Theme.of(bridgeContext).inputDecorationTheme,
                   ),
-                  child: legacy_material.Material(
-                    type: legacy_material.MaterialType.transparency,
-                    child: Overlay(
-                      key: globalOverlay,
-                      initialEntries: [
-                        OverlayEntry(
-                          builder: (_) {
-                            return WindowScaffold(
-                              child: AppWrapper(
-                                child: child ?? const SizedBox.shrink(),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
+                ),
+                child: legacy_material.Material(
+                  type: legacy_material.MaterialType.transparency,
+                  child: Overlay(
+                    key: globalOverlay,
+                    initialEntries: [
+                      OverlayEntry(
+                        builder: (_) {
+                          return WindowScaffold(
+                            child: AppWrapper(
+                              child: child ?? const SizedBox.shrink(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ),
               );

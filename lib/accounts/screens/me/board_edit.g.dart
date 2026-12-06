@@ -50,7 +50,7 @@ final class BoardEditorStateProvider
   }
 }
 
-String _$boardEditorStateHash() => r'786b41557540ade85ed72eaeb2ae80885e06c0ff';
+String _$boardEditorStateHash() => r'eb6a047f9d65e416ee30788220d013122e0bbffd';
 
 abstract class _$BoardEditorState
     extends

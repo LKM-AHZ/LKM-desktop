@@ -836,10 +836,10 @@ packages:
     dependency: transitive
     description:
       name: flutter_gpu_shaders
-      sha256: "1e8c5438c24e79629f5688c7b5dfd2b7cf09b36b443a806bc8c083cd8c04644a"
+      sha256: "7f01082ae88cd5eda3e3aa65335129c8c8838513d35788c229289e87e452c0c1"
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.2"
+    version: "0.5.3"
   flutter_hooks:
     dependency: "direct main"
     description:
@@ -1825,13 +1825,13 @@ packages:
     source: hosted
     version: "6.1.0"
   liquid_glass_renderer:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: liquid_glass_renderer
-      sha256: "5a57a498fffd29eb8373695346ae423e4d3879edf72335db57d0e31ff74ae54f"
+      sha256: a7597021a821bef6d7d883e132ed01fa09c6b1770239220058e94d6020954c3a
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.0-dev.2"
+    version: "1.0.0-dev.3"
   listen:
     dependency: transitive
     description:
@@ -3718,5 +3718,5 @@ packages:
     source: hosted
     version: "3.1.4"
 sdks:
-  dart: ">=3.13.0 <3.14.0"
+  dart: ">=3.13.0 <4.0.0"
   flutter: ">=3.47.0"

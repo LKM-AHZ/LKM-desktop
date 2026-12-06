@@ -50,7 +50,7 @@ final class LinkPreviewProvider
   }
 }
 
-String _$linkPreviewHash() => r'5130593d3066155cb958d20714ee577df1f940d7';
+String _$linkPreviewHash() => r'6bcbd7aa2995cc7f09002e47daae783db2a61253';
 
 final class LinkPreviewFamily extends $Family
     with

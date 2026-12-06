@@ -1459,7 +1459,11 @@ class ComposeLogic {
     );
 
     if (survey == null) return;
-    addEmbed(state, {'type': 'survey', 'id': survey.id});
+    addEmbed(state, {
+      'type': 'survey',
+      'id': survey.id,
+      if (survey.title?.trim().isNotEmpty ?? false) 'title': survey.title,
+    });
   }
 
   static Future<void> pickLocation(
@@ -1506,7 +1510,11 @@ class ComposeLogic {
     );
 
     if (event == null) return;
-    addEmbed(state, {'type': 'calendar_event', 'id': event.id});
+    addEmbed(state, {
+      'type': 'calendar_event',
+      'id': event.id,
+      if (event.title.trim().isNotEmpty) 'title': event.title,
+    });
   }
 
   static Future<void> pickWorkStatus(

@@ -66,7 +66,7 @@ final class SurveyWithStatsProvider
   }
 }
 
-String _$surveyWithStatsHash() => r'1f22a5ca8b0e218e53a914c5a1dd7a66d4742b34';
+String _$surveyWithStatsHash() => r'8520f40c8da4e690293b5c8f6bf37a3327667bfa';
 
 final class SurveyWithStatsFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnSurveyWithStats>, String> {

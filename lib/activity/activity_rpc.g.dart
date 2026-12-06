@@ -67,7 +67,7 @@ final class PresenceActivitiesProvider
 }
 
 String _$presenceActivitiesHash() =>
-    r'942d79e4a802be9f294b02b39855dcee6dd0090e';
+    r'4bc36140759a27df543c4aa24f7e5b8c0fd1f4df';
 
 final class PresenceActivitiesFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<SnPresenceActivity>>, String> {

@@ -97,6 +97,30 @@ abstract final class PulsarCollectionKind {
   static const backlog = 'backlog';
   static const favorites = 'favorites';
   static const custom = 'custom';
+
+  /// Kinds a user may choose when creating a collection. Favourites are
+  /// created by the server on first heart, never picked by hand.
+  static const List<String> all = [playlist, watchlist, backlog, custom];
+
+  static IconData icon(String? kind) {
+    return switch (kind) {
+      playlist => Symbols.queue_music,
+      watchlist => Symbols.bookmark,
+      backlog => Symbols.inventory_2,
+      favorites => Symbols.favorite,
+      _ => Symbols.collections_bookmark,
+    };
+  }
+
+  static String label(String? kind) {
+    return switch (kind) {
+      playlist => 'pulsarCollectionKindPlaylist'.tr(),
+      watchlist => 'pulsarCollectionKindWatchlist'.tr(),
+      backlog => 'pulsarCollectionKindBacklog'.tr(),
+      favorites => 'pulsarCollectionKindFavorites'.tr(),
+      _ => 'pulsarCollectionKindCustom'.tr(),
+    };
+  }
 }
 
 /// Favourite entry kinds in Pulsar (`model.Favourite*` in LightHouse).
@@ -600,6 +624,63 @@ class PulsarReview {
       body: json['body']?.toString(),
       createdAt: _asDate(json['created_at']),
       updatedAt: _asDate(json['updated_at']),
+    );
+  }
+}
+
+class PulsarWorkReviewStats {
+  final double average;
+  final int count;
+  final int reviewCount;
+  final Map<int, int> distribution;
+  final Map<String, int> statusCounts;
+  final int trackerCount;
+  final int scrobbleCount;
+
+  const PulsarWorkReviewStats({
+    this.average = 0,
+    this.count = 0,
+    this.reviewCount = 0,
+    this.distribution = const {},
+    this.statusCounts = const {},
+    this.trackerCount = 0,
+    this.scrobbleCount = 0,
+  });
+
+  factory PulsarWorkReviewStats.fromJson(Map<String, dynamic> json) {
+    final dist = <int, int>{};
+    final rawDist = json['distribution'];
+    if (rawDist is Map) {
+      rawDist.forEach((key, value) {
+        final k = _asInt(key);
+        final v = _asInt(value);
+        if (k != null && v != null && v > 0) dist[k] = v;
+      });
+    }
+
+    final statuses = <String, int>{};
+    final rawStatuses = json['status_counts'];
+    if (rawStatuses is Map) {
+      rawStatuses.forEach((key, value) {
+        final v = _asInt(value);
+        if (key != null && v != null && v > 0) {
+          statuses[key.toString()] = v;
+        }
+      });
+    }
+
+    final avgRaw = json['average'];
+    final average = avgRaw is num ? avgRaw.toDouble() : 0.0;
+    final count = _asInt(json['count']) ?? 0;
+
+    return PulsarWorkReviewStats(
+      average: average,
+      count: count,
+      reviewCount: _asInt(json['review_count']) ?? count,
+      distribution: dist,
+      statusCounts: statuses,
+      trackerCount: _asInt(json['tracker_count']) ?? 0,
+      scrobbleCount: _asInt(json['scrobble_count']) ?? 0,
     );
   }
 }

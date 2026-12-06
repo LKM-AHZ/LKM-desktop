@@ -56,7 +56,7 @@ final class MyStickerOwnershipsProvider
 }
 
 String _$myStickerOwnershipsHash() =>
-    r'4b7808d416d83a520d4030929a2814d71757474a';
+    r'628a59f2b430b0754fd9173b5516366d67a2e121';
 
 @ProviderFor(myStickerPacks)
 final myStickerPacksProvider = MyStickerPacksProvider._();

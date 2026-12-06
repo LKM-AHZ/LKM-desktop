@@ -58,7 +58,7 @@ final class CallParticipantAccountCacheProvider
 }
 
 String _$callParticipantAccountCacheHash() =>
-    r'878a5af68cef1b9556d0a79a3bd8a620cc04946e';
+    r'77e85f96f16dae54e3427f3d3214f7439f2cb255';
 
 /// A cache for participant account data during active calls.
 /// This provider keeps data alive for the duration of the call to avoid

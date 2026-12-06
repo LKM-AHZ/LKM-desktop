@@ -9,6 +9,8 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/accounts/account_pod.dart';
+import 'package:island/chat/e2ee_message_display.dart';
 import 'package:island/chat/pods/call.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/native_call_bridge.dart';
@@ -17,8 +19,13 @@ import 'package:island/chat/widgets/call_chrome.dart';
 import 'package:island/chat/widgets/call_content.dart';
 import 'package:island/chat/widgets/call_invite_sheet.dart';
 import 'package:island/chat/widgets/call_overlay.dart';
+import 'package:island/core/network.dart';
+import 'package:island/core/services/event_bus.dart';
 import 'package:island/core/theme.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart'
+    show ProfilePictureWidget;
 import 'package:island/shared/widgets/alert.dart';
+import 'package:island/shared/widgets/pill_surface.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:logging/logging.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -64,16 +71,14 @@ class CallScreen extends HookConsumerWidget {
     final currentUserId = ref.watch(chatSelfIdProvider);
     ref.watch(callProvider.select((state) => state.participantSyncVersion));
     final callNotifier = ref.read(callProvider.notifier);
-    void restoreCallOverlay() {
-      setCallScreenActive(false);
-      final currentState = ref.read(callProvider);
-      if (callNotifier.roomId == room.id &&
-          (currentState.isConnected || currentState.isReconnecting)) {
-        showCallOverlay(room);
-      }
-    }
 
     final controlsVisible = useState(true);
+    final unreadMessages = useState<List<SnChatMessage>>(const []);
+    final previewVisible = useState(false);
+    final previewTimerRef = useRef<Timer?>(null);
+    final seenMessageIdsRef = useRef<Set<String>>(<String>{});
+    final currentUserIdRef = useRef<String?>(currentUserId);
+    currentUserIdRef.value = currentUserId;
     // Both bands are derived from the chrome that paints into them
     // ([kCallHeaderBandHeight], [kCallControlsHeight]) rather than guessed, so
     // the stage clears the chrome exactly and nothing hides behind it at rest.
@@ -89,9 +94,10 @@ class CallScreen extends HookConsumerWidget {
         .toList();
 
     useEffect(() {
-      // Mark CallScreen as active and hide overlay
-      setCallScreenActive(true);
-      hideCallOverlay();
+      // Mark CallScreen as active and hide the floating overlay. The token
+      // makes the minimize/restore pairing instance-safe: a screen that is
+      // popping cannot cancel a newer one that already mounted.
+      final screenToken = markCallScreenActive();
 
       // Re-entering from the floating overlay: a session for this room may
       // already be live (connected, connecting or reconnecting). Attach to it
@@ -107,7 +113,7 @@ class CallScreen extends HookConsumerWidget {
         Logger.root.info(
           '[Call] Session for ${room.id} is already active, attaching',
         );
-        return restoreCallOverlay;
+        return () => clearCallScreenActive(screenToken);
       }
 
       Logger.root.info('[Call] Joining the call...');
@@ -121,25 +127,52 @@ class CallScreen extends HookConsumerWidget {
             showConfirmAlert(
               'Seems there already has a call connected, do you want override it?',
               'Call already connected',
-            ).then((value) {
+            ).then((value) async {
               if (value != true) return;
               Logger.root.info('[Call] Joining the call... with overrides');
-              callNotifier.disconnect();
-              callNotifier.dispose();
-              callNotifier.joinRoom(
+              await callNotifier.leave(notifyServer: false);
+              await callNotifier.joinRoom(
                 room,
                 cameraEnabled: cameraEnabled,
                 microphoneEnabled: microphoneEnabled,
               );
             });
           });
-      return restoreCallOverlay;
+      return () => clearCallScreenActive(screenToken);
     }, []);
 
     useEffect(() {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       return null;
     }, []);
+
+    useEffect(() {
+      final sub = eventBus.on<ChatMessageNewEvent>().listen((event) {
+        final message = event.message;
+        if (message.chatRoomId != room.id) return;
+        if (message.type == 'placeholder' ||
+            message.type.startsWith('messages.') ||
+            message.type.startsWith('system.')) {
+          return;
+        }
+        final selfId = currentUserIdRef.value;
+        if (selfId != null && message.sender.accountId == selfId) return;
+        if (!seenMessageIdsRef.value.add(message.id)) return;
+
+        unreadMessages.value = [...unreadMessages.value, message];
+        previewVisible.value = true;
+        previewTimerRef.value?.cancel();
+        previewTimerRef.value = Timer(const Duration(seconds: 6), () {
+          previewVisible.value = false;
+        });
+      });
+
+      return () {
+        sub.cancel();
+        previewTimerRef.value?.cancel();
+        previewTimerRef.value = null;
+      };
+    }, [room.id]);
 
     useEffect(() {
       if (!isNativeCallAvailable) return null;
@@ -171,12 +204,12 @@ class CallScreen extends HookConsumerWidget {
             .firstOrNull ??
         'call'.tr();
     // Prefer callState over livekit room state to avoid stale 'connecting'
-    final statusText = callState.isConnected
-        ? formatDuration(callState.duration)
-        : callState.isReconnecting
+    final showDuration =
+        (callState.isConnected ||
+            (!callState.isReconnecting && callState.hasJoined)) &&
+        callState.joinedAt != null;
+    final statusText = callState.isReconnecting
         ? 'reconnecting'.tr()
-        : callState.hasJoined
-        ? formatDuration(callState.duration)
         : (switch (callNotifier.room?.connectionState) {
             ConnectionState.connected => 'connected',
             ConnectionState.connecting => 'connecting',
@@ -241,10 +274,9 @@ class CallScreen extends HookConsumerWidget {
       }
     }
 
-    void retryJoin() {
-      callNotifier.disconnect();
-      callNotifier.dispose();
-      callNotifier.joinRoom(
+    Future<void> retryJoin() async {
+      await callNotifier.leave(notifyServer: false);
+      await callNotifier.joinRoom(
         room,
         cameraEnabled: cameraEnabled,
         microphoneEnabled: microphoneEnabled,
@@ -298,8 +330,22 @@ class CallScreen extends HookConsumerWidget {
                   statusTop: statusTop,
                   title: roomTitle,
                   status: statusText,
+                  statusWidget: showDuration
+                      ? CallDurationText(joinedAt: callState.joinedAt)
+                      : null,
                   onBack: () => context.router.maybePop(),
                   actions: [
+                    if (unreadMessages.value.isNotEmpty)
+                      IconButton(
+                        onPressed: () => context.router.maybePop(),
+                        tooltip:
+                            'Unread messages (${unreadMessages.value.length})',
+                        icon: Badge.count(
+                          count: unreadMessages.value.length,
+                          child: const Icon(Symbols.chat, size: 20),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
                     IconButton(
                       onPressed: callNotifier.toggleViewMode,
                       tooltip: callState.viewMode == ViewMode.grid
@@ -357,6 +403,42 @@ class CallScreen extends HookConsumerWidget {
                   ),
                 ),
               ),
+              // Floating preview for new chat messages arriving while the call
+              // is full screen (separate desktop CallWindow does not render
+              // CallScreen and is intentionally excluded).
+              if (unreadMessages.value.isNotEmpty)
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  left: kCallChromeGutter,
+                  right: kCallChromeGutter,
+                  bottom: controlsVisible.value
+                      ? mediaQuery.padding.bottom +
+                            kCallControlsHeight +
+                            SolSpace.xs
+                      : mediaQuery.padding.bottom + SolSpace.lg,
+                  child: IgnorePointer(
+                    ignoring: !previewVisible.value,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 180),
+                      opacity: previewVisible.value ? 1 : 0,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: _CallMessagePreviewBanner(
+                            message: unreadMessages.value.last,
+                            unreadCount: unreadMessages.value.length,
+                            onOpenChat: () => context.router.maybePop(),
+                            onDismiss: () {
+                              previewTimerRef.value?.cancel();
+                              previewVisible.value = false;
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               // The controls are not wrapped in a surface: they are the only
               // actions on the page and the tiles already carry their own
               // contrast, so a capsule around them would be a second frame
@@ -385,6 +467,148 @@ class CallScreen extends HookConsumerWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _formatCallMessagePreview(SnChatMessage message) {
+  if (message.deletedAt != null) {
+    return 'messageDeleted'.tr();
+  }
+  if (message.meta['redirect'] is Map) {
+    return 'Forwarded a message';
+  }
+  final resolved = resolveE2eeDisplayContentForMessage(message);
+  final text = resolved.content?.trim() ?? '';
+  final attachmentCount = message.attachments.length;
+  final attachmentLabel = attachmentCount == 1
+      ? 'Attachment'
+      : '$attachmentCount attachments';
+
+  if (text.isNotEmpty && attachmentCount > 0) {
+    return '$text • $attachmentLabel';
+  }
+  if (text.isNotEmpty) {
+    return text;
+  }
+  if (attachmentCount > 0) {
+    return attachmentLabel;
+  }
+  return 'New message';
+}
+
+class _CallMessagePreviewBanner extends StatelessWidget {
+  final SnChatMessage message;
+  final int unreadCount;
+  final VoidCallback onOpenChat;
+  final VoidCallback onDismiss;
+
+  const _CallMessagePreviewBanner({
+    required this.message,
+    required this.unreadCount,
+    required this.onOpenChat,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final senderName = message.sender.nick?.isNotEmpty == true
+        ? message.sender.nick!
+        : message.sender.account.nick;
+    final preview = _formatCallMessagePreview(message);
+
+    return PillSurface(
+      t: 1.0,
+      radius: SolRadius.cardRadius,
+      contentPadding: EdgeInsets.zero,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onOpenChat,
+          borderRadius: SolRadius.cardRadius,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.md,
+              SolSpace.sm,
+              SolSpace.xs,
+              SolSpace.sm,
+            ),
+            child: Row(
+              children: [
+                ProfilePictureWidget(
+                  file: message.sender.account.profile.picture,
+                  fallbackName: senderName,
+                  radius: 16,
+                ),
+                const Gap(SolSpace.sm),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              senderName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          if (unreadCount > 1) ...[
+                            const Gap(SolSpace.xs),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colorScheme.primaryContainer,
+                                borderRadius: SolRadius.pillRadius,
+                              ),
+                              child: Text(
+                                '$unreadCount',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Text(
+                        preview,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: onDismiss,
+                  tooltip: 'close'.tr(),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    Symbols.close,
+                    size: 18,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

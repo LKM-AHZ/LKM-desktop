@@ -76,6 +76,13 @@ class CallParticipantCard extends HookConsumerWidget {
     }
 
     final volumeSliderValue = useState(callNotifier.getParticipantVolume(live));
+    final lastNonZeroVolume = useRef(
+      volumeSliderValue.value > 0.001 ? volumeSliderValue.value : 1.0,
+    );
+    final videoQuarterTurns = callNotifier.getParticipantVideoQuarterTurns(
+      live,
+    );
+    final hasActiveVideo = live.hasActiveVideo;
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
@@ -107,123 +114,201 @@ class CallParticipantCard extends HookConsumerWidget {
       ),
     };
 
-    return PopupCard(
-      elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: SizedBox(
-        width: width,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (canModerate) ...[
-                  Text(
-                    'Moderation',
-                    style: textTheme.labelMedium?.copyWith(
-                      color: colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Gap(8),
-                  Row(
+    // The popup route lives on the Navigator Overlay, above any Material in
+    // the window itself, and flutter_popup_card only provides a legacy
+    // Material. The material_ui Slider / IconButtons below need a modern
+    // Material ancestor, so wrap one around the whole card.
+    return Material(
+      type: MaterialType.transparency,
+      child: PopupCard(
+        elevation: 8,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: SizedBox(
+          width: width,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height - 96,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      IconButton.filledTonal(
-                        onPressed: moderationLoading.value
-                            ? null
-                            : handleMuteToggle,
-                        icon: Icon(
-                          live.remoteParticipant.isMuted
-                              ? Symbols.mic
-                              : Symbols.mic_off,
+                      if (canModerate) ...[
+                        Text(
+                          'Moderation',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        tooltip: live.remoteParticipant.isMuted
-                            ? 'Unmute'
-                            : 'Mute',
+                        const Gap(8),
+                        Row(
+                          children: [
+                            IconButton.filledTonal(
+                              onPressed: moderationLoading.value
+                                  ? null
+                                  : handleMuteToggle,
+                              icon: Icon(
+                                live.remoteParticipant.isMuted
+                                    ? Symbols.mic
+                                    : Symbols.mic_off,
+                              ),
+                              tooltip: live.remoteParticipant.isMuted
+                                  ? 'Unmute'
+                                  : 'Mute',
+                            ),
+                            const Gap(8),
+                            IconButton.filledTonal(
+                              onPressed: moderationLoading.value
+                                  ? null
+                                  : handleKickParticipant,
+                              icon: const Icon(Symbols.person_remove),
+                              tooltip: 'Remove',
+                              style: IconButton.styleFrom(
+                                foregroundColor: colorScheme.error,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Gap(12),
+                      ],
+                      // Volume
+                      Text(
+                        'Volume',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      const Gap(8),
-                      IconButton.filledTonal(
-                        onPressed: moderationLoading.value
-                            ? null
-                            : handleKickParticipant,
-                        icon: const Icon(Symbols.person_remove),
-                        tooltip: 'Remove',
-                        style: IconButton.styleFrom(
-                          foregroundColor: colorScheme.error,
+                      const Gap(4),
+                      Row(
+                        children: [
+                          IconButton(
+                            onPressed: () {
+                              final isMuted = volumeSliderValue.value <= 0.001;
+                              final next = isMuted
+                                  ? lastNonZeroVolume.value
+                                  : 0.0;
+                              if (!isMuted) {
+                                lastNonZeroVolume.value =
+                                    volumeSliderValue.value;
+                              }
+                              volumeSliderValue.value = next;
+                              callNotifier.setParticipantVolume(live, next);
+                            },
+                            tooltip: volumeSliderValue.value <= 0.001
+                                ? 'Unmute track'
+                                : 'Mute track',
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              volumeSliderValue.value <= 0.001
+                                  ? Symbols.volume_off
+                                  : Symbols.volume_up,
+                              size: 20,
+                              color: volumeSliderValue.value <= 0.001
+                                  ? colorScheme.error
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Expanded(
+                            child: Slider(
+                              max: 2,
+                              value: volumeSliderValue.value,
+                              onChanged: (v) {
+                                volumeSliderValue.value = v;
+                                if (v > 0.001) {
+                                  lastNonZeroVolume.value = v;
+                                }
+                              },
+                              onChangeEnd: (v) =>
+                                  callNotifier.setParticipantVolume(live, v),
+                              year2023: true,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 44,
+                            child: Text(
+                              '${(volumeSliderValue.value * 100).toStringAsFixed(0)}%',
+                              textAlign: TextAlign.end,
+                              style: textTheme.labelLarge?.copyWith(
+                                fontFeatures: [
+                                  const FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (hasActiveVideo) ...[
+                        const Gap(8),
+                        Text(
+                          'Video',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
+                        const Gap(6),
+                        Row(
+                          children: [
+                            FilledButton.tonalIcon(
+                              onPressed: () =>
+                                  callNotifier.rotateParticipantVideo(live),
+                              icon: const Icon(Symbols.rotate_right, size: 18),
+                              label: Text(
+                                videoQuarterTurns == 0
+                                    ? 'Rotate 90°'
+                                    : 'Rotate (${videoQuarterTurns * 90}°)',
+                              ),
+                            ),
+                            if (videoQuarterTurns != 0) ...[
+                              const Gap(8),
+                              TextButton(
+                                onPressed: () => callNotifier
+                                    .resetParticipantVideoRotation(live),
+                                child: const Text('Reset'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                      const Gap(8),
+                      // Connection
+                      Row(
+                        children: [
+                          Icon(qualityInfo.$1, size: 20, color: qualityInfo.$3),
+                          const Gap(8),
+                          Text(
+                            qualityInfo.$2,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: qualityInfo.$3,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Gap(4),
+                      // Stats
+                      _CallParticipantStatsPanel(
+                        participant: live.remoteParticipant,
                       ),
                     ],
+                  ).padding(horizontal: 16, top: 16),
+                  AccountNameplate(
+                    name: live.participant.identity,
+                    isOutlined: false,
                   ),
-                  const Gap(12),
                 ],
-                // Volume
-                Text(
-                  'Volume',
-                  style: textTheme.labelMedium?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Gap(4),
-                Row(
-                  children: [
-                    Icon(
-                      Symbols.volume_up,
-                      size: 20,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    Expanded(
-                      child: Slider(
-                        max: 2,
-                        value: volumeSliderValue.value,
-                        onChanged: (v) => volumeSliderValue.value = v,
-                        onChangeEnd: (v) =>
-                            callNotifier.setParticipantVolume(live, v),
-                        year2023: true,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 44,
-                      child: Text(
-                        '${(volumeSliderValue.value * 100).toStringAsFixed(0)}%',
-                        textAlign: TextAlign.end,
-                        style: textTheme.labelLarge?.copyWith(
-                          fontFeatures: [const FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const Gap(8),
-                // Connection
-                Row(
-                  children: [
-                    Icon(qualityInfo.$1, size: 20, color: qualityInfo.$3),
-                    const Gap(8),
-                    Text(
-                      qualityInfo.$2,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: qualityInfo.$3,
-                      ),
-                    ),
-                  ],
-                ),
-                const Gap(4),
-                // Stats
-                _CallParticipantStatsPanel(participant: live.remoteParticipant),
-              ],
-            ).padding(horizontal: 16, top: 16),
-            AccountNameplate(
-              name: live.participant.identity,
-              isOutlined: false,
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -58,7 +58,7 @@ final class RepliesNotifierProvider
   }
 }
 
-String _$repliesNotifierHash() => r'562381791882da6cba5824f16a81440a1948a9e6';
+String _$repliesNotifierHash() => r'0fc4dca6fba35626e5cd5f5c9e8b4290619369bb';
 
 final class RepliesNotifierFamily extends $Family
     with
@@ -155,7 +155,7 @@ final class PostFeaturedReplyProvider
   }
 }
 
-String _$postFeaturedReplyHash() => r'b305b390813ea1d6ae0319925023e4dfd4fafcf3';
+String _$postFeaturedReplyHash() => r'56d0ca39602ee5997af332c3d70f50fb76939b48';
 
 final class PostFeaturedReplyFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnPost?>, String> {
