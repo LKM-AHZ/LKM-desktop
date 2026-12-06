@@ -520,7 +520,7 @@ class IslandApp extends HookConsumerWidget {
     }, []);
 
     return MaterialApp.router(
-      title: 'Solar Network',
+      title: '理科迷',
       scaffoldMessengerKey: globalScaffoldMessengerKey,
       color: Colors.transparent,
       theme: theme.light,

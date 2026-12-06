@@ -120,10 +120,11 @@ const kAppAutoUploadAttachments = 'app_auto_upload_attachments';
 const kAppUpdateChecksEnabled = 'app_update_checks_enabled';
 const kAppUpdateChannel = 'app_update_channel';
 const kDefaultUpdateChannel = 'stable';
-const kSolsynthExpressProductId = '5260a14a-97f3-431c-9c2a-b174a4de7d97';
+// Supplied by the build (see .env DISTRIBUTION_PRODUCT_ID); empty disables
+// update checks instead of pointing at an upstream product.
 const kDistributionProductId = String.fromEnvironment(
   'DISTRIBUTION_PRODUCT_ID',
-  defaultValue: kSolsynthExpressProductId,
+  defaultValue: '',
 );
 
 // Will be overrided by the ProviderScope

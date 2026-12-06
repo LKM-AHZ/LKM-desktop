@@ -25,8 +25,10 @@ import '../ui/update_sheet.dart';
 import '../ui/whats_new_sheet.dart';
 
 const bool kEnableBuiltInUpdate = true;
-const kDefaultDistributionApiBaseUrl = 'https://dx.solsynth.dev/api';
-const kDefaultDistributionProductId = '5260a14a-97f3-431c-9c2a-b174a4de7d97';
+// No baked-in distribution service: update checks stay off until the build
+// supplies DISTRIBUTION_API_BASE_URL / DISTRIBUTION_PRODUCT_ID via .env.
+const kDefaultDistributionApiBaseUrl = '';
+const kDefaultDistributionProductId = '';
 
 /// Runs an extracted installer executable with [arguments]. Test seam for
 /// [UpdateService.runWindowsInstaller]; production uses [_runInstaller].
