@@ -3396,6 +3396,15 @@ final contentItemProvider = FutureProvider.autoDispose
       return session.run(() => ref.watch(contentApiProvider).item(id));
     });
 
+/// Whether the viewer follows updates of a forum post (`/interaction/watches`).
+final contentWatchProvider = FutureProvider.autoDispose.family<bool, String>((
+  ref,
+  contentId,
+) {
+  final session = ref.watch(lkmApiSessionProvider);
+  return session.run(() => ref.watch(contentApiProvider).watchState(contentId));
+});
+
 /// Postable boards for the compose sheet (`status == active` filters in UI).
 final contentBoardsProvider = FutureProvider.autoDispose<List<LkmBoard>>((ref) {
   final session = ref.watch(lkmApiSessionProvider);
@@ -3717,6 +3726,7 @@ class ContentDetailScreen extends HookConsumerWidget {
     final authorId = item.value?.authorId;
     final myId = ref.watch(lkmMeProvider).value?.id;
     final isAuthor = authorId != null && myId != null && authorId == myId;
+    final watching = ref.watch(contentWatchProvider(id)).value ?? false;
 
     return AppScaffold(
       isNoBackground: false,
@@ -3724,6 +3734,22 @@ class ContentDetailScreen extends HookConsumerWidget {
         leading: const AutoLeadingButton(),
         title: Text('contentDetail'.tr()),
         actions: [
+          IconButton(
+            tooltip: watching ? 'authFlow.unfollow'.tr() : 'follow'.tr(),
+            onPressed: () async {
+              try {
+                await ref
+                    .read(contentApiProvider)
+                    .setWatch(id, watch: !watching);
+                ref.invalidate(contentWatchProvider(id));
+              } catch (err) {
+                showErrorAlert(err);
+              }
+            },
+            icon: Icon(
+              watching ? Symbols.notifications_off : Symbols.notifications,
+            ),
+          ),
           IconButton(
             tooltip: 'copyLink'.tr(),
             onPressed: () async {

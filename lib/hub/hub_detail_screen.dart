@@ -433,6 +433,10 @@ class ProjectDetailScreen extends HookConsumerWidget {
         data: (p) {
           final theme = Theme.of(context);
           final muted = theme.colorScheme.onSurfaceVariant;
+          final myId = ref.watch(lkmMeProvider).value?.id;
+          final isMember =
+              myId != null && p.members.any((m) => m.userId == myId);
+          final isOwner = myId != null && p.applicantId == myId;
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
             children: [
@@ -512,6 +516,55 @@ class ProjectDetailScreen extends HookConsumerWidget {
                   ],
                 ),
               ],
+              if (signedIn && !isOwner) ...[
+                const SizedBox(height: 12),
+                if (isMember)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await showConfirmAlert(
+                        'hub.leaveProjectHint'.tr(),
+                        'hub.leaveProject'.tr(),
+                        isDanger: true,
+                      );
+                      if (!ok) return;
+                      try {
+                        await ref.read(projectsApiProvider).leave(p.id);
+                        ref.invalidate(projectProvider(p.id));
+                      } catch (err) {
+                        showErrorAlert(err);
+                      }
+                    },
+                    icon: const Icon(Symbols.logout),
+                    label: Text('hub.leaveProject'.tr()),
+                  )
+                else if (p.isRecruiting)
+                  FilledButton.icon(
+                    onPressed: () async {
+                      final result = await showDialog<_JoinRequestDraft>(
+                        context: context,
+                        builder: (_) =>
+                            _JoinProjectDialog(roles: p.recruitingRoles),
+                      );
+                      if (result == null || !context.mounted) return;
+                      try {
+                        await ref
+                            .read(projectsApiProvider)
+                            .requestJoin(
+                              p.id,
+                              role: result.role,
+                              message: result.message,
+                            );
+                        if (context.mounted) {
+                          showSnackBar('hub.joinRequestSent'.tr());
+                        }
+                      } catch (err) {
+                        showErrorAlert(err);
+                      }
+                    },
+                    icon: const Icon(Symbols.person_add),
+                    label: Text('hub.joinProject'.tr()),
+                  ),
+              ],
               if (signedIn)
                 _SectionBox(
                   child: Column(
@@ -574,6 +627,33 @@ class ProjectDetailScreen extends HookConsumerWidget {
                     ),
                     title: Text(member.displayName),
                     subtitle: Text(member.roleInProject),
+                  ),
+              ],
+              if (p.updates.isNotEmpty) ...[
+                const Divider(height: 32),
+                Text(
+                  'hub.projectUpdates'.tr(),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final update in p.updates)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      title: Text(
+                        update.title.isEmpty ? update.kind : update.title,
+                      ),
+                      subtitle: Text(
+                        update.content,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: update.progress == null
+                          ? null
+                          : Text('${update.progress}%'),
+                    ),
                   ),
               ],
               if (p.reports.isNotEmpty) ...[
@@ -823,4 +903,93 @@ String _formatDateTime(DateTime date) {
   String two(int value) => value.toString().padLeft(2, '0');
   return '${local.year}-${two(local.month)}-${two(local.day)} '
       '${two(local.hour)}:${two(local.minute)}';
+}
+
+/// Role + note returned by the join dialog.
+class _JoinRequestDraft {
+  const _JoinRequestDraft({required this.role, this.message});
+
+  final String role;
+  final String? message;
+}
+
+class _JoinProjectDialog extends StatefulWidget {
+  final List<String> roles;
+
+  const _JoinProjectDialog({required this.roles});
+
+  @override
+  State<_JoinProjectDialog> createState() => _JoinProjectDialogState();
+}
+
+class _JoinProjectDialogState extends State<_JoinProjectDialog> {
+  static const _fallbackRole = 'viewer';
+
+  late String _role;
+  final _message = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _role = widget.roles.isNotEmpty ? widget.roles.first : _fallbackRole;
+  }
+
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = widget.roles.isEmpty
+        ? const [_fallbackRole]
+        : widget.roles;
+    return AlertDialog(
+      title: Text('hub.joinProject'.tr()),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _role,
+            decoration: InputDecoration(
+              labelText: 'hub.joinRequestRole'.tr(),
+            ),
+            items: [
+              for (final role in roles)
+                DropdownMenuItem(value: role, child: Text(role)),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _role = value);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _message,
+            maxLines: 3,
+            decoration: InputDecoration(
+              labelText: 'hub.joinRequestMessage'.tr(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('cancel'.tr()),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(
+            _JoinRequestDraft(
+              role: _role,
+              message: _message.text.trim().isEmpty
+                  ? null
+                  : _message.text.trim(),
+            ),
+          ),
+          child: Text('hub.joinProject'.tr()),
+        ),
+      ],
+    );
+  }
 }

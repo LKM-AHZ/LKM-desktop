@@ -22,6 +22,7 @@ class Exam {
     this.unlockRole,
     this.startsAt,
     this.endsAt,
+    this.requiresRegistration = false,
   });
 
   final String id;
@@ -39,6 +40,7 @@ class Exam {
   final DateTime? endsAt;
   final int questionCount;
   final DateTime createdAt;
+  final bool requiresRegistration;
 
   bool get isCompetition => type == 'competition';
 
@@ -63,8 +65,34 @@ class Exam {
       endsAt: _asLocal(json['ends_at']),
       questionCount: _asInt(json['question_count']),
       createdAt: _asLocal(json['created_at']) ?? DateTime(1970),
+      requiresRegistration: json['requires_registration'] == true,
     );
   }
+}
+
+/// One exam registration (`/exam/registrations/me`).
+class ExamRegistration {
+  const ExamRegistration({
+    required this.id,
+    required this.examId,
+    required this.status,
+    this.examTitle = '',
+  });
+
+  final String id;
+  final String examId;
+  final String status;
+  final String examTitle;
+
+  bool get isRegistered => status == 'registered';
+
+  factory ExamRegistration.fromJson(Map<String, dynamic> json) =>
+      ExamRegistration(
+        id: '${json['id'] ?? ''}',
+        examId: '${json['exam_id'] ?? ''}',
+        status: '${json['status'] ?? ''}',
+        examTitle: '${json['exam_title'] ?? ''}',
+      );
 }
 
 class ExamOption {
@@ -266,6 +294,25 @@ class ExamApi {
   Future<Exam> exam(String id) async {
     final json = await _client.getObject('/exam/$id');
     return Exam.fromJson(json);
+  }
+
+  /// Registers for an exam that requires it; an existing registration answers
+  /// with a domain error, so the UI checks [myRegistrations] first.
+  Future<ExamRegistration> register(String examId) async {
+    final json = await _client.post('/exam/$examId/registrations');
+    if (json is! Map) throw _shape('POST', '/exam/$examId/registrations');
+    return ExamRegistration.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<void> cancelRegistration(String examId) async {
+    await _client.delete('/exam/$examId/registrations/me');
+  }
+
+  Future<List<ExamRegistration>> myRegistrations() {
+    return _client.getList(
+      '/exam/registrations/me',
+      parseItem: ExamRegistration.fromJson,
+    );
   }
 
   /// Starts (or restarts) an attempt; certification exams that are already

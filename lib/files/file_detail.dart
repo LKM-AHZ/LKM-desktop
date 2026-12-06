@@ -74,6 +74,11 @@ class FileDetailScreen extends HookConsumerWidget {
             mimeType: value.mimeType,
           );
         }
+        // 计次失败不能阻断实际下载；成功后刷新详情里的计数。
+        try {
+          await session.run(() => api.recordDownload(value.id));
+          ref.invalidate(fileDetailProvider(value.id));
+        } catch (_) {}
         if (context.mounted) showSnackBar('library.downloadStarted'.tr());
       } catch (error) {
         if (context.mounted) showSnackBar('$error');

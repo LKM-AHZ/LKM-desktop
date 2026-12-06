@@ -454,9 +454,15 @@ class _ProjectsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final projects = ref.watch(projectsProvider);
+    final signedIn = ref.watch(lkmApiSessionProvider).isSignedIn;
+    final pendingInvites =
+        (ref.watch(myProjectInvitesProvider).value ??
+                const <ProjectInvite>[])
+            .where((invite) => invite.status == 'pending')
+            .toList(growable: false);
     return Column(
       children: [
-        if (ref.watch(lkmApiSessionProvider).isSignedIn)
+        if (signedIn)
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
@@ -466,6 +472,63 @@ class _ProjectsTab extends ConsumerWidget {
               ),
               icon: const Icon(Icons.add),
               label: Text('hub.applyProject'.tr()),
+            ),
+          ),
+        if (pendingInvites.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Symbols.mail),
+                  title: Text('hub.projectInvites'.tr()),
+                  subtitle: Text('${pendingInvites.length}'),
+                ),
+                for (final invite in pendingInvites)
+                  ListTile(
+                    dense: true,
+                    title: Text(invite.projectId),
+                    subtitle: Text(invite.role),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'hub.accept'.tr(),
+                          icon: const Icon(Symbols.check),
+                          onPressed: () async {
+                            try {
+                              await ref
+                                  .read(projectsApiProvider)
+                                  .respondInvite(invite.id, accept: true);
+                              ref.invalidate(myProjectInvitesProvider);
+                              ref.invalidate(projectsProvider);
+                            } catch (err) {
+                              showErrorAlert(err);
+                            }
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'decline'.tr(),
+                          icon: const Icon(Symbols.close),
+                          onPressed: () async {
+                            try {
+                              await ref
+                                  .read(projectsApiProvider)
+                                  .respondInvite(invite.id, accept: false);
+                              ref.invalidate(myProjectInvitesProvider);
+                            } catch (err) {
+                              showErrorAlert(err);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
         Expanded(

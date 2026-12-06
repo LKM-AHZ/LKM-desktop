@@ -4,7 +4,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:island/community/user_pod.dart';
+import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/content_api.dart';
 import 'package:island/core/api/users_api.dart';
 import 'package:island/hub/hub_pod.dart';
 import 'package:island/route.gr.dart';
@@ -17,6 +19,19 @@ final followingUsersProvider = FutureProvider.autoDispose<List<LkmFollowUser>>((
   return session.run(() => ref.watch(usersApiProvider).following());
 });
 
+final watchedPostsProvider = FutureProvider.autoDispose<ApiPage<LkmSavedItem>>((
+  ref,
+) {
+  final session = ref.watch(lkmApiSessionProvider);
+  return session.run(() => ref.watch(contentApiProvider).watchedPosts());
+});
+
+final contentSubscriptionsProvider =
+    FutureProvider.autoDispose<List<LkmSubscriptionItem>>((ref) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(() => ref.watch(contentApiProvider).subscriptions());
+    });
+
 /// The website's `/follow`: followed users and boards in one page.
 @RoutePage()
 class MyFollowScreen extends ConsumerWidget {
@@ -26,6 +41,8 @@ class MyFollowScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final users = ref.watch(followingUsersProvider);
     final boards = ref.watch(followingBoardsProvider);
+    final watched = ref.watch(watchedPostsProvider);
+    final subscriptions = ref.watch(contentSubscriptionsProvider);
     return AppScaffold(
       isNoBackground: false,
       appBar: AppBar(
@@ -36,6 +53,8 @@ class MyFollowScreen extends ConsumerWidget {
         onRefresh: () async {
           ref.invalidate(followingUsersProvider);
           ref.invalidate(followingBoardsProvider);
+          ref.invalidate(watchedPostsProvider);
+          ref.invalidate(contentSubscriptionsProvider);
         },
         child: ListView(
           children: [
@@ -94,6 +113,76 @@ class MyFollowScreen extends ConsumerWidget {
                           onTap: () => context.router.push(
                             BoardDetailRoute(id: board.boardId),
                           ),
+                        ),
+                    ],
+            ),
+            _Header(text: 'watchedPosts'.tr()),
+            ...watched.when(
+              loading: () => [const _Loading()],
+              error: (error, _) => [_Error(text: '$error')],
+              data: (page) => page.items.isEmpty
+                  ? [_Empty()]
+                  : [
+                      for (final item in page.items)
+                        ListTile(
+                          leading: const Icon(Icons.article_outlined),
+                          title: Text(
+                            item.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(item.contentType),
+                          trailing: TextButton(
+                            onPressed: () async {
+                              await ref
+                                  .read(contentApiProvider)
+                                  .setWatch(item.contentId, watch: false);
+                              ref.invalidate(watchedPostsProvider);
+                            },
+                            child: Text('authFlow.unfollow'.tr()),
+                          ),
+                          onTap: () => context.router.push(
+                            ContentDetailRoute(id: item.contentId),
+                          ),
+                        ),
+                    ],
+            ),
+            _Header(text: 'contentSubscriptions'.tr()),
+            ...subscriptions.when(
+              loading: () => [const _Loading()],
+              error: (error, _) => [_Error(text: '$error')],
+              data: (items) => items.isEmpty
+                  ? [_Empty()]
+                  : [
+                      for (final item in items)
+                        ListTile(
+                          leading: Icon(
+                            item.targetType == 'board'
+                                ? Icons.forum_outlined
+                                : Icons.label_outline,
+                          ),
+                          title: Text('${item.targetType}: ${item.targetId}'),
+                          subtitle: item.notifyLevel == 'none'
+                              ? null
+                              : Text(item.notifyLevel),
+                          trailing: TextButton(
+                            onPressed: () async {
+                              await ref
+                                  .read(contentApiProvider)
+                                  .setSubscription(
+                                    targetType: item.targetType,
+                                    targetId: item.targetId,
+                                    subscribe: false,
+                                  );
+                              ref.invalidate(contentSubscriptionsProvider);
+                            },
+                            child: Text('unsubscribe'.tr()),
+                          ),
+                          onTap: item.targetType == 'board'
+                              ? () => context.router.push(
+                                  BoardDetailRoute(id: item.targetId),
+                                )
+                              : null,
                         ),
                     ],
             ),

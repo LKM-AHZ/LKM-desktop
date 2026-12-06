@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/files_api.dart';
+import 'package:island/core/api/quota_api.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
@@ -21,6 +22,13 @@ typedef LibraryFilter = ({
   int page,
   String? category,
   String? mime,
+});
+
+/// Per-resource storage quotas for the signed-in viewer (`GET /quotas/me`).
+final myQuotasProvider = FutureProvider.autoDispose<List<QuotaItem>>((ref) {
+  final session = ref.watch(lkmApiSessionProvider);
+  if (!session.isSignedIn) return Future.value(const <QuotaItem>[]);
+  return session.run(() => ref.watch(quotaApiProvider).mine());
 });
 
 final libraryFilesProvider = FutureProvider.autoDispose
@@ -88,6 +96,15 @@ class LibraryScreen extends HookConsumerWidget {
         leading: const AutoLeadingButton(),
         title: Text('library.title'.tr()),
         actions: [
+          IconButton(
+            tooltip: 'library.quota'.tr(),
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              useSafeArea: true,
+              builder: (_) => const _QuotaSheet(),
+            ),
+            icon: const Icon(Icons.data_usage),
+          ),
           IconButton(
             tooltip: 'libraryMore.grid'.tr(),
             onPressed: () => grid.value = !grid.value,
@@ -405,4 +422,61 @@ Future<void> _upload(
                 mimeType: mime,
               ),
       );
+}
+
+/// Storage quota card shown from the library app bar.
+class _QuotaSheet extends ConsumerWidget {
+  const _QuotaSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final quotas = ref.watch(myQuotasProvider);
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: quotas.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$error'),
+              TextButton(
+                onPressed: () => ref.invalidate(myQuotasProvider),
+                child: Text('retry'.tr()),
+              ),
+            ],
+          ),
+          data: (items) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'library.quota'.tr(),
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              for (final item in items)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(item.resource),
+                  trailing: Text(
+                    item.limit == null
+                        ? 'library.quotaUnlimited'.tr(args: ['${item.used}'])
+                        : 'library.quotaUsage'.tr(
+                            args: ['${item.used}', '${item.limit}'],
+                          ),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

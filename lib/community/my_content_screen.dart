@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:island/community/user_pod.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/columns_api.dart';
 import 'package:island/core/api/content_api.dart';
 import 'package:island/core/api/projects_api.dart';
 import 'package:island/core/api/qa_api.dart';
@@ -55,6 +56,24 @@ final myApplicationsProvider =
     FutureProvider.autoDispose<List<ProjectApplication>>((ref) {
       final session = ref.watch(lkmApiSessionProvider);
       return session.run(() => ref.watch(projectsApiProvider).myApplications());
+    });
+
+/// Column applications the viewer submitted (`/content/columns/applications/me`).
+final myColumnApplicationsProvider =
+    FutureProvider.autoDispose<List<ColumnApplication>>((ref) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(
+        () => ref.watch(columnsApiProvider).myApplications(),
+      );
+    });
+
+/// Board applications the viewer submitted (`/content/boards/applications/me`).
+final myBoardApplicationsProvider =
+    FutureProvider.autoDispose<List<LkmBoardApplication>>((ref) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(
+        () => ref.watch(contentApiProvider).myBoardApplications(),
+      );
     });
 
 /// The website's `/my/*`: my questions, posts, projects, applications,
@@ -149,10 +168,14 @@ class _ProjectsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final projects = ref.watch(myProjectsProvider(userId));
     final applications = ref.watch(myApplicationsProvider);
+    final columnApplications = ref.watch(myColumnApplicationsProvider);
+    final boardApplications = ref.watch(myBoardApplicationsProvider);
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(myProjectsProvider(userId));
         ref.invalidate(myApplicationsProvider);
+        ref.invalidate(myColumnApplicationsProvider);
+        ref.invalidate(myBoardApplicationsProvider);
       },
       child: ListView(
         children: [
@@ -186,6 +209,46 @@ class _ProjectsTab extends ConsumerWidget {
                         title: Text(application.title),
                         subtitle: Text(
                           '${application.status} · ${application.summary}',
+                        ),
+                      ),
+                  ],
+          ),
+          _SectionHeader(text: 'hub.columnApplications'.tr()),
+          ...columnApplications.when(
+            loading: () => [const _Loading()],
+            error: (error, _) => [_Message(text: '$error')],
+            data: (items) => items.isEmpty
+                ? [_Message(text: 'authFlow.empty'.tr())]
+                : [
+                    for (final application in items)
+                      ListTile(
+                        title: Text(application.title),
+                        subtitle: Text(
+                          [
+                            application.status,
+                            if (application.reviewNote != null)
+                              application.reviewNote!,
+                          ].join(' · '),
+                        ),
+                      ),
+                  ],
+          ),
+          _SectionHeader(text: 'hub.boardApplications'.tr()),
+          ...boardApplications.when(
+            loading: () => [const _Loading()],
+            error: (error, _) => [_Message(text: '$error')],
+            data: (items) => items.isEmpty
+                ? [_Message(text: 'authFlow.empty'.tr())]
+                : [
+                    for (final application in items)
+                      ListTile(
+                        title: Text(application.title),
+                        subtitle: Text(
+                          [
+                            application.status,
+                            if (application.reviewNote != null)
+                              application.reviewNote!,
+                          ].join(' · '),
                         ),
                       ),
                   ],

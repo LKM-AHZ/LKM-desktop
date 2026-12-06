@@ -5,17 +5,109 @@ class ProjectMember {
     required this.id,
     required this.displayName,
     required this.roleInProject,
+    this.userId,
   });
 
   final String id;
   final String displayName;
   final String roleInProject;
+  final String? userId;
 
   factory ProjectMember.fromJson(Map<String, dynamic> json) {
     return ProjectMember(
       id: '${json['id'] ?? ''}',
       displayName: '${json['display_name'] ?? ''}',
       roleInProject: '${json['role_in_project'] ?? ''}',
+      userId: json['user_id'] as String?,
+    );
+  }
+}
+
+/// One project progress entry (`/{id}/updates` and the detail payload).
+class ProjectUpdate {
+  const ProjectUpdate({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.content,
+    this.progress,
+    this.createdAt,
+  });
+
+  final String id;
+  final String kind;
+  final String title;
+  final String content;
+  final int? progress;
+  final DateTime? createdAt;
+
+  factory ProjectUpdate.fromJson(Map<String, dynamic> json) {
+    return ProjectUpdate(
+      id: '${json['id'] ?? ''}',
+      kind: '${json['kind'] ?? 'progress'}',
+      title: '${json['title'] ?? ''}',
+      content: '${json['content'] ?? ''}',
+      progress: json['progress'] is num
+          ? (json['progress'] as num).toInt()
+          : null,
+      createdAt: DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal(),
+    );
+  }
+}
+
+/// One pending/accepted project invite (`/projects/invites/me`).
+class ProjectInvite {
+  const ProjectInvite({
+    required this.id,
+    required this.projectId,
+    required this.role,
+    required this.status,
+    this.createdAt,
+  });
+
+  final String id;
+  final String projectId;
+  final String role;
+  final String status;
+  final DateTime? createdAt;
+
+  factory ProjectInvite.fromJson(Map<String, dynamic> json) {
+    return ProjectInvite(
+      id: '${json['id'] ?? ''}',
+      projectId: '${json['project_id'] ?? ''}',
+      role: '${json['role'] ?? ''}',
+      status: '${json['status'] ?? ''}',
+      createdAt: DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal(),
+    );
+  }
+}
+
+/// One viewer join request (`/projects/join-requests/me`).
+class ProjectJoinRequest {
+  const ProjectJoinRequest({
+    required this.id,
+    required this.projectId,
+    required this.roleRequested,
+    required this.status,
+    this.message,
+    this.createdAt,
+  });
+
+  final String id;
+  final String projectId;
+  final String roleRequested;
+  final String status;
+  final String? message;
+  final DateTime? createdAt;
+
+  factory ProjectJoinRequest.fromJson(Map<String, dynamic> json) {
+    return ProjectJoinRequest(
+      id: '${json['id'] ?? ''}',
+      projectId: '${json['project_id'] ?? ''}',
+      roleRequested: '${json['role_requested'] ?? ''}',
+      status: '${json['status'] ?? ''}',
+      message: json['message'] as String?,
+      createdAt: DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal(),
     );
   }
 }
@@ -60,6 +152,7 @@ class ProjectSummary {
     required this.tags,
     required this.reports,
     required this.members,
+    required this.updates,
     required this.status,
     this.background,
     this.goals,
@@ -82,6 +175,7 @@ class ProjectSummary {
   final List<String> tags;
   final List<ProjectReport> reports;
   final List<ProjectMember> members;
+  final List<ProjectUpdate> updates;
   final String status;
   final String? background;
   final String? goals;
@@ -93,6 +187,7 @@ class ProjectSummary {
     final tags = json['tags'];
     final reports = json['reports'];
     final members = json['members'];
+    final updates = json['updates'];
     return ProjectSummary(
       id: '${json['id'] ?? ''}',
       applicantId: json['applicant_id'] as String?,
@@ -123,6 +218,14 @@ class ProjectSummary {
                 .whereType<Map>()
                 .map(
                   (e) => ProjectMember.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .toList(growable: false)
+          : const [],
+      updates: updates is List
+          ? updates
+                .whereType<Map>()
+                .map(
+                  (e) => ProjectUpdate.fromJson(Map<String, dynamic>.from(e)),
                 )
                 .toList(growable: false)
           : const [],
@@ -204,5 +307,80 @@ class ProjectsApi {
         if (memberClaims.isNotEmpty) 'member_claims': memberClaims,
       },
     );
+  }
+
+  /// `POST /projects/{id}/join-requests` — ask to join a recruiting project.
+  Future<void> requestJoin(
+    String projectId, {
+    String role = 'viewer',
+    String? message,
+  }) async {
+    await _client.post(
+      '/projects/$projectId/join-requests',
+      body: {
+        'role_requested': role,
+        if (message != null && message.trim().isNotEmpty)
+          'message': message.trim(),
+      },
+    );
+  }
+
+  /// `POST /projects/{id}/leave` — leave a project the viewer belongs to.
+  Future<void> leave(String projectId) async {
+    await _client.post('/projects/$projectId/leave');
+  }
+
+  Future<List<ProjectInvite>> myInvites() {
+    return _client.getList(
+      '/projects/invites/me',
+      parseItem: ProjectInvite.fromJson,
+    );
+  }
+
+  Future<void> respondInvite(String inviteId, {required bool accept}) async {
+    await _client.post(
+      '/projects/invites/$inviteId/${accept ? 'accept' : 'decline'}',
+    );
+  }
+
+  Future<List<ProjectJoinRequest>> myJoinRequests() {
+    return _client.getList(
+      '/projects/join-requests/me',
+      parseItem: ProjectJoinRequest.fromJson,
+    );
+  }
+
+  Future<List<ProjectUpdate>> updates(String projectId) {
+    return _client.getList(
+      '/projects/$projectId/updates',
+      parseItem: ProjectUpdate.fromJson,
+    );
+  }
+
+  /// `POST /projects/{id}/updates` — owner/member progress entry.
+  Future<ProjectUpdate> addUpdate(
+    String projectId, {
+    String kind = 'progress',
+    String title = '',
+    required String content,
+    int? progress,
+  }) async {
+    final json = await _client.post(
+      '/projects/$projectId/updates',
+      body: {
+        'kind': kind,
+        'title': title,
+        'content': content,
+        'progress': ?progress,
+      },
+    );
+    if (json is! Map) {
+      throw ApiException(
+        code: ApiCode.internalError,
+        message: '创建项目动态未返回对象',
+        path: '/projects/$projectId/updates',
+      );
+    }
+    return ProjectUpdate.fromJson(Map<String, dynamic>.from(json));
   }
 }

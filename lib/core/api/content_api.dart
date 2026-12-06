@@ -355,6 +355,58 @@ class LkmFollowBoard {
   );
 }
 
+/// One viewer board application (`/content/boards/applications/me`).
+class LkmBoardApplication {
+  const LkmBoardApplication({
+    required this.id,
+    required this.title,
+    required this.slug,
+    required this.status,
+    this.reviewNote,
+    this.createdAt,
+  });
+
+  final String id;
+  final String title;
+  final String slug;
+  final String status;
+  final String? reviewNote;
+  final DateTime? createdAt;
+
+  factory LkmBoardApplication.fromJson(Map<String, dynamic> json) =>
+      LkmBoardApplication(
+        id: '${json['id'] ?? ''}',
+        title: '${json['title'] ?? ''}',
+        slug: '${json['slug'] ?? ''}',
+        status: '${json['status'] ?? ''}',
+        reviewNote: json['review_note'] as String?,
+        createdAt: DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal(),
+      );
+}
+
+/// One board/tag/column subscription (`GET /interaction/me/subscriptions`).
+class LkmSubscriptionItem {
+  const LkmSubscriptionItem({
+    required this.targetType,
+    required this.targetId,
+    required this.notifyLevel,
+    this.at,
+  });
+
+  final String targetType;
+  final String targetId;
+  final String notifyLevel;
+  final DateTime? at;
+
+  factory LkmSubscriptionItem.fromJson(Map<String, dynamic> json) =>
+      LkmSubscriptionItem(
+        targetType: '${json['target_type'] ?? ''}',
+        targetId: '${json['target_id'] ?? ''}',
+        notifyLevel: '${json['notify_level'] ?? 'all'}',
+        at: DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal(),
+      );
+}
+
 /// Reads content detail over GraphQL and writes comments over REST — the same
 /// split the website uses (`src/lib/api/modules/content.ts`).
 class ContentApi {
@@ -479,6 +531,32 @@ class ContentApi {
     return data is Map && data['following'] == true;
   }
 
+  /// `GET /content/boards/applications/me` — viewer board applications.
+  Future<List<LkmBoardApplication>> myBoardApplications() {
+    return _client.getList(
+      '/content/boards/applications/me',
+      parseItem: LkmBoardApplication.fromJson,
+    );
+  }
+
+  /// `POST /content/boards/applications` — request a new board.
+  Future<void> applyBoard({
+    required String title,
+    required String description,
+    required String reason,
+    required String slug,
+  }) async {
+    await _client.post(
+      '/content/boards/applications',
+      body: {
+        'title': title,
+        'description': description,
+        'reason': reason,
+        'slug': slug,
+      },
+    );
+  }
+
   /// Creates a discussion post and returns its id. Forum posts are the only
   /// write shape the desktop exposes for now: articles/columns/blog/QA have
   /// their own review pipelines and stay on the website.
@@ -563,6 +641,61 @@ class ContentApi {
       '/content/items/$itemId/comments/$commentId/like',
     );
     return _count(body, 'like_count');
+  }
+
+  /// `GET /interaction/watches/{id}` — whether the viewer follows this post.
+  Future<bool> watchState(String contentId) async {
+    final data = await _client.get('/interaction/watches/$contentId');
+    return data is Map && data['watching'] == true;
+  }
+
+  /// `POST/DELETE /interaction/watches/{id}` — follow updates of one post.
+  Future<bool> setWatch(String contentId, {required bool watch}) async {
+    final path = '/interaction/watches/$contentId';
+    final data = watch
+        ? await _client.post(path, query: {'notify_level': 'all'})
+        : await _client.delete(path);
+    return data is Map && data['watching'] == true;
+  }
+
+  /// `GET /interaction/me/watches` — posts the viewer watches.
+  Future<ApiPage<LkmSavedItem>> watchedPosts({
+    int page = 1,
+    int limit = 20,
+  }) => _client.getPage(
+    '/interaction/me/watches',
+    query: {'page': page, 'limit': limit},
+    parseItem: LkmSavedItem.fromJson,
+  );
+
+  /// `POST/DELETE /interaction/subscriptions` — board/tag/column updates.
+  Future<bool> setSubscription({
+    required String targetType,
+    required String targetId,
+    required bool subscribe,
+    String notifyLevel = 'all',
+  }) async {
+    final body = {
+      'target_type': targetType,
+      'target_id': targetId,
+      'notify_level': notifyLevel,
+    };
+    final data = subscribe
+        ? await _client.post('/interaction/subscriptions', body: body)
+        : await _client.delete('/interaction/subscriptions', body: body);
+    return data is Map && data['subscribed'] == true;
+  }
+
+  /// `GET /interaction/me/subscriptions` — board/tag/column subscriptions.
+  Future<List<LkmSubscriptionItem>> subscriptions() async {
+    final data = await _client.get('/interaction/me/subscriptions');
+    final raw = data is Map ? data['items'] : null;
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is Map)
+          LkmSubscriptionItem.fromJson(Map<String, dynamic>.from(item)),
+    ];
   }
 
   Future<void> report({

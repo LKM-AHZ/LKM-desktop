@@ -540,6 +540,106 @@ class AdminApi {
     return json['ticket'] as String;
   }
 
+  // --- analytics / reports -------------------------------------------------
+
+  /// `GET /admin/analytics/{dataset}/summary` — dataset-specific aggregates.
+  Future<List<Map<String, dynamic>>> analyticsSummary(String dataset) =>
+      _authed(
+        () => _client.getList(
+          '/admin/analytics/${Uri.encodeComponent(dataset)}/summary',
+          headers: _headers(),
+          parseItem: (row) => row,
+        ),
+      );
+
+  /// `GET /admin/analytics/{dataset}` — raw rows (ClickHouse).
+  Future<ApiPage<Map<String, dynamic>>> analyticsRows(
+    String dataset, {
+    int page = 1,
+    int limit = 50,
+  }) => _authed(
+    () => _client.getPage(
+      '/admin/analytics/${Uri.encodeComponent(dataset)}',
+      query: {'page': page, 'limit': limit},
+      headers: _headers(),
+      parseItem: (row) => row,
+    ),
+  );
+
+  /// `GET /admin/points-report` — daily points buckets (TimescaleDB cagg).
+  Future<Map<String, dynamic>> pointsReport({
+    int days = 30,
+    String? reason,
+  }) => _authed(
+    () => _client.getObject(
+      '/admin/points-report',
+      query: {
+        'days': days,
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      },
+      headers: _headers(),
+    ),
+  );
+
+  /// `GET /admin/user-dim` — offline user dimension table (may lag).
+  Future<ApiPage<AdminDimUser>> userDim({
+    int page = 1,
+    int limit = 20,
+    String? query,
+  }) => _authed(
+    () => _client.getPage(
+      '/admin/user-dim',
+      query: {
+        'page': page,
+        'limit': limit,
+        if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      },
+      headers: _headers(),
+      parseItem: AdminDimUser.fromJson,
+    ),
+  );
+
+  /// `GET /admin/event-failures` — archived (dead-lettered) events.
+  Future<List<AdminEventFailure>> eventFailures({int limit = 100}) => _authed(
+    () => _client.getList(
+      '/admin/event-failures',
+      query: {'limit': limit},
+      headers: _headers(),
+      parseItem: AdminEventFailure.fromJson,
+    ),
+  );
+
+  Future<void> replayEventFailure(String id) => _authed(
+    () => _client.post(
+      '/admin/event-failures/${Uri.encodeComponent(id)}/replay',
+      headers: _headers(),
+    ),
+  );
+
+  // --- chat governance -----------------------------------------------------
+
+  Future<List<AdminChatBan>> chatBans({int limit = 100}) => _authed(() async {
+    final data = await _client.get(
+      '/admin/chat/bans',
+      query: {'limit': limit},
+      headers: _headers(),
+    );
+    final raw = data is Map ? data['items'] : null;
+    if (raw is! List) return const <AdminChatBan>[];
+    return [
+      for (final row in raw)
+        if (row is Map)
+          AdminChatBan.fromJson(Map<String, dynamic>.from(row)),
+    ];
+  });
+
+  Future<void> liftChatBan(String userId) => _authed(
+    () => _client.delete(
+      '/admin/chat/bans/${Uri.encodeComponent(userId)}',
+      headers: _headers(),
+    ),
+  );
+
   // --- content -------------------------------------------------------------
 
   Future<ApiPage<AdminContentItem>> contentItems({
@@ -560,6 +660,22 @@ class AdminApi {
       ),
     );
   }
+
+  /// `DELETE /admin/content/article-comment/{id}` — remove one comment.
+  Future<void> deleteContentComment(String id) => _authed(
+    () => _client.delete(
+      '/admin/content/article-comment/${Uri.encodeComponent(id)}',
+      headers: _headers(),
+    ),
+  );
+
+  /// `DELETE /admin/content/series/{id}` — remove a series (and its chapters).
+  Future<void> deleteContentSeries(String id) => _authed(
+    () => _client.delete(
+      '/admin/content/series/${Uri.encodeComponent(id)}',
+      headers: _headers(),
+    ),
+  );
 
   Future<void> deleteContentItem(String id) async {
     await _authed(
@@ -939,4 +1055,106 @@ DateTime? _asLocal(Object? value) {
   final raw = '${value ?? ''}';
   if (raw.isEmpty || raw == 'null') return null;
   return DateTime.tryParse(raw)?.toLocal();
+}
+
+/// One row of `/admin/user-dim` (offline ETL copy; may lag minutes).
+class AdminDimUser {
+  const AdminDimUser({
+    required this.userId,
+    required this.username,
+    required this.accountLevel,
+    required this.isBanned,
+    required this.isLocked,
+    this.nickname,
+    this.role,
+    this.createdAt,
+    this.syncTs,
+  });
+
+  final String userId;
+  final String username;
+  final String accountLevel;
+  final bool isBanned;
+  final bool isLocked;
+  final String? nickname;
+  final String? role;
+  final DateTime? createdAt;
+  final DateTime? syncTs;
+
+  factory AdminDimUser.fromJson(Map<String, dynamic> json) => AdminDimUser(
+    userId: '${json['user_id'] ?? ''}',
+    username: '${json['username'] ?? ''}',
+    accountLevel: '${json['account_level'] ?? ''}',
+    isBanned: json['is_banned'] == true,
+    isLocked: json['is_locked'] == true,
+    nickname: json['nickname'] as String?,
+    role: json['role'] as String?,
+    createdAt: _asLocal(json['created_at']),
+    syncTs: _asLocal(json['sync_ts']),
+  );
+}
+
+/// One archived event from `/admin/event-failures`.
+class AdminEventFailure {
+  const AdminEventFailure({
+    required this.id,
+    required this.eventId,
+    required this.routingKey,
+    required this.attemptCount,
+    required this.reason,
+    this.replayedAt,
+  });
+
+  final String id;
+  final String eventId;
+  final String routingKey;
+  final int attemptCount;
+  final String reason;
+  final String? replayedAt;
+
+  bool get replayed => replayedAt != null && replayedAt!.isNotEmpty;
+
+  factory AdminEventFailure.fromJson(Map<String, dynamic> json) =>
+      AdminEventFailure(
+        id: '${json['id'] ?? ''}',
+        eventId: '${json['event_id'] ?? ''}',
+        routingKey: '${json['routing_key'] ?? ''}',
+        attemptCount: _asInt(json['attempt_count']),
+        reason: '${json['reason'] ?? ''}',
+        replayedAt: json['replayed_at'] as String?,
+      );
+}
+
+/// One chat ban from `/admin/chat/bans`.
+class AdminChatBan {
+  const AdminChatBan({
+    required this.userId,
+    required this.username,
+    required this.reason,
+    required this.active,
+    this.nickname,
+    this.bannedUntil,
+    this.createdBy,
+    this.createdAt,
+  });
+
+  final String userId;
+  final String username;
+  final String reason;
+  final bool active;
+  final String? nickname;
+  final String? bannedUntil;
+  final String? createdBy;
+  final DateTime? createdAt;
+
+  factory AdminChatBan.fromJson(Map<String, dynamic> json) => AdminChatBan(
+    userId: '${json['user_id'] ?? ''}',
+    username: '${json['username'] ?? ''}',
+    reason: '${json['reason'] ?? ''}',
+    active: json['active'] == true,
+    nickname: json['nickname'] as String?,
+    bannedUntil: json['banned_until'] as String?,
+    createdBy: json['created_by'] as String?,
+    createdAt: _asLocal(json['created_at']),
+  );
 }

@@ -23,6 +23,7 @@ import 'package:styled_widget/styled_widget.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/accounts/widgets/account/account_authorized_apps.dart';
 import 'package:island/accounts/widgets/account/account_devices.dart';
+import 'package:island/accounts/widgets/account/badge_selection_sheet.dart';
 import 'package:island/auth/login_controller.dart';
 import 'package:island/auth/oauth_desktop.dart';
 import 'package:island/auth/totp_setup_dialog.dart';
@@ -723,6 +724,27 @@ class _AccountSettingsContent extends HookConsumerWidget {
                             trailing: const Icon(Symbols.chevron_right),
                             onTap: () =>
                                 openSheet(const AccountAuthorizedAppsSheet()),
+                          ),
+                          ListTile(
+                            minLeadingWidth: 44,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 2,
+                            ),
+                            leading: _buildLeadingIcon(
+                              context,
+                              Symbols.military_tech,
+                            ),
+                            title: Text('badges'.tr()),
+                            subtitle: Text(
+                              'badgeInfoDescription'.tr(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            trailing: const Icon(Symbols.chevron_right),
+                            onTap: () =>
+                                openSheet(const BadgeSelectionSheet()),
                           ),
                         ],
                       ),

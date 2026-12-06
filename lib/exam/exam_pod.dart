@@ -32,6 +32,16 @@ final examLeaderboardProvider = FutureProvider.autoDispose
       return session.run(() => ref.watch(examApiProvider).leaderboard(examId));
     });
 
+/// Exams the viewer registered for (`/exam/registrations/me`), including
+/// cancelled rows — the start button only treats `registered` as eligible.
+final myExamRegistrationsProvider =
+    FutureProvider.autoDispose<List<ExamRegistration>>((ref) async {
+      ref.watch(lkmMeProvider);
+      final session = ref.watch(lkmApiSessionProvider);
+      if (!session.isSignedIn) return const [];
+      return session.run(() => ref.watch(examApiProvider).myRegistrations());
+    });
+
 final myCertificatesProvider =
     FutureProvider.autoDispose<List<ExamCertificate>>((ref) async {
       ref.watch(lkmMeProvider);

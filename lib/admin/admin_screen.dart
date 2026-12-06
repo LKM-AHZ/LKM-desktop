@@ -10,8 +10,11 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:island/admin/admin_chat_bans_tab.dart';
 import 'package:island/admin/admin_content_tab.dart';
 import 'package:island/admin/admin_dlq_tab.dart';
+import 'package:island/admin/admin_event_failures_tab.dart';
+import 'package:island/admin/admin_insights_tab.dart';
 import 'package:island/admin/admin_files_tab.dart';
 import 'package:island/admin/admin_pod.dart';
 import 'package:island/admin/admin_reports_tab.dart';
@@ -151,6 +154,24 @@ List<_AdminTab> _tabsFor(AdminSessionInfo info) => [
     ),
   if (info.can('admin.events_manage'))
     _AdminTab('adminPanel.tabDlq', Symbols.inbox, (_) => const AdminDlqTab()),
+  if (info.can('admin.analytics_view'))
+    _AdminTab(
+      'adminPanel.tabInsights',
+      Symbols.analytics,
+      (_) => const AdminInsightsTab(),
+    ),
+  if (info.can('admin.events_manage'))
+    _AdminTab(
+      'adminPanel.tabEventFailures',
+      Symbols.event_note,
+      (_) => const AdminEventFailuresTab(),
+    ),
+  if (info.can('admin.users_manage'))
+    _AdminTab(
+      'adminPanel.tabChatBans',
+      Symbols.block,
+      (_) => const AdminChatBansTab(),
+    ),
   if (info.can('admin.bot_panel'))
     _AdminTab('adminMore.bot', Symbols.smart_toy, (_) => const AdminBotTab()),
 ];

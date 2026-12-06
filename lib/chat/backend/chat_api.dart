@@ -445,10 +445,36 @@ class ChatApiInterceptor extends Interceptor {
 
     if (rest == 'pins') {
       if (method == 'GET') {
-        return _ApiResult(await _reconstructPins(topic));
+        final includeExpired =
+            options.queryParameters['include_expired'] == true ||
+            '${options.queryParameters['include_expired']}' == 'true';
+        try {
+          final response = await _ref.read(accountDioProvider).get(
+            '/chat/rooms/$topic/pins',
+            queryParameters: {'include_expired': includeExpired},
+          );
+          return _ApiResult(response.data);
+        } catch (_) {
+          // LKM 置顶表不可用时退回事件重放，保持离线/旧部署可用。
+          return _ApiResult(await _reconstructPins(topic));
+        }
       }
       if (method == 'POST') {
         final messageId = '${body['message_id'] ?? ''}';
+        // 服务端保留消息快照，读端不再受「最近 200 条事件」窗口限制。
+        final snapshot = await _messageSnapshot(topic, messageId);
+        try {
+          await _ref.read(accountDioProvider).post(
+            '/chat/rooms/$topic/pins',
+            data: {
+              'message_id': messageId,
+              'expires_at': ?body['expires_at'],
+              'message': ?snapshot,
+            },
+          );
+        } catch (_) {
+          // 即使 LKM 不可用，在线端仍从 Tinode 事件实时看到置顶。
+        }
         await _backend.sendEvent(
           topic,
           type: 'messages.pinned',
@@ -458,10 +484,24 @@ class ChatApiInterceptor extends Interceptor {
       }
     }
     if (rest.startsWith('pins/') && method == 'DELETE') {
+      final pinId = rest.substring('pins/'.length);
+      // 服务端 pin id 与 message_id 不同；删除返回值带回 message_id 供事件回填。
+      var eventMessageId = pinId;
+      try {
+        final response = await _ref
+            .read(accountDioProvider)
+            .delete('/chat/rooms/$topic/pins/$pinId');
+        final data = response.data;
+        if (data is Map && data['message_id'] != null) {
+          eventMessageId = '${data['message_id']}';
+        }
+      } catch (_) {
+        // 旧部署的 pin id 就是 message id，事件照发。
+      }
       await _backend.sendEvent(
         topic,
         type: 'messages.unpinned',
-        meta: {'message_id': rest.substring('pins/'.length)},
+        meta: {'message_id': eventMessageId},
       );
       return const _ApiResult(null);
     }
@@ -631,11 +671,28 @@ class ChatApiInterceptor extends Interceptor {
     return index < 0 ? null : int.tryParse(messageId.substring(index + 1));
   }
 
-  /// Replays pin/unpin events from recent history into the current pin set.
+  /// Finds the `SnChatMessage` JSON for [messageId] in the recent page, so a
+  /// pin can carry its snapshot to the server-side pin store.
+  Future<Map<String, dynamic>?> _messageSnapshot(
+    String topic,
+    String messageId,
+  ) async {
+    if (messageId.isEmpty) return null;
+    try {
+      final page = await _backend.fetchMessages(topic, offset: 0, take: 200);
+      for (final message in page.messages) {
+        if (message.id == messageId) return message.toJson();
+      }
+    } catch (_) {
+      // 快照只是优化：找不到就让服务端只存 id。
+    }
+    return null;
+  }
+
+  /// Fallback: replays pin/unpin events from recent history into a pin set.
   ///
-  /// Tinode has no server-side pin store: pins and unpins are ordinary event
-  /// messages, so the client rebuilds the list. [fetchMessages] returns newest
-  /// first, hence the reverse walk so the latest event wins.
+  /// 正常路径读 LKM 的 `chat_message_pins`；只有 LKM 不可用时才回退到 Tinode
+  /// 事件重放。[fetchMessages] returns newest first, hence the reverse walk.
   Future<List<Map<String, dynamic>>> _reconstructPins(String topic) async {
     // ponytail: only the latest 200 rows are scanned, so a pin whose events
     // fall outside that window is invisible. Page deeper or keep a server-side

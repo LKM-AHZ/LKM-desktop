@@ -380,40 +380,77 @@ class _StartExamButton extends HookConsumerWidget {
     final busy = useState(false);
     final status = _statusOf(exam);
     final open = status == 'open' || status == 'always';
+    final registrations =
+        ref.watch(myExamRegistrationsProvider).value ??
+        const <ExamRegistration>[];
+    final registered = registrations.any(
+      (row) => row.examId == exam.id && row.isRegistered,
+    );
+    final needsRegistration = exam.requiresRegistration && !registered;
+
+    Future<void> register() async {
+      final session = ref.read(lkmApiSessionProvider);
+      if (!session.isSignedIn) {
+        showSnackBar('exam.signInRequired'.tr());
+        return;
+      }
+      busy.value = true;
+      try {
+        await session.run(() => ref.read(examApiProvider).register(exam.id));
+        ref.invalidate(myExamRegistrationsProvider);
+        if (context.mounted) showSnackBar('exam.registered'.tr());
+      } on ApiException catch (err) {
+        showSnackBar(err.message);
+      } catch (_) {
+        showSnackBar('exam.actionFailed'.tr());
+      } finally {
+        busy.value = false;
+      }
+    }
+
+    Future<void> start() async {
+      final session = ref.read(lkmApiSessionProvider);
+      if (!session.isSignedIn) {
+        showSnackBar('exam.signInRequired'.tr());
+        return;
+      }
+      busy.value = true;
+      try {
+        final attempt = await session.run(
+          () => ref.read(examApiProvider).startAttempt(exam.id),
+        );
+        if (!context.mounted) return;
+        await context.router.push(
+          ExamAttemptRoute(attempt: attempt, title: exam.title),
+        );
+      } on ApiException catch (err) {
+        showSnackBar(err.message);
+      } catch (_) {
+        showSnackBar('exam.actionFailed'.tr());
+      } finally {
+        busy.value = false;
+      }
+    }
 
     return FilledButton.icon(
       onPressed: !open || busy.value
           ? null
-          : () async {
-              final session = ref.read(lkmApiSessionProvider);
-              if (!session.isSignedIn) {
-                showSnackBar('exam.signInRequired'.tr());
-                return;
-              }
-              busy.value = true;
-              try {
-                final attempt = await session.run(
-                  () => ref.read(examApiProvider).startAttempt(exam.id),
-                );
-                if (!context.mounted) return;
-                await context.router.push(
-                  ExamAttemptRoute(attempt: attempt, title: exam.title),
-                );
-              } on ApiException catch (err) {
-                showSnackBar(err.message);
-              } catch (_) {
-                showSnackBar('exam.actionFailed'.tr());
-              } finally {
-                busy.value = false;
-              }
-            },
+          : (needsRegistration ? register : start),
       icon: busy.value
           ? const SizedBox.square(
               dimension: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Symbols.play_arrow),
-      label: Text(open ? 'exam.startExam'.tr() : 'exam.notOpen'.tr()),
+          : Icon(
+              needsRegistration ? Symbols.how_to_reg : Symbols.play_arrow,
+            ),
+      label: Text(
+        !open
+            ? 'exam.notOpen'.tr()
+            : needsRegistration
+            ? 'exam.register'.tr()
+            : 'exam.startExam'.tr(),
+      ),
     );
   }
 }

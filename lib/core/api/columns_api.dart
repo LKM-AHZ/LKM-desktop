@@ -188,6 +188,37 @@ class ColumnPostPage {
   }
 }
 
+/// One viewer column application (`/content/columns/applications/me`).
+class ColumnApplication {
+  const ColumnApplication({
+    required this.id,
+    required this.title,
+    required this.status,
+    this.reviewNote,
+    this.createdAt,
+    this.reviewedAt,
+  });
+
+  final String id;
+  final String title;
+  final String status;
+  final String? reviewNote;
+  final DateTime? createdAt;
+  final DateTime? reviewedAt;
+
+  factory ColumnApplication.fromJson(Map<String, dynamic> json) =>
+      ColumnApplication(
+        id: '${json['id'] ?? ''}',
+        title: '${json['title'] ?? ''}',
+        status: '${json['status'] ?? ''}',
+        reviewNote: json['review_note'] as String?,
+        createdAt: DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal(),
+        reviewedAt: DateTime.tryParse(
+          '${json['reviewed_at'] ?? ''}',
+        )?.toLocal(),
+      );
+}
+
 /// Public column reading plus the one write the desktop exposes: applying for
 /// a column. Column posting needs `columns.publish` and stays on the website
 /// until there is a permission gate in the app.
@@ -223,6 +254,14 @@ class ColumnsApi {
       return const ColumnPostPage(items: [], total: 0, page: 1, pages: 0);
     }
     return ColumnPostPage.fromJson(Map<String, dynamic>.from(raw));
+  }
+
+  /// `GET /content/columns/applications/me` — the viewer's own applications.
+  Future<List<ColumnApplication>> myApplications() {
+    return _client.getList(
+      '/content/columns/applications/me',
+      parseItem: ColumnApplication.fromJson,
+    );
   }
 
   Future<void> apply({

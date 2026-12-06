@@ -74,6 +74,41 @@ final adminDlqProvider = FutureProvider.autoDispose
       return ref.watch(adminApiProvider).dlq(status: status);
     });
 
+final adminEventFailuresProvider =
+    FutureProvider.autoDispose<List<AdminEventFailure>>((ref) {
+      if (!ref.watch(adminSignedInProvider)) return const [];
+      return ref.watch(adminApiProvider).eventFailures();
+    });
+
+final adminChatBansProvider =
+    FutureProvider.autoDispose<List<AdminChatBan>>((ref) {
+      if (!ref.watch(adminSignedInProvider)) return const [];
+      return ref.watch(adminApiProvider).chatBans();
+    });
+
+final adminPointsReportProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>((ref) {
+      if (!ref.watch(adminSignedInProvider)) return const {};
+      return ref.watch(adminApiProvider).pointsReport();
+    });
+
+final adminAnalyticsSummaryProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, String>((ref, dataset) {
+      if (!ref.watch(adminSignedInProvider)) {
+        return const <Map<String, dynamic>>[];
+      }
+      return ref.watch(adminApiProvider).analyticsSummary(dataset);
+    });
+
+typedef AdminDimQuery = ({int page, String query});
+final adminDimProvider = FutureProvider.autoDispose
+    .family<ApiPage<AdminDimUser>, AdminDimQuery>((ref, query) {
+      if (!ref.watch(adminSignedInProvider)) return const ApiPage.empty();
+      return ref
+          .watch(adminApiProvider)
+          .userDim(page: query.page, query: query.query);
+    });
+
 final adminStatsProvider = FutureProvider.autoDispose<AdminStats>((ref) {
   if (!ref.watch(adminSignedInProvider)) {
     throw StateError('Admin session required');

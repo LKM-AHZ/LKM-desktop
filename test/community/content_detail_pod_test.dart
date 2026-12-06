@@ -134,6 +134,41 @@ class _FakeContent implements ContentApi {
   @override
   Future<bool> setBoardFollow(String boardId, {required bool follow}) async =>
       follow;
+
+  @override
+  Future<bool> watchState(String contentId) async => false;
+
+  @override
+  Future<bool> setWatch(String contentId, {required bool watch}) async =>
+      watch;
+
+  @override
+  Future<ApiPage<LkmSavedItem>> watchedPosts({
+    int page = 1,
+    int limit = 20,
+  }) async => const ApiPage.empty();
+
+  @override
+  Future<bool> setSubscription({
+    required String targetType,
+    required String targetId,
+    required bool subscribe,
+    String notifyLevel = 'all',
+  }) async => subscribe;
+
+  @override
+  Future<List<LkmSubscriptionItem>> subscriptions() async => const [];
+
+  @override
+  Future<List<LkmBoardApplication>> myBoardApplications() async => const [];
+
+  @override
+  Future<void> applyBoard({
+    required String title,
+    required String description,
+    required String reason,
+    required String slug,
+  }) async {}
 }
 
 LkmContentComment _comment(String id) => LkmContentComment(

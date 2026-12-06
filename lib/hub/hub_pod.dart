@@ -76,6 +76,14 @@ final myProjectApplicationsProvider =
       return session.run(() => ref.watch(projectsApiProvider).myApplications());
     });
 
+/// Project invites addressed to the viewer (`/projects/invites/me`).
+final myProjectInvitesProvider =
+    FutureProvider.autoDispose<List<ProjectInvite>>((ref) async {
+      final session = ref.watch(lkmApiSessionProvider);
+      if (!session.isSignedIn) return const [];
+      return session.run(() => ref.watch(projectsApiProvider).myInvites());
+    });
+
 /// Published content inside one board, one page per call. The board detail
 /// screen owns the accumulated list.
 final boardItemsProvider = FutureProvider.autoDispose
