@@ -29,3 +29,12 @@ for lkm_tool_dir in "${JAVA_HOME:-/usr}/bin" "$DEVECO_NODE_HOME/bin" \
     esac
 done
 unset lkm_tool_dir
+
+# native-assets hooks build Rust crates (openmls, super_native_extensions);
+# rustup installs cargo/rustc here.
+if [ -d "$HOME/.cargo/bin" ]; then
+    case ":$PATH:" in
+        *":$HOME/.cargo/bin:"*) ;;
+        *) export PATH="$HOME/.cargo/bin:$PATH" ;;
+    esac
+fi

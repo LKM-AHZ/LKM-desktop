@@ -21,16 +21,16 @@ list(APPEND FLUTTER_PLUGIN_LIST
   livekit_client
   local_auth_windows
   media_kit_libs_windows_video
-  media_kit_video
   passkeys_windows
   pasteboard
   permission_handler_windows
   protocol_handler_windows
   record_windows
   screen_retriever_windows
-  share_plus
   super_native_extensions
   url_launcher_windows
+  share_plus
+  media_kit_video
   webf
   window_manager
   windows_notification

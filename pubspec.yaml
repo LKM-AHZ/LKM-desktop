@@ -416,6 +416,10 @@ dependency_overrides:
     path: packages/native_toolchain_c
   cnativeapi:
     path: packages/cnativeapi
+  # 0.5.10 + backported 0.6.3 export split: Dart 3.14 removed the VM APIs
+  # behind runNativeApp, so the ordinary import must not reach that file.
+  nativeapi:
+    path: packages/nativeapi
   openmls:
     path: packages/openmls
   audio_session:

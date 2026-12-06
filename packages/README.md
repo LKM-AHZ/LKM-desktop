@@ -27,6 +27,7 @@ so the tree must stay together.
 | `pinput` | Current published input version with OH-Flutter platform cases |
 | `code_assets` / `native_toolchain_c` | Current native-assets versions with real OHOS targets / NDK compilation |
 | `cnativeapi` / `openmls` | Existing versions with explicit OHOS hook handling |
+| `nativeapi` | 0.5.10 with the upstream 0.6.3 export split backported for Dart 3.14 |
 | `audio_session` / `connectivity_plus` / `file_picker` | Current API versions with OHOS native backends |
 | `flutter_timezone` / `wakelock_plus` / `in_app_review` | Current API versions with OHOS timezone, screen wake and AppGallery review backends |
 | `image_picker` / `image_picker_ohos` / `share_plus` | Current image/video picker and sharing APIs with OHOS system backends |

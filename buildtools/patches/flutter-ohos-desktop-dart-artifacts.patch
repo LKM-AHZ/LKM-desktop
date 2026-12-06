@@ -1,8 +1,8 @@
 diff --git a/packages/flutter_tools/lib/src/artifacts.dart b/packages/flutter_tools/lib/src/artifacts.dart
-index fbabd3dcb29..562541dbb8c 100644
+index 39c2a7df2cf..965dfac78ad 100644
 --- a/packages/flutter_tools/lib/src/artifacts.dart
 +++ b/packages/flutter_tools/lib/src/artifacts.dart
-@@ -490,6 +490,10 @@ class CachedArtifacts implements Artifacts {
+@@ -548,6 +548,10 @@ class CachedArtifacts implements Artifacts {
        case Artifact.engineDartBinary:
        case Artifact.engineDartAotRuntime:
        case Artifact.frontendServerSnapshotForEngineDartSdk:
@@ -10,6 +10,6 @@ index fbabd3dcb29..562541dbb8c 100644
 +        // desktop targets reach this branch. Dart SDK tools are host
 +        // artifacts, not macOS frameworks.
 +        return _getHostArtifactPath(artifact, platform, mode);
-       case Artifact.constFinder:
        case Artifact.flutterFramework:
        case Artifact.flutterFrameworkDsym:
+       case Artifact.flutterMacOSFramework:

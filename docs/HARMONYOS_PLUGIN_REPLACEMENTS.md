@@ -1,6 +1,6 @@
 # 跨平台插件替换进度
 
-更新日期：2026-11-15。要求：同一套业务代码、同一份 `pubspec.yaml`、同一套跨平台插件实现；不建立鸿蒙专用依赖配置或应用副本。
+更新日期：2026-12-06。要求：同一套业务代码、同一份 `pubspec.yaml`、同一套跨平台插件实现；不建立鸿蒙专用依赖配置或应用副本。
 
 ## 已修改的配置
 
@@ -161,25 +161,26 @@ PATH="/usr/bin:$PATH" flutter test --no-pub \
 
 ## SDK 切换状态
 
-- 本机 `$HOME/flutter` 已切到 OH-Flutter 的本地 `oh-3.47-dev` 分支，固定在发布 tag `3.47.9-ohos-1.0.0`，上游提交 `e5f752df3e25ec897da3c98a74bcced7c21b0bd3`。这是该维护线的发布快照，不声称跟随了远端分支的最新 HEAD。
+- 本机 `$HOME/flutter` 已切到发布 tag `3.50.0+ohos-1.4.3`（2026-12-06 升级），上游基线 Flutter 3.50.0、Dart 3.14.0，`engine.version` 为 `371f77202a73e8dff57a8b3bff75bca55c090aee`。3.47.9-ohos-1.0.0 的现场、手工校准与备份见 [Linux 构建记录](HARMONYOS_LINUX_BUILD.md) 与 `$HOME/flutter-3.47.9-ohos-backup-20261206`。
 - 最初因 Git 传输返回 HTTP 418，改用发布页提供的官方源码归档。已核对文件树 `3742768584b8324de38ca68b1cf6e48257da44d7` 和原始提交对象；原始文件树已校验；随后仅应用受记录的 native-assets SDK 补丁，撤销 Linux 目标回退。
 - `flutter`、`dart` 命令入口已指向新 SDK；原标准 SDK 保存在 `$HOME/flutter-standard-3.47.9-backup-20261113`。
-- 本机为 Linux x64。已源码编译并安装 Dart 3.13.4 定制 SDK、Linux 前端运行时和 snapshot，默认 `flutter --version` 已成功。原标准 Dart 和 Mach-O 运行时保留为备份。
+- 3.47 时代曾在 Linux 源码编译并安装 Dart 3.13.4 定制 SDK；3.50.0+ohos-1.4.3 自带 Linux x64 定制 Dart（3.14.0）与 `dart-sdk-ohos` 运行时，首次 bootstrap 自动下载，不再需要该步骤。
 - 针对两个官方域名设置 Git User-Agent 后，真实克隆已成功。SDK 已撤销本地临时 override、恢复原始 Git 依赖并完成解析；业务插件已按原有固定提交获取并解析。
 - 官方 Linux Command Line Tools 26.0.0.865 已安装，包含 API 26 SDK / NDK；OHPM、Hvigor、HDC、JDK 21、内置 Node 和 Rust ARM64 OHOS 已配置。最小 Flutter debug、profile、release HAP 均已在本机编译成功；均未签名，尚未做真机验证。
-- 现有 GitHub Actions 的标准 Flutter 安装步骤尚未迁移；本机完整版本、校验和产物见 [Linux 本机构建记录](HARMONYOS_LINUX_BUILD.md)。
+- GitHub Actions 的标准 Flutter 安装已同步到 3.50.0（build/analyze）；OHOS 定制 SDK 仍由 `.flutter-version` 固定。本机完整版本、校验和产物见 [Linux 本机构建记录](HARMONYOS_LINUX_BUILD.md)。
+- 为 Dart 3.14 适配，`nativeapi` 0.5.10 vendored 到 `packages/nativeapi`，并回移上游 0.6.3 的导出拆分（`runNativeApp` 移到 `standalone.dart`）；其余依赖与固定提交不变。
 
 ### Linux 本机构建路径
 
 项目要求 **在 Linux 本机完成构建**，保持同一套业务代码与 `pubspec.yaml`。具体版本依据、当前本机进度和验收条件见 [Linux 本机构建记录](HARMONYOS_LINUX_BUILD.md)。
 
-1. 为发布工件实际使用的 Dart 3.13.4 应用完整鸿蒙移植及 ABI 修复，在 Linux 编译定制 Dart SDK、运行时和目标 AOT 生成器，并验证它们与目标引擎配套。必要时从同一份源码重建目标引擎。
+1. 3.50.0+ohos-1.4.3 直接提供 Linux x64 定制 Dart、HAP 运行时和目标 AOT 生成器，bootstrap 自动下载；3.47 时代在 Linux 源码编译 Dart 3.13.4 的步骤仅作为历史记录保留。
 2. 获取官方 Linux Command Line Tools，配置 API 26 SDK、OHPM、Hvigor 和 NDK，先验证最小 Flutter 工程的 HAP 构建。
 3. 通过可用的官方 Git 传输或经对象哈希校验的本地缓存恢复 SDK 自身依赖和应用插件下载，再更新唯一的应用锁文件，完成本项目检查和 HAP 构建。
 
 不能用 macOS/Windows 二进制或旧版 OHOS 引擎文件替代 Linux 工件，也不能只修改下载地址就视为工具链修复完成。
 
-工件依据：[该 tag 的官方发布清单](https://api.gitcode.com/api/v5/repos/oh-flutter/flutter_flutter/releases/tags/3.47.9-ohos-1.0.0)。以上是该版本和本机的验证结果，不推断所有 OH-Flutter 版本都不能在 Linux 使用。
+工件依据：[3.47.9 的历史发布清单](https://api.gitcode.com/api/v5/repos/oh-flutter/flutter_flutter/releases/tags/3.47.9-ohos-1.0.0)、[3.50.0+ohos-1.4.3 发布清单](https://api.gitcode.com/api/v5/repos/oh-flutter/flutter_flutter/releases/tags/3.50.0%2Bohos-1.4.3)。以上是该版本和本机的验证结果，不推断所有 OH-Flutter 版本都不能在 Linux 使用。
 
 Git 传输已恢复，项目 `flutter pub get` 已更新唯一锁文件；集中静态检查、音频/文件/菜单/OHOS UI 回归和业务 debug / release HAP 构建通过，最新全量测试结果为 877 通过、21 失败、3 跳过。原有插件兼容性全量盘点见 [审计报告](HARMONYOS_PLUGIN_AUDIT.md)；其中 CSV 是替换前的锁文件快照。
 

@@ -6,9 +6,12 @@ lkm_patches_dir="$(cd "$(dirname "$0")" && pwd)/patches"
 # flutter-ohos-native-assets: preserve the OHOS target for application hooks.
 # flutter-ohos-desktop-dart-artifacts: resolve Dart SDK tools as host artifacts
 # on desktop targets (upstream lookups went through the macOS framework path).
+# flutter-ohos-web-sdk: the official web SDK has no ui_web OperatingSystem.ohos,
+# so the framework's web platform mapping must not reference it.
 lkm_patches=(
     flutter-ohos-native-assets.patch
     flutter-ohos-desktop-dart-artifacts.patch
+    flutter-ohos-web-sdk.patch
 )
 if [ "$#" -gt 0 ]; then
     lkm_flutter_root="$1"

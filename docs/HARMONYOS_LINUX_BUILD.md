@@ -1,6 +1,49 @@
 # OH-Flutter Linux 本机构建记录
 
-更新日期：2026-11-15。构建宿主必须是本机 Linux x64；应用继续使用同一套 Flutter 业务代码与依赖配置。环境准备与日常开发流程见 [开发教程](HARMONYOS_DEVELOPMENT.md)。
+更新日期：2026-12-06。构建宿主必须是本机 Linux x64；应用继续使用同一套 Flutter 业务代码与依赖配置。环境准备与日常开发流程见 [开发教程](HARMONYOS_DEVELOPMENT.md)。
+
+## 2026-12-06：升级到 3.50.0+ohos-1.4.3
+
+- 目标 SDK：`3.50.0+ohos-1.4.3`，上游基线 Flutter 3.50.0，Dart 3.14.0，
+  `engine.version` 为 `371f77202a73e8dff57a8b3bff75bca55c090aee`，与官方 Flutter 3.50.0 相同。
+- 该 Release 提供 Linux x64 定制 Dart SDK（`dart-sdk-linux-x64-ohos.zip`）与
+  `dart-sdk-ohos-linux-x64.zip`，首次 bootstrap 自动下载；不再需要下方 3.47 时代的
+  本地 Dart 源码编译，以及 `flutter_tester` / ICU / `const_finder` 手工校准。
+- 项目 SDK 补丁：`flutter-ohos-native-assets`、`flutter-ohos-desktop-dart-artifacts`
+  （已按 3.50 源码重生成）、`flutter-ohos-web-sdk`，统一由
+  `buildtools/patch-ohos-sdk.sh` 应用。
+- **宿主 glibc 兼容**：该 Release 的 Linux x64 Dart SDK 在 Ubuntu 26.04 上构建，
+  11 个二进制要求 `sqrtf@GLIBC_2.43`；glibc 较旧的宿主（如 Ubuntu 24.04 / 2.39）
+  首次 bootstrap 后工具链无法启动。`buildtools/patch-ohos-dart-glibc.py` 只把
+  `sqrtf` 的版本需求降到系统已有的 `GLIBC_2.2.5`（实现相同），
+  `setup-dev.sh` 与根仓 `dev.sh`/`dev.ps1` 已自动调用；重建 `bin/cache` 后需重跑。
+- **内核 SDK hash**：定制宿主 Dart 由 fork 构建，其 frontend 写出的 SDK hash 为
+  `ab564427ce`，而上游 `flutter_tester` / `libflutter_linux_gtk.so` 期望
+  `DEPS` 中 `dart_revision` 的前 10 位（当前 `fa8c1270c3`），不一致时报
+  `Invalid SDK hash`。`buildtools/patch-ohos-dart-sdk-hash.py` 只改宿主
+  `frontend_server_aot.dart.snapshot`；HAP 使用的 `dart-sdk-ohos` 保留 fork
+  hash（OHOS 引擎需要它），不受影响。该补丁已使 `flutter test` 正常加载内核。
+- **依赖适配**：`nativeapi` 0.5.10 已 vendored 到 `packages/nativeapi`，并按上游
+  0.6.3 把 `runNativeApp` 的导出移到 `standalone.dart`。Dart 3.14 移除了
+  `Isolate.create` / `runSync` / `runEventLoopSync`，若主库仍导出该文件，
+  `kernel_snapshot_program` 会报 `Member not found: 'Isolate.create'`。
+  其余文件与 0.5.10 相同，见该包的 `UPSTREAM.md`。
+- 下载引擎工件时若 Google Storage 过慢，可设置
+  `FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn` 使用官方镜像。
+- 3.50 在找不到 HarmonyOS SDK 时会让 `flutter pub get` 退出非零（即使依赖已
+  解析成功）；根仓 `dev.sh` / `dev.ps1` 的桌面模式现在会自动加载
+  `buildtools/env-ohos.sh`（或等价变量）。
+- 2026-12-06 验证：`flutter analyze` 0 error / 11 issues（与 3.47 基线一致）；
+  `flutter test` 865 passed / 3 skipped / 1 failed（既有
+  `debug_sheet_check_in_test`）；`flutter build linux --debug` 与
+  `--release` 均成功（kernel hash `fa8c1270c3`）；
+  `flutter build hap --debug --no-codesign` 成功
+  （`build/ohos/hap/entry-default-unsigned.hap`，kernel hash `ab564427ce`）。
+  无设备，未安装/运行验收。
+- `buildtools/env-ohos.sh` 现在把 `$HOME/.cargo/bin` 加入 PATH，保证
+  native-assets 的 Rust hook（openmls / super_native_extensions）在非交互 shell
+  中也能找到 `cargo`。
+- 以下 2026-11-15 的正文保留为 `3.47.9-ohos-1.0.0` 的历史构建现场。
 
 ## 版本依据
 

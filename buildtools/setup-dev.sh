@@ -10,7 +10,7 @@
 #
 set -euo pipefail
 
-MIN_DART="${MIN_DART:-3.13.0}"
+MIN_DART="${MIN_DART:-3.14.0}"
 MIN_RUST="${MIN_RUST:-1.98}"
 
 # Concrete Debian/Ubuntu package names. `gstreamer-1.0` and `keybinder-3.0` are
@@ -67,6 +67,21 @@ if ! command -v flutter >/dev/null 2>&1; then
         warn "  export PATH=\"\$HOME/flutter/bin:\$PATH\""
         exit 1
     fi
+fi
+
+# The OH-Flutter 3.50 Linux x64 Dart SDK was built on Ubuntu 26.04 and carries
+# a sqrtf@GLIBC_2.43 requirement. Older hosts (for example Ubuntu 24.04 with
+# glibc 2.39) need that version requirement lowered before the tool can run.
+# The first flutter invocation downloads the SDK even though the tool build
+# then fails on the glibc check, so bootstrap with `|| true` first.
+if [ "$(uname -s)" = "Linux" ] && command -v python3 >/dev/null 2>&1; then
+    lkm_flutter_root="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")"
+    if [ ! -x "$lkm_flutter_root/bin/cache/dart-sdk/bin/dart" ]; then
+        log "首次启动 Flutter，下载定制 Dart SDK..."
+        flutter --version >/dev/null 2>&1 || true
+    fi
+    python3 buildtools/patch-ohos-dart-glibc.py "$lkm_flutter_root"
+    python3 buildtools/patch-ohos-dart-sdk-hash.py "$lkm_flutter_root"
 fi
 
 # The patch only matches the OH-Flutter fork; a stock SDK or another platform

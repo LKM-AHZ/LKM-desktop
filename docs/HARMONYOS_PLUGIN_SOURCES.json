@@ -1,6 +1,7 @@
 {
   "checked_on": "2026-11-13",
   "target_sdk": "3.47.9-ohos-1.0.0",
+  "note": "这是 3.47.9 时点的审计快照；项目 SDK 于 2026-12-06 升级到 3.50.0+ohos-1.4.3，插件来源尚未按 3.50 重新审计。",
   "packages": {
     "flutter_inappwebview_ohos": {
       "repo": "https://gitcode.com/CPF-Flutter/flutter_inappwebview",

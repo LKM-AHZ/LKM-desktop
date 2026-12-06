@@ -2,6 +2,10 @@
 
 检查日期：2026-11-13。目标：**OH-Flutter `3.47.9-ohos-1.0.0`，保留 Flutter 原生界面，产物为 HAP**。
 
+> 2026-12-06：项目 SDK 已升级到 `3.50.0+ohos-1.4.3`（Flutter 3.50.0 / Dart 3.14.0）。
+> 下方的包审计是 3.47.9 时点的快照，插件来源与固定提交尚未按 3.50 重新审计；
+> 升级后的依赖与构建验证见 [Linux 构建记录](HARMONYOS_LINUX_BUILD.md)。
+
 本报告与 CSV 保留替换前的审计快照；后续 SDK 安装、依赖替换和验证结果见 [替换进度](HARMONYOS_PLUGIN_REPLACEMENTS.md) 与 [Linux 构建记录](HARMONYOS_LINUX_BUILD.md)。
 
 ## 结论与范围

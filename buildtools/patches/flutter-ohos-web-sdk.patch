@@ -1,0 +1,13 @@
+diff --git a/packages/flutter/lib/src/foundation/_platform_web.dart b/packages/flutter/lib/src/foundation/_platform_web.dart
+index 4f8820c2805..21e36bbb252 100644
+--- a/packages/flutter/lib/src/foundation/_platform_web.dart
++++ b/packages/flutter/lib/src/foundation/_platform_web.dart
+@@ -54,7 +54,7 @@ platform.TargetPlatform _operatingSystemToTargetPlatform(ui_web.OperatingSystem
+     ui_web.OperatingSystem.linux => platform.TargetPlatform.linux,
+     ui_web.OperatingSystem.macOs => platform.TargetPlatform.macOS,
+     ui_web.OperatingSystem.windows => platform.TargetPlatform.windows,
+-    ui_web.OperatingSystem.ohos => platform.TargetPlatform.ohos,
++    // LKM: 官方 web SDK 的 ui_web.OperatingSystem 没有 ohos；Web 目标不会返回 OHOS。
+     // Resolve 'unknown' OS values to `android`.
+     ui_web.OperatingSystem.unknown => platform.TargetPlatform.android,
+   };

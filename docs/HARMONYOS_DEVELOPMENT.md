@@ -1,6 +1,6 @@
 # HarmonyOS NEXT 开发教程
 
-更新：2026-11-16。面向在 `LKM-desktop` 上继续做鸿蒙适配的开发者。
+更新：2026-12-06。面向在 `LKM-desktop` 上继续做鸿蒙适配的开发者。
 
 本文是操作手册；插件取舍的完整依据见 [插件审计](HARMONYOS_PLUGIN_AUDIT.md)、
 [替换进度](HARMONYOS_PLUGIN_REPLACEMENTS.md) 和 [剩余处理清单](HARMONYOS_REMAINING_MATRIX.md)，
@@ -20,7 +20,7 @@
 
 | 路径 | 作用 |
 | --- | --- |
-| `.flutter-version` | 固定 `3.47.9-ohos-1.0.0`，对应 Dart 3.13.4 |
+| `.flutter-version` | 固定 `3.50.0+ohos-1.4.3`，对应 Dart 3.14.0 |
 | `ohos/` | OHOS 宿主：EntryAbility、深链桥、权限、图标、版本号 |
 | `ohos/AppScope/app.json5` | bundleName、versionCode/versionName |
 | `ohos/entry/src/main/module.json5` | 权限、scheme、NFC/推送/快捷方式入口 |
@@ -59,8 +59,8 @@
 | Node.js（SDK 内置） | 24.x |
 | OHPM / Hvigor / HDC | 26.0.0.630 / 6.26.9 / 3.2.0f |
 | Rust | 安装 `aarch64-unknown-linux-ohos` target |
-| OH-Flutter | `3.47.9-ohos-1.0.0` |
-| Dart | 3.13.4（定制 Linux 构建，已装入 Flutter 缓存） |
+| OH-Flutter | `3.50.0+ohos-1.4.3` |
+| Dart | 3.14.0（Release 自带 Linux x64 定制 SDK，首次启动自动下载） |
 
 安装目录默认是 `~/harmonyos/command-line-tools`；可用
 `LKM_HARMONYOS_HOME`、`LKM_OHOS_JAVA_HOME` 覆盖。
@@ -69,7 +69,7 @@
 
 ```bash
 source buildtools/env-ohos.sh
-flutter --version          # 必须是 3.47.9-ohos-1.0.0
+flutter --version          # 必须是 3.50.0+ohos-1.4.3
 ohpm -v
 hvigorw -v
 hdc list targets           # 无设备时输出 [Empty]
@@ -79,12 +79,21 @@ rustup target list --installed | grep ohos
 `env-ohos.sh` 必须是 **source**，不能 `bash` 执行，否则变量不会留在当前终端。
 它还会把 `flutter`、`ohpm`、`hvigorw`、`hdc` 和 NDK 工具加入 `PATH`。
 
-### 3.3 两个不能随意动的缓存
+### 3.3 缓存说明
 
-- **不要 `flutter precache`**：当前 OH-Flutter 缓存中 `flutter_tester`、Dart 3.13.4、
-  `gen_snapshot` 是手工校准的，precache 会覆盖它们。
-- **不要 `flutter precache --web`**：会把 Web 调试用的官方 3.47.5 SDK 换回
-  engine.ohos 的旧包。Web 调试的适配步骤见构建记录。
+- 3.50.0+ohos-1.4.3 的 Linux x64 宿主 Dart SDK 由官方 Release 附件提供，首次启动自动
+  下载，不再需要手工校准 `flutter_tester`、ICU 与 `const_finder`，可以正常
+  `flutter precache`。
+- 该 Dart SDK 在 Ubuntu 26.04 上构建，11 个二进制要求 `sqrtf@GLIBC_2.43`。glibc 较旧
+  的宿主首次 bootstrap 后会报 `version GLIBC_2.43 not found`，需运行
+  `python3 buildtools/patch-ohos-dart-glibc.py`（`setup-dev.sh` 与根仓 dev 脚本已自动
+  调用）；重建 `bin/cache` 后要重跑。
+- 定制宿主 Dart 的 kernel SDK hash 与上游引擎不一致，会让 `flutter test` /
+  Linux 调试引擎报 `Invalid SDK hash`。`buildtools/patch-ohos-dart-sdk-hash.py`
+  把宿主 frontend 的 hash 对齐到 `DEPS.dart_revision`，同时保留 HAP 使用的
+  `dart-sdk-ohos`；`setup-dev.sh` 与根仓 dev 脚本已自动调用。
+- Web 调试仍需 `buildtools/patch-ohos-sdk.sh` 中的 `flutter-ohos-web-sdk` 补丁：
+  官方同版本 web SDK 没有 `ui_web.OperatingSystem.ohos`。
 
 ## 4. 首次拉起
 
@@ -92,7 +101,7 @@ rustup target list --installed | grep ohos
 # 1. 环境
 source buildtools/env-ohos.sh
 
-# 2. 给 OH-Flutter 应用 native-assets 补丁（保留真实 OS.ohos）
+# 2. 给 OH-Flutter 应用项目补丁（native assets、桌面 Dart 工件、Web SDK）
 bash buildtools/patch-ohos-sdk.sh
 
 # 3. 依赖
@@ -421,8 +430,8 @@ grep -rn "Platform.isAndroid || Platform.isIOS" lib/
 | WebF `curl 18` / `early EOF` | 大仓库断流 | 按 §4.2 准备固定提交缓存 |
 | native-assets 选了 Linux/GTK 库 | SDK 把 `OS.ohos` 映射成 `linux` | 跑 `patch-ohos-sdk.sh` |
 | native-assets 选错 clang | Lean clang 在 PATH 前 | 命令前加 `PATH="/usr/bin:$PATH"` |
-| `Invalid SDK hash` | 测试引擎与 Dart 3.13.4 不匹配 | 换回校准的 Linux `flutter_tester` |
-| Web 调试 kernel 版本不匹配 | OH-Flutter 的 Web SDK 是旧批次 | 按构建记录换官方 3.47.5 Web SDK |
+| `Invalid SDK hash` | 定制 Dart 与测试引擎批次不一致 | 确认 `flutter_tester` 来自同一 engine 批次；3.50 起官方 Linux 工件与定制 Dart 同为 3.14.0，通常无需校准 |
+| Web 调试 kernel 版本不匹配 | 使用了不同批次的 Web SDK | 3.50 起官方 Web SDK 与定制 Dart 同为 kernel 141；`ui_web.OperatingSystem.ohos` 缺失由 `flutter-ohos-web-sdk` 补丁处理 |
 | ArkTS 编译报非 Error 抛出 | ArkTS 只允许抛确定 Error 类型 | 包成 `new Error(...)` |
 | 合并上游后报 `Unsupported OS: ohos` | 上游覆盖了 vendored 包的 OHOS hook | 按 git 历史恢复 `packages/*/hook/ohos.dart` 与 `build.dart` 的 OHOS 分支 |
 | 合并上游后报找不到插件模块 | 上游覆盖了插件平台声明或实现文件 | 对照合并前后的 `pubspec.yaml` / `ohos/` 目录补齐 |

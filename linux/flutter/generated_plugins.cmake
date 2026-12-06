@@ -15,13 +15,13 @@ list(APPEND FLUTTER_PLUGIN_LIST
   island_desktop_presence
   livekit_client
   media_kit_libs_linux
-  media_kit_video
   open_file_linux
   pasteboard
   record_linux
   screen_retriever_linux
   super_native_extensions
   url_launcher_linux
+  media_kit_video
   webf
   window_manager
 )

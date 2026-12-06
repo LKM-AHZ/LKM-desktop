@@ -2114,12 +2114,11 @@ packages:
     source: path
     version: "0.19.6"
   nativeapi:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: nativeapi
-      sha256: "118045bb549cb6fabad472a3a22a537e7310bbf20097350f5027808b4a5853ce"
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/nativeapi"
+      relative: true
+    source: path
     version: "0.5.10"
   nativeapi_flutter:
     dependency: transitive
