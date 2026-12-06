@@ -17,7 +17,6 @@ import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/landing_splash_service.dart';
 import 'package:island/core/services/notify.dart';
-import 'package:island/core/services/responsive.dart';
 import 'package:island/shared/widgets/app_startup_progress.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -309,7 +308,9 @@ class StartupSplashScreen extends HookConsumerWidget {
       if (!runBootstrap || !hasConnectivity || kIsWeb || prefs == null) {
         return null;
       }
-      final apiClient = ref.read(apiClientProvider);
+      // 启动页素材由 LKM 的 `/stargate/landing` 下发（未配置时返回空清单，
+      // 回退内置素材），不再请求老 Solian 主机。
+      final apiClient = ref.read(accountDioProvider);
       unawaited(
         syncLandingSplashAssets(
           apiClient: apiClient,

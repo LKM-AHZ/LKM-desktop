@@ -409,6 +409,26 @@ Map<String, dynamic> _$SnPresenceActivityToJson(_SnPresenceActivity instance) =>
       'deleted_at': instance.deletedAt?.toIso8601String(),
     };
 
+_SnAccountServiceEvent _$SnAccountServiceEventFromJson(
+  Map<String, dynamic> json,
+) => _SnAccountServiceEvent(
+  id: json['id'] as String,
+  createdAt: DateTime.parse(json['created_at'] as String),
+  eventType: json['event_type'] as String,
+  source: json['source'] as String,
+  payload: json['payload'] as Map<String, dynamic>?,
+);
+
+Map<String, dynamic> _$SnAccountServiceEventToJson(
+  _SnAccountServiceEvent instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'created_at': instance.createdAt.toIso8601String(),
+  'event_type': instance.eventType,
+  'source': instance.source,
+  'payload': instance.payload,
+};
+
 _SnAccountTimelineItem _$SnAccountTimelineItemFromJson(
   Map<String, dynamic> json,
 ) => _SnAccountTimelineItem(
@@ -421,6 +441,9 @@ _SnAccountTimelineItem _$SnAccountTimelineItemFromJson(
   status: json['status'] == null
       ? null
       : SnAccountStatus.fromJson(json['status'] as Map<String, dynamic>),
+  event: json['event'] == null
+      ? null
+      : SnAccountServiceEvent.fromJson(json['event'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$SnAccountTimelineItemToJson(
@@ -431,6 +454,7 @@ Map<String, dynamic> _$SnAccountTimelineItemToJson(
   'event_type': instance.eventType,
   'activity': instance.activity?.toJson(),
   'status': instance.status?.toJson(),
+  'event': instance.event?.toJson(),
 };
 
 _SnEventCountdownItem _$SnEventCountdownItemFromJson(

@@ -1358,9 +1358,13 @@ class _WorkCoverImage extends StatelessWidget {
 final _workReviewerAccountProvider = FutureProvider.autoDispose
     .family<SnAccount?, String>((ref, accountId) async {
       if (accountId.isEmpty) return null;
-      final client = ref.read(apiClientProvider);
+      // 评价者来自 LKM 的 account_id（uuid）；走 LKM 会话的 `/id/` 读面，
+      // 避免打到老主机或把 uuid 当成 username。
+      final client = ref.read(accountDioProvider);
       try {
-        final response = await client.get('/stargate/accounts/$accountId');
+        final response = await client.get(
+          '/stargate/accounts/id/$accountId',
+        );
         return SnAccount.fromJson(response.data as Map<String, dynamic>);
       } catch (_) {
         return null;

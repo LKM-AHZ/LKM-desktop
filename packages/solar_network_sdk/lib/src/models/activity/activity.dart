@@ -275,6 +275,23 @@ sealed class SnPresenceActivity with _$SnPresenceActivity {
       _$SnPresenceActivityFromJson(json);
 }
 
+/// One persisted service event from the account timeline event log
+/// (Stargate `account_timeline_events`), e.g. `profile.updated`,
+/// `work.reviewed`.
+@freezed
+sealed class SnAccountServiceEvent with _$SnAccountServiceEvent {
+  const factory SnAccountServiceEvent({
+    required String id,
+    required DateTime createdAt,
+    required String eventType,
+    required String source,
+    Map<String, dynamic>? payload,
+  }) = _SnAccountServiceEvent;
+
+  factory SnAccountServiceEvent.fromJson(Map<String, dynamic> json) =>
+      _$SnAccountServiceEventFromJson(json);
+}
+
 @freezed
 sealed class SnAccountTimelineItem with _$SnAccountTimelineItem {
   const factory SnAccountTimelineItem({
@@ -283,6 +300,9 @@ sealed class SnAccountTimelineItem with _$SnAccountTimelineItem {
     required int eventType,
     SnPresenceActivity? activity,
     SnAccountStatus? status,
+    /// Set when [eventType] is 2 (service event) and the client declared the
+    /// `timeline.service-events` capability via `X-Client-Capabilities`.
+    SnAccountServiceEvent? event,
   }) = _SnAccountTimelineItem;
 
   factory SnAccountTimelineItem.fromJson(Map<String, dynamic> json) =>

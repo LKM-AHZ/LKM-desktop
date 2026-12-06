@@ -252,8 +252,10 @@ class ComposeInlineMetadataFields extends HookConsumerWidget {
     final cleaned = query.trim().replaceFirst(RegExp(r'^#+'), '');
     if (cleaned.isEmpty) return [];
     try {
-      final client = ref.read(solarNetworkClientProvider);
-      final response = await client.dio.get(
+      // LKM 的 `/sphere/posts/tags` 支持 `query` 过滤；必须走已认证的 LKM
+      // 会话，否则标签联想会打到未部署的老 Solian 主机。
+      final client = ref.read(accountDioProvider);
+      final response = await client.get(
         '/sphere/posts/tags',
         queryParameters: {'query': cleaned},
       );

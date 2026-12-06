@@ -1,4 +1,3 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:gap/gap.dart';
@@ -16,7 +15,6 @@ import 'package:island/core/services/time.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/discovery/widgets/friend_presence_widgets.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
-import 'package:island/route.gr.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -637,7 +635,7 @@ class _CatalogCoverThumb extends StatelessWidget {
 }
 
 /// Embedded realm card inside `realm.created` and `realm.joined` service
-/// events. Tapping navigates to the realm detail page.
+/// events. Realm 域在 fork 中已裁减，卡片只展示 payload 里的名称/描述。
 class _RealmEventCard extends ConsumerWidget {
   final String slug;
   final String? fallbackName;
@@ -659,7 +657,6 @@ class _RealmEventCard extends ConsumerWidget {
       borderRadius: BorderRadius.circular(SolRadius.md),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => context.router.push(RealmDetailRoute(slug: slug)),
         child: Padding(
           padding: const EdgeInsets.all(SolSpace.md),
           child: Row(
@@ -756,9 +753,13 @@ int? _asInt(dynamic value) {
 final _serviceEventAccountProvider = FutureProvider.autoDispose
     .family<SnAccount?, String>((ref, accountId) async {
       if (accountId.isEmpty) return null;
-      final client = ref.read(apiClientProvider);
+      // 事件里的 actor 是 LKM account_id（uuid）；`/id/` 读面按 uuid 查，
+      // 走 LKM 会话而不是老主机。
+      final client = ref.read(accountDioProvider);
       try {
-        final response = await client.get('/stargate/accounts/$accountId');
+        final response = await client.get(
+          '/stargate/accounts/id/$accountId',
+        );
         return SnAccount.fromJson(response.data as Map<String, dynamic>);
       } catch (_) {
         return null;
@@ -766,13 +767,8 @@ final _serviceEventAccountProvider = FutureProvider.autoDispose
     });
 
 /// Resolves a realm referenced by a `realm.created` or `realm.joined` event.
+///
+/// Realm 属于已裁减的 Solian 域，LKM 没有 realm 概念；事件卡片用 payload 里的
+/// fallback 名称展示，不再请求老主机。
 final _serviceEventRealmProvider = FutureProvider.autoDispose
-    .family<SnRealm?, String>((ref, slug) async {
-      if (slug.isEmpty) return null;
-      final client = ref.read(solarNetworkClientProvider);
-      try {
-        return await client.realms.getRealm(slug);
-      } catch (_) {
-        return null;
-      }
-    });
+    .family<SnRealm?, String>((ref, slug) async => null);

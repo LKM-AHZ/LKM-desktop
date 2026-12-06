@@ -18,7 +18,9 @@ final upcomingTimelineEventsProvider =
       final user = ref.watch(userInfoProvider).value;
       if (user == null) return const [];
 
-      final client = ref.watch(solarNetworkClientProvider);
+      // LKM 提供 `/stargate/accounts/me/calendar/countdown` 兼容面；用绑定
+      // LKM 会话的 SDK client，避免请求发往老 Solian 主机。
+      final client = ref.watch(accountNetworkClientProvider);
       try {
         final result = await client.accounts.getEventCountdowns(
           take: 10,

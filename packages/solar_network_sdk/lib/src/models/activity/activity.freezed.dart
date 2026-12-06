@@ -3802,9 +3802,295 @@ $SnAccountCopyWith<$Res>? get account {
 
 
 /// @nodoc
+mixin _$SnAccountServiceEvent {
+
+ String get id; DateTime get createdAt; String get eventType; String get source; Map<String, dynamic>? get payload;
+/// Create a copy of SnAccountServiceEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SnAccountServiceEventCopyWith<SnAccountServiceEvent> get copyWith => _$SnAccountServiceEventCopyWithImpl<SnAccountServiceEvent>(this as SnAccountServiceEvent, _$identity);
+
+  /// Serializes this SnAccountServiceEvent to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SnAccountServiceEvent;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SnAccountServiceEvent&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.eventType, _this.eventType) || other.eventType == _this.eventType)&&(identical(other.source, _this.source) || other.source == _this.source)&&const DeepCollectionEquality().equals(other.payload, _this.payload));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SnAccountServiceEvent;
+  return Object.hash(runtimeType,_this.id,_this.createdAt,_this.eventType,_this.source,const DeepCollectionEquality().hash(_this.payload));
+}
+
+@override
+String toString() {
+  final _this = this as SnAccountServiceEvent;
+  return 'SnAccountServiceEvent(id: ${_this.id}, createdAt: ${_this.createdAt}, eventType: ${_this.eventType}, source: ${_this.source}, payload: ${_this.payload})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SnAccountServiceEventCopyWith<$Res>  {
+  factory $SnAccountServiceEventCopyWith(SnAccountServiceEvent value, $Res Function(SnAccountServiceEvent) _then) = _$SnAccountServiceEventCopyWithImpl;
+@useResult
+$Res call({
+ String id, DateTime createdAt, String eventType, String source, Map<String, dynamic>? payload
+});
+
+
+
+
+}
+/// @nodoc
+class _$SnAccountServiceEventCopyWithImpl<$Res>
+    implements $SnAccountServiceEventCopyWith<$Res> {
+  _$SnAccountServiceEventCopyWithImpl(this._self, this._then);
+
+  final SnAccountServiceEvent _self;
+  final $Res Function(SnAccountServiceEvent) _then;
+
+/// Create a copy of SnAccountServiceEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? createdAt = null,Object? eventType = null,Object? source = null,Object? payload = freezed,}) {
+  return _then(SnAccountServiceEvent(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,eventType: null == eventType ? _self.eventType : eventType // ignore: cast_nullable_to_non_nullable
+as String,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as String,payload: freezed == payload ? _self.payload : payload // ignore: cast_nullable_to_non_nullable
+as Map<String, dynamic>?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [SnAccountServiceEvent].
+extension SnAccountServiceEventPatterns on SnAccountServiceEvent {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _SnAccountServiceEvent value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _SnAccountServiceEvent() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _SnAccountServiceEvent value)  $default,){
+final _that = this;
+switch (_that) {
+case _SnAccountServiceEvent():
+return $default(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _SnAccountServiceEvent value)?  $default,){
+final _that = this;
+switch (_that) {
+case _SnAccountServiceEvent() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  DateTime createdAt,  String eventType,  String source,  Map<String, dynamic>? payload)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _SnAccountServiceEvent() when $default != null:
+return $default(_that.id,_that.createdAt,_that.eventType,_that.source,_that.payload);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  DateTime createdAt,  String eventType,  String source,  Map<String, dynamic>? payload)  $default,) {final _that = this;
+switch (_that) {
+case _SnAccountServiceEvent():
+return $default(_that.id,_that.createdAt,_that.eventType,_that.source,_that.payload);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  DateTime createdAt,  String eventType,  String source,  Map<String, dynamic>? payload)?  $default,) {final _that = this;
+switch (_that) {
+case _SnAccountServiceEvent() when $default != null:
+return $default(_that.id,_that.createdAt,_that.eventType,_that.source,_that.payload);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _SnAccountServiceEvent implements SnAccountServiceEvent {
+  const _SnAccountServiceEvent({required this.id, required this.createdAt, required this.eventType, required this.source,  Map<String, dynamic>? payload}): _payload = payload;
+  factory _SnAccountServiceEvent.fromJson(Map<String, dynamic> json) => _$SnAccountServiceEventFromJson(json);
+
+@override final  String id;
+@override final  DateTime createdAt;
+@override final  String eventType;
+@override final  String source;
+ final  Map<String, dynamic>? _payload;
+@override Map<String, dynamic>? get payload {
+  final value = _payload;
+  if (value == null) return null;
+  if (_payload is EqualUnmodifiableMapView) return _payload;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(value);
+}
+
+
+/// Create a copy of SnAccountServiceEvent
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SnAccountServiceEventCopyWith<_SnAccountServiceEvent> get copyWith => __$SnAccountServiceEventCopyWithImpl<_SnAccountServiceEvent>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SnAccountServiceEventToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SnAccountServiceEvent&&(identical(other.id, id) || other.id == id)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.eventType, eventType) || other.eventType == eventType)&&(identical(other.source, source) || other.source == source)&&const DeepCollectionEquality().equals(other.payload, _payload));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,createdAt,eventType,source,const DeepCollectionEquality().hash(_payload));
+}
+
+@override
+String toString() {
+    return 'SnAccountServiceEvent(id: $id, createdAt: $createdAt, eventType: $eventType, source: $source, payload: $payload)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SnAccountServiceEventCopyWith<$Res> implements $SnAccountServiceEventCopyWith<$Res> {
+  factory _$SnAccountServiceEventCopyWith(_SnAccountServiceEvent value, $Res Function(_SnAccountServiceEvent) _then) = __$SnAccountServiceEventCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, DateTime createdAt, String eventType, String source, Map<String, dynamic>? payload
+});
+
+
+
+
+}
+/// @nodoc
+class __$SnAccountServiceEventCopyWithImpl<$Res>
+    implements _$SnAccountServiceEventCopyWith<$Res> {
+  __$SnAccountServiceEventCopyWithImpl(this._self, this._then);
+
+  final _SnAccountServiceEvent _self;
+  final $Res Function(_SnAccountServiceEvent) _then;
+
+/// Create a copy of SnAccountServiceEvent
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? createdAt = null,Object? eventType = null,Object? source = null,Object? payload = freezed,}) {
+  return _then(_SnAccountServiceEvent(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,eventType: null == eventType ? _self.eventType : eventType // ignore: cast_nullable_to_non_nullable
+as String,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as String,payload: freezed == payload ? _self._payload : payload // ignore: cast_nullable_to_non_nullable
+as Map<String, dynamic>?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$SnAccountTimelineItem {
 
- String get id; DateTime get createdAt; int get eventType; SnPresenceActivity? get activity; SnAccountStatus? get status;
+ String get id; DateTime get createdAt; int get eventType; SnPresenceActivity? get activity; SnAccountStatus? get status;/// Set when [eventType] is 2 (service event) and the client declared the
+/// `timeline.service-events` capability via `X-Client-Capabilities`.
+ SnAccountServiceEvent? get event;
 /// Create a copy of SnAccountTimelineItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -3818,20 +4104,20 @@ $SnAccountTimelineItemCopyWith<SnAccountTimelineItem> get copyWith => _$SnAccoun
 @override
 bool operator ==(Object other) {
   final _this = this as SnAccountTimelineItem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SnAccountTimelineItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.eventType, _this.eventType) || other.eventType == _this.eventType)&&(identical(other.activity, _this.activity) || other.activity == _this.activity)&&(identical(other.status, _this.status) || other.status == _this.status));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SnAccountTimelineItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.eventType, _this.eventType) || other.eventType == _this.eventType)&&(identical(other.activity, _this.activity) || other.activity == _this.activity)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.event, _this.event) || other.event == _this.event));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SnAccountTimelineItem;
-  return Object.hash(runtimeType,_this.id,_this.createdAt,_this.eventType,_this.activity,_this.status);
+  return Object.hash(runtimeType,_this.id,_this.createdAt,_this.eventType,_this.activity,_this.status,_this.event);
 }
 
 @override
 String toString() {
   final _this = this as SnAccountTimelineItem;
-  return 'SnAccountTimelineItem(id: ${_this.id}, createdAt: ${_this.createdAt}, eventType: ${_this.eventType}, activity: ${_this.activity}, status: ${_this.status})';
+  return 'SnAccountTimelineItem(id: ${_this.id}, createdAt: ${_this.createdAt}, eventType: ${_this.eventType}, activity: ${_this.activity}, status: ${_this.status}, event: ${_this.event})';
 }
 
 
@@ -3842,11 +4128,11 @@ abstract mixin class $SnAccountTimelineItemCopyWith<$Res>  {
   factory $SnAccountTimelineItemCopyWith(SnAccountTimelineItem value, $Res Function(SnAccountTimelineItem) _then) = _$SnAccountTimelineItemCopyWithImpl;
 @useResult
 $Res call({
- String id, DateTime createdAt, int eventType, SnPresenceActivity? activity, SnAccountStatus? status
+ String id, DateTime createdAt, int eventType, SnPresenceActivity? activity, SnAccountStatus? status, SnAccountServiceEvent? event
 });
 
 
-$SnPresenceActivityCopyWith<$Res>? get activity;$SnAccountStatusCopyWith<$Res>? get status;
+$SnPresenceActivityCopyWith<$Res>? get activity;$SnAccountStatusCopyWith<$Res>? get status;$SnAccountServiceEventCopyWith<$Res>? get event;
 
 }
 /// @nodoc
@@ -3859,14 +4145,15 @@ class _$SnAccountTimelineItemCopyWithImpl<$Res>
 
 /// Create a copy of SnAccountTimelineItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? createdAt = null,Object? eventType = null,Object? activity = freezed,Object? status = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? createdAt = null,Object? eventType = null,Object? activity = freezed,Object? status = freezed,Object? event = freezed,}) {
   return _then(SnAccountTimelineItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,eventType: null == eventType ? _self.eventType : eventType // ignore: cast_nullable_to_non_nullable
 as int,activity: freezed == activity ? _self.activity : activity // ignore: cast_nullable_to_non_nullable
 as SnPresenceActivity?,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as SnAccountStatus?,
+as SnAccountStatus?,event: freezed == event ? _self.event : event // ignore: cast_nullable_to_non_nullable
+as SnAccountServiceEvent?,
   ));
 }
 /// Create a copy of SnAccountTimelineItem
@@ -3892,6 +4179,18 @@ $SnAccountStatusCopyWith<$Res>? get status {
 
   return $SnAccountStatusCopyWith<$Res>(_self.status!, (value) {
     return _then(_self.copyWith(status: value));
+  });
+}/// Create a copy of SnAccountTimelineItem
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SnAccountServiceEventCopyWith<$Res>? get event {
+    if (_self.event == null) {
+    return null;
+  }
+
+  return $SnAccountServiceEventCopyWith<$Res>(_self.event!, (value) {
+    return _then(_self.copyWith(event: value));
   });
 }
 }
@@ -3972,10 +4271,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  DateTime createdAt,  int eventType,  SnPresenceActivity? activity,  SnAccountStatus? status)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  DateTime createdAt,  int eventType,  SnPresenceActivity? activity,  SnAccountStatus? status,  SnAccountServiceEvent? event)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SnAccountTimelineItem() when $default != null:
-return $default(_that.id,_that.createdAt,_that.eventType,_that.activity,_that.status);case _:
+return $default(_that.id,_that.createdAt,_that.eventType,_that.activity,_that.status,_that.event);case _:
   return orElse();
 
 }
@@ -3993,10 +4292,10 @@ return $default(_that.id,_that.createdAt,_that.eventType,_that.activity,_that.st
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  DateTime createdAt,  int eventType,  SnPresenceActivity? activity,  SnAccountStatus? status)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  DateTime createdAt,  int eventType,  SnPresenceActivity? activity,  SnAccountStatus? status,  SnAccountServiceEvent? event)  $default,) {final _that = this;
 switch (_that) {
 case _SnAccountTimelineItem():
-return $default(_that.id,_that.createdAt,_that.eventType,_that.activity,_that.status);}
+return $default(_that.id,_that.createdAt,_that.eventType,_that.activity,_that.status,_that.event);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -4010,10 +4309,10 @@ return $default(_that.id,_that.createdAt,_that.eventType,_that.activity,_that.st
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  DateTime createdAt,  int eventType,  SnPresenceActivity? activity,  SnAccountStatus? status)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  DateTime createdAt,  int eventType,  SnPresenceActivity? activity,  SnAccountStatus? status,  SnAccountServiceEvent? event)?  $default,) {final _that = this;
 switch (_that) {
 case _SnAccountTimelineItem() when $default != null:
-return $default(_that.id,_that.createdAt,_that.eventType,_that.activity,_that.status);case _:
+return $default(_that.id,_that.createdAt,_that.eventType,_that.activity,_that.status,_that.event);case _:
   return null;
 
 }
@@ -4025,7 +4324,7 @@ return $default(_that.id,_that.createdAt,_that.eventType,_that.activity,_that.st
 @JsonSerializable()
 
 class _SnAccountTimelineItem implements SnAccountTimelineItem {
-  const _SnAccountTimelineItem({required this.id, required this.createdAt, required this.eventType, this.activity, this.status});
+  const _SnAccountTimelineItem({required this.id, required this.createdAt, required this.eventType, this.activity, this.status, this.event});
   factory _SnAccountTimelineItem.fromJson(Map<String, dynamic> json) => _$SnAccountTimelineItemFromJson(json);
 
 @override final  String id;
@@ -4033,6 +4332,9 @@ class _SnAccountTimelineItem implements SnAccountTimelineItem {
 @override final  int eventType;
 @override final  SnPresenceActivity? activity;
 @override final  SnAccountStatus? status;
+/// Set when [eventType] is 2 (service event) and the client declared the
+/// `timeline.service-events` capability via `X-Client-Capabilities`.
+@override final  SnAccountServiceEvent? event;
 
 /// Create a copy of SnAccountTimelineItem
 /// with the given fields replaced by the non-null parameter values.
@@ -4047,18 +4349,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SnAccountTimelineItem&&(identical(other.id, id) || other.id == id)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.eventType, eventType) || other.eventType == eventType)&&(identical(other.activity, activity) || other.activity == activity)&&(identical(other.status, status) || other.status == status));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SnAccountTimelineItem&&(identical(other.id, id) || other.id == id)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.eventType, eventType) || other.eventType == eventType)&&(identical(other.activity, activity) || other.activity == activity)&&(identical(other.status, status) || other.status == status)&&(identical(other.event, event) || other.event == event));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,createdAt,eventType,activity,status);
+    return Object.hash(runtimeType,id,createdAt,eventType,activity,status,event);
 }
 
 @override
 String toString() {
-    return 'SnAccountTimelineItem(id: $id, createdAt: $createdAt, eventType: $eventType, activity: $activity, status: $status)';
+    return 'SnAccountTimelineItem(id: $id, createdAt: $createdAt, eventType: $eventType, activity: $activity, status: $status, event: $event)';
 }
 
 
@@ -4069,11 +4371,11 @@ abstract mixin class _$SnAccountTimelineItemCopyWith<$Res> implements $SnAccount
   factory _$SnAccountTimelineItemCopyWith(_SnAccountTimelineItem value, $Res Function(_SnAccountTimelineItem) _then) = __$SnAccountTimelineItemCopyWithImpl;
 @override @useResult
 $Res call({
- String id, DateTime createdAt, int eventType, SnPresenceActivity? activity, SnAccountStatus? status
+ String id, DateTime createdAt, int eventType, SnPresenceActivity? activity, SnAccountStatus? status, SnAccountServiceEvent? event
 });
 
 
-@override $SnPresenceActivityCopyWith<$Res>? get activity;@override $SnAccountStatusCopyWith<$Res>? get status;
+@override $SnPresenceActivityCopyWith<$Res>? get activity;@override $SnAccountStatusCopyWith<$Res>? get status;@override $SnAccountServiceEventCopyWith<$Res>? get event;
 
 }
 /// @nodoc
@@ -4086,14 +4388,15 @@ class __$SnAccountTimelineItemCopyWithImpl<$Res>
 
 /// Create a copy of SnAccountTimelineItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? createdAt = null,Object? eventType = null,Object? activity = freezed,Object? status = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? createdAt = null,Object? eventType = null,Object? activity = freezed,Object? status = freezed,Object? event = freezed,}) {
   return _then(_SnAccountTimelineItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,eventType: null == eventType ? _self.eventType : eventType // ignore: cast_nullable_to_non_nullable
 as int,activity: freezed == activity ? _self.activity : activity // ignore: cast_nullable_to_non_nullable
 as SnPresenceActivity?,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as SnAccountStatus?,
+as SnAccountStatus?,event: freezed == event ? _self.event : event // ignore: cast_nullable_to_non_nullable
+as SnAccountServiceEvent?,
   ));
 }
 
@@ -4120,6 +4423,18 @@ $SnAccountStatusCopyWith<$Res>? get status {
 
   return $SnAccountStatusCopyWith<$Res>(_self.status!, (value) {
     return _then(_self.copyWith(status: value));
+  });
+}/// Create a copy of SnAccountTimelineItem
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SnAccountServiceEventCopyWith<$Res>? get event {
+    if (_self.event == null) {
+    return null;
+  }
+
+  return $SnAccountServiceEventCopyWith<$Res>(_self.event!, (value) {
+    return _then(_self.copyWith(event: value));
   });
 }
 }
