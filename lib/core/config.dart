@@ -47,7 +47,10 @@ const kLkmServerStoreKey = 'lkm_api_server_url';
 /// wsgateway connection `namespace` query param. SolWatt uses
 /// `dev.solsynth.solarwatt` for the same pair. See
 /// Blade `docs/WEBSOCKET_GATEWAY.md`.
-const kProductTenantId = 'dev.solsynth.solian';
+const kProductTenantId = String.fromEnvironment(
+  'SOLIAN_PRODUCT_TENANT_ID',
+  defaultValue: 'dev.solsynth.solian',
+);
 
 /// Ring multi-tenant app id (alias of [kProductTenantId]).
 const kNotificationTenantAppId = kProductTenantId;
@@ -57,6 +60,63 @@ const kNotificationTenantAppId = kProductTenantId;
 /// Connect with `GET /ws?namespace=…` so presence and pushes stay isolated
 /// from other first-party clients (e.g. SolWatt).
 const kWebsocketNamespace = kProductTenantId;
+
+/// Public web origin used for share links and QR codes (post/file/account pages).
+///
+/// Self-hosted deployments point this at their own frontend via
+/// `--dart-define=SHARE_BASE_URL=https://community.example`.
+const kShareBaseUrl = String.fromEnvironment(
+  'SHARE_BASE_URL',
+  defaultValue: 'https://solian.app',
+);
+
+/// Solar file service opened from chat/file previews.
+const kSolianFileServiceUrl = String.fromEnvironment(
+  'SOLIAN_FS_URL',
+  defaultValue: 'https://fs.solian.app',
+);
+
+/// Runtime status page linked from the network status sheet.
+const kStatusPageUrl = String.fromEnvironment(
+  'STATUS_PAGE_URL',
+  defaultValue: 'https://status.solsynth.dev',
+);
+
+/// IP geolocation endpoint used by the weather card.
+const kGeoIpUrl = String.fromEnvironment(
+  'GEO_IP_URL',
+  defaultValue: 'https://get.geojs.io/v1/ip/geo.json',
+);
+
+/// Legal pages and contact address shown in About.
+const kPrivacyPolicyUrl = String.fromEnvironment(
+  'PRIVACY_POLICY_URL',
+  defaultValue: 'https://solsynth.dev/terms/privacy-policy',
+);
+const kTermsOfServiceUrl = String.fromEnvironment(
+  'TERMS_OF_SERVICE_URL',
+  defaultValue: 'https://solsynth.dev/terms/user-agreement',
+);
+const kContactEmail = String.fromEnvironment(
+  'CONTACT_EMAIL',
+  defaultValue: 'lily@solsynth.dev',
+);
+
+/// User-Agent used for outbound weather/geolocation calls.
+const kAppUserAgent = String.fromEnvironment(
+  'APP_USER_AGENT',
+  defaultValue: 'Solian/Island (https://solsynth.dev)',
+);
+
+/// Apple sign-in client and redirect registered with the identity provider.
+const kAppleOAuthClientId = String.fromEnvironment(
+  'APPLE_OAUTH_CLIENT_ID',
+  defaultValue: 'dev.solsynth.solarpass',
+);
+const kAppleRedirectUri = String.fromEnvironment(
+  'APPLE_REDIRECT_URI',
+  defaultValue: 'https://solian.app/auth/callback',
+);
 
 const kAppBackgroundStoreKey = 'app_has_background';
 const kAppShowBackgroundImage = 'app_show_background_image';

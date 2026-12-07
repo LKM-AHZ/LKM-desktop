@@ -103,7 +103,7 @@ Future<String> waitForOAuthCode(HttpServer server) async {
       final code = uri.queryParameters['code'];
       request.response.write(
         '<html><body style="font-family:sans-serif"><p>'
-        '${error == null && code != null && code.isNotEmpty ? '授权已完成，可以返回 LKM 桌面端。' : '授权失败，请返回 LKM 桌面端重试。'}'
+        '${error == null && code != null && code.isNotEmpty ? '授权已完成，可以返回理科迷桌面端。' : '授权失败，请返回理科迷桌面端重试。'}'
         '</p></body></html>',
       );
       await request.response.close();

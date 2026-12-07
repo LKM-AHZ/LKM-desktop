@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/accounts/widgets/account/handle_chip.dart';
+import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -420,7 +421,7 @@ class _ScreenshotFooter extends StatelessWidget {
           ),
           if (account != null)
             QrImageView(
-              data: 'https://solian.app/accounts/${account.name}',
+              data: '$kShareBaseUrl/accounts/${account.name}',
               version: QrVersions.auto,
               size: 52,
               errorCorrectionLevel: QrErrorCorrectLevel.M,

@@ -14,6 +14,65 @@ import 'package:flutter/foundation.dart'
 ///   options: DefaultFirebaseOptions.currentPlatform,
 /// );
 /// ```
+const _projectId = String.fromEnvironment(
+  'FIREBASE_PROJECT_ID',
+  defaultValue: 'solian-0x001',
+);
+const _senderId = String.fromEnvironment(
+  'FIREBASE_MESSAGING_SENDER_ID',
+  defaultValue: '961776991058',
+);
+const _storageBucket = String.fromEnvironment(
+  'FIREBASE_STORAGE_BUCKET',
+  defaultValue: 'solian-0x001.firebasestorage.app',
+);
+const _webApiKey = String.fromEnvironment(
+  'FIREBASE_WEB_API_KEY',
+  defaultValue: 'AIzaSyCfgOdlcr7h8x8j0WKx_S2wXnGkOopq320',
+);
+const _webAppId = String.fromEnvironment(
+  'FIREBASE_WEB_APP_ID',
+  defaultValue: '1:961776991058:web:3a912c0eb14028e5f4188b',
+);
+const _webAuthDomain = String.fromEnvironment(
+  'FIREBASE_AUTH_DOMAIN',
+  defaultValue: 'solian-0x001.firebaseapp.com',
+);
+const _webMeasurementId = String.fromEnvironment(
+  'FIREBASE_MEASUREMENT_ID',
+  defaultValue: 'G-JD1YEG9D6F',
+);
+const _androidApiKey = String.fromEnvironment(
+  'FIREBASE_ANDROID_API_KEY',
+  defaultValue: 'AIzaSyDvFNudXYs29uDtcCv6pFR8h5tXBs90FYk',
+);
+const _androidAppId = String.fromEnvironment(
+  'FIREBASE_ANDROID_APP_ID',
+  defaultValue: '1:961776991058:android:a8d3f7995b0b8e86f4188b',
+);
+const _iosApiKey = String.fromEnvironment(
+  'FIREBASE_IOS_API_KEY',
+  defaultValue: 'AIzaSyCzQIyiYKoYHTpGXhN-IjgMML8z797WVD8',
+);
+const _iosAppId = String.fromEnvironment(
+  'FIREBASE_IOS_APP_ID',
+  defaultValue: '1:961776991058:ios:727229d368cc47e1f4188b',
+);
+const _androidClientId = String.fromEnvironment(
+  'FIREBASE_ANDROID_CLIENT_ID',
+  defaultValue:
+      '961776991058-r4iv9qoio57ul7utbfpgfrda2etvtch8.apps.googleusercontent.com',
+);
+const _iosClientId = String.fromEnvironment(
+  'FIREBASE_IOS_CLIENT_ID',
+  defaultValue:
+      '961776991058-stt7et4qvn3cpscl4r61gl1hnlatqkig.apps.googleusercontent.com',
+);
+const _iosBundleId = String.fromEnvironment(
+  'FIREBASE_IOS_BUNDLE_ID',
+  defaultValue: 'dev.solsynth.solian',
+);
+
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
@@ -38,53 +97,52 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyCfgOdlcr7h8x8j0WKx_S2wXnGkOopq320',
-    appId: '1:961776991058:web:3a912c0eb14028e5f4188b',
-    messagingSenderId: '961776991058',
-    projectId: 'solian-0x001',
-    authDomain: 'solian-0x001.firebaseapp.com',
-    storageBucket: 'solian-0x001.firebasestorage.app',
-    measurementId: 'G-JD1YEG9D6F',
+    apiKey: _webApiKey,
+    appId: _webAppId,
+    messagingSenderId: _senderId,
+    projectId: _projectId,
+    authDomain: _webAuthDomain,
+    storageBucket: _storageBucket,
+    measurementId: _webMeasurementId,
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDvFNudXYs29uDtcCv6pFR8h5tXBs90FYk',
-    appId: '1:961776991058:android:a8d3f7995b0b8e86f4188b',
-    messagingSenderId: '961776991058',
-    projectId: 'solian-0x001',
-    storageBucket: 'solian-0x001.firebasestorage.app',
+    apiKey: _androidApiKey,
+    appId: _androidAppId,
+    messagingSenderId: _senderId,
+    projectId: _projectId,
+    storageBucket: _storageBucket,
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCzQIyiYKoYHTpGXhN-IjgMML8z797WVD8',
-    appId: '1:961776991058:ios:727229d368cc47e1f4188b',
-    messagingSenderId: '961776991058',
-    projectId: 'solian-0x001',
-    storageBucket: 'solian-0x001.firebasestorage.app',
-    androidClientId: '961776991058-r4iv9qoio57ul7utbfpgfrda2etvtch8.apps.googleusercontent.com',
-    iosClientId: '961776991058-stt7et4qvn3cpscl4r61gl1hnlatqkig.apps.googleusercontent.com',
-    iosBundleId: 'dev.solsynth.solian',
+    apiKey: _iosApiKey,
+    appId: _iosAppId,
+    messagingSenderId: _senderId,
+    projectId: _projectId,
+    storageBucket: _storageBucket,
+    androidClientId: _androidClientId,
+    iosClientId: _iosClientId,
+    iosBundleId: _iosBundleId,
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyCzQIyiYKoYHTpGXhN-IjgMML8z797WVD8',
-    appId: '1:961776991058:ios:727229d368cc47e1f4188b',
-    messagingSenderId: '961776991058',
-    projectId: 'solian-0x001',
-    storageBucket: 'solian-0x001.firebasestorage.app',
-    androidClientId: '961776991058-r4iv9qoio57ul7utbfpgfrda2etvtch8.apps.googleusercontent.com',
-    iosClientId: '961776991058-stt7et4qvn3cpscl4r61gl1hnlatqkig.apps.googleusercontent.com',
-    iosBundleId: 'dev.solsynth.solian',
+    apiKey: _iosApiKey,
+    appId: _iosAppId,
+    messagingSenderId: _senderId,
+    projectId: _projectId,
+    storageBucket: _storageBucket,
+    androidClientId: _androidClientId,
+    iosClientId: _iosClientId,
+    iosBundleId: _iosBundleId,
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyCfgOdlcr7h8x8j0WKx_S2wXnGkOopq320',
-    appId: '1:961776991058:web:3a912c0eb14028e5f4188b',
-    messagingSenderId: '961776991058',
-    projectId: 'solian-0x001',
-    authDomain: 'solian-0x001.firebaseapp.com',
-    storageBucket: 'solian-0x001.firebasestorage.app',
-    measurementId: 'G-JD1YEG9D6F',
+    apiKey: _webApiKey,
+    appId: _webAppId,
+    messagingSenderId: _senderId,
+    projectId: _projectId,
+    authDomain: _webAuthDomain,
+    storageBucket: _storageBucket,
+    measurementId: _webMeasurementId,
   );
-
 }

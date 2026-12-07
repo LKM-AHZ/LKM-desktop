@@ -4,6 +4,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/lkm_ws.dart';
+import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/notifications/notification.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -97,7 +98,7 @@ class NetworkStatusSheet extends HookConsumerWidget {
                           ),
                           InkWell(
                             onTap: () {
-                              launchUrlString("https://status.solsynth.dev");
+                              launchUrlString(kStatusPageUrl);
                             },
                             child: Text(
                               'Check Service Status',

@@ -3403,16 +3403,16 @@
   "settingsServer": "服务器",
   "settingsServerUrl": "服务器 URL",
   "settingsLkmServerInvalid": "请输入完整的 http(s) 服务器地址。",
-  "settingsLkmServerUrl": "LKM 服务器",
+  "settingsLkmServerUrl": "理科迷服务器",
   "settingsLkmServerUrlHelper": "只填域名，/api/v1 由客户端自动拼接",
   "settingsLkmServerTest": "测试连接",
   "settingsLkmServerTesting": "正在测试…",
   "settingsLkmServerHealthy": "连接正常",
   "settingsLkmServerDegraded": "已连接，部分服务降级",
-  "settingsLkmServerNotLkm": "已响应，但不是 LKM 服务",
+  "settingsLkmServerNotLkm": "已响应，但不是理科迷服务",
   "settingsLkmServerUnreachable": "无法连接：{}",
   "lkmLoginTitle": "登录理科迷",
-  "lkmLoginSubtitle": "使用你的 LKM 账号登录",
+  "lkmLoginSubtitle": "使用你的理科迷账号登录",
   "lkmMethodPassword": "密码",
   "lkmMethodCode": "验证码",
   "lkmMethodRegister": "注册",
@@ -5568,7 +5568,7 @@
         "description": "限量版理科迷主题笔记本"
       },
       "e5": {
-        "name": "LKM 徽章实物",
+        "name": "理科迷徽章实物",
         "description": "理科迷金属徽章"
       },
       "e6": {
@@ -5815,7 +5815,7 @@
     "avatarEmpty": "所选图片为空。",
     "accountSettingsHint": "管理昵称、头像、账号绑定与登录安全。",
     "registerTitle": "创建账号",
-    "registerSubtitle": "使用用户名和密码注册 LKM 账号。",
+    "registerSubtitle": "使用用户名和密码注册理科迷账号。",
     "modeNormal": "用户名 + 联系方式",
     "modeLocal": "本地账号",
     "modeEmailOnly": "仅邮箱",
@@ -6128,7 +6128,7 @@
   "workbench": {
     "all": "全部",
     "brand": "理科迷",
-    "community": "LKM 社区空间",
+    "community": "理科迷社区空间",
     "search": "搜索讨论、资料、项目…",
     "overview": "总览",
     "overviewHint": "发现值得关注的问题，一起推进新的想法。",

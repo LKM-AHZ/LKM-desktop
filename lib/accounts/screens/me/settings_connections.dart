@@ -266,8 +266,8 @@ class AccountConnectionNewSheet extends HookConsumerWidget {
             final credential = await SignInWithApple.getAppleIDCredential(
               scopes: [AppleIDAuthorizationScopes.email],
               webAuthenticationOptions: WebAuthenticationOptions(
-                clientId: 'dev.solsynth.solarpass',
-                redirectUri: Uri.parse('https://solian.app/auth/callback'),
+                clientId: kAppleOAuthClientId,
+                redirectUri: Uri.parse(kAppleRedirectUri),
               ),
             );
 

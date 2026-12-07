@@ -129,17 +129,72 @@ class _TabsScreenContent extends ConsumerStatefulWidget {
   ConsumerState<_TabsScreenContent> createState() => _TabsScreenContentState();
 }
 
-class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
-  /// Whether the wide layout's rail is expanded over every destination.
+class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
+    with SingleTickerProviderStateMixin {
+  /// Whether the wide layout's rail shows every destination (labels plus the
+  /// destinations dropped from the rail).
   ///
-  /// The rail replaces the drawer there, so a request to open the navigation
-  /// expands it instead of sliding a drawer over the page. The choice is kept
-  /// while switching destinations, so a collapsed rail stays collapsed and an
-  /// expanded one stays expanded.
+  /// It replaces the drawer there, and the choice is kept while switching
+  /// destinations. It also stays true for the length of the collapse
+  /// animation, so the rail does not snap back to icons while closing.
   bool _railExpanded = false;
 
+  /// The user's requested state. It flips as soon as the toggle is pressed,
+  /// so a second press reverses an in-flight animation instead of waiting for
+  /// [_railExpanded] to settle.
+  bool _railTargetExpanded = false;
+
+  /// Whether the page has reflowed out from under the rail.
+  ///
+  /// The page keeps its collapsed inset while the rail slides out over it;
+  /// once the slide ends the page takes its expanded inset in one layout
+  /// pass. Animating that inset would reflow long lists and churn
+  /// `ResizeImage` cache keys on every frame.
+  bool _contentPushed = false;
+
+  static const _railSlideDuration = Duration(milliseconds: 200);
+
+  late final AnimationController _railSlideController;
+
+  @override
+  void initState() {
+    super.initState();
+    _railSlideController = AnimationController(
+      vsync: this,
+      duration: _railSlideDuration,
+    )..addStatusListener(_handleRailSlideStatus);
+  }
+
+  @override
+  void dispose() {
+    _railSlideController.dispose();
+    super.dispose();
+  }
+
+  void _handleRailSlideStatus(AnimationStatus status) {
+    if (!mounted) return;
+    if (status == AnimationStatus.completed && _railTargetExpanded) {
+      // The rail covers the inset difference, so the page can take its final
+      // width without its content visibly moving under the pointer.
+      setState(() => _contentPushed = true);
+    } else if (status == AnimationStatus.dismissed && _railExpanded) {
+      setState(() => _railExpanded = false);
+    }
+  }
+
   void _toggleRail() {
-    setState(() => _railExpanded = !_railExpanded);
+    _railTargetExpanded = !_railTargetExpanded;
+    if (_railTargetExpanded) {
+      setState(() {
+        _railExpanded = true;
+        _contentPushed = false;
+      });
+      _railSlideController.forward();
+    } else {
+      // Restore the page first: the closing overlay must not keep pushing it.
+      setState(() => _contentPushed = false);
+      _railSlideController.reverse();
+    }
   }
 
   @override
@@ -148,7 +203,10 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
     // Narrow layouts have no rail, so the drawer takes over there; a stale
     // expansion must not survive the width change.
     if (_railExpanded && !isWideScreen(context)) {
+      _railTargetExpanded = false;
       _railExpanded = false;
+      _contentPushed = false;
+      _railSlideController.value = 0;
     }
   }
 
@@ -222,6 +280,9 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
     // to offer every destination — including the ones the user dropped from
     // the rail — with the customized rail order kept in front.
     final railExpanded = _railExpanded && railDestinations.isNotEmpty;
+    // While the rail slides out (and while it closes) it floats above the
+    // page; only a settled expansion is docked beside it.
+    final railOverlay = railExpanded && !_contentPushed;
     final displayedRailDestinations = railExpanded
         ? <TabDestination>[
             ...railDestinations,
@@ -483,12 +544,13 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
       // up with the destination icons (which are centred in the rail's 80px
       // control column), but with no label beside it.
       const collapsedRailWidth = 80.0;
+      const expandedRailWidth = 224.0;
       final railSurfaceColor = Theme.of(context).colorScheme.surfaceContainer;
 
       Widget rail = NavigationRail(
         minWidth: collapsedRailWidth,
         backgroundColor: Colors.transparent,
-        minExtendedWidth: 224,
+        minExtendedWidth: expandedRailWidth,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
         ),
@@ -539,7 +601,7 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
         );
       }
 
-      final railBorderRadius = railExpanded
+      final railBorderRadius = railOverlay
           ? BorderRadiusDirectional.horizontal(
               end: const Radius.circular(16),
             ).resolve(Directionality.of(context))
@@ -551,14 +613,16 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
         body: SafeArea(
           child: Stack(
             children: [
-              // Reserve only the collapsed rail's width so expanding and
-              // folding the rail overlays the page instead of resizing
-              // `widget.child` on every animation frame (which would reflow
-              // timelines like `RoomMessageList` and churn image caches).
+              // The page sits under the rail while it slides out and takes the
+              // expanded inset only after the slide ends. Resizing it on every
+              // frame would reflow timelines like `RoomMessageList` and churn
+              // image caches, so the layout changes in a single pass instead.
               PositionedDirectional(
                 top: 0,
                 bottom: 0,
-                start: collapsedRailWidth,
+                start: _contentPushed
+                    ? expandedRailWidth
+                    : collapsedRailWidth,
                 end: 0,
                 child: ClipRRect(
                   borderRadius: const BorderRadius.only(
@@ -596,15 +660,41 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent> {
                 top: 0,
                 bottom: 0,
                 start: 0,
-                child: AnimatedPhysicalModel(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  shape: BoxShape.rectangle,
-                  borderRadius: railBorderRadius,
-                  elevation: railExpanded ? 6 : 0,
-                  color: railSurfaceColor,
-                  shadowColor: Colors.black.withValues(alpha: 0.25),
-                  clipBehavior: Clip.antiAlias,
+                child: AnimatedBuilder(
+                  animation: _railSlideController,
+                  builder: (context, rail) {
+                    final railWidth = collapsedRailWidth +
+                        (expandedRailWidth - collapsedRailWidth) *
+                            _railSlideController.value;
+                    // Lay the rail out at its target width and reveal it from
+                    // the start edge; clipping keeps labels from wrapping
+                    // while the rail opens or closes.
+                    final railLayoutWidth = railExpanded
+                        ? expandedRailWidth
+                        : collapsedRailWidth;
+                    return AnimatedPhysicalModel(
+                      duration: _railSlideDuration,
+                      curve: Curves.easeOutCubic,
+                      shape: BoxShape.rectangle,
+                      borderRadius: railBorderRadius,
+                      elevation: railOverlay ? 6 : 0,
+                      color: railSurfaceColor,
+                      shadowColor: Colors.black.withValues(alpha: 0.25),
+                      clipBehavior: Clip.antiAlias,
+                      child: SizedBox(
+                        width: railWidth,
+                        child: ClipRect(
+                          child: OverflowBox(
+                            alignment: AlignmentDirectional.centerStart
+                                .resolve(Directionality.of(context)),
+                            minWidth: railLayoutWidth,
+                            maxWidth: railLayoutWidth,
+                            child: rail,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                   child: rail,
                 ),
               ),

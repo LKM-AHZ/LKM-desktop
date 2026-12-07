@@ -132,7 +132,7 @@ PATH="/usr/bin:$PATH" flutter test --no-pub \
 
 `desktop_drop`、`desktop_multi_window`、`firebase_analytics`、`firebase_core`、`firebase_messaging`、`flutter_native_splash`、`image_picker_android`、`in_app_purchase`、`in_app_purchase_storekit`、`island_desktop_presence`、`native_glass_navbar`、`protocol_handler`、`sign_in_with_apple`、`snow_fall_animation`、`window_manager`、`windows_notification`。
 
-当前机器可读盘点保存在 `/home/alma/harmonyos/validation/lkm-desktop-phase7-plugin-manifests.json`，与替换前 CSV 分开保留。本轮处理结果、平台专属项和外部配置/SDK 能力缺口见 [统一处理清单](HARMONYOS_REMAINING_MATRIX.md)。声明盘点不代表设备验收。
+当前机器可读盘点保存在 `~/harmonyos/validation/lkm-desktop-phase7-plugin-manifests.json`，与替换前 CSV 分开保留。本轮处理结果、平台专属项和外部配置/SDK 能力缺口见 [统一处理清单](HARMONYOS_REMAINING_MATRIX.md)。声明盘点不代表设备验收。
 
 ## 剩余项整合结果
 
@@ -190,7 +190,7 @@ Git 传输已恢复，项目 `flutter pub get` 已更新唯一锁文件；集中
 
 评价提示继续沿用首次启动三天后的既有策略，增加 OHOS 平台，并等待、捕获 SDK 异常。[华为文档](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/appgallery-comment/)要求使用真机调试应用评论服务；当前无设备连接，不能把构建或边界模拟当成弹窗验收。
 
-最终 Linux release HAP 构建及 CRC / ARM64 原生依赖 / AOT 检查通过，编译内容含上述三个插件和最新共享评价处理。产物：`/home/alma/harmonyos/validation/lkm-desktop-phase4-release-unsigned.hap`（96113445 字节，SHA-256 `f65f9ede02d1cedd20840359dcc19f7e678f1cbf24c6b7d73d0dc243ffa66019`）。未签名、无设备运行验收；第三阶段 debug 产物与记录保留。
+最终 Linux release HAP 构建及 CRC / ARM64 原生依赖 / AOT 检查通过，编译内容含上述三个插件和最新共享评价处理。产物：`~/harmonyos/validation/lkm-desktop-phase4-release-unsigned.hap`（96113445 字节，SHA-256 `f65f9ede02d1cedd20840359dcc19f7e678f1cbf24c6b7d73d0dc243ffa66019`）。未签名、无设备运行验收；第三阶段 debug 产物与记录保留。
 
 ### 第五阶段：图片选择与分享
 
@@ -200,4 +200,4 @@ Git 传输已恢复，项目 `flutter pub get` 已更新唯一锁文件；集中
 
 [系统 CameraPicker](https://developer.huawei.com/consumer/en/doc/harmonyos-guides-V13/camera-picker-V13/)由用户确认拍摄，本轮未增加广泛相机/图库权限；[系统分享 API](https://developer.huawei.com/consumer/en/doc/harmonyos-references/share-system-share/)的关闭事件不构成送达确认。相机/图库的真实设备行为和分享目标的文件读取仍需真机验收。
 
-最终 Linux release HAP 已验证 CRC、ARM64 AOT / 动态依赖、两个新原生插件及通道和 9 份附加许可证。固定产物：`/home/alma/harmonyos/validation/lkm-desktop-phase5-release-unsigned.hap`（96143173 字节，SHA-256 `925163221ced34997c6d379b80fc3d334f0bcb1d0a6d608f11caae3ddef30376`）。未签名，HDC 仍返回 `[Empty]`，尚未做设备运行验收。
+最终 Linux release HAP 已验证 CRC、ARM64 AOT / 动态依赖、两个新原生插件及通道和 9 份附加许可证。固定产物：`~/harmonyos/validation/lkm-desktop-phase5-release-unsigned.hap`（96143173 字节，SHA-256 `925163221ced34997c6d379b80fc3d334f0bcb1d0a6d608f11caae3ddef30376`）。未签名，HDC 仍返回 `[Empty]`，尚未做设备运行验收。

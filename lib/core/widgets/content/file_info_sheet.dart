@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/config.dart';
 import 'package:island/core/utils/file_icon_utils.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
@@ -205,13 +206,13 @@ class FileInfoSheet extends ConsumerWidget {
               ListTile(
                 leading: const Icon(Symbols.launch),
                 title: Text('openInBrowser').tr(),
-                subtitle: Text('https://solian.app/files/${item.id}'),
+                subtitle: Text('$kShareBaseUrl/files/${item.id}'),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: tileHorizontalPadding,
                 ),
                 onTap: () {
                   launchUrlString(
-                    'https://solian.app/files/${item.id}',
+                    '$kShareBaseUrl/files/${item.id}',
                     mode: LaunchMode.externalApplication,
                   );
                 },

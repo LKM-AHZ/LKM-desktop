@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
+import 'package:island/core/config.dart';
 import 'package:island/core/theme.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/network.dart';
@@ -126,7 +127,7 @@ class PostActionableItem extends HookConsumerWidget {
         case 'copyLink':
           return () {
             Clipboard.setData(
-              ClipboardData(text: 'https://solian.app/posts/${item.id}'),
+              ClipboardData(text: '$kShareBaseUrl/posts/${item.id}'),
             );
           };
         case 'reply':
@@ -207,7 +208,7 @@ class PostActionableItem extends HookConsumerWidget {
           return () {
             showShareSheetLink(
               context: context,
-              link: 'https://solian.app/posts/${item.id}',
+              link: '$kShareBaseUrl/posts/${item.id}',
               title: 'sharePost'.tr(),
               toSystem: true,
             );
@@ -649,8 +650,7 @@ class PostItem extends HookConsumerWidget {
     final hasReplyReference =
         isShowReference && (item.repliedPost != null || item.repliedGone);
     final showHeaderUpperLine =
-        connectChainAbove ||
-        (hasReplyReference && !isReferenceCollapsed.value);
+        connectChainAbove || (hasReplyReference && !isReferenceCollapsed.value);
     final showChainRail = !hideAvatar && (hasChain || connectChainBelow);
     // The header and the chain rail are inset by renderingPadding.left (and
     // .right); the chain column then reserves a further 44px (32 avatar + 12

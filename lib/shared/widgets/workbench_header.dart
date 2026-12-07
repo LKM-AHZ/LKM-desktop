@@ -129,7 +129,7 @@ class WorkbenchBrand extends StatelessWidget {
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Text(
-                'LKM',
+                '理科迷',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onPrimary,
                   fontWeight: FontWeight.w800,
@@ -151,7 +151,7 @@ class WorkbenchBrand extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'LKM COMMUNITY',
+                      '理科迷 COMMUNITY',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(

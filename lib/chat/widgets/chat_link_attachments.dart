@@ -5,6 +5,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/file_upload_service.dart';
+import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
@@ -126,7 +127,7 @@ class ChatLinkAttachment extends HookConsumerWidget {
                             'fileIdLinkHint',
                           ).tr().fontSize(13).opacity(0.85),
                           onTap: () {
-                            launchUrlString('https://fs.solian.app');
+                            launchUrlString(kSolianFileServiceUrl);
                           },
                         ).padding(horizontal: 14),
                         const Gap(16),
@@ -143,9 +144,7 @@ class ChatLinkAttachment extends HookConsumerWidget {
                               }
 
                               try {
-                                final session = ref.read(
-                                  lkmApiSessionProvider,
-                                );
+                                final session = ref.read(lkmApiSessionProvider);
                                 final api = ref.read(filesApiProvider);
                                 final file = await session.run(
                                   () => api.file(fileId),

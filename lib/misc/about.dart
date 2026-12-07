@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/config.dart';
 import 'package:island/core/services/udid.dart' as udid;
 import 'package:island/core/theme.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
@@ -176,12 +177,12 @@ class _AboutBody extends HookConsumerWidget {
               _LinkTile(
                 icon: Symbols.privacy_tip_rounded,
                 title: 'aboutScreenPrivacyPolicyTitle'.tr(),
-                onTap: () => _open('https://solsynth.dev/terms/privacy-policy'),
+                onTap: () => _open(kPrivacyPolicyUrl),
               ),
               _LinkTile(
                 icon: Symbols.description_rounded,
                 title: 'aboutScreenTermsOfServiceTitle'.tr(),
-                onTap: () => _open('https://solsynth.dev/terms/user-agreement'),
+                onTap: () => _open(kTermsOfServiceUrl),
               ),
               _LinkTile(
                 icon: Symbols.code_rounded,
@@ -208,8 +209,8 @@ class _AboutBody extends HookConsumerWidget {
               _LinkTile(
                 icon: Symbols.mail_rounded,
                 title: 'aboutScreenContactUsTitle'.tr(),
-                subtitle: 'lily@solsynth.dev',
-                onTap: () => _open('mailto:lily@solsynth.dev'),
+                subtitle: kContactEmail,
+                onTap: () => _open('mailto:$kContactEmail'),
               ),
               _LinkTile(
                 icon: Symbols.copyright_rounded,
@@ -313,9 +314,7 @@ class _Hero extends StatelessWidget {
           ),
           const SizedBox(height: SolSpace.xs),
           Text(
-            'aboutScreenVersionInfo'.tr(
-              args: [info.version, info.buildNumber],
-            ),
+            'aboutScreenVersionInfo'.tr(args: [info.version, info.buildNumber]),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),

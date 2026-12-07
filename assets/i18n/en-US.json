@@ -3425,16 +3425,16 @@
   "settingsServer": "Server",
   "settingsServerUrl": "Server URL",
   "settingsLkmServerInvalid": "Enter a full http(s) server address.",
-  "settingsLkmServerUrl": "LKM-service URL",
+  "settingsLkmServerUrl": "Phientist service URL",
   "settingsLkmServerUrlHelper": "Host only — /api/v1 is appended automatically",
   "settingsLkmServerTest": "Test connection",
   "settingsLkmServerTesting": "Testing…",
   "settingsLkmServerHealthy": "Connected",
   "settingsLkmServerDegraded": "Connected, some services degraded",
-  "settingsLkmServerNotLkm": "Answered, but not LKM-service",
+  "settingsLkmServerNotLkm": "Answered, but not a Phientist service",
   "settingsLkmServerUnreachable": "Unreachable: {}",
   "lkmLoginTitle": "Sign in to Phientist",
-  "lkmLoginSubtitle": "Sign in with your LKM account",
+  "lkmLoginSubtitle": "Sign in with your Phientist account",
   "lkmMethodPassword": "Password",
   "lkmMethodCode": "Email code",
   "lkmMethodRegister": "Register",
@@ -5565,7 +5565,7 @@
     },
     "exchangeItems": {
       "e1": {
-        "name": "LKM Custom Badge (Virtual)",
+        "name": "Phientist Custom Badge (Virtual)",
         "description": "Exclusive badge shown on your profile page"
       },
       "e2": {
@@ -5577,16 +5577,16 @@
         "description": "Show your column article in the homepage recommendations for 7 days"
       },
       "e4": {
-        "name": "LKM Custom Notebook",
-        "description": "Limited-edition LKM-themed notebook"
+        "name": "Phientist Custom Notebook",
+        "description": "Limited-edition Phientist-themed notebook"
       },
       "e5": {
-        "name": "LKM Physical Badge",
-        "description": "LKM metal badge"
+        "name": "Phientist Physical Badge",
+        "description": "Phientist metal badge"
       },
       "e6": {
         "name": "T-shirt Voucher",
-        "description": "LKM-themed T-shirt"
+        "description": "Phientist-themed T-shirt"
       }
     }
   },
@@ -5828,7 +5828,7 @@
     "avatarEmpty": "The selected image is empty.",
     "accountSettingsHint": "Manage your nickname, avatar, account bindings and sign-in security.",
     "registerTitle": "Create account",
-    "registerSubtitle": "Sign up for LKM-service with a username and password.",
+    "registerSubtitle": "Sign up for Phientist with a username and password.",
     "modeNormal": "Username + contact",
     "modeLocal": "Local account",
     "modeEmailOnly": "Email only",
@@ -6113,7 +6113,7 @@
     "columns": "Featured column articles",
     "competitions": "Competitions",
     "leaderboard": "Weekly activity",
-    "welcome": "Welcome to LKM",
+    "welcome": "Welcome to Phientist",
     "signIn": "Sign in for your points, certificates and personal content. Public community sections are available below.",
     "bounty": "{} points available · {}",
     "projectDetail": "{} · {}",
@@ -6139,8 +6139,8 @@
   },
   "workbench": {
     "all": "All",
-    "brand": "LKM",
-    "community": "LKM Community",
+    "brand": "Phientist",
+    "community": "Phientist Community",
     "search": "Search discussions, resources…",
     "overview": "Overview",
     "overviewHint": "Discover questions worth exploring and move ideas forward.",

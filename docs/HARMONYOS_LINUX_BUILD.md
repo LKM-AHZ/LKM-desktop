@@ -66,7 +66,7 @@ FFI 的运行时、SDK 和前端必须保持 `ohosArm=22`、`ohosArm64=23`、`oh
 
 ## 本机安装与验证
 
-安装目录：`/home/alma/harmonyos/command-line-tools`。下载包已通过完整 ZIP CRC 检查，SHA-256 为 `e5fda7d37eef11263588203d724d1b72380273d3c07535bb7d361a1d0e95cf34`；这里记录的是本地计算值。
+安装目录：`~/harmonyos/command-line-tools`。下载包已通过完整 ZIP CRC 检查，SHA-256 为 `e5fda7d37eef11263588203d724d1b72380273d3c07535bb7d361a1d0e95cf34`；这里记录的是本地计算值。
 
 | 工具 | 已安装版本 / 状态 |
 | --- | --- |
@@ -112,7 +112,7 @@ flutter build hap --debug --no-codesign --target-platform ohos-arm64
 
 debug、profile、release 三种模式均已在 Linux 本机成功编译，HAP 的完整 ZIP CRC 检查通过。debug 包含 Flutter kernel 与 ARM64 引擎，profile / release 包含 ARM64 AOT `libapp.so`。未使用 `--no-tree-shake-icons`。
 
-产物已持久保存在 `/home/alma/harmonyos/validation/`：
+产物已持久保存在 `~/harmonyos/validation/`：
 
 | 文件 | 字节数 | SHA-256 |
 | --- | ---: | --- |
@@ -180,7 +180,7 @@ flutter assemble --no-version-check \
 | `test/shared/widgets/markdown_selection_test.dart` | 1 |
 | `test/theme_preview_test.dart` | 3 |
 
-完整日志与机器可读结果持久保存在 `/home/alma/harmonyos/validation/`，本轮文件名以 `lkm-desktop-phase7-` 开头；先前验证记录仍保留。
+完整日志与机器可读结果持久保存在 `~/harmonyos/validation/`，本轮文件名以 `lkm-desktop-phase7-` 开头；先前验证记录仍保留。
 
 ### 业务原生资产与 HAP
 
@@ -199,9 +199,9 @@ PATH="/usr/bin:$PATH" dart run buildtools/verify-ohos-native-assets.dart
 - `openmls 3.3.0` 保持现有 Dart/FRB API，在 OHOS 用包内锁定 Rust 源码和 NDK 编译 ARM64 库。实际产物仅依赖 OHOS `libc.so`。
 - `super_native_extensions 0.9.1` 上游鸿蒙 CMake 没有生成 ArkTS/Dart 所加载的库。现已补接锁定 Rust 源码及 C++ 拖放辅助代码构建；菜单复用既有 Flutter renderer。N-API 与 FFI 导出已检查，设备上的加载、拖放仍待验证。
 
-首个业务 debug HAP 已在 Linux 构建成功：`build/ohos/hap/entry-default-unsigned.hap`，390819539 字节，SHA-256 `f9f6023cfd65a34c901125ac5f962277b9590ae01f3b4ef7a88ab69c5e4c5a5e`。持久备份为 `/home/alma/harmonyos/validation/lkm-desktop-initial-debug-unsigned.hap`；ZIP CRC 检查通过，7 个动态库均为 ARM64，包括 WebF、QuickJS、SQLite、OpenMLS。该初始包尚未包含后续音频/网络/文件选择适配及菜单 Rust 库，不能据此认定所有插件可运行。
+首个业务 debug HAP 已在 Linux 构建成功：`build/ohos/hap/entry-default-unsigned.hap`，390819539 字节，SHA-256 `f9f6023cfd65a34c901125ac5f962277b9590ae01f3b4ef7a88ab69c5e4c5a5e`。持久备份为 `~/harmonyos/validation/lkm-desktop-initial-debug-unsigned.hap`；ZIP CRC 检查通过，7 个动态库均为 ARM64，包括 WebF、QuickJS、SQLite、OpenMLS。该初始包尚未包含后续音频/网络/文件选择适配及菜单 Rust 库，不能据此认定所有插件可运行。
 
-随后包含音频、网络状态、文件选择和菜单原生库的业务 debug HAP 再次构建成功，392173764 字节，SHA-256 `f6e82a8eb98bc5ef73a1e27ef86c4fd48e1c884338eef7e4191125360ba8d691`。持久产物为 `/home/alma/harmonyos/validation/lkm-desktop-debug-unsigned.hap`。8 个动态库均为 ARM64，CRC、DT_NEEDED 依赖存在性及菜单 N-API / FFI 导出检查通过；生成的 Dart registrant 包含 `FilePickerOhos.registerWith()`，ArkTS registrant 包含音频、网络和文件选择插件。
+随后包含音频、网络状态、文件选择和菜单原生库的业务 debug HAP 再次构建成功，392173764 字节，SHA-256 `f6e82a8eb98bc5ef73a1e27ef86c4fd48e1c884338eef7e4191125360ba8d691`。持久产物为 `~/harmonyos/validation/lkm-desktop-debug-unsigned.hap`。8 个动态库均为 ARM64，CRC、DT_NEEDED 依赖存在性及菜单 N-API / FFI 导出检查通过；生成的 Dart registrant 包含 `FilePickerOhos.registerWith()`，ArkTS registrant 包含音频、网络和文件选择插件。
 
 ```bash
 source buildtools/env-ohos.sh
@@ -210,7 +210,7 @@ python3 buildtools/verify-ohos-hap.py build/ohos/hap/entry-default-unsigned.hap
 
 检查脚本验证当前业务需要的 10 个运行库，拒绝 GNU/Linux 依赖和错误 ELF 架构；输出 JSON 的 SHA-256 与库依赖用于复查。这项检查不证明未适配插件已能运行。HDC 设备查询返回 `[Empty]`。
 
-业务 **release HAP** 也已在 Linux 本机构建成功，使用默认图标裁剪与 ARM64 AOT，135746228 字节（135.7 MB），SHA-256 `76a6165fbb1d7f026a76e98850bd43a707491666965ad2dbbd416b34c0e73acf`。持久产物为 `/home/alma/harmonyos/validation/lkm-desktop-release-unsigned.hap`。11 个动态库包含 AOT `libapp.so` 和 10 个运行库（新增 MPV/WebRTC），CRC、架构、动态依赖及 N-API / FFI 导出检查通过。
+业务 **release HAP** 也已在 Linux 本机构建成功，使用默认图标裁剪与 ARM64 AOT，135746228 字节（135.7 MB），SHA-256 `76a6165fbb1d7f026a76e98850bd43a707491666965ad2dbbd416b34c0e73acf`。持久产物为 `~/harmonyos/validation/lkm-desktop-release-unsigned.hap`。11 个动态库包含 AOT `libapp.so` 和 10 个运行库（新增 MPV/WebRTC），CRC、架构、动态依赖及 N-API / FFI 导出检查通过。
 
 ```bash
 PATH="/usr/bin:$PATH" flutter build hap \
@@ -235,7 +235,7 @@ PATH="/usr/bin:$PATH" flutter test --no-pub \
   test/core/ohos_timezone_wakelock_test.dart test/core/ohos_review_test.dart
 ```
 
-原生逻辑检查与新增 3 项 Dart 回归通过；集中静态检查为 0 issue。来源提交、归档哈希和移植边界记录于各包 `UPSTREAM.md`。本轮记录以 `/home/alma/harmonyos/validation/lkm-desktop-phase4-` 为前缀。最终 release HAP 已通过 CRC、ARM64 动态依赖、N-API/FFI 导出和 AOT 检查；额外核对了 AOT 中的最新共享评价处理和 ArkTS 中的三个新增插件。固定备份为 `lkm-desktop-phase4-release-unsigned.hap`，第三阶段 release 保留为 `lkm-desktop-phase3-release-unsigned.hap`。debug 仍是第三阶段产物，本轮以 release 验证新增插件。
+原生逻辑检查与新增 3 项 Dart 回归通过；集中静态检查为 0 issue。来源提交、归档哈希和移植边界记录于各包 `UPSTREAM.md`。本轮记录以 `~/harmonyos/validation/lkm-desktop-phase4-` 为前缀。最终 release HAP 已通过 CRC、ARM64 动态依赖、N-API/FFI 导出和 AOT 检查；额外核对了 AOT 中的最新共享评价处理和 ArkTS 中的三个新增插件。固定备份为 `lkm-desktop-phase4-release-unsigned.hap`，第三阶段 release 保留为 `lkm-desktop-phase3-release-unsigned.hap`。debug 仍是第三阶段产物，本轮以 release 验证新增插件。
 
 ### 第五阶段插件接入
 
@@ -248,7 +248,7 @@ node buildtools/verify-ohos-image-picker-share.mjs
 PATH="/usr/bin:$PATH" flutter test --no-pub test/core/ohos_image_picker_share_test.dart
 ```
 
-上述原生逻辑与新增 2 项 Dart 回归通过，插件已进入正式原生注册器，均非 dev-only。首次真实 Linux release 构建成功，CRC、ARM64 AOT / 原生依赖和编译后的两个插件及通道名称检查通过。附加许可证按 Flutter manifest 声明进入产物。最终 release HAP 为 96143173 字节，固定保存为 `/home/alma/harmonyos/validation/lkm-desktop-phase5-release-unsigned.hap`，SHA-256 `925163221ced34997c6d379b80fc3d334f0bcb1d0a6d608f11caae3ddef30376`。最终包重新通过 CRC / ARM64 / AOT / 原生依赖检查，额外解压并逐文件核对 9 份附加许可证均已进入 NOTICES。旧版产物保持各自阶段备份。本轮日志及报告以 `lkm-desktop-phase5-` 为前缀；debug 仍是第三阶段产物。后续仍需真机相机、URI 授权和跨应用分享验收。
+上述原生逻辑与新增 2 项 Dart 回归通过，插件已进入正式原生注册器，均非 dev-only。首次真实 Linux release 构建成功，CRC、ARM64 AOT / 原生依赖和编译后的两个插件及通道名称检查通过。附加许可证按 Flutter manifest 声明进入产物。最终 release HAP 为 96143173 字节，固定保存为 `~/harmonyos/validation/lkm-desktop-phase5-release-unsigned.hap`，SHA-256 `925163221ced34997c6d379b80fc3d334f0bcb1d0a6d608f11caae3ddef30376`。最终包重新通过 CRC / ARM64 / AOT / 原生依赖检查，额外解压并逐文件核对 9 份附加许可证均已进入 NOTICES。旧版产物保持各自阶段备份。本轮日志及报告以 `lkm-desktop-phase5-` 为前缀；debug 仍是第三阶段产物。后续仍需真机相机、URI 授权和跨应用分享验收。
 
 ### 第六阶段录音接入
 
@@ -266,7 +266,7 @@ PATH="/usr/bin:$PATH" flutter test --no-pub \
   test/core/ohos_record_test.dart test/posts/compose_recorder_test.dart
 ```
 
-新增 3 项回归通过；本轮全量为 880 通过、21 失败、3 跳过，与第五阶段失败清单完全一致。全量完成后补充整数电平转换，最终补丁重新通过 3 项集中回归及 0 issue 集中检查。完整 analyze 为 0 error、7 warning、59 info。首次真实构建发现 ArkTS 只允许抛出确定的 Error 类型，修正后构建成功；补充整数电平修复后的最终 Linux release 构建成功（274.5 秒）。最终 HAP 为 96163509 字节，SHA-256 `ae6bd06ab1c28159f7b8faaaed73659422ada924c530f19872f107282baf10a9`；固定备份为 `/home/alma/harmonyos/validation/lkm-desktop-phase6-release-unsigned.hap`，日志与报告均以 `lkm-desktop-phase6-` 开头。CRC、ARM64/AOT/动态依赖及 N-API/FFI 检查通过；额外检查编译后的录音插件、当前通道和最新 PCM 系统停止保护字符串，以及 10 份附加许可证进入 NOTICES。插件为正式依赖，非 dev-only。原生编译仍有 SDK 类型/能力/权限等提示，未声称无 ArkTS warning。
+新增 3 项回归通过；本轮全量为 880 通过、21 失败、3 跳过，与第五阶段失败清单完全一致。全量完成后补充整数电平转换，最终补丁重新通过 3 项集中回归及 0 issue 集中检查。完整 analyze 为 0 error、7 warning、59 info。首次真实构建发现 ArkTS 只允许抛出确定的 Error 类型，修正后构建成功；补充整数电平修复后的最终 Linux release 构建成功（274.5 秒）。最终 HAP 为 96163509 字节，SHA-256 `ae6bd06ab1c28159f7b8faaaed73659422ada924c530f19872f107282baf10a9`；固定备份为 `~/harmonyos/validation/lkm-desktop-phase6-release-unsigned.hap`，日志与报告均以 `lkm-desktop-phase6-` 开头。CRC、ARM64/AOT/动态依赖及 N-API/FFI 检查通过；额外检查编译后的录音插件、当前通道和最新 PCM 系统停止保护字符串，以及 10 份附加许可证进入 NOTICES。插件为正式依赖，非 dev-only。原生编译仍有 SDK 类型/能力/权限等提示，未声称无 ArkTS warning。
 
 前台录音接口与 native SDK 边界检查不能代替真机验收：HDC 仍无设备，麦克风、系统权限弹窗、实际 AAC 编码/音频路由、持续吞吐和中断生命周期仍需设备。autoGain/echoCancel/noiseSuppress 等可选标志不保证生效；未移植后台连续录音和自动中断恢复。来源和具体边界见 `packages/record_ohos/UPSTREAM.md`。debug 仍为第三阶段产物，本轮只以 release 验证新增录音实现。
 
@@ -281,7 +281,7 @@ PATH="/usr/bin:$PATH" flutter test --no-pub \
 for script in buildtools/verify-ohos-*.mjs; do node "$script" || exit 1; done
 ```
 
-最终 release 构建 430.7 秒，135746228 字节，SHA-256 `76a6165fbb1d7f026a76e98850bd43a707491666965ad2dbbd416b34c0e73acf`。固定产物 `/home/alma/harmonyos/validation/lkm-desktop-phase7-release-unsigned.hap`；日志/报告以 `lkm-desktop-phase7-` 开头。最终完整测试 889 通过、21 失败、3 跳过，失败清单与第六阶段逐项相同；新增 9 项回归全部通过。完整 analyze 为 0 error、7 warning、59 info，退出码 1。原生边界回归全部通过；没有把全量测试或真机验收标为成功。
+最终 release 构建 430.7 秒，135746228 字节，SHA-256 `76a6165fbb1d7f026a76e98850bd43a707491666965ad2dbbd416b34c0e73acf`。固定产物 `~/harmonyos/validation/lkm-desktop-phase7-release-unsigned.hap`；日志/报告以 `lkm-desktop-phase7-` 开头。最终完整测试 889 通过、21 失败、3 跳过，失败清单与第六阶段逐项相同；新增 9 项回归全部通过。完整 analyze 为 0 error、7 warning、59 info，退出码 1。原生边界回归全部通过；没有把全量测试或真机验收标为成功。
 
 CRC、ARM64/AOT、全部动态依赖及既有 N-API/FFI 导出检查通过；11 个动态库包含新增的真实 MPV/WebRTC。MPV 原始 97819184 字节 / SHA-256 `45febf6194b02561572b98659e5c13b672bf86503dd4835688a284326ba18811`；Hvigor 打包会 strip 成 28283864 字节 / SHA-256 `043002a382f119ef4238443c791a850c132523fa65228eba1b5e58d45ed479c8`。校验器使用相同 NDK 从已校验原文件确定性重现 strip 后逐字节哈希比较，不跳过差异。WebRTC 11091832 字节 / SHA-256 `39f42ab2d86bdafad47102b80e69f0f0adb49b66061a9f7931b6cd5d00510ad4`；这两个库来自固定社区工件，不声称本机重编译了其完整内核。HAP 中确认了最新 RTC 权限/纹理/ICE 保护、新插件、CAMERA/MICROPHONE/NFC_TAG/定位权限及 21 份附加许可证。
 
@@ -329,9 +329,9 @@ git config --global http.https://gitcode.com/.userAgent Mozilla/5.0
 git config --global http.https://atomgit.com/.userAgent Mozilla/5.0
 ```
 
-设置只匹配这两个官方域名。原 Git 配置保存在 `/home/alma/.gitconfig.lkm-before-gitcode-user-agent`。这是一项经本机验证的客户端兼容配置，不保证服务端策略以后保持不变。
+设置只匹配这两个官方域名。原 Git 配置保存在 `~/.gitconfig.lkm-before-gitcode-user-agent`。这是一项经本机验证的客户端兼容配置，不保证服务端策略以后保持不变。
 
-修复后 SDK 已恢复原始 Git 依赖并完成 `pub get`，默认 `flutter --version` 正常。先前的 SDK 本地 override 已撤销，备份为 `/home/alma/harmonyos/validation/flutter-tools-pubspec-overrides-418-backup.yaml`；受校验的旧本地依赖作为回退保留，不再是 SDK 当前依赖来源。主项目的依赖地址、固定提交和统一 `pubspec.yaml` 保持原样，实际 `flutter pub get` 已成功。
+修复后 SDK 已恢复原始 Git 依赖并完成 `pub get`，默认 `flutter --version` 正常。先前的 SDK 本地 override 已撤销，备份为 `~/harmonyos/validation/flutter-tools-pubspec-overrides-418-backup.yaml`；受校验的旧本地依赖作为回退保留，不再是 SDK 当前依赖来源。主项目的依赖地址、固定提交和统一 `pubspec.yaml` 保持原样，实际 `flutter pub get` 已成功。
 
 ### WebF 大仓库断流
 

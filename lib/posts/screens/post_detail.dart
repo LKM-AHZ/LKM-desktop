@@ -1454,7 +1454,7 @@ Future<void> _showPostShareSheet(
   if (kIsWeb) {
     showShareSheetLink(
       context: context,
-      link: 'https://solian.app/posts/${post.id}',
+      link: '$kShareBaseUrl/posts/${post.id}',
       title: 'sharePost'.tr(),
       toSystem: true,
     );
@@ -1474,7 +1474,7 @@ Future<void> _showPostShareSheet(
               Navigator.of(sheetContext).pop();
               showShareSheetLink(
                 context: context,
-                link: 'https://solian.app/posts/${post.id}',
+                link: '$kShareBaseUrl/posts/${post.id}',
                 title: 'sharePost'.tr(),
                 toSystem: true,
               );
@@ -1572,7 +1572,7 @@ class _PostActionsMenu extends HookConsumerWidget {
         case 'copyLink':
           return () {
             Clipboard.setData(
-              ClipboardData(text: 'https://solian.app/posts/${post.id}'),
+              ClipboardData(text: '$kShareBaseUrl/posts/${post.id}'),
             );
           };
         case 'reply':
@@ -1639,7 +1639,7 @@ class _PostActionsMenu extends HookConsumerWidget {
           return () {
             showShareSheetLink(
               context: context,
-              link: 'https://solian.app/posts/${post.id}',
+              link: '$kShareBaseUrl/posts/${post.id}',
               title: 'sharePost'.tr(),
               toSystem: true,
             );

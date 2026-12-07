@@ -8,6 +8,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/accounts/screens/me/settings_contacts.dart';
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/config.dart';
 import 'package:island/core/network/api_error.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
@@ -203,10 +204,7 @@ class AccountActivationScreen extends HookConsumerWidget {
                 const SizedBox(height: 12),
                 Text('activation.loadError'.tr()),
                 const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: refresh,
-                  child: Text('retry'.tr()),
-                ),
+                OutlinedButton(onPressed: refresh, child: Text('retry'.tr())),
               ],
             ),
           ),
@@ -487,7 +485,7 @@ String _testDetail(ActivationTestRequirement test) {
 }
 
 Future<void> _takeTest(BuildContext context, String key) async {
-  final uri = Uri.parse('https://solian.app/accounts/tests/$key');
+  final uri = Uri.parse('$kShareBaseUrl/accounts/tests/$key');
   final container = ProviderScope.containerOf(context);
   await openExternalLinkWithContainer(uri, container);
 }

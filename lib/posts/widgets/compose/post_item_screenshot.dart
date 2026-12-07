@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:island/core/config.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
@@ -460,7 +461,7 @@ class PostItemScreenshot extends ConsumerWidget {
                   ),
                 ),
                 QrImageView(
-                  data: 'https://solian.app/posts/${item.id}',
+                  data: '$kShareBaseUrl/posts/${item.id}',
                   version: QrVersions.auto,
                   size: 60,
                   errorCorrectionLevel: QrErrorCorrectLevel.M,

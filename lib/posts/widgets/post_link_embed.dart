@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
+import 'package:island/core/config.dart';
 import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/theme.dart';
@@ -118,7 +119,7 @@ class PostLinkEmbedBuilder extends MarkdownElementBuilder {
     if (id == null || id.isEmpty) return null;
     return PostLinkEmbed(
       postId: id,
-      href: element.attributes['href'] ?? 'https://solian.app/posts/$id',
+      href: element.attributes['href'] ?? '$kShareBaseUrl/posts/$id',
     );
   }
 }

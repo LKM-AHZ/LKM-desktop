@@ -389,9 +389,7 @@ _resolveIpLocationFromPublicApi() async {
 
   try {
     // geojs returns latitude/longitude as strings.
-    final response = await dio.get<Map<String, dynamic>>(
-      'https://get.geojs.io/v1/ip/geo.json',
-    );
+    final response = await dio.get<Map<String, dynamic>>(kGeoIpUrl);
     final data = response.data;
     if (data == null) {
       throw StateError('weatherIpLocationEmpty');
@@ -472,7 +470,7 @@ Future<WeatherSnapshot> fetchWeatherSnapshot({
   final location = await _resolveLocation(ipOnly: useIpLocationOnly);
 
   final weather = WeatherApi(
-    userAgent: 'Solian/Island (https://solsynth.dev)',
+    userAgent: kAppUserAgent,
     temperatureUnit: TemperatureUnit.celsius,
     windspeedUnit: WindspeedUnit.kmh,
   );

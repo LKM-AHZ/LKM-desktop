@@ -4,6 +4,7 @@ import 'package:gap/gap.dart';
 import 'package:island/accounts/screens/check_in.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/accounts/widgets/account/handle_chip.dart';
+import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -413,8 +414,7 @@ class _CheckInScreenshotFooter extends StatelessWidget {
             ),
           ),
           QrImageView(
-            data:
-                'https://solian.app/accounts/${user.name}/fortune/$dateString',
+            data: '$kShareBaseUrl/accounts/${user.name}/fortune/$dateString',
             version: QrVersions.auto,
             size: 60,
             errorCorrectionLevel: QrErrorCorrectLevel.M,

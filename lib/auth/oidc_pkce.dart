@@ -9,12 +9,18 @@ import 'package:dio/dio.dart';
 /// Stargate registers it on the identity console, so the social sign-in
 /// buttons this app used to carry are no longer needed: the console owns the
 /// providers and answers here with a plain authorization code.
-const String kSolianOAuthClientId = 'solian';
+const String kSolianOAuthClientId = String.fromEnvironment(
+  'SOLIAN_OAUTH_CLIENT_ID',
+  defaultValue: 'solian',
+);
 
 /// The scope Stargate's `solian` client allows. It is a first-party client, so
 /// it asks for everything with `*`; `openid`, `profile` and `email` are refused
 /// for it even though the provider advertises them.
-const String kSolianOAuthScope = '*';
+const String kSolianOAuthScope = String.fromEnvironment(
+  'SOLIAN_OAUTH_SCOPE',
+  defaultValue: '*',
+);
 
 /// Where the console sends a person to approve this app.
 ///
