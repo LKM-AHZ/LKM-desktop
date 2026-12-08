@@ -9,6 +9,13 @@ export interface MiniAppContext {
   dark: boolean;
 }
 
+/** 面板类小程序专用：宿主换好 SSO 后给出的 bot API 基址与面板令牌。 */
+export interface PanelSession {
+  apiBase: string;
+  token: string | null;
+  username: string | null;
+}
+
 async function call<T>(method: string, ...args: unknown[]): Promise<T> {
   const reply = JSON.parse(
     await invokeHost(method, ...args),
@@ -30,4 +37,5 @@ export const miniApp = {
   request: <T>(name: string, options: {
     query?: Record<string, unknown>; body?: unknown;
   } = {}) => call<T>('request', name, options),
+  panel: () => call<PanelSession>('panel'),
 };

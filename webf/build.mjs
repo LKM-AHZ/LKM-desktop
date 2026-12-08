@@ -1,6 +1,18 @@
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  mkdtemp,
+  readFile,
+  writeFile,
+  mkdir,
+  readdir,
+  rm,
+  stat,
+  unlink,
+} from 'node:fs/promises';
 import { build } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
@@ -11,6 +23,57 @@ const apps = [];
 const generated = new Map();
 const escapeHtml = (value) => value.replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+async function collectFiles(dir, base = dir, out = new Map()) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      await collectFiles(full, base, out);
+      continue;
+    }
+    const info = await stat(full);
+    out.set(path.relative(base, full), info.size);
+  }
+  return out;
+}
+
+/**
+ * 自带 Vite 工程的大型应用（如从 bot 面板迁入的 bot-panel）：
+ * 保留代码分割，直接产出多文件目录。动态 import 必须保持懒执行——把全部
+ * 路由/编辑器/图表塞进单 chunk 会让 Monaco、mermaid 在启动时立刻初始化，
+ * 而 WebF 的 QuickJS 撑不住（还会让首屏体积翻倍）。
+ */
+async function buildEmbeddedApp(appDir, appId, targetDir) {
+  const viteBin = path.join(appDir, 'node_modules/vite/bin/vite.js');
+  if (!existsSync(viteBin)) {
+    throw new Error(
+      `${path.basename(appDir)} dependencies are missing; run pnpm --dir webf/${path.basename(appDir)} install`,
+    );
+  }
+  const outDir = check
+    ? await mkdtemp(path.join(tmpdir(), 'lkm-webf-'))
+    : targetDir;
+  try {
+    execFileSync(process.execPath, [viteBin, 'build'], {
+      cwd: appDir,
+      env: { ...process.env, VITE_EMBEDDED: '1', VITE_OUT_DIR: outDir },
+      stdio: 'inherit',
+    });
+    if (!existsSync(path.join(outDir, 'index.html'))) {
+      throw new Error(`${appId} build did not produce index.html`);
+    }
+    if (!check) return;
+    const expected = await collectFiles(outDir);
+    const actual = await collectFiles(targetDir).catch(() => new Map());
+    const stale = expected.size !== actual.size
+      || [...expected].some(([name, size]) => actual.get(name) !== size);
+    if (stale) {
+      throw new Error(`${appId} assets are stale. Run pnpm --dir webf build`);
+    }
+  } finally {
+    if (check) await rm(outDir, { recursive: true, force: true });
+  }
+}
 
 for (const dir of (await readdir(root, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
   if (!dir.isDirectory() || dir.name === 'node_modules') continue;
@@ -33,12 +96,36 @@ for (const dir of (await readdir(root, { withFileTypes: true })).sort((a, b) => 
         || Array.isArray(app.requests)))) {
     throw new Error(`Invalid manifest: ${dir.name}`);
   }
+  if (app.embedded !== undefined && typeof app.embedded !== 'boolean') {
+    throw new Error(`Invalid manifest: ${dir.name}`);
+  }
+  if (app.permission !== undefined && (typeof app.permission !== 'string' || !app.permission)) {
+    throw new Error(`Invalid manifest: ${dir.name}`);
+  }
+  if (app.panel !== undefined && typeof app.panel !== 'boolean') {
+    throw new Error(`Invalid manifest: ${dir.name}`);
+  }
+  if (app.entry !== undefined && (typeof app.entry !== 'string' || !app.entry)) {
+    throw new Error(`Invalid manifest: ${dir.name}`);
+  }
+  if (app.embedded && app.entry !== 'index.html') {
+    throw new Error(`${dir.name} embedded app must declare entry: index.html`);
+  }
   for (const request of Object.values(app.requests ?? {})) {
     if (!request || !['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)
         || typeof request.path !== 'string'
         || !/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(request.path)) {
       throw new Error(`Invalid request declaration: ${dir.name}`);
     }
+  }
+  if (app.embedded) {
+    apps.push(app);
+    await buildEmbeddedApp(
+      path.join(root, dir.name),
+      app.id,
+      path.join(target, app.id),
+    );
+    continue;
   }
   const entries = (await readdir(path.join(root, dir.name)))
     .filter((name) => /^main\.(ts|tsx|js|jsx)$/.test(name));

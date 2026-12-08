@@ -15,6 +15,9 @@ void main() {
         apps.map((app) => app.id),
         containsAll(['notes', 'pomodoro']),
       );
+      final panel = apps.singleWhere((app) => app.id == 'bot-panel');
+      expect(panel.panel, isTrue);
+      expect(panel.permission, 'admin.bot_panel');
       for (final app in apps) {
         expect(File(app.asset).existsSync(), isTrue);
         expect(app.name('zh-CN'), isNotEmpty);
@@ -70,6 +73,17 @@ void main() {
         () => parseMiniAppCatalog(jsonEncode(invalid)),
         throwsFormatException,
       );
+      for (final mutation in <void Function(Map<String, dynamic>)>[
+        (json) => json['apps'][0]['permission'] = 7,
+        (json) => json['apps'][0]['panel'] = 'yes',
+      ]) {
+        final bad = catalog();
+        mutation(bad);
+        expect(
+          () => parseMiniAppCatalog(jsonEncode(bad)),
+          throwsFormatException,
+        );
+      }
     },
   );
 }

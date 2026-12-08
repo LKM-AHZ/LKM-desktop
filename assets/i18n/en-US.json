@@ -6053,6 +6053,8 @@
     "users": "Users",
     "admission": "Pending admission",
     "bot": "Bot panel",
+    "openBotPanel": "Open bot panel",
+    "openBotPanelHint": "Runs inside the app. Sign in to the admin console first.",
     "posts": "Posts",
     "files": "Files",
     "pendingFiles": "Files pending review",

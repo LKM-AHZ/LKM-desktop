@@ -12,8 +12,11 @@ class MiniAppManifest {
     this.icon,
     this.names,
     this.descriptions,
-    this.requests,
-  );
+    this.requests, {
+    this.permission,
+    this.panel = false,
+    this.entry,
+  });
 
   final String id;
   final String version;
@@ -22,7 +25,19 @@ class MiniAppManifest {
   final Map<String, String> descriptions;
   final Map<String, MiniAppRequest> requests;
 
-  String get asset => 'assets/webf/$id.html';
+  /// 后台能力点（如 `admin.bot_panel`）；有值时只有持该能力的管理员可见。
+  final String? permission;
+
+  /// 面板类应用可调用宿主的 `panel` 桥接（SSO 换票 + bot API 基址）。
+  final bool panel;
+
+  /// 多文件（自带 Vite 工程）应用的入口文件；null 表示单文件 `$id.html`。
+  final String? entry;
+
+  bool get isBundle => entry != null;
+
+  String get asset =>
+      entry == null ? 'assets/webf/$id.html' : 'assets/webf/$id/$entry';
   String name(String locale) => _localized(names, locale);
   String description(String locale) => _localized(descriptions, locale);
 
@@ -56,6 +71,19 @@ class MiniAppManifest {
     if (rawRequests is! Map<String, dynamic>) {
       throw const FormatException('Invalid mini app requests');
     }
+    final permission = json['permission'];
+    final panel = json['panel'];
+    final entry = json['entry'];
+    if ((permission != null && (permission is! String || permission.isEmpty)) ||
+        (panel != null && panel is! bool) ||
+        (entry != null &&
+            (entry is! String ||
+                entry.isEmpty ||
+                entry.startsWith('/') ||
+                entry.contains('..') ||
+                entry.contains('\\')))) {
+      throw const FormatException('Invalid mini app manifest');
+    }
     return MiniAppManifest._(
       id,
       json['version'] as String,
@@ -67,6 +95,9 @@ class MiniAppManifest {
           (key, value) => MapEntry(key, MiniAppRequest.fromJson(value)),
         ),
       ),
+      permission: permission as String?,
+      panel: panel == true,
+      entry: entry as String?,
     );
   }
 }

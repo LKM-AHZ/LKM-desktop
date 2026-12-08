@@ -216,6 +216,74 @@ void main() {
     },
   );
 
+  test('panel bridge is opt-in and returns only the host-issued session', () async {
+    final panelApp = parseMiniAppCatalog(
+      jsonEncode({
+        'apiVersion': 1,
+        'apps': [
+          {
+            'id': 'panel',
+            'apiVersion': 1,
+            'version': '1.0.0',
+            'icon': '🤖',
+            'name': {'en-US': 'Panel'},
+            'description': {'en-US': 'Panel fixture'},
+            'panel': true,
+            'permission': 'admin.bot_panel',
+          },
+        ],
+      }),
+    ).single;
+    final session = ApiSession(
+      prefs: await SharedPreferences.getInstance(),
+      serverUrl: 'http://localhost:8000',
+    );
+    final bridge = MiniAppBridge(
+      app: panelApp,
+      session: session,
+      userId: 'one',
+      isCurrent: () => true,
+      read: () async => null,
+      save: (_) async {},
+      locale: 'en-US',
+      dark: false,
+      panel: () async => {
+        'apiBase': 'http://localhost:8000/bot',
+        'token': 'panel-token',
+        'username': 'lkmbot',
+      },
+    );
+    expect(jsonDecode(await bridge.call('panel', []))['data'], {
+      'apiBase': 'http://localhost:8000/bot',
+      'token': 'panel-token',
+      'username': 'lkmbot',
+    });
+    // 普通小程序不能调用面板桥接。
+    final plain = MiniAppBridge(
+      app: app,
+      session: session,
+      userId: 'one',
+      isCurrent: () => true,
+      read: () async => null,
+      save: (_) async {},
+      locale: 'en-US',
+      dark: false,
+      panel: () async => const {},
+    );
+    expect(jsonDecode(await plain.call('panel', []))['error'], 'invalid');
+    final missing = MiniAppBridge(
+      app: panelApp,
+      session: session,
+      userId: 'one',
+      isCurrent: () => true,
+      read: () async => null,
+      save: (_) async {},
+      locale: 'en-US',
+      dark: false,
+    );
+    expect(jsonDecode(await missing.call('panel', []))['error'], 'invalid');
+  });
+
   test(
     'network failure keeps the local snapshot usable and errors redact transport details',
     () async {

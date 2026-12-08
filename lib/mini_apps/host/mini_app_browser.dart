@@ -8,10 +8,12 @@ import 'package:web/web.dart' as web;
 class MiniAppBrowser {
   MiniAppBrowser({
     required this.frame,
-    required String html,
+    String? html,
+    String? src,
     required Future<String> Function(String, dynamic) onMethodCall,
     required String title,
-  }) : _onMethodCall = onMethodCall {
+  }) : _onMethodCall = onMethodCall,
+       _usesSrc = src != null {
     _listener = ((web.MessageEvent event) {
       unawaited(_receive(event));
     }).toJS;
@@ -22,11 +24,16 @@ class MiniAppBrowser {
       ..width = '100%'
       ..height = '100%'
       ..border = '0';
-    frame.srcdoc = html.toJS;
+    if (src != null) {
+      frame.src = src;
+    } else {
+      frame.srcdoc = (html ?? '').toJS;
+    }
   }
 
   final web.HTMLIFrameElement frame;
   final Future<String> Function(String, dynamic) _onMethodCall;
+  final bool _usesSrc;
   late final JSFunction _listener;
   bool _disposed = false;
 
@@ -71,6 +78,6 @@ class MiniAppBrowser {
   void dispose() {
     _disposed = true;
     web.window.removeEventListener('message', _listener);
-    frame.srcdoc = ''.toJS;
+    if (!_usesSrc) frame.srcdoc = ''.toJS;
   }
 }

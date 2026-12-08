@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:island/core/config.dart';
 import 'package:island/mini_apps/mini_app_manifest.dart';
 import 'package:island/mini_apps/mini_apps_screen.dart';
 
@@ -36,6 +37,9 @@ void main() {
       var currentApps = apps;
       final container = ProviderContainer(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(
+            await SharedPreferences.getInstance(),
+          ),
           miniAppCatalogProvider.overrideWith((ref) async => currentApps),
         ],
       );

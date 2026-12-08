@@ -13,6 +13,15 @@ final adminApiProvider = Provider<AdminApi>((ref) {
   return api;
 });
 
+/// 只读 SharedPreferences 的后台会话探测：不构造 AdminApi，因此不要求社区登录态。
+/// 用于小程序目录这类未登录也会渲染的页面判断是否显示后台类应用。
+final adminHasSessionProvider = Provider<bool>((ref) {
+  final token = ref
+      .watch(sharedPreferencesProvider)
+      .getString(kAdminAccessTokenKey);
+  return token != null && token.isNotEmpty;
+});
+
 /// Whether the admin cookie session is present. Mutated only by the login /
 /// logout views; every data provider below watches it so a fresh sign-in
 /// refetches without the screens manually invalidating each other.
@@ -162,11 +171,4 @@ final adminRecentReportsProvider =
     FutureProvider.autoDispose<ApiPage<AdminReport>>((ref) {
       if (!ref.watch(adminSignedInProvider)) return const ApiPage.empty();
       return ref.watch(adminApiProvider).reports(limit: 5);
-    });
-final adminBotProvider = FutureProvider.autoDispose
-    .family<AdminBotData, String>((ref, section) {
-      if (!ref.watch(adminSignedInProvider)) {
-        throw StateError('Admin session required');
-      }
-      return ref.watch(adminApiProvider).botData(section);
     });

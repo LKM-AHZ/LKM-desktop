@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      // 不透明源 iframe（sandbox 无 allow-same-origin）访问 localStorage 会抛 SecurityError。
+      // 面板大量同步读写 token/主题偏好，这里给一个内存实现兜底；令牌每次启动由宿主重新注入。
+      (function () {
+        function memoryStore() {
+          var data = new Map();
+          return {
+            getItem: function (key) { return data.has(String(key)) ? data.get(String(key)) : null; },
+            setItem: function (key, value) { data.set(String(key), String(value)); },
+            removeItem: function (key) { data.delete(String(key)); },
+            clear: function () { data.clear(); },
+            key: function (index) { return Array.from(data.keys())[index] ?? null; },
+            get length() { return data.size; }
+          };
+        }
+        ['localStorage', 'sessionStorage'].forEach(function (name) {
+          var existing = null;
+          try { existing = window[name]; existing.getItem('__lkm_probe__'); } catch (error) { existing = null; }
+          if (existing) return;
+          var store = memoryStore();
+          try {
+            Object.defineProperty(window, name, {
+              configurable: true,
+              enumerable: true,
+              get: function () { return store; }
+            });
+          } catch (error) {}
+        });
+      })();
+    </script>
+    <script>
+      // WebF 未实现 matchMedia，面板多处直接调用（主题、reduced-motion）。
+      // 返回恒 false 的 MediaQueryList，保证模块初始化不再抛 TypeError。
+      (function () {
+        if (typeof window.matchMedia === 'function') return;
+        window.matchMedia = function (query) {
+          return {
+            matches: false,
+            media: String(query),
+            onchange: null,
+            addEventListener: function () {},
+            removeEventListener: function () {},
+            addListener: function () {},
+            removeListener: function () {},
+            dispatchEvent: function () { return false; }
+          };
+        };
+      })();
+    </script>
+    <script>
+      // WebF 的 QuickJS 无 Intl；面板与 mermaid 等在模块初始化阶段就会 new Intl.*。
+      // 真实浏览器有原生实现，此 shim 只在缺失时生效（数字分组、日期格式化、复数为最小可用集）。
+      (function () {
+        if (typeof Intl !== 'undefined') return;
+        var locale = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+        function formatNumber(value, options) {
+          options = options || {};
+          var n = Number(value);
+          if (!isFinite(n)) return String(n);
+          var style = options.style || 'decimal';
+          var max = options.maximumFractionDigits;
+          var min = options.minimumFractionDigits || 0;
+          if (max == null) max = style === 'decimal' ? 3 : style === 'percent' ? 0 : 2;
+          if (style === 'percent') n *= 100;
+          var s = n.toFixed(max);
+          var parts = s.split('.');
+          var whole = parts[0];
+          var fraction = parts[1] || '';
+          if (options.useGrouping !== false) whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+          while (fraction.length < min) fraction += '0';
+          fraction = fraction.replace(/0+$/, '');
+          var out = whole + (fraction ? '.' + fraction : '');
+          if (style === 'percent') return out + '%';
+          if (style === 'currency') return (options.currency || '') + ' ' + out;
+          return out;
+        }
+        function formatDate(value, options) {
+          var d = value === undefined ? new Date() : new Date(value);
+          if (isNaN(d.getTime())) return 'Invalid Date';
+          options = options || {};
+          var dateStyle = options.dateStyle;
+          var timeStyle = options.timeStyle;
+          var bits = [];
+          if (dateStyle === 'full') bits.push(DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear());
+          else if (dateStyle === 'long') bits.push(MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear());
+          else if (dateStyle === 'medium') bits.push(MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate() + ', ' + d.getFullYear());
+          else if (dateStyle === 'short') bits.push(pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + String(d.getFullYear()).slice(-2));
+          else if (options.year || options.month || options.day) {
+            var day = options.day === '2-digit' ? pad(d.getDate()) : String(d.getDate());
+            var month = options.month === '2-digit' ? pad(d.getMonth() + 1)
+              : options.month === 'short' ? MONTHS[d.getMonth()].slice(0, 3)
+              : options.month === 'long' ? MONTHS[d.getMonth()]
+              : String(d.getMonth() + 1);
+            var year = options.year === '2-digit' ? String(d.getFullYear()).slice(-2) : String(d.getFullYear());
+            if (options.month === 'numeric' || !options.month) bits.push([month, day, year].filter(Boolean).join('/'));
+            else bits.push([month, day, year].filter(Boolean).join(' '));
+          } else if (!timeStyle) {
+            bits.push(String(d.getFullYear()) + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()));
+          }
+          if (timeStyle) {
+            var hour = d.getHours();
+            var minute = pad(d.getMinutes());
+            var second = pad(d.getSeconds());
+            var period = hour < 12 ? 'AM' : 'PM';
+            var showPeriod = options.hour12 !== false;
+            if (showPeriod) hour = hour % 12 || 12;
+            var clock = hour + ':' + minute + (timeStyle === 'short' ? '' : ':' + second);
+            bits.push(clock + (showPeriod ? ' ' + period : ''));
+          } else if (options.hour || options.minute || options.second) {
+            var h = d.getHours();
+            var p = h < 12 ? 'AM' : 'PM';
+            if (options.hour12) h = h % 12 || 12;
+            var t = [options.hour ? (options.hour === '2-digit' ? pad(h) : String(h)) : null,
+              options.minute || options.second ? pad(d.getMinutes()) : null,
+              options.second ? pad(d.getSeconds()) : null].filter(Boolean).join(':');
+            bits.push(t + (options.hour12 ? ' ' + p : ''));
+          }
+          return bits.join(' ');
+        }
+        function DateTimeFormat(locales, options) {
+          var opts = options || {};
+          var tag = Array.isArray(locales) ? locales[0] : (locales || locale);
+          return {
+            format: function (value) { return formatDate(value, opts); },
+            formatToParts: function (value) { return [{ type: 'literal', value: formatDate(value, opts) }]; },
+            resolvedOptions: function () { return { locale: tag }; }
+          };
+        }
+        DateTimeFormat.supportedLocalesOf = function (list) { return list || []; };
+        function NumberFormat(locales, options) {
+          var opts = options || {};
+          var tag = Array.isArray(locales) ? locales[0] : (locales || locale);
+          return {
+            format: function (value) { return formatNumber(value, opts); },
+            resolvedOptions: function () { return { locale: tag }; }
+          };
+        }
+        NumberFormat.supportedLocalesOf = function (list) { return list || []; };
+        function Locale(tag) { this.language = String(tag || locale); this.region = undefined; }
+        Locale.prototype.toString = function () { return this.language; };
+        Locale.prototype.maximize = function () { return this; };
+        Locale.prototype.minimize = function () { return this; };
+        function RelativeTimeFormat(locales, options) {
+          return {
+            format: function (value, unit) {
+              var n = Math.abs(value);
+              var text = unit + (n === 1 ? '' : 's');
+              return value < 0 ? n + ' ' + text + ' ago' : 'in ' + n + ' ' + text;
+            },
+            resolvedOptions: function () { return { locale: locale }; }
+          };
+        }
+        (typeof globalThis !== 'undefined' ? globalThis : window).Intl = {
+          DateTimeFormat: DateTimeFormat,
+          NumberFormat: NumberFormat,
+          Locale: Locale,
+          Collator: function () { return { compare: function (a, b) { return String(a).localeCompare(String(b)); } }; },
+          PluralRules: function () { return { select: function (n) { return n === 1 ? 'one' : 'other'; } }; },
+          RelativeTimeFormat: RelativeTimeFormat,
+          ListFormat: function () { return { format: function (list) { return list.join(', '); } }; },
+          DisplayNames: function () { return { of: function (code) { return String(code); } }; },
+          Segmenter: function () {
+            return { segment: function (text) {
+              return Array.from(String(text)).map(function (ch) { return { segment: ch }; });
+            } };
+          },
+          getCanonicalLocales: function (list) { return Array.isArray(list) ? list : [list]; }
+        };
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="keywords" content="LKMBot 管理面板" />
+    <meta name="description" content="LKMBot Dashboard" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>LKMBot Dashboard</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

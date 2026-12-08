@@ -68,25 +68,21 @@ class AdminReviewSummary {
   final List<AdminReviewQueue> queues;
 }
 
-/// The BFF intentionally returns unavailable/unconfigured as successful data.
-/// Keep those states distinct from an available but empty list.
-class AdminBotData {
-  AdminBotData.fromJson(Map<String, dynamic> json)
-    : configured = json['configured'] == true,
-      available = json['available'] == true,
-      reason = json['reason'] as String?,
-      values = Map.unmodifiable(json),
-      items = ((json['items'] ?? json['logs'] ?? []) as List)
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-  final bool configured, available;
-  final String? reason;
-  final Map<String, dynamic> values;
-  final List<Map<String, dynamic>> items;
+/// 内嵌 bot 面板的启动会话：API 基址 + 由 SSO 票据换来的面板 JWT。
+/// `token == null` 表示当前没有可用的后台管理员会话，面板退回自带登录页。
+class AdminBotSession {
+  const AdminBotSession({
+    required this.apiBase,
+    this.token,
+    this.username,
+  });
+
+  final String apiBase;
+  final String? token;
+  final String? username;
 }
 
-/// Only the configured deployment receives a one-use SSO ticket. Never persist
-/// this URL or accept a redirect origin from a response.
+/// 只在配置了 bot 的部署里签发一次性票据。不要持久化该 URL，也不要接受响应里的跳转源。
 Uri adminBotPanelUri(String serverUrl, String ticket, String route) {
   const routes = {
     '/',

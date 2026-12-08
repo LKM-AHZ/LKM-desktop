@@ -36,6 +36,7 @@ class MiniAppBridge {
     required this.save,
     required this.locale,
     required this.dark,
+    this.panel,
   });
 
   final MiniAppManifest app;
@@ -46,6 +47,9 @@ class MiniAppBridge {
   final Future<void> Function(String) save;
   final String locale;
   final bool dark;
+
+  /// 面板类应用专用：宿主动手换 SSO 票据，返回 bot API 基址与面板令牌。
+  final Future<Map<String, Object?>> Function()? panel;
   bool _disposed = false;
   static const maxSnapshotBytes = 16 * 1024 * 1024;
 
@@ -88,6 +92,11 @@ class MiniAppBridge {
           jsonDecode(payload);
           await save(payload);
           data = true;
+        case 'panel':
+          if (arguments.isNotEmpty || !app.panel || panel == null) {
+            throw const FormatException();
+          }
+          data = await panel!();
         case 'request':
           if (arguments.length != 2 ||
               arguments[0] is! String ||

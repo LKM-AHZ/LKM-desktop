@@ -510,24 +510,6 @@ class AdminApi {
     return AdmissionUser.fromJson(Map<String, dynamic>.from(json));
   }
 
-  Future<AdminBotData> botData(String section) {
-    const sections = {
-      'overview',
-      'platforms',
-      'providers',
-      'config',
-      'plugins',
-      'knowledge',
-      'logs/history',
-    };
-    if (!sections.contains(section)) throw ArgumentError.value(section);
-    return _authed(
-      () async => AdminBotData.fromJson(
-        await _client.getObject('/admin/bot/$section', headers: _headers()),
-      ),
-    );
-  }
-
   Future<String> botTicket() async {
     final json = await _authed(
       () => _client.post('/admin/bot/sso-ticket', headers: _headers()),
@@ -538,6 +520,52 @@ class AdminApi {
       throw _shape('POST', '/admin/bot/sso-ticket');
     }
     return json['ticket'] as String;
+  }
+
+  /// 为内嵌面板换一张 bot JWT：后台签一次性票据，再由 bot 的 JSON SSO 端点换票。
+  ///
+  /// 面板运行在 WebF / 沙箱 iframe 里，读不到 bot 的 HttpOnly cookie，故不能复用
+  /// 浏览器 302 流程；票据走服务端一次性兑换，令牌只交给当前面板进程。
+  /// 未登录后台或缺少 `admin.bot_panel` 时返回无令牌会话（面板落到自带登录页）。
+  Future<AdminBotSession> botPanelSession() async {
+    final origin = Uri.parse(_client.baseUrl).origin;
+    final apiBase = '$origin/bot';
+    String? token;
+    String? username;
+    try {
+      final ticket = await botTicket();
+      // 独立 Dio：不能把社区后台的 Bearer/cookie 带到 bot 域；复用底层
+      // adapter 只为保持测试/代理注入生效。
+      const timeout = Duration(seconds: 15);
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: timeout,
+          receiveTimeout: timeout,
+          sendTimeout: timeout,
+        ),
+      )..httpClientAdapter = _client.dio.httpClientAdapter;
+      final response = await dio.get<Object?>(
+        '$apiBase/api/v1/auth/sso/token',
+        queryParameters: {'ticket': ticket},
+        options: Options(
+          headers: {'Accept': 'application/json'},
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      final body = response.data;
+      if (body is Map) {
+        final data = body['data'];
+        if (data is Map && data['token'] is String) {
+          token = data['token'] as String;
+          username = data['username'] as String?;
+        }
+      }
+    } on ApiException {
+      // 后台会话缺失/无权限（403）：保持无令牌，由面板自己的登录页兜底。
+    } catch (_) {
+      // 网络或 bot 未接入：同样不阻塞面板加载。
+    }
+    return AdminBotSession(apiBase: apiBase, token: token, username: username);
   }
 
   // --- analytics / reports -------------------------------------------------

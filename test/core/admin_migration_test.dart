@@ -43,6 +43,13 @@ ResponseBody _json(
     ...?headers,
   },
 );
+ResponseBody _rawJson(Object? data, {int status = 200}) => ResponseBody.fromString(
+  jsonEncode(data),
+  status,
+  headers: {
+    Headers.contentTypeHeader: [Headers.jsonContentType],
+  },
+);
 String _token() =>
     'h.${base64Url.encode(utf8.encode(jsonEncode({'exp': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000})))}.s';
 const _user = {
@@ -218,63 +225,43 @@ void main() {
     },
   );
 
-  test(
-    'bot handles unavailable vs empty, and mints a fresh ticket per opening',
-    () async {
-      var tickets = 0;
-      final adapter = _Adapter(
-        (o) => o.path.endsWith('sso-ticket')
-            ? _json({'ticket': 'one-use-${++tickets}', 'expires_in': 60})
-            : o.path.endsWith('overview')
-            ? _json({'configured': false, 'available': false})
-            : o.path.endsWith('logs/history')
-            ? _json({
-                'configured': true,
-                'available': false,
-                'reason': 'unavailable',
-                'logs': [],
-              })
-            : _json({'configured': true, 'available': true, 'items': []}),
-      );
-      final api = await _api(adapter);
-      expect((await api.botData('overview')).configured, isFalse);
-      expect((await api.botData('logs/history')).available, isFalse);
-      for (final section in [
-        'platforms',
-        'providers',
-        'config',
-        'plugins',
-        'knowledge',
-      ]) {
-        final data = await api.botData(section);
-        expect(data.available, isTrue);
-        expect(data.items, isEmpty);
+  test('bot panel session exchanges a fresh one-use ticket', () async {
+    var tickets = 0;
+    final adapter = _Adapter((o) {
+      if (o.path.endsWith('sso-ticket')) {
+        return _json({'ticket': 'one-use-${++tickets}', 'expires_in': 60});
       }
-      expect(() => api.botData('../auth'), throwsArgumentError);
-      expect(await api.botTicket(), 'one-use-1');
-      expect(await api.botTicket(), 'one-use-2');
-      final uri = adminBotPanelUri(
-        'http://localhost:8123/api/v1',
-        't+/?',
-        '/data/logs',
+      expect(o.uri.path, '/bot/api/v1/auth/sso/token');
+      expect(o.queryParameters['ticket'], 'one-use-1');
+      expect(o.headers['Authorization'], isNull);
+      return _rawJson({
+        'status': 'ok',
+        'message': '',
+        'data': {'token': 'panel-token', 'username': 'lkmbot'},
+      });
+    });
+    final api = await _api(adapter);
+    final session = await api.botPanelSession();
+    expect(session.apiBase, 'http://localhost:8000/bot');
+    expect(session.token, 'panel-token');
+    expect(session.username, 'lkmbot');
+    // 每次打开都从后台铸新票据，不复用旧票。
+    expect(await api.botTicket(), 'one-use-2');
+  });
+
+  test('bot panel session stays token-less when the exchange is rejected', () async {
+    final adapter = _Adapter((o) {
+      if (o.path.endsWith('sso-ticket')) return _json({'ticket': 'spent'});
+      return _rawJson(
+        {'status': 'error', 'message': 'SSO ticket rejected', 'data': null},
+        status: 401,
       );
-      expect(uri.origin, 'http://localhost:8123');
-      expect(uri.path, '/bot/api/v1/auth/sso');
-      expect(uri.queryParameters, {'ticket': 't+/?', 'next': '/data/logs'});
-      expect(
-        () => adminBotPanelUri('http://localhost', 't', '//external.test'),
-        throwsArgumentError,
-      );
-      expect(
-        () => adminBotPanelUri('file:///tmp', 't', '/'),
-        throwsArgumentError,
-      );
-      expect(
-        () => adminBotPanelUri('http://localhost', '', '/'),
-        throwsArgumentError,
-      );
-    },
-  );
+    });
+    final api = await _api(adapter);
+    final session = await api.botPanelSession();
+    expect(session.apiBase, 'http://localhost:8000/bot');
+    expect(session.token, isNull);
+  });
 
   test(
     'admin cookies never cross deployments or restore unscoped legacy credentials',
@@ -346,23 +333,19 @@ void main() {
     },
   );
 
-  testWidgets(
-    'bot unconfigured state is distinct from an empty resource list',
-    (tester) async {
-      final adapter = _Adapter(
-        (o) => _json({'configured': false, 'available': false}),
-      );
-      final api = await _api(adapter);
-      await _pump(tester, api, const AdminBotTab());
-      expect(
-        find.text('Bot is not connected to this deployment.'),
-        findsOneWidget,
-      );
-      expect(find.text('No records'), findsNothing);
-      expect(adapter.requests.single.path, '/admin/bot/overview');
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+  testWidgets('bot tab is only the webf panel launcher', (tester) async {
+    final adapter = _Adapter((o) => _json(null));
+    final api = await _api(adapter);
+    await _pump(tester, api, const AdminBotTab());
+    expect(find.text('Bot panel'), findsOneWidget);
+    expect(find.text('Open bot panel'), findsOneWidget);
+    expect(
+      find.text('Runs inside the app. Sign in to the admin console first.'),
+      findsOneWidget,
+    );
+    expect(adapter.requests, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'users hide PII by default, reset search pagination and show locked state',
     (tester) async {

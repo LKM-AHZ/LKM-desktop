@@ -6041,6 +6041,8 @@
     "users": "用户",
     "admission": "准入待审",
     "bot": "Bot 面板",
+    "openBotPanel": "打开机器人面板",
+    "openBotPanelHint": "在应用内运行；请先完成后台管理员登录。",
     "posts": "帖子",
     "files": "文件",
     "pendingFiles": "待审文件",

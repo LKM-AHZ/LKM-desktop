@@ -5868,6 +5868,8 @@
     "users": "使用者",
     "admission": "准入待審",
     "bot": "Bot 面板",
+    "openBotPanel": "開啟機器人面板",
+    "openBotPanelHint": "在應用程式內執行；請先完成後台管理員登入。",
     "posts": "貼文",
     "files": "檔案",
     "pendingFiles": "待審檔案",

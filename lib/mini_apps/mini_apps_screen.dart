@@ -4,10 +4,12 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:island/admin/admin_pod.dart';
 import 'package:island/community/user_pod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/api_session.dart';
 import 'package:island/core/database.dart';
+import 'package:island/mini_apps/host/mini_app_asset_url.dart';
 import 'package:island/mini_apps/host/mini_app_host.dart';
 import 'package:island/mini_apps/mini_app_bridge.dart';
 import 'package:island/mini_apps/mini_app_manifest.dart';
@@ -27,14 +29,26 @@ class MiniAppsScreen extends ConsumerWidget {
             error: (_, _) => _CatalogError(
               onRetry: () => ref.invalidate(miniAppCatalogProvider),
             ),
-            data: (apps) => apps.isEmpty
-                ? Center(child: Text('miniApps.empty'.tr()))
-                : ListView.separated(
+            data: (apps) {
+              // 需要后台能力点的小程序只对已登录且获授权的管理员显示。
+              final needsAdmin = apps.any((app) => app.permission != null);
+              final signedIn = needsAdmin && ref.watch(adminHasSessionProvider);
+              final admin = signedIn ? ref.watch(adminMeProvider) : null;
+              final visible = apps
+                  .where(
+                    (app) =>
+                        app.permission == null ||
+                        (admin?.asData?.value?.can(app.permission!) ?? false),
+                  )
+                  .toList();
+              return visible.isEmpty
+                  ? Center(child: Text('miniApps.empty'.tr()))
+                  : ListView.separated(
                     padding: const EdgeInsets.all(16),
-                    itemCount: apps.length,
+                    itemCount: visible.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
-                      final app = apps[index];
+                      final app = visible[index];
                       return Card(
                         child: ListTile(
                           contentPadding: const EdgeInsets.all(16),
@@ -50,7 +64,8 @@ class MiniAppsScreen extends ConsumerWidget {
                         ),
                       );
                     },
-                  ),
+                  );
+            },
           ),
     );
   }
@@ -136,6 +151,15 @@ class _MiniAppModuleState extends ConsumerState<_MiniAppModule> {
     super.dispose();
   }
 
+  Future<Map<String, Object?>> _panelSession() async {
+    final session = await ref.read(adminApiProvider).botPanelSession();
+    return {
+      'apiBase': session.apiBase,
+      'token': session.token,
+      'username': session.username,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final db = ref.watch(databaseProvider);
@@ -152,10 +176,13 @@ class _MiniAppModuleState extends ConsumerState<_MiniAppModule> {
       save: (payload) => db.saveMiniApp(widget.app.id, scope, payload),
       locale: context.locale.toLanguageTag(),
       dark: Theme.of(context).brightness == Brightness.dark,
+      panel: widget.app.panel ? _panelSession : null,
     );
     return MiniAppHost(
       controllerName: _controllerName,
       asset: widget.app.asset,
+      bundled: widget.app.isBundle,
+      src: widget.app.isBundle ? miniAppAssetUrl(widget.app.asset) : null,
       onMethodCall: bridge.call,
       loadingWidget: const Center(child: CircularProgressIndicator()),
     );

@@ -1,0 +1,20 @@
+{
+  "id": "bot-panel",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "icon": "🤖",
+  "name": {
+    "zh-CN": "机器人面板",
+    "zh-TW": "機器人面板",
+    "en-US": "Bot panel"
+  },
+  "description": {
+    "zh-CN": "管理 LKM 机器人：平台、模型、插件与日志",
+    "zh-TW": "管理 LKM 機器人：平台、模型、插件與日誌",
+    "en-US": "Manage the LKM bot: platforms, models, plugins and logs"
+  },
+  "embedded": true,
+  "entry": "index.html",
+  "permission": "admin.bot_panel",
+  "panel": true
+}
