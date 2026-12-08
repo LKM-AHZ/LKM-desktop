@@ -82,6 +82,9 @@ class MiniAppScreen extends ConsumerWidget {
     final userId = miniAppUserId(session.cachedAccessToken);
     final catalog = ref.watch(miniAppCatalogProvider);
     final app = catalog.asData?.value.where((a) => a.id == appId).firstOrNull;
+    // 带能力点的小程序只对持权管理员开放；列表页会隐藏，直接路由也必须拦。
+    final permission = app?.permission;
+    final admin = permission == null ? null : ref.watch(adminMeProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -93,20 +96,32 @@ class MiniAppScreen extends ConsumerWidget {
         error: (_, _) => _CatalogError(
           onRetry: () => ref.invalidate(miniAppCatalogProvider),
         ),
-        data: (_) => app == null
-            ? Center(child: Text('miniApps.notFound'.tr()))
-            : userId == null
-            ? Center(child: Text('miniApps.signIn'.tr()))
-            : _MiniAppModule(
-                key: ValueKey((
-                  app.id,
-                  miniAppAccountScope(session.serverUrl, userId),
-                  ref.watch(databaseProvider),
-                )),
-                app: app,
-                session: session,
-                userId: userId,
-              ),
+        data: (_) {
+          if (app == null) {
+            return Center(child: Text('miniApps.notFound'.tr()));
+          }
+          if (userId == null) {
+            return Center(child: Text('miniApps.signIn'.tr()));
+          }
+          if (permission != null) {
+            if (admin == null || admin.isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (admin.asData?.value?.can(permission) != true) {
+              return Center(child: Text('miniApps.noPermission'.tr()));
+            }
+          }
+          return _MiniAppModule(
+            key: ValueKey((
+              app.id,
+              miniAppAccountScope(session.serverUrl, userId),
+              ref.watch(databaseProvider),
+            )),
+            app: app,
+            session: session,
+            userId: userId,
+          );
+        },
       ),
     );
   }

@@ -6088,7 +6088,6 @@
     "bot_plugins": "Plugins",
     "bot_knowledge": "Knowledge bases",
     "bot_logs_history": "Log history",
-    "editInBrowser": "Edit in browser",
     "liveLogs": "Live logs in browser",
     "botSettings": "Bot settings in browser",
     "botUnavailable": "Bot is temporarily unavailable. Retry or open the panel in your browser.",
@@ -6136,6 +6135,7 @@
     "empty": "No mini apps yet",
     "notFound": "Mini app not found",
     "signIn": "Sign in to use mini apps",
+    "noPermission": "You do not have access to this mini app",
     "loadFailed": "Could not load mini apps",
     "retry": "Retry"
   },

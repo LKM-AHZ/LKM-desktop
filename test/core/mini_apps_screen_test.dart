@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -9,6 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:island/admin/admin_pod.dart';
+import 'package:island/community/user_pod.dart';
+import 'package:island/core/api/admin_api.dart';
+import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/api_session.dart';
 import 'package:island/core/config.dart';
 import 'package:island/mini_apps/mini_app_manifest.dart';
 import 'package:island/mini_apps/mini_apps_screen.dart';
@@ -120,6 +126,74 @@ void main() {
       expect(find.text('New tool'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  testWidgets(
+    'a permission-gated app refuses a direct route without the capability',
+    (tester) async {
+      final apps = parseMiniAppCatalog(
+        File('assets/webf/manifest.json').readAsStringSync(),
+      );
+      final botPanel = apps.firstWhere((app) => app.id == 'bot-panel');
+      final prefs = await SharedPreferences.getInstance();
+      final payload = base64Url
+          .encode(utf8.encode(jsonEncode({'user_id': 'u1'})))
+          .replaceAll('=', '');
+      await prefs.setString(
+        apiTokenStoreKey('http://localhost:8000'),
+        jsonEncode({'access_token': 'header.$payload.signature'}),
+      );
+      final session = ApiSession(
+        prefs: prefs,
+        serverUrl: 'http://localhost:8000',
+      );
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          miniAppCatalogProvider.overrideWith((ref) async => [botPanel]),
+          lkmApiSessionProvider.overrideWithValue(session),
+          lkmMeProvider.overrideWith((ref) async => null),
+          adminMeProvider.overrideWith(
+            (ref) async => const AdminSessionInfo(
+              id: 'u1',
+              accountLevel: 'admin',
+              role: 'member',
+              permissions: [],
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: EasyLocalization(
+            supportedLocales: const [Locale('en', 'US')],
+            path: 'assets/i18n',
+            saveLocale: false,
+            child: Builder(
+              builder: (context) => MaterialApp(
+                locale: context.locale,
+                supportedLocales: context.supportedLocales,
+                localizationsDelegates: [
+                  ...context.localizationDelegates,
+                  ...GlobalMaterialLocalizations.delegates,
+                  legacy.GlobalMaterialLocalizations.delegate,
+                  legacy.GlobalCupertinoLocalizations.delegate,
+                ],
+                home: const MiniAppScreen(appId: 'bot-panel'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('You do not have access to this mini app'), findsOneWidget);
     },
   );
 }

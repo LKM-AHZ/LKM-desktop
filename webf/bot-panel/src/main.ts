@@ -92,8 +92,8 @@ function showHostFailure() {
   root.innerHTML = [
     '<div style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#334155">',
     '<h1 style="font-size:1.25rem;margin-bottom:.75rem">无法连接机器人面板</h1>',
-    '<p style="line-height:1.6;color:#64748b">请先在后台完成管理员登录，再从应用内打开机器人面板。</p>',
-    '<p style="line-height:1.6;color:#64748b">Unable to reach the bot panel. Sign in to the admin console first, then reopen it from the app.</p>',
+    '<p style="line-height:1.6;color:#64748b">请先登录后台，并确认当前账号具有机器人面板权限，再从应用内打开。</p>',
+    '<p style="line-height:1.6;color:#64748b">Unable to open the bot panel. Sign in to the admin console with bot panel access, then reopen it from the app.</p>',
     '</div>',
   ].join('');
 }

@@ -81,29 +81,3 @@ class AdminBotSession {
   final String? token;
   final String? username;
 }
-
-/// 只在配置了 bot 的部署里签发一次性票据。不要持久化该 URL，也不要接受响应里的跳转源。
-Uri adminBotPanelUri(String serverUrl, String ticket, String route) {
-  const routes = {
-    '/',
-    '/platforms',
-    '/providers',
-    '/config',
-    '/plugins',
-    '/knowledge-base',
-    '/data/logs',
-    '/settings',
-  };
-  final server = Uri.parse(serverUrl);
-  if (!{'http', 'https'}.contains(server.scheme) ||
-      server.host.isEmpty ||
-      server.userInfo.isNotEmpty ||
-      ticket.trim().isEmpty ||
-      !routes.contains(route)) {
-    throw ArgumentError('Invalid Bot panel destination');
-  }
-  return Uri.parse(server.origin).replace(
-    path: '/bot/api/v1/auth/sso',
-    queryParameters: {'ticket': ticket, 'next': route},
-  );
-}

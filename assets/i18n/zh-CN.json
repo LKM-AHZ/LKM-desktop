@@ -6076,7 +6076,6 @@
     "bot_plugins": "插件",
     "bot_knowledge": "知识库",
     "bot_logs_history": "日志历史",
-    "editInBrowser": "在浏览器编辑",
     "liveLogs": "在浏览器查看实时日志",
     "botSettings": "在浏览器打开 Bot 设置",
     "botUnavailable": "Bot 暂时不可用，可重试或在浏览器打开面板。",
@@ -6124,6 +6123,7 @@
     "empty": "暂无小程序",
     "notFound": "此小程序不存在",
     "signIn": "登录后使用小程序",
+    "noPermission": "当前账号无权访问此小程序",
     "loadFailed": "小程序列表加载失败",
     "retry": "重试"
   },

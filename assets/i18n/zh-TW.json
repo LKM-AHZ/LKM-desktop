@@ -5903,7 +5903,6 @@
     "bot_plugins": "外掛",
     "bot_knowledge": "知識庫",
     "bot_logs_history": "日誌歷史",
-    "editInBrowser": "在瀏覽器編輯",
     "liveLogs": "在瀏覽器查看即時日誌",
     "botSettings": "在瀏覽器開啟 Bot 設定",
     "botUnavailable": "Bot 暫時無法使用，可重試或在瀏覽器開啟面板。",
@@ -5946,7 +5945,7 @@
   "legalDocument": {
     "language": "本文以簡體中文提供。"
   },
-  "miniApps": {"title": "小程式", "empty": "暫無小程式", "notFound": "此小程式不存在", "signIn": "登入後使用小程式", "loadFailed": "小程式清單載入失敗", "retry": "重試"},
+  "miniApps": {"title": "小程式", "empty": "暫無小程式", "notFound": "此小程式不存在", "signIn": "登入後使用小程式", "noPermission": "目前帳號無權存取此小程式", "loadFailed": "小程式清單載入失敗", "retry": "重試"},
   "workbench": {
     "all": "全部",
     "brand": "理科迷",
