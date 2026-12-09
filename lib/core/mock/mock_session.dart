@@ -18,9 +18,13 @@ import 'package:island/core/mock/mock_config.dart';
 /// unscoped legacy `lkm_api_token_pair`, so seeding that one would be wiped on
 /// the next boot and land on the login screen again.
 Future<void> seedMockSession(SharedPreferences prefs) async {
-  if (!kMockApiEnabled) return;
+  if (!kMockSessionEnabled) return;
 
-  final serverUrl = prefs.getString(kLkmServerStoreKey) ?? kLkmServerDefault;
+  // An external mock server is addressed by the compile-time URL, not by
+  // whatever address the previous real run stored.
+  final serverUrl = kMockExternalEnabled
+      ? kMockServerUrl
+      : prefs.getString(kLkmServerStoreKey) ?? kLkmServerDefault;
   final access = buildMockJwt(subject: kMockUserId);
   final refresh = buildMockJwt(subject: kMockUserId);
 

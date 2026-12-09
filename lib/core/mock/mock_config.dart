@@ -11,6 +11,28 @@ import 'dart:convert';
 /// `lib/core/mock/fixtures.dart`.
 const bool kMockApiEnabled = bool.fromEnvironment('USE_MOCK_API');
 
+/// Whether to talk to an external third-party mock server instead of the
+/// in-process fixtures.
+///
+/// Enable with `--dart-define=MOCK_EXTERNAL=true`, optionally together with
+/// `--dart-define=MOCK_SERVER_URL=http://127.0.0.1:4010` (Prism) or
+/// `http://127.0.0.1:8080` (WireMock). In this mode the Dio interceptor is
+/// **not** installed, so requests reach the mock server; the fake signed-in
+/// session and the loopback WebSocket are still used, because neither mock
+/// server implements token signing or the realtime gateway.
+const bool kMockExternalEnabled = bool.fromEnvironment('MOCK_EXTERNAL');
+
+/// Base URL of the external mock server (only read when
+/// [kMockExternalEnabled]). Matches `tools/mock/mock.sh` defaults.
+const String kMockServerUrl = String.fromEnvironment(
+  'MOCK_SERVER_URL',
+  defaultValue: 'http://127.0.0.1:4010',
+);
+
+/// Whether this run needs the fake signed-in session, whichever mock transport
+/// is in use (in-process fixtures or an external server).
+const bool kMockSessionEnabled = kMockApiEnabled || kMockExternalEnabled;
+
 /// Whether unmatched requests should be answered instead of failing.
 ///
 /// A mock run is only useful if an endpoint nobody wrote a fixture for does

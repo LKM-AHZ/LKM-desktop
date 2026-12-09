@@ -222,7 +222,7 @@ class ApiSession {
 
   static Map? _claims(String accessToken) {
     try {
-      return jsonDecode(
+          return jsonDecode(
             utf8.decode(
               base64Url.decode(
                 base64Url.normalize(accessToken.split('.')[1]),
@@ -278,8 +278,11 @@ class ApiSession {
     // Offline UI work: answer from fixtures before anything dials out. Added
     // here rather than per-provider so both the business and the refresh Dio
     // are covered — a refresh that reached the network would carry an unsigned
-    // token and sign the mock session out.
-    if (kMockApiEnabled) dio.interceptors.add(buildMockInterceptor());
+    // token and sign the mock session out. External mock servers replace this
+    // interceptor, so it is skipped there.
+    if (kMockApiEnabled && !kMockExternalEnabled) {
+      dio.interceptors.add(buildMockInterceptor());
+    }
   }
 
   /// Adopts a freshly issued pair (login / registration).

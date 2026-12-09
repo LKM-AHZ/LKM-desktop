@@ -44,7 +44,7 @@ final lkmWsClientProvider = Provider.autoDispose<LkmWsClient>((ref) {
     // Without this the refused dial surfaces as an unhandled exception —
     // `LkmWsClient.connect` only guards the synchronous call, and the socket
     // error arrives later on `channel.stream`.
-    connect: kMockApiEnabled
+    connect: kMockSessionEnabled
         ? (uri) => MockWebSocketChannel()
         : WebSocketChannel.connect,
   );

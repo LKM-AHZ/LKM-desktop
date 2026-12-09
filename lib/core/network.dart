@@ -938,8 +938,10 @@ final apiClientProvider = Provider<Dio>((ref) {
 /// Answers requests from fixtures when `--dart-define=USE_MOCK_API=true`.
 ///
 /// A no-op otherwise, so a normal build keeps its exact network behaviour.
+/// With `MOCK_EXTERNAL=true` requests must reach the third-party mock server,
+/// so the interceptor stays off even if `USE_MOCK_API` is also set.
 void _attachMockInterceptor(Dio dio) {
-  if (!kMockApiEnabled) return;
+  if (!kMockApiEnabled || kMockExternalEnabled) return;
   dio.interceptors.add(buildMockInterceptor());
 }
 

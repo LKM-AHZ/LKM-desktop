@@ -8,12 +8,17 @@ import 'package:island/core/api/files_api.dart';
 import 'package:island/core/api/quota_api.dart';
 import 'package:island/core/api/review_api.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/mock/mock_config.dart';
 import 'package:island/core/services/udid.dart';
 
 /// The LKM-service host the app talks to, as the user entered it (no `/api/v1`).
 class LkmServerUrlNotifier extends Notifier<String> {
   @override
   String build() {
+    // External mock runs always use the compile-time mock address, so a server
+    // saved by an earlier real run cannot silently point the app at the wrong
+    // host.
+    if (kMockExternalEnabled) return kMockServerUrl;
     final prefs = ref.watch(sharedPreferencesProvider);
     return prefs.getString(kLkmServerStoreKey) ?? kLkmServerDefault;
   }

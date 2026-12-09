@@ -39,8 +39,7 @@
 | 工单 | 已完成 | 客服工单与问题追踪 |
 | 主页面板 | 已完成 | 个人主页上的自定义小组件 |
 | 工作区 | 已完成 | 共享协作空间 |
-| 成就与进度 | 已完成 | 记录你在 Solar Network 的一点一滴 |
-| 联邦网络 | 测试版 | 与其他联邦实例互动 |
+| 成就与进度 | 已完成 | 记录你在理科迷的一点一滴 |
 
 ---
 
@@ -118,13 +117,6 @@ flutter build <platform>
 
 ---
 
-## 参与贡献
-
-我们欢迎各种形式的贡献！参与前请阅读我们的[行为准则](./CODE_OF_CONDUCT.md)。
-
-- [报告 Bug](https://github.com/Solsynth/HyperNet.Surface/issues)
-- [建议新功能](https://github.com/Solsynth/HyperNet.Surface/discussions)
-
 ## 许可协议
 
 本项目采用 GNU Affero 通用公共许可证 v3.0（AGPL-3.0）授权。
@@ -148,8 +140,22 @@ flutter build <platform>
 
 保留的 Solar 服务独立使用 `--dart-define=NETWORK_SERVER_URL=<服务地址>`，默认同为本机地址。Android HTTPS 应用链接的主机通过 Gradle property 或环境变量 `LKM_APP_LINK_HOST` 指定，默认 `localhost`；打包时应与 LKM 服务主机一致，更改主机后需重新打包。
 
-'''bash
+```bash
+# 进程内 fixtures（只有账号/健康检查等少量端点，列表为空页）
 flutter run -d linux \
   --dart-define=USE_MOCK_API=true \
   --dart-define=MOCK_DELAY_MS=400
-  '''
+
+# 第三方 mock 服务器（Prism 按 OpenAPI 生成 / WireMock 回放真实录制）
+../tools/mock/mock.sh prism     # http://127.0.0.1:4010
+../tools/mock/mock.sh record    # http://127.0.0.1:8080，反代真后端录制
+../tools/mock/mock.sh replay    # 离线回放
+
+flutter run -d linux \
+  --dart-define=MOCK_EXTERNAL=true \
+  --dart-define=MOCK_SERVER_URL=http://127.0.0.1:4010
+```
+
+`MOCK_EXTERNAL=true` 不安装 Dio 拦截器，请求直接打到 mock 服务器；模拟登录会话与本地 WebSocket 仍保留，所以无需认证和网关即可启动。Prism 对 `additionalProperties: true` 的裸端点默认只能回 `{}`；跑过一次 `record` 后，`prism` 会把 `recordings/` 里的真实响应转成示例（包括契约里没有的端点），裸端点和原本 404 的端点也会返回真实数据，并带上录制到的 `X-Total`。
+
+录制时反过来：按正常方式启动（不带 `MOCK_EXTERNAL`），服务器地址填 `http://127.0.0.1:8080` 并登录真实账号，WireMock 会把经过的请求响应录进 `tools/mock/recordings/`；之后 `replay` 离线回放。录制内容含真实 token 与用户数据，该目录已 gitignore。
