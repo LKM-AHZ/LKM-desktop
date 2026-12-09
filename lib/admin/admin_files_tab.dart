@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:island/admin/admin_pod.dart';
 import 'package:island/admin/admin_widgets.dart';
+import 'package:island/core/api/admin_api.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/shared/widgets/alert.dart';
 
@@ -62,6 +63,30 @@ class AdminFilesTab extends HookConsumerWidget {
           );
         }
         clearSelection();
+        ref.invalidate(adminFilesProvider);
+      } on ApiException catch (error) {
+        if (context.mounted) showSnackBar(error.message);
+      }
+    }
+
+    Future<void> reviewOne(AdminFile file, String target) async {
+      String? comment;
+      if (target == 'rejected') {
+        comment = await showDialog<String>(
+          context: context,
+          builder: (_) => const _RejectReasonDialog(),
+        );
+        if (comment == null || comment.trim().isEmpty) return;
+      }
+      if (!context.mounted) return;
+      try {
+        await runAdminAction(
+          context,
+          ref,
+          () => ref
+              .read(adminApiProvider)
+              .reviewFile(file.id, status: target, comment: comment),
+        );
         ref.invalidate(adminFilesProvider);
       } on ApiException catch (error) {
         if (context.mounted) showSnackBar(error.message);
@@ -161,6 +186,20 @@ class AdminFilesTab extends HookConsumerWidget {
                         return CheckboxListTile(
                           value: selected.value.contains(file.id),
                           onChanged: (_) => toggle(file.id),
+                          secondary: PopupMenuButton<String>(
+                            tooltip: 'adminMore.review'.tr(),
+                            onSelected: (value) => reviewOne(file, value),
+                            itemBuilder: (_) => [
+                              PopupMenuItem(
+                                value: 'approved',
+                                child: Text('adminPanel.fileApprove'.tr()),
+                              ),
+                              PopupMenuItem(
+                                value: 'rejected',
+                                child: Text('adminPanel.fileReject'.tr()),
+                              ),
+                            ],
+                          ),
                           title: Text(
                             file.originalName,
                             maxLines: 1,

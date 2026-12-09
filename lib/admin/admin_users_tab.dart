@@ -81,13 +81,27 @@ class AdminUsersTab extends HookConsumerWidget {
                                     user.phone!,
                                 ].join('\n'),
                               ),
-                              trailing: Chip(
-                                label: Text(
-                                  (user.locked
-                                          ? 'adminMore.locked'
-                                          : 'adminMore.unlocked')
-                                      .tr(),
-                                ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    (user.locked
+                                            ? 'adminMore.locked'
+                                            : 'adminMore.unlocked')
+                                        .tr(),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'adminMore.roles'.tr(),
+                                    icon: const Icon(Symbols.manage_accounts),
+                                    onPressed: () => showDialog<void>(
+                                      context: context,
+                                      builder: (_) => _UserRolesDialog(
+                                        userId: user.id,
+                                        username: user.username,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             );
                           },
@@ -101,6 +115,124 @@ class AdminUsersTab extends HookConsumerWidget {
               ],
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _UserRolesDialog extends HookConsumerWidget {
+  const _UserRolesDialog({required this.userId, required this.username});
+
+  final String userId;
+  final String username;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final revision = useState(0);
+    final picked = useState<String?>(null);
+    final future = useMemoized(() async {
+      final api = ref.read(adminApiProvider);
+      final all = await api.assignableRoles();
+      final mine = await api.userRoles(userId);
+      return (all, mine.toSet());
+    }, [revision.value]);
+
+    Future<void> change(String role, {required bool assign}) async {
+      try {
+        final api = ref.read(adminApiProvider);
+        if (assign) {
+          await api.assignRole(userId, role);
+        } else {
+          await api.revokeRole(userId, role);
+        }
+        if (context.mounted) revision.value++;
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('$error')));
+        }
+      }
+    }
+
+    return AlertDialog(
+      title: Text('${'adminMore.roles'.tr()} · $username'),
+      content: SizedBox(
+        width: 420,
+        child: FutureBuilder(
+          future: future,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Text('${snapshot.error}');
+            }
+            final data = snapshot.data;
+            if (data == null) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            final (all, mine) = data;
+            final remaining = all.where((role) => !mine.contains(role)).toList();
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (mine.isEmpty)
+                  Text('adminMore.noRoles'.tr())
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final role in mine)
+                        InputChip(
+                          label: Text(role),
+                          onDeleted: () => change(role, assign: false),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 16),
+                if (remaining.isNotEmpty)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButton<String>(
+                          isExpanded: true,
+                          value: picked.value,
+                          hint: Text('adminMore.addRole'.tr()),
+                          items: [
+                            for (final role in remaining)
+                              DropdownMenuItem(value: role, child: Text(role)),
+                          ],
+                          onChanged: (value) => picked.value = value,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: picked.value == null
+                            ? null
+                            : () async {
+                                final role = picked.value!;
+                                picked.value = null;
+                                await change(role, assign: true);
+                              },
+                        child: Text('adminMore.addRole'.tr()),
+                      ),
+                    ],
+                  )
+                else
+                  Text('adminMore.noMoreRoles'.tr()),
+              ],
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('adminMore.close'.tr()),
         ),
       ],
     );

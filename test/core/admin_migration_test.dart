@@ -333,7 +333,9 @@ void main() {
     },
   );
 
-  testWidgets('bot tab is only the webf panel launcher', (tester) async {
+  testWidgets('bot tab shows the webf panel launcher and overview', (
+    tester,
+  ) async {
     final adapter = _Adapter((o) => _json(null));
     final api = await _api(adapter);
     await _pump(tester, api, const AdminBotTab());
@@ -343,7 +345,14 @@ void main() {
       find.text('Runs inside the app. Sign in to the admin console first.'),
       findsOneWidget,
     );
-    expect(adapter.requests, isEmpty);
+    expect(
+      adapter.requests.map((r) => r.uri.path),
+      contains('/api/v1/admin/bot/overview'),
+    );
+    expect(
+      find.text('Bot is not connected to this deployment.'),
+      findsOneWidget,
+    );
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(

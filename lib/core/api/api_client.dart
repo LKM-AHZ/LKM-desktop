@@ -335,6 +335,7 @@ class ApiClient {
     String path, {
     required FormData form,
     Map<String, dynamic>? query,
+    Map<String, String>? headers,
     CancelToken? cancelToken,
   }) async {
     final response = await _send(
@@ -342,7 +343,10 @@ class ApiClient {
       path,
       body: form,
       query: query,
-      headers: {'Content-Type': 'multipart/form-data'},
+      headers: {
+        ...?headers,
+        'Content-Type': 'multipart/form-data',
+      },
       cancelToken: cancelToken,
     );
     return _unwrap(response, 'POST', path);

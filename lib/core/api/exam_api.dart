@@ -23,6 +23,7 @@ class Exam {
     this.startsAt,
     this.endsAt,
     this.requiresRegistration = false,
+    this.isArchived = false,
   });
 
   final String id;
@@ -41,6 +42,7 @@ class Exam {
   final int questionCount;
   final DateTime createdAt;
   final bool requiresRegistration;
+  final bool isArchived;
 
   bool get isCompetition => type == 'competition';
 
@@ -66,6 +68,7 @@ class Exam {
       questionCount: _asInt(json['question_count']),
       createdAt: _asLocal(json['created_at']) ?? DateTime(1970),
       requiresRegistration: json['requires_registration'] == true,
+      isArchived: json['is_archived'] == true,
     );
   }
 }
@@ -271,6 +274,235 @@ class ExamRanking {
   );
 }
 
+/// One practice group (`GET /exam/practice/groups`).
+class PracticeGroup {
+  const PracticeGroup({
+    required this.id,
+    required this.key,
+    required this.title,
+    required this.questionCount,
+    this.description,
+    this.examIds = const [],
+  });
+
+  final String id;
+  final String key;
+  final String title;
+  final String? description;
+  final int questionCount;
+  final List<String> examIds;
+
+  factory PracticeGroup.fromJson(Map<String, dynamic> json) {
+    final ids = json['exam_ids'];
+    return PracticeGroup(
+      id: '${json['id'] ?? ''}',
+      key: '${json['key'] ?? ''}',
+      title: '${json['title'] ?? ''}',
+      description: json['description'] as String?,
+      questionCount: _asInt(json['question_count']),
+      examIds: ids is List
+          ? ids.map((e) => '$e').toList(growable: false)
+          : const [],
+    );
+  }
+}
+
+/// One wrong-answer book entry (`GET /exam/wrong-answers`).
+class WrongAnswer {
+  const WrongAnswer({
+    required this.questionId,
+    required this.kind,
+    required this.content,
+    required this.wrongCount,
+    required this.correctStreak,
+    required this.mastered,
+    this.groupId,
+    this.options = const [],
+    this.difficulty = 1,
+    this.unavailable = false,
+  });
+
+  final String questionId;
+  final String? groupId;
+  final String kind;
+  final String content;
+  final List<ExamOption> options;
+  final int difficulty;
+  final int wrongCount;
+  final int correctStreak;
+  final bool mastered;
+  final bool unavailable;
+
+  factory WrongAnswer.fromJson(Map<String, dynamic> json) {
+    final raw = json['options'];
+    return WrongAnswer(
+      questionId: '${json['question_id'] ?? ''}',
+      groupId: json['group_id'] as String?,
+      kind: '${json['kind'] ?? 'single'}',
+      content: '${json['content'] ?? ''}',
+      options: raw is List
+          ? raw
+                .whereType<Map>()
+                .map((e) => ExamOption.fromJson(Map<String, dynamic>.from(e)))
+                .toList(growable: false)
+          : const [],
+      difficulty: _asInt(json['difficulty'], 1),
+      wrongCount: _asInt(json['wrong_count']),
+      correctStreak: _asInt(json['correct_streak']),
+      mastered: json['mastered'] == true,
+      unavailable: json['unavailable'] == true,
+    );
+  }
+}
+
+/// One shared trial (`GET /exam/trials/{key}`).
+class ExamTrial {
+  const ExamTrial({
+    required this.id,
+    required this.examId,
+    required this.key,
+    required this.title,
+    required this.isPublished,
+    this.description,
+  });
+
+  final String id;
+  final String examId;
+  final String key;
+  final String title;
+  final String? description;
+  final bool isPublished;
+
+  factory ExamTrial.fromJson(Map<String, dynamic> json) => ExamTrial(
+    id: '${json['id'] ?? ''}',
+    examId: '${json['exam_id'] ?? ''}',
+    key: '${json['key'] ?? ''}',
+    title: '${json['title'] ?? ''}',
+    description: json['description'] as String?,
+    isPublished: json['is_published'] == true,
+  );
+}
+
+/// One question-bank group (`GET /exam/admin/groups`).
+class ExamGroup {
+  const ExamGroup({
+    required this.id,
+    required this.key,
+    required this.title,
+    required this.questionCount,
+    this.description,
+  });
+
+  final String id;
+  final String key;
+  final String title;
+  final String? description;
+  final int questionCount;
+
+  factory ExamGroup.fromJson(Map<String, dynamic> json) => ExamGroup(
+    id: '${json['id'] ?? ''}',
+    key: '${json['key'] ?? ''}',
+    title: '${json['title'] ?? ''}',
+    description: json['description'] as String?,
+    questionCount: _asInt(json['question_count']),
+  );
+}
+
+/// Admin-side question view (contains the answer; never render publicly).
+class AdminExamQuestion {
+  const AdminExamQuestion({
+    required this.id,
+    required this.kind,
+    required this.content,
+    required this.reviewStatus,
+    required this.score,
+    required this.difficulty,
+    this.groupId,
+    this.answer = '',
+    this.options = const [],
+    this.analysis,
+  });
+
+  final String id;
+  final String? groupId;
+  final String kind;
+  final String content;
+  final String reviewStatus;
+  final int score;
+  final int difficulty;
+  final String answer;
+  final List<ExamOption> options;
+  final String? analysis;
+
+  factory AdminExamQuestion.fromJson(Map<String, dynamic> json) {
+    final raw = json['options'];
+    return AdminExamQuestion(
+      id: '${json['id'] ?? ''}',
+      groupId: json['group_id'] as String?,
+      kind: '${json['kind'] ?? 'single'}',
+      content: '${json['content'] ?? ''}',
+      reviewStatus: '${json['review_status'] ?? 'approved'}',
+      score: _asInt(json['score']),
+      difficulty: _asInt(json['difficulty'], 1),
+      answer: '${json['answer'] ?? ''}',
+      options: raw is List
+          ? raw
+                .whereType<Map>()
+                .map((e) => ExamOption.fromJson(Map<String, dynamic>.from(e)))
+                .toList(growable: false)
+          : const [],
+      analysis: json['analysis'] as String?,
+    );
+  }
+}
+
+/// One attempt row in the admin audit list (`GET /exam/admin/attempts`).
+class AdminExamAttempt {
+  const AdminExamAttempt({
+    required this.attemptId,
+    required this.examId,
+    required this.examTitle,
+    required this.userId,
+    required this.status,
+    required this.mode,
+    required this.score,
+    required this.passed,
+    required this.isTrial,
+    required this.startedAt,
+    this.submittedAt,
+    this.reviewedAt,
+  });
+
+  final String attemptId;
+  final String examId;
+  final String examTitle;
+  final String userId;
+  final String status;
+  final String mode;
+  final int score;
+  final bool passed;
+  final bool isTrial;
+  final DateTime startedAt;
+  final DateTime? submittedAt;
+  final DateTime? reviewedAt;
+
+  factory AdminExamAttempt.fromJson(Map<String, dynamic> json) =>
+      AdminExamAttempt(
+        attemptId: '${json['attempt_id'] ?? ''}',
+        examId: '${json['exam_id'] ?? ''}',
+        examTitle: '${json['exam_title'] ?? ''}',
+        userId: '${json['user_id'] ?? ''}',
+        status: '${json['status'] ?? ''}',
+        mode: '${json['mode'] ?? ''}',
+        score: _asInt(json['score']),
+        passed: json['passed'] == true,
+        isTrial: json['is_trial'] == true,
+        startedAt: _asLocal(json['started_at']) ?? DateTime(1970),
+        submittedAt: _asLocal(json['submitted_at']),
+        reviewedAt: _asLocal(json['reviewed_at']),
+      );
+}
+
 /// Reads and writes `/exam/*`: the hall, the attempt lifecycle, certificates
 /// and the competition leaderboard.
 class ExamApi {
@@ -327,7 +559,7 @@ class ExamApi {
   /// `T`/`F` for judge questions. Scoring happens on the service.
   Future<ExamResult> submitAttempt(
     String attemptId,
-    Map<String, String> answers,
+    Map<String, Object?> answers,
   ) async {
     final json = await _client.post(
       '/exam/attempts/$attemptId/submit',
@@ -355,6 +587,260 @@ class ExamApi {
       query: {'page': page, 'limit': limit},
       parseItem: ExamRanking.fromJson,
     );
+  }
+
+  // --- practice / wrong answers / trials (candidate side) -------------------
+
+  Future<List<PracticeGroup>> practiceGroups() => _client.getList(
+    '/exam/practice/groups',
+    parseItem: PracticeGroup.fromJson,
+  );
+
+  Future<ExamAttempt> startPractice({
+    required String examId,
+    String? groupId,
+    bool wrongOnly = false,
+  }) async {
+    final json = await _client.post(
+      '/exam/practice/start',
+      body: {
+        'exam_id': examId,
+        'group_id': ?groupId,
+        'wrong_only': wrongOnly,
+      },
+    );
+    if (json is! Map) throw _shape('POST', '/exam/practice/start');
+    return ExamAttempt.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<List<WrongAnswer>> wrongAnswers() => _client.getList(
+    '/exam/wrong-answers',
+    parseItem: WrongAnswer.fromJson,
+  );
+
+  Future<void> removeWrongAnswer(String questionId) =>
+      _client.delete('/exam/wrong-answers/$questionId');
+
+  Future<WrongAnswer> masterWrongAnswer(String questionId) async {
+    final json = await _client.post('/exam/wrong-answers/$questionId/master');
+    if (json is! Map) {
+      throw _shape('POST', '/exam/wrong-answers/$questionId/master');
+    }
+    return WrongAnswer.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<ExamTrial> trial(String key) async {
+    final json = await _client.getObject('/exam/trials/$key');
+    return ExamTrial.fromJson(json);
+  }
+
+  Future<ExamAttempt> startTrial(String key) async {
+    final json = await _client.post('/exam/trials/$key/attempts');
+    if (json is! Map) throw _shape('POST', '/exam/trials/$key/attempts');
+    return ExamAttempt.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  // --- admin ----------------------------------------------------------------
+
+  Future<ApiPage<Exam>> adminExams({
+    String? type,
+    int page = 1,
+    int limit = 20,
+  }) => _client.getPage(
+    '/exam/admin/exams',
+    query: {'page': page, 'limit': limit, 'type': ?type},
+    parseItem: Exam.fromJson,
+  );
+
+  Future<ApiPage<ExamGroup>> adminGroups({int page = 1, int limit = 50}) =>
+      _client.getPage(
+        '/exam/admin/groups',
+        query: {'page': page, 'limit': limit},
+        parseItem: ExamGroup.fromJson,
+      );
+
+  Future<ExamGroup> adminCreateGroup(Map<String, Object?> body) async {
+    final json = await _client.post('/exam/admin/groups', body: body);
+    if (json is! Map) throw _shape('POST', '/exam/admin/groups');
+    return ExamGroup.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<ExamGroup> adminUpdateGroup(
+    String id,
+    Map<String, Object?> body,
+  ) async {
+    final json = await _client.patch('/exam/admin/groups/$id', body: body);
+    if (json is! Map) throw _shape('PATCH', '/exam/admin/groups/$id');
+    return ExamGroup.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<void> adminDeleteGroup(String id) =>
+      _client.delete('/exam/admin/groups/$id');
+
+  Future<ApiPage<AdminExamQuestion>> adminQuestions({
+    String? groupId,
+    String? examId,
+    String? reviewStatus,
+    bool includeDeleted = false,
+    int page = 1,
+    int limit = 50,
+  }) => _client.getPage(
+    '/exam/admin/questions',
+    query: {
+      'page': page,
+      'limit': limit,
+      'group_id': ?groupId,
+      'exam_id': ?examId,
+      'review_status': ?reviewStatus,
+      'include_deleted': includeDeleted,
+    },
+    parseItem: AdminExamQuestion.fromJson,
+  );
+
+  Future<AdminExamQuestion> adminCreateQuestion(Map<String, Object?> body) async {
+    final json = await _client.post('/exam/admin/questions', body: body);
+    if (json is! Map) throw _shape('POST', '/exam/admin/questions');
+    return AdminExamQuestion.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<AdminExamQuestion> adminUpdateQuestion(
+    String id,
+    Map<String, Object?> body,
+  ) async {
+    final json = await _client.patch('/exam/admin/questions/$id', body: body);
+    if (json is! Map) throw _shape('PATCH', '/exam/admin/questions/$id');
+    return AdminExamQuestion.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<void> adminDeleteQuestion(String id) =>
+      _client.delete('/exam/admin/questions/$id');
+
+  Future<AdminExamQuestion> adminReviewQuestion(
+    String id, {
+    required bool approve,
+  }) async {
+    final json = await _client.post(
+      '/exam/admin/questions/$id/review',
+      body: {'action': approve ? 'approve' : 'reject'},
+    );
+    if (json is! Map) {
+      throw _shape('POST', '/exam/admin/questions/$id/review');
+    }
+    return AdminExamQuestion.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<int> adminImportQuestions({
+    required String groupId,
+    required List<Map<String, Object?>> questions,
+  }) async {
+    final json = await _client.post(
+      '/exam/admin/questions/import',
+      body: {'group_id': groupId, 'questions': questions},
+    );
+    if (json is! Map) throw _shape('POST', '/exam/admin/questions/import');
+    return _asInt(json['imported']);
+  }
+
+  Future<List<AdminExamQuestion>> adminExportQuestions({String? groupId}) =>
+      _client.getList(
+        '/exam/admin/questions/export',
+        query: {'group_id': ?groupId},
+        parseItem: AdminExamQuestion.fromJson,
+      );
+
+  Future<Exam> adminCreateExam(Map<String, Object?> body) async {
+    final json = await _client.post('/exam/admin/exams', body: body);
+    if (json is! Map) throw _shape('POST', '/exam/admin/exams');
+    return Exam.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<Exam> adminUpdateExam(String id, Map<String, Object?> body) async {
+    final json = await _client.patch('/exam/admin/exams/$id', body: body);
+    if (json is! Map) throw _shape('PATCH', '/exam/admin/exams/$id');
+    return Exam.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<Exam> adminAssignGroups(String id, List<String> groupIds) async {
+    final json = await _client.post(
+      '/exam/admin/exams/$id/groups',
+      body: {'group_ids': groupIds},
+    );
+    if (json is! Map) throw _shape('POST', '/exam/admin/exams/$id/groups');
+    return Exam.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<Exam> adminPublishExam(String id) async {
+    final json = await _client.post('/exam/admin/exams/$id/publish');
+    if (json is! Map) throw _shape('POST', '/exam/admin/exams/$id/publish');
+    return Exam.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<Exam> adminArchiveExam(String id) async {
+    final json = await _client.post('/exam/admin/exams/$id/archive');
+    if (json is! Map) throw _shape('POST', '/exam/admin/exams/$id/archive');
+    return Exam.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<Exam> adminPublishPractice(String id) async {
+    final json = await _client.post('/exam/admin/exams/$id/publish-practice');
+    if (json is! Map) {
+      throw _shape('POST', '/exam/admin/exams/$id/publish-practice');
+    }
+    return Exam.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<ExamTrial> adminCreateTrial(
+    String examId,
+    Map<String, Object?> body,
+  ) async {
+    final json = await _client.post(
+      '/exam/admin/exams/$examId/trials',
+      body: body,
+    );
+    if (json is! Map) {
+      throw _shape('POST', '/exam/admin/exams/$examId/trials');
+    }
+    return ExamTrial.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  Future<ApiPage<AdminExamAttempt>> adminAttempts({
+    String? examId,
+    String? status,
+    int page = 1,
+    int limit = 20,
+  }) => _client.getPage(
+    '/exam/admin/attempts',
+    query: {
+      'page': page,
+      'limit': limit,
+      'exam_id': ?examId,
+      'status': ?status,
+    },
+    parseItem: AdminExamAttempt.fromJson,
+  );
+
+  Future<ExamResult> adminReviewAnswer(
+    String attemptId,
+    String questionId, {
+    required bool isCorrect,
+    double? awardedPoints,
+    String? note,
+  }) async {
+    final json = await _client.post(
+      '/exam/admin/attempts/$attemptId/answers/$questionId/review',
+      body: {
+        'is_correct': isCorrect,
+        'awarded_points': ?awardedPoints,
+        'note': ?note,
+      },
+    );
+    if (json is! Map) {
+      throw _shape(
+        'POST',
+        '/exam/admin/attempts/$attemptId/answers/$questionId/review',
+      );
+    }
+    return ExamResult.fromJson(Map<String, dynamic>.from(json));
   }
 
   static ApiException _shape(String method, String path) => ApiException(

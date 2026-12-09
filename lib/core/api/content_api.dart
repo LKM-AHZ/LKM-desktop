@@ -557,9 +557,9 @@ class ContentApi {
     );
   }
 
-  /// Creates a discussion post and returns its id. Forum posts are the only
-  /// write shape the desktop exposes for now: articles/columns/blog/QA have
-  /// their own review pipelines and stay on the website.
+  /// Creates a discussion post and returns its id. Forum posts are currently
+  /// the only content write shape this client calls; articles/columns/blog/QA
+  /// write surfaces are not wired in the desktop.
   Future<String> createDiscussion({
     required String boardId,
     required String title,

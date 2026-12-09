@@ -6,6 +6,7 @@ import 'package:island/core/api/api_session.dart';
 import 'package:island/core/api/content_api.dart';
 import 'package:island/core/api/files_api.dart';
 import 'package:island/core/api/quota_api.dart';
+import 'package:island/core/api/review_api.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/services/udid.dart';
 
@@ -85,6 +86,11 @@ final contentApiProvider = Provider<ContentApi>((ref) {
 /// Per-resource quota reads (`GET /quotas/me`).
 final quotaApiProvider = Provider<QuotaApi>((ref) {
   return QuotaApi(ref.watch(lkmApiSessionProvider).client);
+});
+
+/// Admin review queues (board/column/project applications, pending articles).
+final reviewApiProvider = Provider<ReviewApi>((ref) {
+  return ReviewApi(ref.watch(lkmApiSessionProvider).client);
 });
 
 /// Outcome of probing a candidate server before the user commits to it.

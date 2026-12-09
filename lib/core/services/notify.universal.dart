@@ -693,6 +693,35 @@ Future<bool> _registerVoipTokenIfAvailable(
   }
 }
 
+/// Unregisters this device's push tokens before the session is cleared.
+///
+/// Sign-out happens while the caller still has a usable bearer token, so the
+/// server row is removed instead of lingering until delivery starts failing.
+Future<void> unsubscribePushNotification(Dio apiClient) async {
+  if (Firebase.apps.isEmpty) return;
+  final tokens = <String>{};
+  try {
+    final fcm = await FirebaseMessaging.instance.getToken();
+    if (fcm != null && fcm.isNotEmpty) tokens.add(fcm);
+  } catch (_) {}
+  if (!kIsWeb && Platform.isIOS) {
+    try {
+      final apns = await FirebaseMessaging.instance.getAPNSToken();
+      if (apns != null && apns.isNotEmpty) tokens.add(apns);
+    } catch (_) {}
+  }
+  for (final token in tokens) {
+    try {
+      await apiClient.delete(
+        '/notification/me/tokens',
+        queryParameters: {'token': token},
+      );
+    } catch (err) {
+      Logger.root.warning('[Notification] Failed to unregister push token', err);
+    }
+  }
+}
+
 Future<void> _putTokenToRemote(
   Dio apiClient,
   String token,

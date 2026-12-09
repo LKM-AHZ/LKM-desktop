@@ -35,6 +35,40 @@ class BlogSeries {
   }
 }
 
+/// One blog-series comment (`GET /blog/series/{id}/comments`).
+class BlogComment {
+  const BlogComment({
+    required this.id,
+    required this.userId,
+    required this.content,
+    required this.createdAt,
+    this.parentId,
+    this.displayName = '',
+  });
+
+  final String id;
+  final String userId;
+  final String content;
+  final String? parentId;
+  final DateTime createdAt;
+  final String displayName;
+
+  factory BlogComment.fromJson(Map<String, dynamic> json) {
+    final profile = json['profile'];
+    final nickname = profile is Map ? '${profile['nickname'] ?? ''}' : '';
+    return BlogComment(
+      id: '${json['id'] ?? ''}',
+      userId: '${json['user_id'] ?? ''}',
+      content: '${json['content'] ?? ''}',
+      parentId: json['parent_id'] as String?,
+      createdAt:
+          DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal() ??
+          DateTime(1970),
+      displayName: nickname,
+    );
+  }
+}
+
 class BlogApi {
   const BlogApi(this.client);
   final ApiClient client;
@@ -100,6 +134,39 @@ class BlogApi {
       },
     );
   }
+
+  /// `POST /blog/series/{id}/star` — toggle the viewer's star.
+  Future<bool> star(String id) async {
+    final raw = await client.post(
+      '/blog/series/${Uri.encodeComponent(id)}/star',
+    );
+    if (raw is! Map) throw const FormatException('Invalid star response');
+    return raw['starred'] == true;
+  }
+
+  /// `GET /blog/series/{id}/comments`.
+  Future<List<BlogComment>> comments(String id) => client.getList(
+    '/blog/series/${Uri.encodeComponent(id)}/comments',
+    parseItem: BlogComment.fromJson,
+  );
+
+  Future<BlogComment> addComment(
+    String id,
+    String content, {
+    String? parentId,
+  }) async {
+    final raw = await client.post(
+      '/blog/series/${Uri.encodeComponent(id)}/comments',
+      body: {'content': content, 'parent_id': ?parentId},
+    );
+    if (raw is! Map) throw const FormatException('Invalid comment response');
+    return BlogComment.fromJson(Map<String, dynamic>.from(raw));
+  }
+
+  Future<void> deleteComment(String id, String commentId) =>
+      client.delete(
+        '/blog/series/${Uri.encodeComponent(id)}/comments/$commentId',
+      );
 
   static void validatePath(String path) {
     if (path.isEmpty ||

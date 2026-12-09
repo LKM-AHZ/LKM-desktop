@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/services/notify.dart';
 import 'package:island/core/api/api_session.dart';
 import 'package:island/auth/oauth_desktop.dart';
 import 'package:island/auth/passkey.dart';
@@ -447,7 +448,11 @@ class LoginController extends Notifier<LoginState> {
 
   Future<void> signOut() async {
     state = state.copyWith(busy: true, clearMessages: true);
-    await ref.read(lkmApiSessionProvider).signOut();
+    final session = ref.read(lkmApiSessionProvider);
+    await unsubscribePushNotification(
+      session.client,
+    ).timeout(const Duration(seconds: 2), onTimeout: () {});
+    await session.signOut();
     ref.invalidate(lkmMeProvider);
     state = const LoginState();
   }

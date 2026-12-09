@@ -108,6 +108,20 @@ class _HuaweiPushLifecycle extends WidgetsBindingObserver {
   }
 }
 
+/// Unregisters the Huawei Push token while the bearer session is still valid.
+Future<void> unsubscribePushNotification(ApiClient client) async {
+  try {
+    final token = await HuaweiPush.getToken();
+    await client.delete(
+      '/notification/me/tokens',
+      query: {'token': token},
+    );
+  } catch (error) {
+    Logger.root.warning('[Huawei Push] Unregistration failed', error);
+  }
+  await HuaweiPush.deleteToken();
+}
+
 /// Explicit registration for the notification settings/debug action. Failure is
 /// surfaced to the caller; no Huawei token is ever passed to the FCM endpoint.
 Future<void> subscribeHuaweiPush(ApiClient client) async {

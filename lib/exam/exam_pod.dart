@@ -42,6 +42,21 @@ final myExamRegistrationsProvider =
       return session.run(() => ref.watch(examApiProvider).myRegistrations());
     });
 
+/// Practice question groups (`GET /exam/practice/groups`).
+final practiceGroupsProvider =
+    FutureProvider.autoDispose<List<PracticeGroup>>((ref) {
+      return ref.watch(examApiProvider).practiceGroups();
+    });
+
+/// The signed-in viewer's wrong-answer book.
+final wrongAnswersProvider =
+    FutureProvider.autoDispose<List<WrongAnswer>>((ref) async {
+      ref.watch(lkmMeProvider);
+      final session = ref.watch(lkmApiSessionProvider);
+      if (!session.isSignedIn) return const [];
+      return session.run(() => ref.watch(examApiProvider).wrongAnswers());
+    });
+
 final myCertificatesProvider =
     FutureProvider.autoDispose<List<ExamCertificate>>((ref) async {
       ref.watch(lkmMeProvider);

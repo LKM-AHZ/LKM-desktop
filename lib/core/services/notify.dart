@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/notification.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -102,6 +103,25 @@ Future<void> showDebugLocalNotification(WidgetRef ref) async {
     return windows_notify.showDebugLocalNotification(ref);
   } else {
     return universal_notify.showDebugLocalNotification(ref);
+  }
+}
+
+/// Unregisters this device's push token before signing out.
+///
+/// Must run while [apiClient] still carries the bearer session; failures are
+/// swallowed because local sign-out must not depend on the network.
+Future<void> unsubscribePushNotification(ApiClient apiClient) async {
+  if (kIsWeb) return;
+  try {
+    if (Platform.operatingSystem == 'ohos') {
+      return await huawei_notify.unsubscribePushNotification(apiClient);
+    }
+    if (Platform.isWindows) {
+      return await windows_notify.unsubscribePushNotification(apiClient.dio);
+    }
+    return await universal_notify.unsubscribePushNotification(apiClient.dio);
+  } catch (_) {
+    // Best effort: the session is cleared either way.
   }
 }
 

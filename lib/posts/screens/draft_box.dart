@@ -66,6 +66,11 @@ class DraftBoxScreen extends HookConsumerWidget {
               ),
             ),
             IconButton(
+              tooltip: 'articleCompose'.tr(),
+              icon: const Icon(Symbols.add),
+              onPressed: () => context.router.push(ArticleComposeRoute()),
+            ),
+            IconButton(
               tooltip: 'refresh'.tr(),
               icon: const Icon(Symbols.refresh),
               onPressed: isLoading

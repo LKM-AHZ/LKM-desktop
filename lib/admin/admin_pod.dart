@@ -3,7 +3,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/admin_api.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/exam_api.dart';
+import 'package:island/core/api/review_api.dart';
 import 'package:island/core/config.dart';
+import 'package:island/exam/exam_pod.dart';
 
 final adminApiProvider = Provider<AdminApi>((ref) {
   final api = AdminApi(
@@ -171,4 +174,60 @@ final adminRecentReportsProvider =
     FutureProvider.autoDispose<ApiPage<AdminReport>>((ref) {
       if (!ref.watch(adminSignedInProvider)) return const ApiPage.empty();
       return ref.watch(adminApiProvider).reports(limit: 5);
+    });
+
+/// Review queues read through the reviewer's own bearer session; the approve /
+/// reject actions go through the admin cookie session (`AdminApi`).
+final adminBoardApplicationsProvider =
+    FutureProvider.autoDispose<ApiPage<ReviewApplication>>((ref) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(() => ref.watch(reviewApiProvider).boardApplications());
+    });
+final adminColumnApplicationsProvider =
+    FutureProvider.autoDispose<ApiPage<ReviewApplication>>((ref) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(
+        () => ref.watch(reviewApiProvider).columnApplications(),
+      );
+    });
+final adminProjectApplicationsProvider =
+    FutureProvider.autoDispose<ApiPage<ReviewApplication>>((ref) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(
+        () => ref.watch(reviewApiProvider).projectApplications(),
+      );
+    });
+final adminPendingArticlesProvider =
+    FutureProvider.autoDispose<ApiPage<PendingArticle>>((ref) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(() => ref.watch(reviewApiProvider).pendingArticles());
+    });
+
+/// Exam administration reads (bearer `RequireLevel("admin")`).
+final adminExamsProvider = FutureProvider.autoDispose<ApiPage<Exam>>((ref) {
+  final session = ref.watch(lkmApiSessionProvider);
+  return session.run(() => ref.watch(examApiProvider).adminExams());
+});
+final adminExamGroupsProvider =
+    FutureProvider.autoDispose<ApiPage<ExamGroup>>((ref) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(() => ref.watch(examApiProvider).adminGroups());
+    });
+final adminExamAttemptsProvider =
+    FutureProvider.autoDispose<ApiPage<AdminExamAttempt>>((ref) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(() => ref.watch(examApiProvider).adminAttempts());
+    });
+final adminExamQuestionsProvider =
+    FutureProvider.autoDispose<ApiPage<AdminExamQuestion>>((ref) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(
+        () => ref.watch(examApiProvider).adminQuestions(limit: 100),
+      );
+    });
+
+/// Native bot overview card (`GET /admin/bot/overview`, admin cookie).
+final adminBotOverviewProvider =
+    FutureProvider.autoDispose<AdminBotOverview>((ref) {
+      return ref.watch(adminApiProvider).botOverview();
     });

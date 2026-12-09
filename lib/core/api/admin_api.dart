@@ -309,6 +309,137 @@ class AdminBatchReviewResult {
   }
 }
 
+/// `GET /admin/bot/overview` — aggregated bot state for the native tab.
+class AdminBotOverview {
+  const AdminBotOverview({
+    required this.configured,
+    required this.available,
+    this.reason,
+    this.version,
+    this.dashboardVersion,
+    this.platformCount,
+    this.providerCount,
+    this.pluginCount,
+    this.messageCount,
+    this.cpuPercent,
+    this.memoryProcessMb,
+    this.memorySystemMb,
+    this.threadCount,
+  });
+
+  final bool configured;
+  final bool available;
+  final String? reason;
+  final String? version;
+  final String? dashboardVersion;
+  final int? platformCount;
+  final int? providerCount;
+  final int? pluginCount;
+  final int? messageCount;
+  final double? cpuPercent;
+  final int? memoryProcessMb;
+  final int? memorySystemMb;
+  final int? threadCount;
+
+  factory AdminBotOverview.fromJson(Map<String, dynamic> json) =>
+      AdminBotOverview(
+        configured: json['configured'] == true,
+        available: json['available'] == true,
+        reason: json['reason'] as String?,
+        version: json['version'] as String?,
+        dashboardVersion: json['dashboard_version'] as String?,
+        platformCount: _asIntOrNull(json['platform_count']),
+        providerCount: _asIntOrNull(json['provider_count']),
+        pluginCount: _asIntOrNull(json['plugin_count']),
+        messageCount: _asIntOrNull(json['message_count']),
+        cpuPercent: (json['cpu_percent'] as num?)?.toDouble(),
+        memoryProcessMb: _asIntOrNull(json['memory_process_mb']),
+        memorySystemMb: _asIntOrNull(json['memory_system_mb']),
+        threadCount: _asIntOrNull(json['thread_count']),
+      );
+}
+
+/// One platform/provider row of the bot admin projections.
+class AdminBotResource {
+  const AdminBotResource({
+    required this.id,
+    required this.enabled,
+    this.type,
+    this.displayName,
+    this.model,
+  });
+
+  final String id;
+  final bool enabled;
+  final String? type;
+  final String? displayName;
+  final String? model;
+
+  factory AdminBotResource.fromJson(Map<String, dynamic> json) =>
+      AdminBotResource(
+        id: '${json['id'] ?? ''}',
+        enabled: json['enabled'] == true,
+        type: json['type'] as String?,
+        displayName: json['display_name'] as String?,
+        model: json['model'] as String?,
+      );
+}
+
+/// One plugin/knowledge/config row (`AdminBotList.items`).
+class AdminBotListItem {
+  const AdminBotListItem({
+    required this.id,
+    required this.name,
+    this.subtitle,
+    this.enabled,
+  });
+
+  final String id;
+  final String name;
+  final String? subtitle;
+  final bool? enabled;
+
+  factory AdminBotListItem.fromJson(Map<String, dynamic> json) =>
+      AdminBotListItem(
+        id: '${json['id'] ?? ''}',
+        name: '${json['name'] ?? ''}',
+        subtitle: json['subtitle'] as String?,
+        enabled: json['enabled'] as bool?,
+      );
+}
+
+/// `configured/available` envelope shared by the bot list projections.
+class AdminBotListResult {
+  const AdminBotListResult({
+    required this.configured,
+    required this.available,
+    this.reason,
+    this.items = const [],
+  });
+
+  final bool configured;
+  final bool available;
+  final String? reason;
+  final List<AdminBotListItem> items;
+
+  factory AdminBotListResult.fromJson(Map<String, dynamic> json) {
+    final raw = json['items'];
+    return AdminBotListResult(
+      configured: json['configured'] == true,
+      available: json['available'] == true,
+      reason: json['reason'] as String?,
+      items: raw is List
+          ? raw
+                .whereType<Map>()
+                .map(
+                  (e) => AdminBotListItem.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .toList(growable: false)
+          : const [],
+    );
+  }
+}
+
 class AdminDlqItem {
   const AdminDlqItem({
     required this.id,
@@ -457,6 +588,53 @@ class AdminApi {
     ),
   );
 
+  // --- role assignment (requires the admin:super_admin active role) ---------
+
+  /// `GET /admin/auth/roles` — assignable role names.
+  Future<List<String>> assignableRoles() async {
+    final json = await _authed(
+      () => _client.getObject('/admin/auth/roles', headers: _headers()),
+    );
+    final raw = json['roles'];
+    return raw is List
+        ? raw.whereType<String>().toList(growable: false)
+        : const [];
+  }
+
+  /// `GET /admin/auth/users/{id}/roles` — direct (user-assigned) roles.
+  Future<List<String>> userRoles(String userId) async {
+    final json = await _authed(
+      () => _client.getObject(
+        '/admin/auth/users/$userId/roles',
+        headers: _headers(),
+      ),
+    );
+    final raw = json['roles'];
+    return raw is List
+        ? raw.whereType<String>().toList(growable: false)
+        : const [];
+  }
+
+  /// `PUT /admin/auth/users/{id}/roles/{role}`.
+  Future<void> assignRole(String userId, String role) async {
+    await _authed(
+      () => _client.put(
+        '/admin/auth/users/$userId/roles/${Uri.encodeComponent(role)}',
+        headers: _headers(),
+      ),
+    );
+  }
+
+  /// `DELETE /admin/auth/users/{id}/roles/{role}`.
+  Future<void> revokeRole(String userId, String role) async {
+    await _authed(
+      () => _client.delete(
+        '/admin/auth/users/$userId/roles/${Uri.encodeComponent(role)}',
+        headers: _headers(),
+      ),
+    );
+  }
+
   Future<ApiPage<AdminUser>> users({
     int page = 1,
     int limit = 20,
@@ -566,6 +744,156 @@ class AdminApi {
       // 网络或 bot 未接入：同样不阻塞面板加载。
     }
     return AdminBotSession(apiBase: apiBase, token: token, username: username);
+  }
+
+  // --- bot proxy (requires admin.bot_panel) ---------------------------------
+
+  /// `GET /admin/bot/overview` — aggregates from the bot process.
+  Future<AdminBotOverview> botOverview() => _authed(
+    () async => AdminBotOverview.fromJson(
+      await _client.getObject('/admin/bot/overview', headers: _headers()),
+    ),
+  );
+
+  /// `GET /admin/bot/logs/history` — recent log lines.
+  Future<List<Map<String, dynamic>>> botLogHistory() async {
+    final json = await _authed(
+      () => _client.getObject(
+        '/admin/bot/logs/history',
+        headers: _headers(),
+      ),
+    );
+    final raw = json['logs'];
+    return raw is List
+        ? raw
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList(growable: false)
+        : const <Map<String, dynamic>>[];
+  }
+
+  Future<List<AdminBotResource>> botPlatforms() => _authed(
+    () async {
+      final json = await _client.getObject(
+        '/admin/bot/platforms',
+        headers: _headers(),
+      );
+      final raw = json['items'];
+      return raw is List
+          ? raw
+                .whereType<Map>()
+                .map(
+                  (e) => AdminBotResource.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .toList(growable: false)
+          : const <AdminBotResource>[];
+    },
+  );
+
+  Future<void> botUpdatePlatform(String id, {required bool enabled}) async {
+    await _authed(
+      () => _client.patch(
+        '/admin/bot/platforms/${Uri.encodeComponent(id)}',
+        headers: _headers(),
+        body: {'enabled': enabled},
+      ),
+    );
+  }
+
+  Future<List<AdminBotResource>> botProviders() => _authed(
+    () async {
+      final json = await _client.getObject(
+        '/admin/bot/providers',
+        headers: _headers(),
+      );
+      final raw = json['items'];
+      return raw is List
+          ? raw
+                .whereType<Map>()
+                .map(
+                  (e) => AdminBotResource.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .toList(growable: false)
+          : const <AdminBotResource>[];
+    },
+  );
+
+  Future<void> botUpdateProvider(String id, {required bool enabled}) async {
+    await _authed(
+      () => _client.patch(
+        '/admin/bot/providers/${Uri.encodeComponent(id)}',
+        headers: _headers(),
+        body: {'enabled': enabled},
+      ),
+    );
+  }
+
+  Future<AdminBotListResult> _botList(String path) => _authed(
+    () async => AdminBotListResult.fromJson(
+      await _client.getObject(path, headers: _headers()),
+    ),
+  );
+
+  Future<AdminBotListResult> botPlugins() => _botList('/admin/bot/plugins');
+  Future<AdminBotListResult> botKnowledge() => _botList('/admin/bot/knowledge');
+  Future<AdminBotListResult> botConfig() => _botList('/admin/bot/config');
+
+  Future<void> botUpdatePlugin(String name, {required bool enabled}) async {
+    await _authed(
+      () => _client.patch(
+        '/admin/bot/plugins/${Uri.encodeComponent(name)}',
+        headers: _headers(),
+        body: {'enabled': enabled},
+      ),
+    );
+  }
+
+  /// `POST /admin/bot/pip/install` — install a package into the bot env.
+  Future<Map<String, dynamic>> botPipInstall({
+    String? package,
+    String? mirror,
+  }) async {
+    final raw = await _authed(
+      () => _client.post(
+        '/admin/bot/pip/install',
+        headers: _headers(),
+        body: {'package': ?package, 'mirror': ?mirror},
+      ),
+    );
+    return raw is Map
+        ? Map<String, dynamic>.from(raw)
+        : const <String, dynamic>{};
+  }
+
+  /// `GET /admin/bot/logs/live` — raw SSE byte stream from the bot.
+  Future<Stream<List<int>>> botLogsLive() async {
+    await _ensureFresh();
+    final response = await _client.dio.get<ResponseBody>(
+      '/admin/bot/logs/live',
+      options: Options(
+        responseType: ResponseType.stream,
+        headers: {
+          ..._headers(),
+          'Accept': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+        },
+      ),
+    );
+    return response.data?.stream ?? const Stream<List<int>>.empty();
+  }
+
+  /// `GET /admin/bot/logs/export` — diagnostic ZIP (redacted by default).
+  Future<List<int>> botExportLogs({bool redact = true}) async {
+    await _ensureFresh();
+    final response = await _client.dio.get<List<int>>(
+      '/admin/bot/logs/export',
+      queryParameters: {'redact': redact},
+      options: Options(
+        responseType: ResponseType.bytes,
+        headers: _headers(),
+      ),
+    );
+    return response.data ?? const [];
   }
 
   // --- analytics / reports -------------------------------------------------
@@ -858,6 +1186,82 @@ class AdminApi {
     return AdminBatchReviewResult.fromJson(Map<String, dynamic>.from(json));
   }
 
+  /// `POST /files/{id}/review` — single-file approve/reject (multipart form).
+  Future<void> reviewFile(
+    String fileId, {
+    required String status,
+    String? comment,
+  }) async {
+    final form = FormData.fromMap({
+      'status': status,
+      if (comment != null && comment.isNotEmpty) 'review_comment': comment,
+    });
+    await _authed(
+      () => _client.postForm(
+        '/files/$fileId/review',
+        form: form,
+        headers: _headers(),
+      ),
+    );
+  }
+
+  // --- application review actions -------------------------------------------
+
+  /// `POST /content/boards/applications/{id}/review` — approve/moderate a board
+  /// application. Requires the admin cookie session plus step-up 2FA.
+  Future<void> reviewBoardApplication(
+    String id, {
+    required bool approve,
+    String? note,
+  }) async {
+    await _authed(
+      () => _client.post(
+        '/content/boards/applications/$id/review',
+        headers: _headers(),
+        body: {
+          'approve': approve,
+          if (note != null && note.isNotEmpty) 'note': note,
+        },
+      ),
+    );
+  }
+
+  /// `POST /content/columns/applications/{id}/review`.
+  Future<void> reviewColumnApplication(
+    String id, {
+    required bool approve,
+    String? note,
+  }) async {
+    await _authed(
+      () => _client.post(
+        '/content/columns/applications/$id/review',
+        headers: _headers(),
+        body: {
+          'status': approve ? 'approved' : 'rejected',
+          if (note != null && note.isNotEmpty) 'review_note': note,
+        },
+      ),
+    );
+  }
+
+  /// `POST /projects/applications/{id}/review`.
+  Future<void> reviewProjectApplication(
+    String id, {
+    required bool approve,
+    String? note,
+  }) async {
+    await _authed(
+      () => _client.post(
+        '/projects/applications/$id/review',
+        headers: _headers(),
+        body: {
+          'approve': approve,
+          if (note != null && note.isNotEmpty) 'note': note,
+        },
+      ),
+    );
+  }
+
   // --- dlq -----------------------------------------------------------------
 
   Future<List<AdminDlqItem>> dlq({String status = 'pending', int limit = 100}) {
@@ -1075,6 +1479,8 @@ final RegExp _cookiePattern = RegExp(
 
 int _asInt(Object? value, [int fallback = 0]) =>
     value is num ? value.toInt() : fallback;
+
+int? _asIntOrNull(Object? value) => value is num ? value.toInt() : null;
 
 double _asDouble(Object? value, [double fallback = 0]) =>
     value is num ? value.toDouble() : fallback;

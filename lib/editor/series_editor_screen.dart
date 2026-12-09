@@ -56,6 +56,7 @@ class _EditorState extends ConsumerState<_Editor> {
   int mode = 0;
   String? error;
   List<String> paths = [];
+  bool starred = false;
 
   BlogApi get api => BlogApi(ref.read(lkmApiSessionProvider).client);
   Map<String, dynamic> get document => {
@@ -333,6 +334,36 @@ class _EditorState extends ConsumerState<_Editor> {
         title: Text('seriesEditor.title'.tr()),
         actions: [
           IconButton(
+            tooltip: 'seriesEditor.star'.tr(),
+            onPressed: series.text.isEmpty || busy
+                ? null
+                : () async {
+                    try {
+                      final value = await ref
+                          .read(lkmApiSessionProvider)
+                          .run(() => api.star(series.text));
+                      if (mounted) setState(() => starred = value);
+                    } catch (err) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text('$err')));
+                    }
+                  },
+            icon: Icon(starred ? Icons.star : Icons.star_border),
+          ),
+          IconButton(
+            tooltip: 'seriesEditor.comments'.tr(),
+            onPressed: series.text.isEmpty
+                ? null
+                : () => showModalBottomSheet<void>(
+                    context: context,
+                    showDragHandle: true,
+                    builder: (_) => _SeriesCommentsSheet(seriesId: series.text),
+                  ),
+            icon: const Icon(Icons.comment),
+          ),
+          IconButton(
             tooltip: 'seriesEditor.history'.tr(),
             onPressed: busy ? null : () => run(history),
             icon: const Icon(Icons.history),
@@ -561,4 +592,79 @@ class _EditorState extends ConsumerState<_Editor> {
       ),
     ),
   );
+}
+
+final _seriesCommentsProvider = FutureProvider.autoDispose
+    .family<List<BlogComment>, String>((ref, seriesId) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(() => BlogApi(session.client).comments(seriesId));
+    });
+
+class _SeriesCommentsSheet extends ConsumerWidget {
+  const _SeriesCommentsSheet({required this.seriesId});
+
+  final String seriesId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(lkmApiSessionProvider);
+    return SafeArea(
+      child: ref
+          .watch(_seriesCommentsProvider(seriesId))
+          .when(
+            loading: () => const SizedBox(
+              height: 200,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (error, _) => Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('$error', textAlign: TextAlign.center),
+            ),
+            data: (rows) => rows.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Center(
+                      child: Text('seriesEditor.commentsEmpty'.tr()),
+                    ),
+                  )
+                : ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    itemCount: rows.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final comment = rows[index];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(comment.content),
+                        subtitle: Text(
+                          comment.displayName.isEmpty
+                              ? comment.userId
+                              : comment.displayName,
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'seriesEditor.deleteComment'.tr(),
+                          onPressed: () async {
+                            try {
+                              await session.run(
+                                () => BlogApi(
+                                  session.client,
+                                ).deleteComment(seriesId, comment.id),
+                              );
+                              ref.invalidate(_seriesCommentsProvider(seriesId));
+                            } catch (error) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('$error')),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+    );
+  }
 }

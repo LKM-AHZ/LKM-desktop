@@ -13,11 +13,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:island/admin/admin_chat_bans_tab.dart';
 import 'package:island/admin/admin_content_tab.dart';
 import 'package:island/admin/admin_dlq_tab.dart';
+import 'package:island/admin/admin_exam_tab.dart';
 import 'package:island/admin/admin_event_failures_tab.dart';
 import 'package:island/admin/admin_insights_tab.dart';
 import 'package:island/admin/admin_files_tab.dart';
 import 'package:island/admin/admin_pod.dart';
 import 'package:island/admin/admin_reports_tab.dart';
+import 'package:island/admin/admin_review_tab.dart';
 import 'package:island/admin/admin_rules_tab.dart';
 import 'package:island/admin/admin_widgets.dart';
 import 'package:island/core/api/admin_api.dart';
@@ -123,6 +125,17 @@ List<_AdminTab> _tabsFor(AdminSessionInfo info) => [
       Symbols.how_to_reg,
       (_) => const AdminAdmissionTab(),
     ),
+  if (info.can('boards.review_application') ||
+      info.can('columns.application_review') ||
+      info.can('projects.application_review') ||
+      info.can('articles.review'))
+    _AdminTab(
+      'adminMore.review',
+      Symbols.fact_check,
+      (_) => AdminReviewTab(info: info),
+    ),
+  if (info.accountLevel == 'admin')
+    _AdminTab('adminMore.exam', Symbols.quiz, (_) => const AdminExamTab()),
   _AdminTab(
     'seriesEditor.documents',
     Symbols.edit_document,

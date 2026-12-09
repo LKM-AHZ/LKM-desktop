@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:island/community/user_pod.dart';
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/services/notify.dart';
 import 'package:island/core/api/auth_api.dart';
 import 'package:island/core/api/users_api.dart';
 import 'package:island/core/config.dart';
@@ -149,7 +150,11 @@ class _LkmAccountPage extends HookConsumerWidget {
           ) ??
           false;
       if (!confirmed) return;
-      await ref.read(lkmApiSessionProvider).signOut();
+      final session = ref.read(lkmApiSessionProvider);
+      await unsubscribePushNotification(
+        session.client,
+      ).timeout(const Duration(seconds: 2), onTimeout: () {});
+      await session.signOut();
       ref.invalidate(lkmMeProvider);
       ref.invalidate(myFollowingProvider);
     }

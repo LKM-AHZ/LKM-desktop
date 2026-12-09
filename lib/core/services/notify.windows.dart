@@ -217,6 +217,21 @@ Future<void> subscribePushNotification(
   }
 }
 
+/// Unregisters this device's FCM token while the bearer session is still valid.
+Future<void> unsubscribePushNotification(Dio apiClient) async {
+  if (Firebase.apps.isEmpty) return;
+  try {
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token == null || token.isEmpty) return;
+    await apiClient.delete(
+      '/notification/me/tokens',
+      queryParameters: {'token': token},
+    );
+  } catch (err) {
+    Logger.root.warning('[Notification] Failed to unregister push token', err);
+  }
+}
+
 Future<void> _putTokenToRemote(Dio apiClient, String token, int type) async {
   await apiClient.post(
     "/notification/me/tokens",

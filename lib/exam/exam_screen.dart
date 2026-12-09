@@ -36,6 +36,16 @@ class ExamHallScreen extends HookConsumerWidget {
         title: Text('exam.title'.tr()),
         actions: [
           IconButton(
+            tooltip: 'exam.practice'.tr(),
+            onPressed: () => _openPractice(context),
+            icon: const Icon(Symbols.fitness_center),
+          ),
+          IconButton(
+            tooltip: 'exam.wrongAnswers'.tr(),
+            onPressed: () => _openWrongAnswers(context),
+            icon: const Icon(Symbols.assignment_late),
+          ),
+          IconButton(
             tooltip: 'refresh'.tr(),
             onPressed: refreshAll,
             icon: const Icon(Symbols.refresh_rounded),
@@ -614,3 +624,204 @@ String _window(Exam exam) {
 }
 
 String _two(int value) => value.toString().padLeft(2, '0');
+
+void _openPractice(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (_) => const _PracticeSheet(),
+  );
+}
+
+void _openWrongAnswers(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (_) => const _WrongAnswersSheet(),
+  );
+}
+
+class _PracticeSheet extends ConsumerWidget {
+  const _PracticeSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SafeArea(
+      child: ref
+          .watch(practiceGroupsProvider)
+          .when(
+            loading: () => const SizedBox(
+              height: 200,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (error, _) => _SheetMessage(
+              text: '$error',
+              action: TextButton(
+                onPressed: () => ref.invalidate(practiceGroupsProvider),
+                child: Text('refresh'.tr()),
+              ),
+            ),
+            data: (groups) => groups.isEmpty
+                ? _SheetMessage(text: 'exam.noPracticeGroups'.tr())
+                : ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          'exam.practiceGroups'.tr(),
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      for (final group in groups)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(group.title),
+                          subtitle: Text(
+                            'exam.questions'.tr(args: ['${group.questionCount}']),
+                          ),
+                          trailing: FilledButton(
+                            onPressed: group.examIds.isEmpty
+                                ? null
+                                : () => _startPractice(context, ref, group),
+                            child: Text('exam.startPractice'.tr()),
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+    );
+  }
+
+  Future<void> _startPractice(
+    BuildContext context,
+    WidgetRef ref,
+    PracticeGroup group,
+  ) async {
+    final examId = group.examIds.isEmpty ? null : group.examIds.first;
+    if (examId == null) return;
+    try {
+      final attempt = await ref
+          .read(lkmApiSessionProvider)
+          .run(
+            () => ref
+                .read(examApiProvider)
+                .startPractice(examId: examId, groupId: group.id),
+          );
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+      context.router.push(ExamAttemptRoute(attempt: attempt, title: group.title));
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$error')));
+    }
+  }
+}
+
+class _WrongAnswersSheet extends ConsumerWidget {
+  const _WrongAnswersSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SafeArea(
+      child: ref
+          .watch(wrongAnswersProvider)
+          .when(
+            loading: () => const SizedBox(
+              height: 200,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (error, _) => _SheetMessage(
+              text: '$error',
+              action: TextButton(
+                onPressed: () => ref.invalidate(wrongAnswersProvider),
+                child: Text('refresh'.tr()),
+              ),
+            ),
+            data: (rows) => rows.isEmpty
+                ? _SheetMessage(text: 'exam.wrongAnswersEmpty'.tr())
+                : ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    itemCount: rows.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final row = rows[index];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(row.content, maxLines: 2),
+                        subtitle: Text(
+                          'exam.wrongCount'.tr(args: ['${row.wrongCount}']),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'exam.markMastered'.tr(),
+                              onPressed: () => _act(
+                                context,
+                                ref,
+                                () => ref
+                                    .read(examApiProvider)
+                                    .masterWrongAnswer(row.questionId),
+                              ),
+                              icon: const Icon(Symbols.check_circle),
+                            ),
+                            IconButton(
+                              tooltip: 'exam.remove'.tr(),
+                              onPressed: () => _act(
+                                context,
+                                ref,
+                                () => ref
+                                    .read(examApiProvider)
+                                    .removeWrongAnswer(row.questionId),
+                              ),
+                              icon: const Icon(Symbols.delete),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+    );
+  }
+
+  Future<void> _act(
+    BuildContext context,
+    WidgetRef ref,
+    Future<void> Function() action,
+  ) async {
+    try {
+      await ref.read(lkmApiSessionProvider).run(action);
+      ref.invalidate(wrongAnswersProvider);
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$error')));
+    }
+  }
+}
+
+class _SheetMessage extends StatelessWidget {
+  const _SheetMessage({required this.text, this.action});
+
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(text, textAlign: TextAlign.center),
+        if (action != null) ...[const SizedBox(height: 8), action!],
+      ],
+    ),
+  );
+}
