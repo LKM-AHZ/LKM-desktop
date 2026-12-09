@@ -66,11 +66,11 @@ Uri gatewayUri(Ref ref) {
 /// without this the realtime channel would keep dialing the original route and
 /// ignore a later relay selection or IP override.
 WebSocketChannel _dial(Ref ref, Uri uri, Map<String, String>? headers) {
-  // Offline UI work: a loopback channel instead of dialing the gateway. The
-  // mock token is unsigned, so a real handshake would be rejected and the
-  // service would back off into a reconnect storm. External HTTP mock servers
-  // (Prism/WireMock) do not implement the WebSocket gateway either.
-  if (kMockSessionEnabled) return MockWebSocketChannel();
+  // Mock runs: a loopback channel instead of dialing the gateway. The token is
+  // unsigned and the external HTTP mock servers (Prism/WireMock) do not
+  // implement the WebSocket gateway, so a real handshake would be rejected and
+  // the service would back off into a reconnect storm.
+  if (kMockExternalEnabled) return MockWebSocketChannel();
 
   if (kIsWeb) return WebSocketChannel.connect(uri);
 

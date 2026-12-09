@@ -5,8 +5,6 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:island/core/api/api_client.dart';
-import 'package:island/core/mock/mock_config.dart';
-import 'package:island/core/mock/mock_interceptor.dart';
 import 'package:island/core/session_cookie.dart';
 
 /// Preference key holding the LKM-service token pair.
@@ -275,14 +273,6 @@ class ApiSession {
     // On the web this opts into the shared-session cookie set by the auth API;
     // native clients have no cookie jar and the helper is a no-op.
     enableSharedCookieCredentials(dio);
-    // Offline UI work: answer from fixtures before anything dials out. Added
-    // here rather than per-provider so both the business and the refresh Dio
-    // are covered — a refresh that reached the network would carry an unsigned
-    // token and sign the mock session out. External mock servers replace this
-    // interceptor, so it is skipped there.
-    if (kMockApiEnabled && !kMockExternalEnabled) {
-      dio.interceptors.add(buildMockInterceptor());
-    }
   }
 
   /// Adopts a freshly issued pair (login / registration).

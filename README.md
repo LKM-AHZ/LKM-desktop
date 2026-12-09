@@ -141,11 +141,6 @@ flutter build <platform>
 保留的 Solar 服务独立使用 `--dart-define=NETWORK_SERVER_URL=<服务地址>`，默认同为本机地址。Android HTTPS 应用链接的主机通过 Gradle property 或环境变量 `LKM_APP_LINK_HOST` 指定，默认 `localhost`；打包时应与 LKM 服务主机一致，更改主机后需重新打包。
 
 ```bash
-# 进程内 fixtures（只有账号/健康检查等少量端点，列表为空页）
-flutter run -d linux \
-  --dart-define=USE_MOCK_API=true \
-  --dart-define=MOCK_DELAY_MS=400
-
 # 第三方 mock 服务器（Prism 按 OpenAPI 生成 / WireMock 回放真实录制）
 ../tools/mock/mock.sh prism     # http://127.0.0.1:4010
 ../tools/mock/mock.sh record    # http://127.0.0.1:8080，反代真后端录制

@@ -196,9 +196,9 @@ void main(List<String> args) async {
   Future<void> appRunner() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // Offline UI work: seed a signed-in session before anything reads the
-    // store, so the app boots straight into the main shell instead of the
-    // login screen. No-op unless --dart-define=USE_MOCK_API=true.
+    // Mock runs: seed a signed-in session before anything reads the store, so
+    // the app boots straight into the main shell instead of the login screen.
+    // No-op unless --dart-define=MOCK_EXTERNAL=true.
     await seedMockSession(prefs);
 
     // A browser that signed in on another LKM web property holds the shared
