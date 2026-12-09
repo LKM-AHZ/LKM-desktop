@@ -5,6 +5,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/mock/mock_config.dart';
+import 'package:island/core/mock/mock_websocket.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/network/relay.dart';
 import 'package:logging/logging.dart';
@@ -41,8 +43,7 @@ class WebSocketService extends SolarWebSocketService {
         authTransport: kIsWeb
             ? WebSocketAuthTransport.query
             : WebSocketAuthTransport.header,
-        channelFactory: (uri, headers) => _dial(ref, uri, headers),
-        networkMonitor: _AppNetworkMonitor(ref),
+        channelFactory: (uri, headers) => _dial(ref, uri, headers),        networkMonitor: _AppNetworkMonitor(ref),
       );
 }
 
@@ -65,6 +66,11 @@ Uri gatewayUri(Ref ref) {
 /// without this the realtime channel would keep dialing the original route and
 /// ignore a later relay selection or IP override.
 WebSocketChannel _dial(Ref ref, Uri uri, Map<String, String>? headers) {
+  // Offline UI work: a loopback channel instead of dialing the gateway. The
+  // mock token is unsigned, so a real handshake would be rejected and the
+  // service would back off into a reconnect storm.
+  if (kMockApiEnabled) return MockWebSocketChannel();
+
   if (kIsWeb) return WebSocketChannel.connect(uri);
 
   // A web build dials with the browser's own stack, which never sees the

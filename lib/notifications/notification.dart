@@ -10,8 +10,11 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/core/api/notification_api.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/mock/mock_config.dart';
+import 'package:island/core/mock/mock_websocket.dart';
 import 'package:island/core/utils/bounded_id_set.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:island/shared/widgets/layouts/attention_modal_scaffold.dart';
@@ -37,6 +40,13 @@ final lkmWsClientProvider = Provider.autoDispose<LkmWsClient>((ref) {
   final client = LkmWsClient(
     serverUrl: session.serverUrl,
     tokenProvider: () => session.cachedAccessToken,
+    // Offline UI work: a loopback channel instead of dialing the gateway.
+    // Without this the refused dial surfaces as an unhandled exception —
+    // `LkmWsClient.connect` only guards the synchronous call, and the socket
+    // error arrives later on `channel.stream`.
+    connect: kMockApiEnabled
+        ? (uri) => MockWebSocketChannel()
+        : WebSocketChannel.connect,
   );
   ref.onDispose(client.close);
   client.connect();

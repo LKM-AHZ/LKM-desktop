@@ -200,6 +200,10 @@ dependencies:
   native_glass_navbar: ^2.0.0
   flutter_image_compress: ^2.5.1
   shared_preferences_platform_interface: ^2.4.2
+  # lib/core/mock/mock_websocket.dart implements StreamChannelMixin, which lives
+  # in stream_channel; it is already present transitively via web_socket_channel
+  # but has to be direct because production code imports it.
+  stream_channel: ^2.1.4
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -222,10 +226,6 @@ dev_dependencies:
   # macOS Dart implementation explicitly (the plugin registrant does not run
   # under flutter test), so the package must be a direct dependency.
   flutter_image_compress_macos: ^1.1.0
-
-  # The websocket test channel implements StreamChannelMixin; stream_channel is
-  # already present transitively via web_socket_channel.
-  stream_channel: ^2.1.4
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
