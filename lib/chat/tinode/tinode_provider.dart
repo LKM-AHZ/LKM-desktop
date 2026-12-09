@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:island/chat/tinode/tinode_client.dart';
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/mock/mock_config.dart';
 
 /// Public Tinode client API key, generated once by `keygen` alongside the
 /// server-side `api_key_salt` (see deploy/tinode). Build with
@@ -28,17 +29,16 @@ final tinodeApiKeyProvider = Provider<String>((ref) => kTinodeApiKey);
 
 /// A connected Tinode client for the current LKM session, or null when the
 /// user is signed out or no API key was compiled in.
-///
-/// Kept alive for the session: the chat backend shares one connection and
-/// re-creates it when the server address or token changes.
-///
-/// The session forwards the LKM access token to the auth bridge, which maps
-/// the LKM account to a Tinode uid on first login.
 final tinodeClientProvider = FutureProvider<TinodeClient?>((ref) async {
   final session = ref.watch(lkmApiSessionProvider);
   final serverUrl = ref.watch(lkmServerUrlProvider);
   final apiKey = ref.watch(tinodeApiKeyProvider);
   final token = session.tokens?.accessToken;
+  // The external mock servers (Prism/WireMock) implement the HTTP API only.
+  // Tinode lives on `/v0/channels` over WebSocket, so dialing it would just
+  // fail with "connection refused" and retry. Treat chat as unavailable in
+  // mock runs, exactly like a build without a Tinode API key.
+  if (kMockExternalEnabled) return null;
   if (!session.isSignedIn || token == null || apiKey.isEmpty) return null;
 
   final endpoint = tinodeEndpoint(Uri.parse(serverUrl));

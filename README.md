@@ -120,7 +120,7 @@ flutter build <platform>
 ## 许可协议
 
 本项目采用 GNU Affero 通用公共许可证 v3.0（AGPL-3.0）授权。
-如果您部署 DysonNetwork 实例、分支 Island 项目，或重新分发本软件的修改版本，则必须遵守 AGPL-3.0 许可条款，包括：
+如果您重新分发本软件的修改版本，则必须遵守 AGPL-3.0 许可条款，包括：
 
 - 包含原始许可协议的副本
 - 保留现有的版权声明和署名
@@ -151,6 +151,6 @@ flutter run -d linux \
   --dart-define=MOCK_SERVER_URL=http://127.0.0.1:4010
 ```
 
-`MOCK_EXTERNAL=true` 不安装 Dio 拦截器，请求直接打到 mock 服务器；模拟登录会话与本地 WebSocket 仍保留，所以无需认证和网关即可启动。Prism 对 `additionalProperties: true` 的裸端点默认只能回 `{}`；跑过一次 `record` 后，`prism` 会把 `recordings/` 里的真实响应转成示例（包括契约里没有的端点），裸端点和原本 404 的端点也会返回真实数据，并带上录制到的 `X-Total`。
+`MOCK_EXTERNAL=true` 不安装 Dio 拦截器，请求直接打到 mock 服务器；模拟登录会话与本地 WebSocket 仍保留，所以无需认证和网关即可启动。Prism 以 `--errors` 启动：与契约不符的请求/响应直接回 4xx/5xx（典型是未声明请求体的写接口回 415），不静默兜底。Prism 对 `additionalProperties: true` 的裸端点默认只能回 `{}`；跑过一次 `record` 后，`prism` 会把 `recordings/` 里的真实响应转成示例（包括契约里没有的端点），裸端点和原本 404 的端点也会返回真实数据，并带上录制到的 `X-Total`。
 
 录制时反过来：按正常方式启动（不带 `MOCK_EXTERNAL`），服务器地址填 `http://127.0.0.1:8080` 并登录真实账号，WireMock 会把经过的请求响应录进 `tools/mock/recordings/`；之后 `replay` 离线回放。录制内容含真实 token 与用户数据，该目录已 gitignore。
