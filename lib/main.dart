@@ -18,6 +18,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:island/core/log_recorder.dart';
+import 'package:island/core/mock/mock_session.dart';
 import 'package:island/core/services/analytics_service.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/session_cookie.dart';
@@ -194,6 +195,11 @@ void main(List<String> args) async {
 
   Future<void> appRunner() async {
     final prefs = await SharedPreferences.getInstance();
+
+    // Offline UI work: seed a signed-in session before anything reads the
+    // store, so the app boots straight into the main shell instead of the
+    // login screen. No-op unless --dart-define=USE_MOCK_API=true.
+    await seedMockSession(prefs);
 
     // A browser that signed in on another LKM web property holds the shared
     // session cookie but no token pair yet. Trading the cookie for a pair here

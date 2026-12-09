@@ -20,6 +20,8 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/mock/mock_config.dart';
+import 'package:island/core/mock/mock_interceptor.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
@@ -808,6 +810,7 @@ final stargateApiClientProvider = Provider<Dio>((ref) {
   // page that just came back from the console read its own account before any
   // token pair exists.
   enableSharedCookieCredentials(dio);
+  _attachMockInterceptor(dio);
 
   return dio;
 });
@@ -927,9 +930,18 @@ final apiClientProvider = Provider<Dio>((ref) {
   // cookie the console sets is a valid credential for these requests too. The
   // browser withholds it unless the request opts in.
   enableSharedCookieCredentials(dio);
+  _attachMockInterceptor(dio);
 
   return dio;
 });
+
+/// Answers requests from fixtures when `--dart-define=USE_MOCK_API=true`.
+///
+/// A no-op otherwise, so a normal build keeps its exact network behaviour.
+void _attachMockInterceptor(Dio dio) {
+  if (!kMockApiEnabled) return;
+  dio.interceptors.add(buildMockInterceptor());
+}
 
 final tokenProvider = Provider<AppToken?>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
