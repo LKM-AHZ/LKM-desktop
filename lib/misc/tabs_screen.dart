@@ -23,6 +23,7 @@ import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/page_app_bar.dart';
 import 'package:island/core/navigation/tab_destinations.dart';
+import 'package:island/discovery/search_navigation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:island/chat/pods/chat_summary.dart';
 import 'package:native_glass_navbar/native_glass_navbar.dart';
@@ -645,7 +646,12 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
                                 me.avatar,
                               ),
                         fallbackName: me?.displayName,
-                        onSearch: () => tabsRouter.setActiveIndex(2),
+                        onSearch: () {
+                          ref
+                              .read(searchFocusRequestProvider.notifier)
+                              .request();
+                          tabsRouter.setActiveIndex(2);
+                        },
                         onAccount: () =>
                             tabsRouter.setActiveIndex(accountRouteIndex),
                         onSettings: () =>

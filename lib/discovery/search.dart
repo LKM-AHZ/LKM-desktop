@@ -113,6 +113,27 @@ class UniversalSearchScreen extends HookConsumerWidget {
       return null;
     }, [selectedTab]);
 
+    // The workbench header's search box switches to this tab and asks for the
+    // caret. auto_route only stops excluding the tab from focus a build after
+    // the switch, so retry for a few frames until the field actually takes it.
+    final focusRequest = ref.watch(searchFocusRequestProvider);
+    useEffect(() {
+      if (focusRequest == 0) return null;
+      var attempts = 0;
+      void tryFocus() {
+        if (searchFocusNode.hasFocus) return;
+        searchFocusNode.requestFocus();
+        if (searchFocusNode.hasFocus) return;
+        if (++attempts < 10 && searchFocusNode.context != null) {
+          WidgetsBinding.instance.scheduleFrame();
+          WidgetsBinding.instance.addPostFrameCallback((_) => tryFocus());
+        }
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) => tryFocus());
+      return null;
+    }, [focusRequest]);
+
     // The sections below the bar; each is handed the page's live notifiers, so
     // switching swaps which one the viewport shows without rebuilding the
     // bar or re-running the query.

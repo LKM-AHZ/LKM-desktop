@@ -38,6 +38,21 @@ class SearchQuerySeedNotifier extends Notifier<String?> {
   void clear() => state = null;
 }
 
+/// Focus request for the universal search field, bumped by entry points outside
+/// the page (the workbench header's search box) so clicking it lands the caret
+/// in the field. The value is a counter: every bump is a new request.
+final searchFocusRequestProvider =
+    NotifierProvider<SearchFocusRequestNotifier, int>(
+      SearchFocusRequestNotifier.new,
+    );
+
+class SearchFocusRequestNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void request() => state = state + 1;
+}
+
 /// Switches the tab shell to the universal search tab, optionally focusing
 /// [tab].
 void openUniversalSearch(BuildContext context, {SearchTab? tab}) {
