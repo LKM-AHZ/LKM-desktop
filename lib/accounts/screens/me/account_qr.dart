@@ -533,57 +533,6 @@ class _QrContentFrame extends StatelessWidget {
   }
 }
 
-class _QrDataStrip extends StatelessWidget {
-  final String label;
-  final String value;
-  final String? detail;
-
-  const _QrDataStrip({required this.label, required this.value}) : detail = null;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final ink = _monoInk(theme);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _monoSurface(theme, 0.08),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: ink.withOpacity(0.62),
-            ),
-          ),
-          const Gap(6),
-          SelectableText(
-            value,
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: ink,
-              fontWeight: FontWeight.w700,
-              fontFamily: 'monospace',
-            ),
-          ),
-          if (detail != null) ...[
-            const Gap(10),
-            Text(
-              detail!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: ink.withOpacity(0.62),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _QrPanel extends StatelessWidget {
   final String data;
   final ImageProvider<Object>? embedImage;

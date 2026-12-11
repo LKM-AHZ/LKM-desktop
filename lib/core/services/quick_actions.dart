@@ -40,14 +40,26 @@ class QuickActionsService {
     try {
       Logger.root.info('[QuickActions] Initializing Quick Actions...');
 
-      // TODO Add icons for these
       final shortcuts = <ShortcutItem>[
-        const ShortcutItem(type: 'compose_post', localizedTitle: 'New Post'),
-        const ShortcutItem(type: 'explore', localizedTitle: 'Explore'),
-        const ShortcutItem(type: 'chats', localizedTitle: 'Chats'),
+        const ShortcutItem(
+          type: 'compose_post',
+          localizedTitle: 'New Post',
+          icon: 'ic_shortcut_compose_post',
+        ),
+        const ShortcutItem(
+          type: 'explore',
+          localizedTitle: 'Explore',
+          icon: 'ic_shortcut_explore',
+        ),
+        const ShortcutItem(
+          type: 'chats',
+          localizedTitle: 'Chats',
+          icon: 'ic_shortcut_chats',
+        ),
         const ShortcutItem(
           type: 'notifications',
           localizedTitle: 'Notifications',
+          icon: 'ic_shortcut_notifications',
         ),
       ];
 

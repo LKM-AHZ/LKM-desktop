@@ -387,7 +387,7 @@ class _EditorState extends ConsumerState<_Editor> {
                             compose.titleController.text,
                           ),
                         );
-                    if (mounted) {
+                    if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('seriesEditor.published'.tr())),
                       );
