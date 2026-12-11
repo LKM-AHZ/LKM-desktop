@@ -294,7 +294,6 @@
       "persona": "读取和管理人格设定。",
       "im": "访问即时通讯相关接口。",
       "config": "读取和管理系统及配置文件；会同时包含 bot 和 provider 权限。",
-      "editAdmin": "允许修改 admins_id，这可能授予用户管理员权限。",
       "chat": "创建会话、发送消息和管理 ChatUI 项目。",
       "chatAdmin": "允许 username 使用配置中的管理员 ID，并获得对应的管理员权限。",
       "data": "访问统计信息和运行数据。",

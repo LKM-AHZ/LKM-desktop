@@ -155,6 +155,11 @@ const MainRoutes = {
       component: () => import('@/views/PlatformPage.vue')
     },
     {
+      name: 'PlatformAccounts',
+      path: '/platform-accounts',
+      component: () => import('@/views/platform-accounts/PlatformAccountsView.vue')
+    },
+    {
       name: 'Providers',
       path: '/providers',
       component: () => import('@/views/ProviderPage.vue')

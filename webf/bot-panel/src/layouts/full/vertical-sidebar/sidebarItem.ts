@@ -44,6 +44,7 @@ export interface menu {
     version?: string;
   };
   groupToggle?: boolean;
+  permission?: string;
 }
 
 export const SYSTEM_GROUP_KEY = 'core.navigation.groups.system';
@@ -65,6 +66,12 @@ const sidebarItem: menu[] = [
     title: 'core.navigation.platforms',
     icon: markRaw(Bot),
     to: '/platforms',
+  },
+  {
+    title: 'core.navigation.platformAccounts',
+    icon: markRaw(Users),
+    to: '/platform-accounts',
+    permission: 'platform.account.read',
   },
   {
     title: 'core.navigation.providers',

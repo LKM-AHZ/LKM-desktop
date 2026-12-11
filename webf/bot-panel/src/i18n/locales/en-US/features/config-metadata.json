@@ -1222,11 +1222,7 @@
     },
     "name": "Access Control",
     "admins": {
-      "description": "Administrators",
-      "admins_id": {
-        "description": "Administrator IDs",
-        "hint": "Send the /sid command to the bot to get the ID."
-      }
+      "description": "Administrators"
     },
     "whitelist": {
       "description": "Whitelist",

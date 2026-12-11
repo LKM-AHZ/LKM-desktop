@@ -294,7 +294,6 @@
       "persona": "Read and manage personas.",
       "im": "Access instant messaging APIs.",
       "config": "Read and manage system and profile configuration; includes bot and provider.",
-      "editAdmin": "Allow admins_id changes, which may grant administrator privileges.",
       "chat": "Create sessions, send messages, and manage ChatUI projects.",
       "chatAdmin": "Allow username to use configured administrator IDs and receive their administrator privileges.",
       "data": "Access statistics and runtime data.",

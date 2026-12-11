@@ -642,14 +642,7 @@ const availableScopes = [
     {
         value: 'config',
         label: 'config',
-        descriptionKey: 'apiKey.scopeDescriptions.config',
-        children: [
-            {
-                value: 'config:edit_admin',
-                label: 'edit_admin',
-                descriptionKey: 'apiKey.scopeDescriptions.editAdmin'
-            }
-        ]
+        descriptionKey: 'apiKey.scopeDescriptions.config'
     },
     {
         value: 'chat',
@@ -727,7 +720,7 @@ const resourceItems = computed(() => [
 ]);
 
 const configIncludedScopes = ['bot', 'provider'];
-const sensitiveApiKeyScopes = ['config:edit_admin', 'chat:admin'];
+const sensitiveApiKeyScopes = ['chat:admin'];
 const previousApiKeyScopes = ref([...newApiKeyScopes.value]);
 
 const systemConfigHasChanges = computed(() => (

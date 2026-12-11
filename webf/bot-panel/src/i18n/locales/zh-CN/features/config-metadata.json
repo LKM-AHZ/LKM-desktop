@@ -1222,11 +1222,7 @@
     },
     "name": "访问控制",
     "admins": {
-      "description": "管理员",
-      "admins_id": {
-        "description": "管理员 ID",
-        "hint": "给机器人发送 /sid 指令以获取 ID。"
-      }
+      "description": "管理员"
     },
     "whitelist": {
       "description": "白名单",

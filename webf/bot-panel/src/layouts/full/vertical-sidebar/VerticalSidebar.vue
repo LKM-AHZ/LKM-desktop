@@ -1,5 +1,5 @@
 <script setup>
-import { ref, shallowRef, computed, watch } from 'vue';
+import { ref, shallowRef, computed, watch, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useCustomizerStore } from '../../../stores/customizer';
 import { useMobileDrawerStore } from '@/stores/mobileDrawer';
@@ -11,6 +11,7 @@ import { useDisplay } from 'vuetify';
 import { ArrowLeft, ChevronDown, ChevronRight, MessageCircle, PanelLeft, Settings } from '@lucide/vue';
 import ChatUILogo from '@/components/chat/ChatUILogo.vue';
 import { useCommonStore } from '@/stores/common';
+import { usePermissionsStore } from '@/stores/permissions';
 
 const { t } = useI18n();
 
@@ -19,6 +20,7 @@ const route = useRoute();
 const router = useRouter();
 const mobileDrawer = useMobileDrawerStore();
 const commonStore = useCommonStore();
+const permissionsStore = usePermissionsStore();
 const { pluginItems, pluginGroups } = usePluginSidebarItems();
 
 function buildSidebarMenu() {
@@ -26,8 +28,23 @@ function buildSidebarMenu() {
   const tail = groupByPlugin.value
     ? pluginGroups.value
     : (pluginItems.value?.children ?? []);
-  return [...sidebarItems, ...tail];
+  const visible = sidebarItems.filter((item) =>
+    permissionsStore.has(item.permission),
+  );
+  return [...visible, ...tail];
 }
+
+onMounted(async () => {
+  await permissionsStore.load();
+  sidebarMenu.value = buildSidebarMenu();
+});
+
+watch(
+  () => permissionsStore.permissions,
+  () => {
+    sidebarMenu.value = buildSidebarMenu();
+  },
+);
 
 // Group plugin views by plugin under the extensions group; off by default.
 const groupByPlugin = ref(localStorage.getItem('sidebar_group_by_plugin') === '1');
