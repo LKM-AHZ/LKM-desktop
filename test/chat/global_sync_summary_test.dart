@@ -10,12 +10,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_summary.dart';
+import 'package:island/chat/transport/chat_provider.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/database.dart';
 import 'package:island/core/network.dart';
 import 'package:island/data/database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+
+import 'fake_chat_transport.dart';
 
 /// A websocket service the test pushes frames into directly.
 class _FakeWebSocketService extends SolarWebSocketService {
@@ -212,6 +215,13 @@ void main() {
             member == null
                 ? _SignedOutUserInfo.new
                 : () => _SignedInUserInfo(member.account),
+          ),
+          // The PG-backed chat resolves the signed-in identity from the client
+          // only; the read marker lives on the member row keyed by that id.
+          chatClientProvider.overrideWith(
+            (ref) async => member == null
+                ? null
+                : FakeChatTransport(userId: member.accountId),
           ),
           chatApiProvider.overrideWithValue(
             Dio()..httpClientAdapter = _SyncAdapter(pages),

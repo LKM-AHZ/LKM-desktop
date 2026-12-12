@@ -5,8 +5,8 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/chat/backend/chat_api.dart';
 import 'package:island/chat/pods/chat_room.dart';
-import 'package:island/core/network.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Answers the invites request with one row shaped like LightHouse's
@@ -122,7 +122,9 @@ Future<List<dynamic>> invitesFor(String body) async {
   final dio = Dio(BaseOptions(baseUrl: 'https://example.test'))
     ..httpClientAdapter = _InviteAdapter(body);
   final container = ProviderContainer(
-    overrides: [apiClientProvider.overrideWithValue(dio)],
+    // Answered straight from the adapter: the chat interceptor now requires a
+    // live client, and this test only covers how the payload is parsed.
+    overrides: [chatApiProvider.overrideWithValue(dio)],
   );
   addTearDown(container.dispose);
   return container.read(chatroomInvitesProvider.future);

@@ -17,10 +17,20 @@ class _Server extends LkmServerUrlNotifier {
 }
 
 class _HistoryClient implements ChatTransport {
+  @override
   String? userId = 'usrMe';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  // `ChatBackend._ensureClient` attaches to the notification channel as soon as
+  // a client appears; a fake without `events` blows up there.
+  @override
+  Stream<ChatEvent> get events => const Stream<ChatEvent>.empty();
+
+  @override
+  bool get isConnected => true;
+
   final boundaries = <int?>[];
   final List<ChatMessage> messages = [
     for (var seq = 1; seq <= 250; seq++)
@@ -122,7 +132,7 @@ void main() {
       final messages = await backend.messagesAfterTimestamp('grp', 50000);
       expect(messages, hasLength(201));
       expect(messages.map((m) => m.id).toSet(), hasLength(201));
-      expect(messages.any((m) => m.id == 'grp:50'), isTrue);
+      expect(messages.any((m) => m.id == 'message-50'), isTrue);
       expect(client.boundaries, [null, 151, 51]);
     },
   );
@@ -135,7 +145,7 @@ void main() {
           .read(chatBackendProvider)
           .messagesAfterTimestamp('grp', 50000);
       expect(result, hasLength(150));
-      expect(result.any((m) => m.id == 'grp:50'), isTrue);
+      expect(result.any((m) => m.id == 'message-50'), isTrue);
     },
   );
 

@@ -10,6 +10,7 @@ import 'package:island/accounts/account_pod.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_summary.dart';
+import 'package:island/chat/transport/chat_provider.dart';
 import 'package:island/chat/widgets/chat_list_screen.dart';
 import 'package:island/chat/widgets/chat_room_list_tile.dart';
 import 'package:island/core/config.dart';
@@ -23,6 +24,8 @@ import 'package:island/shared/widgets/hover_horizontal_scroll_list.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+
+import 'fake_chat_transport.dart';
 
 /// Answers every request with an empty list: the page's providers reach for the
 /// API on build, and a real client would leave dio's retry timers pending past
@@ -243,6 +246,11 @@ void main() {
                   ),
                   chatSummaryProvider.overrideWith(_NoSummaries.new),
                   userInfoProvider.overrideWith(_SignedIn.new),
+                  // The list tiles read the signed-in chat identity from the
+                  // client; without one they fail to build.
+                  chatClientProvider.overrideWith(
+                    (ref) async => FakeChatTransport(userId: 'me'),
+                  ),
                   // The chat list reads the compact overview while the explore
                   // strip reads the expanded one; both see the same friends.
                   friendsOverviewProvider.overrideWith((ref) async => friends),

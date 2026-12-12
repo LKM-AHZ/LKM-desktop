@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/chat/pods/chat_subscribe.dart';
 import 'package:island/chat/pods/chat_summary.dart';
+import 'package:island/chat/transport/chat_provider.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/api_session.dart';
@@ -22,6 +23,8 @@ import 'package:island/notifications/notification.dart';
 import 'package:island/data/database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+
+import 'fake_chat_transport.dart';
 
 /// A websocket service the test pushes frames into directly.
 class _FakeWebSocketService extends SolarWebSocketService {
@@ -309,6 +312,11 @@ void main() {
           userInfoProvider.overrideWith(
             () => _SignedInUserInfo(_selfAccount),
           ),
+          // The PG-backed chat resolves the signed-in identity from the client
+          // only; without it every room falls back to counting all messages.
+          chatClientProvider.overrideWith(
+            (ref) async => FakeChatTransport(userId: _selfAccount.id),
+          ),
           currentSubscribedChatIdProvider.overrideWith(
             _NoSubscribedRoomNotifier.new,
           ),
@@ -402,6 +410,11 @@ void main() {
           chatRealtimeProvider.overrideWithValue(ws),
           userInfoProvider.overrideWith(
             () => _SignedInUserInfo(_selfAccount),
+          ),
+          // The PG-backed chat resolves the signed-in identity from the client
+          // only; without it every room falls back to counting all messages.
+          chatClientProvider.overrideWith(
+            (ref) async => FakeChatTransport(userId: _selfAccount.id),
           ),
           currentSubscribedChatIdProvider.overrideWith(
             _NoSubscribedRoomNotifier.new,
