@@ -1002,7 +1002,7 @@ class AppWrapper extends HookConsumerWidget {
     final chatShare = parseChatRoomShareLink(uri.toString());
     if (chatShare != null) {
       try {
-        // ponytail: Tinode topics have no slug namespace; a share link whose
+        // ponytail: chat rooms have no slug namespace; a share link whose
         // slug is the topic id still resolves, other links report not-found.
         final topic = chatShare.slug;
         final looksLikeTopic =

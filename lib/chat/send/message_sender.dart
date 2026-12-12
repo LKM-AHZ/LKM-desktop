@@ -11,7 +11,7 @@ import 'package:island/chat/send/message_send_session.dart';
 import 'package:island/core/services/attachment_upload_manager.dart';
 import 'package:island/chat/backend/chat_realtime.dart';
 import 'package:island/chat/backend/chat_api.dart';
-import 'package:island/chat/tinode/tinode_provider.dart';
+import 'package:island/chat/transport/chat_provider.dart';
 import 'package:island/data/message.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
@@ -301,7 +301,7 @@ class MessageSender {
       events.pendingCreated(pending);
 
       // Upload the recording to the LKM file library, then send it as an
-      // ordinary chat message: Tinode has no dedicated voice endpoint.
+      // ordinary chat message: the backend has no dedicated voice endpoint.
       final filePath = request.voiceFilePath!;
       final cloudFile = await _ref
           .read(fileUploadServiceProvider)
@@ -645,7 +645,7 @@ class MessageSender {
     SnChatMessage? threadingTo,
     List<Map<String, dynamic>>? embeds,
   }) {
-    // ponytail: Tinode cannot edit a published message, so the two-step
+    // ponytail: the transport cannot edit a published message, so the two-step
     // placeholder/finalize cycle has no server equivalent; send one message.
     return false;
   }
@@ -734,7 +734,7 @@ class MessageSender {
       );
     }
 
-    // The REST adapter and realtime bridge both publish through Tinode.
+    // The REST adapter and realtime bridge both publish through the backend.
     // Await that one request: replaying it after a shorter bridge timeout can
     // publish the same message twice while the original is still queued.
     return _repository.sendMessage(payload, options: _mlsOptions);
@@ -839,10 +839,10 @@ class MessageSender {
   /// [kind] - "streaming" or "uploading".
   /// Returns the created placeholder message with its ID.
   Future<SnChatMessage?> createPlaceholder(String kind) async {
-    // Tinode has no placeholder message: the chat interceptor rejects this
+    // The backend has no placeholder message: the chat interceptor rejects this
     // endpoint, so skip the guaranteed failed round-trip. The caller falls back
     // to a normal send (no transient "uploading" bubble).
-    if (_ref.read(tinodeClientProvider).value != null) return null;
+    if (_ref.read(chatClientProvider).value != null) return null;
     try {
       final dio = _ref.read(chatApiProvider);
       final response = await dio.post(

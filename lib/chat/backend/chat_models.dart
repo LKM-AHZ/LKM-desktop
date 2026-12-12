@@ -1,10 +1,10 @@
 import 'dart:convert';
 
-import 'package:island/chat/tinode/tinode_client.dart';
+import 'package:island/chat/transport/chat_transport.dart';
 
-/// Keys this client stores inside a Tinode `content` map. Tinode only
+/// Keys this client stores inside a chat `content` map. The backend only
 /// interprets `txt`/`img`/`file`; everything below is ours and travels
-/// untouched, so a plain Tinode client still renders the text.
+/// untouched, so a plain chat client still renders the text.
 class ChatContentKeys {
   static const type = 'x_type';
   static const meta = 'x_meta';
@@ -20,27 +20,13 @@ class ChatContentKeys {
   static const replyPreview = 'x_reply_preview';
 }
 
-/// The bare Tinode uid (`abc123`) of a topic member or message sender.
-///
-/// Login returns `usr…`; message `from` also carries the prefix. The auth
-/// bridge stores the bare value, so comparisons normalize to the prefix.
-String tinodeUid(String raw) {
-  final value = raw.trim();
-  if (value.isEmpty) return value;
-  return value.startsWith('usr') && value.length != 11 && value.length != 22
-      ? value : 'usr$value';
-}
-
-String tinodeBareUid(String raw) {
-  final value = raw.trim();
-  return value.startsWith('usr') && value.length != 11 && value.length != 22
-      ? value.substring(3) : value;
-}
+/// Canonical AUTH-issued chat account id.
+String chatUid(String raw) => raw.trim();
 
 DateTime _time(dynamic raw) {
   if (raw is DateTime) return raw.toUtc();
   if (raw is num) {
-    // Tinode timestamps are RFC 3339 strings; a number is milliseconds.
+    // chat timestamps are RFC 3339 strings; a number is milliseconds.
     return DateTime.fromMillisecondsSinceEpoch(raw.toInt(), isUtc: true);
   }
   return DateTime.tryParse('${raw ?? ''}')?.toUtc() ??
@@ -120,7 +106,7 @@ Map<String, dynamic> chatMemberJson(
   required String topic,
   String? selfUid,
 }) {
-  final uid = tinodeUid('${sub['user'] ?? sub['topic'] ?? ''}');
+  final uid = chatUid('${sub['user'] ?? sub['topic'] ?? ''}');
   final public = _map(sub['public']) ?? const {};
   final name = '${public['fn'] ?? ''}';
   final avatar = _map(public['photo'])?['ref']?.toString();
@@ -192,7 +178,7 @@ Map<String, dynamic> chatRoomJson(Map<String, dynamic> sub, {String? selfUid}) {
     'is_read_receipts_public': true,
     'picture': _chatPictureJson(public['photo']),
     'background': null,
-    'account_id': tinodeUid('${sub['owner'] ?? selfUid ?? ''}'),
+    'account_id': chatUid('${sub['owner'] ?? selfUid ?? ''}'),
     'created_at': created ?? now,
     'updated_at': updated ?? created ?? now,
     'deleted_at': null,
@@ -216,9 +202,9 @@ Map<String, dynamic>? _chatPictureJson(dynamic raw) {
   };
 }
 
-/// A Tinode `data` frame as a Solar-shaped chat message.
+/// A chat `data` frame as a Solar-shaped chat message.
 Map<String, dynamic> chatMessageJson(
-  TinodeMessage message, {
+  ChatMessage message, {
   required Map<String, dynamic> Function(String uid) memberFor,
 }) {
   final content = message.content;
@@ -231,10 +217,8 @@ Map<String, dynamic> chatMessageJson(
   final embeds = _list<Map>(
     content[ChatContentKeys.embeds],
   ).map((e) => Map<String, dynamic>.from(e)).toList();
-  final senderUid = tinodeUid(message.from);
-  final id = message.id?.isNotEmpty == true
-      ? message.id!
-      : '${message.topic}:${message.seq}';
+  final senderUid = chatUid(message.from);
+  final id = message.id;
   final ts = (message.ts ?? DateTime.now()).toUtc();
   final sender = memberFor(senderUid);
   final senderName = content[ChatContentKeys.senderName]?.toString();
@@ -305,7 +289,7 @@ Map<String, dynamic> chatMessageJson(
   };
 }
 
-/// A Solar send payload (`content`, `attachments_id`, `meta`…) as Tinode
+/// A Solar send payload (`content`, `attachments_id`, `meta`…) as chat
 /// content. The textual form is kept in `txt` so other clients still show it.
 Map<String, dynamic> chatContentFromPayload(
   Map<String, dynamic> payload, {

@@ -84,7 +84,7 @@ class _DirectMessageConfirmationBanner extends HookConsumerWidget {
       if (isBusy.value) return;
       isBusy.value = true;
       try {
-        // Tinode direct chats need no confirmation or block step; the local
+        // Direct chats need no confirmation or block step; the local
         // state clears so the banner stops asking.
         if (isBlocked) {
           await Future<void>.value();
@@ -343,7 +343,7 @@ class ChatRoomScreen extends HookConsumerWidget {
                       child: FilledButton.tonalIcon(
                         onPressed: () async {
                           try {
-                            // Tinode direct chats have no block step.
+                            // Direct chats have no block step.
                             ref.invalidate(chatRoomJoinedProvider);
                             ref.invalidate(chatRoomProvider(id));
                             ref.invalidate(chatRoomIdentityProvider(id));
@@ -967,7 +967,7 @@ class ChatRoomScreen extends HookConsumerWidget {
             if (msg.sender != null) msg.senderId: msg.sender!.toJson(),
         };
         final backend = ref.read(chatBackendProvider);
-        // Tinode only accepts a publish on a subscribed topic; every room the
+        // The transport only accepts a publish on a subscribed room; every room the
         // picker offers is already joined, so subscribe is a no-op in practice.
         await backend.subscribe(destinationRoomId);
         await backend.sendEvent(

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/backend/chat_backend.dart';
-import 'package:island/chat/tinode/tinode_provider.dart';
+import 'package:island/chat/transport/chat_provider.dart';
 import 'package:island/chat/transport/chat_transport.dart';
 
 class _Transport extends Fake implements ChatTransport {
@@ -28,14 +28,14 @@ class _Transport extends Fake implements ChatTransport {
 }
 
 void main() {
-  test('ChatBackend consumes the transport contract without a Tinode socket', () async {
+  test('ChatBackend consumes the transport contract without a live socket', () async {
     final transport = _Transport();
     final container = ProviderContainer(overrides: [
-      tinodeClientProvider.overrideWith((ref) async => transport),
+      chatClientProvider.overrideWith((ref) async => transport),
     ]);
     addTearDown(container.dispose);
     addTearDown(transport.close);
-    await container.read(tinodeClientProvider.future);
+    await container.read(chatClientProvider.future);
     final backend = container.read(chatBackendProvider);
     final rooms = await backend.rooms();
     expect(rooms.single['id'], 'grpStable');

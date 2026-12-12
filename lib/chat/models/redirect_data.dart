@@ -644,7 +644,7 @@ bool _isValidSnCloudFile(Map<String, dynamic> json) {
 /// Builds the `meta['redirect']` payload for a history-segment redirect (V2)
 /// from already-serialized source messages.
 ///
-/// Tinode has no server-side "move/redirect" primitive, so the client snapshots
+/// The backend has no server-side "move/redirect" primitive, so the client snapshots
 /// the selected messages into the destination message's meta; every client
 /// renders the same card from [SnRedirectData]. Keys match the resolvers below
 /// (`sender_id`, `created_at`, `sender_map`, …).

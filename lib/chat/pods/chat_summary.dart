@@ -113,7 +113,7 @@ class ChatUnreadCountNotifier extends _$ChatUnreadCountNotifier {
     });
 
     try {
-      // The chat adapter passes unmatched paths through when no Tinode session
+      // The chat adapter passes unmatched paths through when no chat session
       // exists, so an anonymous visitor would hit a 404 on the LKM backend.
       if (!ref.read(lkmApiSessionProvider).isSignedIn) return 0;
       final client = ref.read(chatApiProvider);

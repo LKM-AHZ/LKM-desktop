@@ -21,11 +21,11 @@ class _SupportAdapter implements HttpClientAdapter {
     final path = options.path;
     final body = switch (path) {
       '/chat/uids/resolve' => [
-        {'account_id': 'acct-1', 'tinode_uid': 'usrABC123'},
+        {'account_id': 'acct-1', 'chat_uid': 'usrABC123'},
       ],
       '/chat/profiles/resolve' => [
         {
-          'tinode_uid': 'usrABC123',
+          'chat_uid': 'usrABC123',
           'account_id': 'acct-1',
           'username': 'bob',
           'name': 'Bob',
@@ -91,12 +91,12 @@ ChatSupportApi _api() {
 void main() {
   final api = _api();
 
-  test('resolves an account id to a Tinode uid', () async {
+  test('resolves an account id to a chat uid', () async {
     expect(await api.resolveUid('acct-1'), 'usrABC123');
     expect(await api.resolveUid('acct-other'), isNull);
   });
 
-  test('resolves Tinode uids to LKM profiles', () async {
+  test('resolves chat uids to LKM profiles', () async {
     final profiles = await api.resolveProfiles(['usrABC123']);
     expect(profiles['usrABC123']!.accountId, 'acct-1');
     expect(profiles['usrABC123']!.name, 'Bob');

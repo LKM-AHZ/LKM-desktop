@@ -7,11 +7,11 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:island/chat/backend/chat_backend.dart';
 import 'package:island/chat/backend/chat_models.dart';
 import 'package:island/chat/backend/chat_support_api.dart';
-import 'package:island/chat/tinode/tinode_provider.dart';
+import 'package:island/chat/transport/chat_provider.dart';
 import 'package:island/core/network.dart';
 
 /// A Dio client whose only job is the old `/messager/chat/*` REST surface,
-/// answered from Tinode by [ChatBackend].
+/// answered from the chat backend by [ChatBackend].
 ///
 /// The chat module was written against that REST contract; keeping the same
 /// paths and payload shapes here means the UI, sync services and local
@@ -49,12 +49,10 @@ class ChatApiInterceptor extends Interceptor {
     if (!path.startsWith('/messager/chat')) {
       return handler.next(options);
     }
-    // Signed-out (or tests without a chat transport): keep the original
-    // network path so the old fixtures still answer.
-    if (_ref.read(tinodeClientProvider).value == null) {
-      return handler.next(options);
-    }
     try {
+      if (await _ref.read(chatClientProvider.future) == null) {
+        throw StateError('Chat requires an authenticated session');
+      }
       final result = await _handle(options);
       handler.resolve(
         Response(
@@ -171,10 +169,10 @@ class ChatApiInterceptor extends Interceptor {
       if (uid == null) {
         throw StateError('对方尚未开通聊天');
       }
-      return _ApiResult(await _backend.directRoom(tinodeBareUid(uid)));
+      return _ApiResult(await _backend.directRoom(chatUid(uid)));
     }
     if (path == '/messager/chat/messages/search' && method == 'GET') {
-      // Cross-room full-text search needs a server index Tinode does not
+      // Cross-room full-text search needs a server index the backend does not
       // expose; per-room search keeps working from the local database.
       return const _ApiResult([]);
     }
@@ -219,13 +217,10 @@ class ChatApiInterceptor extends Interceptor {
     if (inviteMatch != null && method == 'POST') {
       final topic = Uri.decodeComponent(inviteMatch.group(1)!);
       final accept = inviteMatch.group(2) == 'accept';
-      // Join first: if Tinode refuses the topic, the invite must stay pending
-      // so the user can retry instead of losing it.
-      if (accept && !_backend.usesAuthoritativeChat) await _backend.subscribe(topic);
       await _ref
           .read(chatSupportApiProvider)
           .respondInvite(topic, accept: accept);
-      if (accept && _backend.usesAuthoritativeChat) await _backend.subscribe(topic);
+      if (accept) await _backend.subscribe(topic);
       return const _ApiResult(null);
     }
     if (path.startsWith('/messager/chat/realtime/')) {
@@ -446,64 +441,30 @@ class ChatApiInterceptor extends Interceptor {
 
     if (rest == 'pins') {
       if (method == 'GET') {
-        final includeExpired =
-            options.queryParameters['include_expired'] == true ||
-            '${options.queryParameters['include_expired']}' == 'true';
-        try {
-          final response = await _ref.read(accountDioProvider).get(
-            '/chat/rooms/$topic/pins',
-            queryParameters: {'include_expired': includeExpired},
-          );
-          return _ApiResult(response.data);
-        } catch (_) {
-          // LKM 置顶表不可用时退回事件重放，保持离线/旧部署可用。
-          return _ApiResult(await _reconstructPins(topic));
-        }
+        final response = await _ref.read(accountDioProvider).get(
+          '/chat/rooms/$topic/pins', queryParameters: {
+            'include_expired': options.queryParameters['include_expired'] == true ||
+                '${options.queryParameters['include_expired']}' == 'true',
+          });
+        return _ApiResult(response.data);
       }
       if (method == 'POST') {
         final messageId = '${body['message_id'] ?? ''}';
-        // 服务端保留消息快照，读端不再受「最近 200 条事件」窗口限制。
         final snapshot = await _messageSnapshot(topic, messageId);
-        try {
-          await _ref.read(accountDioProvider).post(
-            '/chat/rooms/$topic/pins',
-            data: {
-              'message_id': messageId,
-              'expires_at': ?body['expires_at'],
-              'message': ?snapshot,
-            },
-          );
-        } catch (_) {
-          // 即使 LKM 不可用，在线端仍从 Tinode 事件实时看到置顶。
-        }
-        await _backend.sendEvent(
-          topic,
-          type: 'messages.pinned',
-          meta: {'message_id': messageId, ...body},
-        );
+        await _ref.read(accountDioProvider).post('/chat/rooms/$topic/pins', data: {
+          'message_id': messageId, 'expires_at': ?body['expires_at'], 'message': ?snapshot,
+        });
+        await _backend.sendEvent(topic, type: 'messages.pinned',
+          meta: {'message_id': messageId, ...body});
         return const _ApiResult(null);
       }
     }
     if (rest.startsWith('pins/') && method == 'DELETE') {
       final pinId = rest.substring('pins/'.length);
-      // 服务端 pin id 与 message_id 不同；删除返回值带回 message_id 供事件回填。
-      var eventMessageId = pinId;
-      try {
-        final response = await _ref
-            .read(accountDioProvider)
-            .delete('/chat/rooms/$topic/pins/$pinId');
-        final data = response.data;
-        if (data is Map && data['message_id'] != null) {
-          eventMessageId = '${data['message_id']}';
-        }
-      } catch (_) {
-        // 旧部署的 pin id 就是 message id，事件照发。
-      }
-      await _backend.sendEvent(
-        topic,
-        type: 'messages.unpinned',
-        meta: {'message_id': eventMessageId},
-      );
+      final response = await _ref.read(accountDioProvider).delete('/chat/rooms/$topic/pins/$pinId');
+      final data = response.data as Map;
+      await _backend.sendEvent(topic, type: 'messages.unpinned',
+        meta: {'message_id': data['message_id']});
       return const _ApiResult(null);
     }
 
@@ -555,7 +516,7 @@ class ChatApiInterceptor extends Interceptor {
     return null;
   }
 
-  /// Overlays the LKM room-MLS flags onto Tinode rooms.
+  /// Overlays the LKM room-MLS flags onto chat rooms.
   Future<List<Map<String, dynamic>>> _withMls(
     List<Map<String, dynamic>> rooms,
   ) async {
@@ -690,64 +651,6 @@ class ChatApiInterceptor extends Interceptor {
     return null;
   }
 
-  /// Fallback: replays pin/unpin events from recent history into a pin set.
-  ///
-  /// 正常路径读 LKM 的 `chat_message_pins`；只有 LKM 不可用时才回退到 Tinode
-  /// 事件重放。[fetchMessages] returns newest first, hence the reverse walk.
-  Future<List<Map<String, dynamic>>> _reconstructPins(String topic) async {
-    // ponytail: only the latest 200 rows are scanned, so a pin whose events
-    // fall outside that window is invisible. Page deeper or keep a server-side
-    // pin table if long-lived pins become common.
-    final page = await _backend.fetchMessages(topic, offset: 0, take: 200);
-    final messagesById = {
-      for (final message in page.messages) message.id: message,
-    };
-    final pins = <String, Map<String, dynamic>>{};
-    for (final event in page.messages.reversed) {
-      final messageId = event.meta['message_id']?.toString();
-      if (messageId == null || messageId.isEmpty) continue;
-      if (event.type == 'messages.pinned') {
-        final summary = messagesById[messageId];
-        final expiresAt = _pinExpiresAt(event.meta['expires_at']);
-        pins[messageId] = {
-          'id': messageId,
-          'message_id': messageId,
-          'chat_room_id': topic,
-          'pinned_by_member_id': event.senderId,
-          'expires_at': ?expiresAt,
-          'created_at': event.createdAt.toIso8601String(),
-          'updated_at': event.updatedAt.toIso8601String(),
-          if (summary != null) 'message': summary.toJson(),
-        };
-      } else if (event.type == 'messages.unpinned') {
-        pins.remove(messageId);
-      }
-    }
-    return pins.values.toList(growable: false);
-  }
-
-  /// Normalizes a pin expiry (epoch millis or ISO string) back to ISO, the
-  /// shape [SnChatMessagePin.fromJson] expects.
-  static String? _pinExpiresAt(dynamic raw) {
-    if (raw == null) return null;
-    if (raw is num) {
-      return DateTime.fromMillisecondsSinceEpoch(
-        raw.toInt(),
-        isUtc: true,
-      ).toIso8601String();
-    }
-    final value = raw.toString();
-    final parsed = DateTime.tryParse(value);
-    if (parsed != null) return parsed.toUtc().toIso8601String();
-    final millis = int.tryParse(value);
-    return millis == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(
-            millis,
-            isUtc: true,
-          ).toIso8601String();
-  }
-
   Future<Map<String, dynamic>> _roomSync(
     String topic,
     Map<String, dynamic> body,
@@ -768,7 +671,7 @@ class ChatApiInterceptor extends Interceptor {
     }
     final messages = <Map<String, dynamic>>[];
     for (final seq in sequences) {
-      final found = await _backend.fetchMessage(topic, '$topic:$seq');
+      final found = await _backend.fetchSequence(topic, seq);
       if (found == null) continue;
       messages.add({...found.toJson(), 'room_sequence': seq});
     }

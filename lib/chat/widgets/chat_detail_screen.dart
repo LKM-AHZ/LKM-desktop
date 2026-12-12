@@ -841,7 +841,7 @@ class _ChatRoomActionMenu extends HookConsumerWidget {
               roomId: id,
               mlsGroupId: mlsGroupId,
               creatorAccountId: currentAccountId,
-              // Tinode owns the roster; hand MLS the members we already have.
+              // The chat backend owns the roster; hand MLS the members we already have.
               memberAccountIds: (chatRoom.value?.members ?? const [])
                   .map((member) => member.accountId)
                   .whereType<String>()

@@ -1144,7 +1144,7 @@ class MlsGroupManager {
     await bootstrapGroup(mlsGroupId, roomId: roomId, force: true);
 
     // Re-add room members to the new MLS group (excluding the creator). The
-    // caller can pass the roster it already has from Tinode; LKM has no
+    // caller can pass the roster it already has from the chat layer; LKM has no
     // server-side room membership to query.
     try {
       final allMembers =
@@ -1171,7 +1171,7 @@ class MlsGroupManager {
   }
 
   Future<List<String>> _fetchAllChatRoomMembers(String roomId) async {
-    // Room membership lives in Tinode; LKM has no server-side roster to read.
+    // The caller must pass the roster in; this fallback has no room membership to read.
     // Callers that already have the room (chat screen) pass the IDs in; the
     // rest degrade to an empty roster and rely on reshare/join to converge.
     _mlsLogWarn(

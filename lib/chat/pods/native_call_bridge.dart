@@ -261,7 +261,7 @@ class NativeCallBridge extends _$NativeCallBridge {
     if (normalized.isEmpty) return null;
 
     // ponytail: call links resolve through the Solar slug/account API, which
-    // has no Tinode equivalent; calls stay unsupported until a media server
+    // has no chat equivalent; calls stay unsupported until a media server
     // and a topic-link mapping exist.
     return null;
   }

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:island/chat/backend/chat_models.dart';
-import 'package:island/chat/tinode/tinode_client.dart';
+import 'package:island/chat/transport/chat_transport.dart';
 
 Map<String, dynamic> _member(String uid) => chatMemberJson({
   'topic': 'grp1',
@@ -10,13 +10,14 @@ Map<String, dynamic> _member(String uid) => chatMemberJson({
 }, topic: 'grp1');
 
 void main() {
-  test('a Tinode message becomes a Solar message with its sequence', () {
+  test('a transport message becomes a Solar message with its sequence', () {
     final json = chatMessageJson(
-      const TinodeMessage(
+      const ChatMessage(
         topic: 'grp1',
         from: 'usrABC',
         seq: 7,
         ts: null,
+        id: 'grp1:7',
         content: {
           'txt': 'hello',
           ChatContentKeys.clientMessageId: 'c1',
@@ -49,11 +50,12 @@ void main() {
       'https://cdn.example/bob.png',
     );
     final json = chatMessageJson(
-      const TinodeMessage(
+      const ChatMessage(
         topic: 'grp1',
         from: 'usrABC',
         seq: 1,
         ts: null,
+        id: 'grp1:1',
         content: {ChatContentKeys.senderAvatar: 'https://cdn.example/new.png'},
       ),
       memberFor: (_) => member,
@@ -79,11 +81,12 @@ void main() {
       },
     }, topic: 'grp1');
     final json = chatMessageJson(
-      const TinodeMessage(
+      const ChatMessage(
         topic: 'grp1',
         from: 'usrABC',
         seq: 1,
         ts: null,
+        id: 'grp1:1',
         content: {
           ChatContentKeys.senderName: 'Bob',
           ChatContentKeys.senderAvatar: 'old/storage/key',

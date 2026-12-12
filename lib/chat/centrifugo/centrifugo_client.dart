@@ -343,7 +343,7 @@ class CentrifugoClient implements ChatTransport {
   }
 
   @override
-  Future<TinodeCtrl> subscribe(String topic, {bool create = false,
+  Future<ChatCommandResult> subscribe(String topic, {bool create = false,
     Map<String, dynamic>? public, Map<String, dynamic>? private,
     int historyLimit = 0, bool presence = false}) async {
     if (create || topic == 'new' || topic.startsWith('usr')) {
@@ -411,34 +411,28 @@ class CentrifugoClient implements ChatTransport {
   }
 
   @override
-  Future<TinodeCtrl> setDesc(String topic, {Map<String, dynamic>? public,
+  Future<ChatCommandResult> setDesc(String topic, {Map<String, dynamic>? public,
     Map<String, dynamic>? private, List<String>? tags}) async {
     await api.patch('/chat/rooms/${Uri.encodeComponent(topic)}', body: {'public': {...?public, if (tags != null) 'tags': tags}});
     return _ok(topic);
   }
   @override
-  Future<TinodeCtrl> addSubscriber(String topic, String userId, {String mode = 'JRWPAS'}) async {
+  Future<ChatCommandResult> addSubscriber(String topic, String userId, {String mode = 'JRWPAS'}) async {
     await api.put('/chat/rooms/${Uri.encodeComponent(topic)}/members/${Uri.encodeComponent(userId)}');
     return _ok(topic);
   }
   @override
-  Future<TinodeCtrl> removeSubscriber(String topic, String userId) async {
+  Future<ChatCommandResult> removeSubscriber(String topic, String userId) async {
     await api.delete('/chat/rooms/${Uri.encodeComponent(topic)}/members/${Uri.encodeComponent(userId)}');
     return _ok(topic);
   }
   @override
-  Future<TinodeCtrl> deleteTopic(String topic, {bool hard = false}) async {
+  Future<ChatCommandResult> deleteTopic(String topic, {bool hard = false}) async {
     await api.delete('/chat/rooms/${Uri.encodeComponent(topic)}', query: {'hard': hard});
     return leave(topic);
   }
   @override
-  Future<TinodeCtrl> deleteMessage(String topic, int seq) async {
-    final rows = await history(topic, before: seq + 1, since: seq, limit: 1);
-    if (rows.isNotEmpty && rows.single.id != null) await recall(rows.single.id!);
-    return _ok(topic);
-  }
-  @override
-  Future<TinodeCtrl> leave(String topic) async {
+  Future<ChatCommandResult> leave(String topic) async {
     _rooms.remove(topic);
     _present.remove(topic);
     for (final listener in _roomListeners.remove(topic) ?? <StreamSubscription<dynamic>>[]) {
@@ -448,10 +442,6 @@ class CentrifugoClient implements ChatTransport {
     if (sub != null) await _client?.removeSubscription(sub);
     return _ok(topic);
   }
-  @override
-  Future<List<TinodeTopic>> subscriptions() async => [
-    for (final row in _list(await api.get('/chat/rooms'))) TinodeTopic.fromJson(row),
-  ];
   @override
   void markRead(String topic, int seq) => _background(api.post(
     '/chat/rooms/${Uri.encodeComponent(topic)}/read', body: {'seq': seq}).then((_) {}));
@@ -479,7 +469,7 @@ class CentrifugoClient implements ChatTransport {
     await _events.close();
   }
 
-  static TinodeCtrl _ok(String topic) => TinodeCtrl(code: 200, text: 'ok', topic: topic);
+  static ChatCommandResult _ok(String topic) => ChatCommandResult(code: 200, text: 'ok', topic: topic);
   static Map<String, dynamic> _map(Object? raw) => raw is Map ? Map<String, dynamic>.from(raw) : {};
   static List<Map<String, dynamic>> _list(Object? raw) => raw is List ? [for (final row in raw.whereType<Map>()) Map<String, dynamic>.from(row)] : [];
   static Map<String, dynamic> _decode(List<int> data) {

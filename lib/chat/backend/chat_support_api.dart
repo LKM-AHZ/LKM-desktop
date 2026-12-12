@@ -25,17 +25,17 @@ class ChatInvite {
   final String? inviterName;
 }
 
-/// One LKM account resolved from a Tinode uid.
+/// One LKM account resolved from a chat uid.
 class ChatProfile {
   const ChatProfile({
-    required this.tinodeUid,
+    required this.chatUid,
     required this.accountId,
     required this.name,
     this.username,
     this.avatarUrl,
   });
 
-  final String tinodeUid;
+  final String chatUid;
   final String accountId;
   final String name;
   final String? username;
@@ -44,8 +44,8 @@ class ChatProfile {
 
 /// LKM-side chat business endpoints (identity, invites, reports).
 ///
-/// Tinode carries messages/rooms; these calls cover what only the LKM backend
-/// knows: which account a Tinode uid belongs to, and the approval queue.
+/// The chat backend carries messages/rooms; these calls cover what only the LKM backend
+/// knows: which account a chat uid belongs to, and the approval queue.
 class ChatSupportApi {
   ChatSupportApi(this._client);
 
@@ -74,7 +74,7 @@ class ChatSupportApi {
     if (data is! List) return null;
     for (final row in data.whereType<Map>()) {
       if ('${row['account_id']}' != accountId) continue;
-      final uid = row['tinode_uid'];
+      final uid = row['chat_uid'];
       return uid is String && uid.isNotEmpty ? uid : null;
     }
     return null;
@@ -88,14 +88,14 @@ class ChatSupportApi {
     if (unique.isEmpty) return const {};
     final data = await _client.post(
       '/chat/profiles/resolve',
-      body: {'tinode_uids': unique},
+      body: {'chat_uids': unique},
     );
     if (data is! List) return const {};
     return {
       for (final row in data.whereType<Map>())
-        if (row['tinode_uid'] is String)
-          row['tinode_uid'] as String: ChatProfile(
-            tinodeUid: row['tinode_uid'] as String,
+        if (row['chat_uid'] is String)
+          row['chat_uid'] as String: ChatProfile(
+            chatUid: row['chat_uid'] as String,
             accountId: '${row['account_id']}',
             name: '${row['name'] ?? row['username'] ?? ''}',
             username: row['username'] as String?,
@@ -415,7 +415,7 @@ Map<String, ChatProfile> _profilesById(
     final key = keyOf(map);
     if (key.isEmpty) continue;
     out[key] = ChatProfile(
-      tinodeUid: '${map['tinode_uid'] ?? ''}',
+      chatUid: '${map['chat_uid'] ?? ''}',
       accountId: '${map['account_id'] ?? ''}',
       name: '${map['name'] ?? map['username'] ?? ''}',
       username: map['username'] as String?,

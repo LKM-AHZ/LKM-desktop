@@ -8,22 +8,24 @@ import 'package:island/community/user_pod.dart';
 import 'package:island/core/api/auth_api.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/chat/backend/chat_backend.dart';
-import 'package:island/chat/tinode/tinode_client.dart';
-import 'package:island/chat/tinode/tinode_provider.dart';
+import 'package:island/chat/transport/chat_transport.dart';
+import 'package:island/chat/transport/chat_provider.dart';
 
 class _Server extends LkmServerUrlNotifier {
   @override
   String build() => 'https://community.example/api/v1';
 }
 
-class _HistoryClient extends TinodeClient {
-  _HistoryClient() : super(endpoint: Uri(), apiKey: '') {
-    userId = 'usrMe';
-  }
+class _HistoryClient implements ChatTransport {
+  String? userId = 'usrMe';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
   final boundaries = <int?>[];
-  final List<TinodeMessage> messages = [
+  final List<ChatMessage> messages = [
     for (var seq = 1; seq <= 250; seq++)
-      TinodeMessage(
+      ChatMessage(
+        id: 'message-$seq',
         topic: 'grp',
         from: 'usrPeer',
         seq: seq,
@@ -46,7 +48,7 @@ class _HistoryClient extends TinodeClient {
   }
 
   @override
-  Future<List<TinodeMessage>> history(
+  Future<List<ChatMessage>> history(
     String topic, {
     int limit = 50,
     int? before,
@@ -71,9 +73,9 @@ void main() {
   setUp(() async {
     client = _HistoryClient();
     container = ProviderContainer(
-      overrides: [tinodeClientProvider.overrideWith((ref) async => client)],
+      overrides: [chatClientProvider.overrideWith((ref) async => client)],
     );
-    await container.read(tinodeClientProvider.future);
+    await container.read(chatClientProvider.future);
   });
   tearDown(() => container.dispose());
 
@@ -82,7 +84,7 @@ void main() {
     () async {
       final owner = ProviderContainer(
         overrides: [
-          tinodeClientProvider.overrideWith((ref) async => null),
+          chatClientProvider.overrideWith((ref) async => null),
           lkmServerUrlProvider.overrideWith(_Server.new),
           lkmMeProvider.overrideWith(
             (ref) async => const LkmAccount(

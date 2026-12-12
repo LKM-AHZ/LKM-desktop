@@ -8,9 +8,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:island/chat/backend/chat_models.dart';
 import 'package:island/chat/backend/chat_support_api.dart';
 import 'package:island/chat/transport/chat_transport.dart';
-import 'package:island/chat/centrifugo/centrifugo_client.dart';
-import 'package:island/chat/tinode/tinode_provider.dart';
-import 'package:island/accounts/account_pod.dart';
+import 'package:island/chat/transport/chat_provider.dart';
 import 'package:island/community/user_pod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/users_api.dart';
@@ -29,7 +27,7 @@ class ChatMessagePage {
   final bool hasMore;
 }
 
-/// The one chat backend: Tinode topics, messages and membership, translated
+/// The one chat backend: chat rooms, messages and membership, translated
 /// into the shapes the Solar chat pipeline already consumes.
 ///
 /// Everything the UI and sync services used to read from `/messager/chat/*`
@@ -46,7 +44,7 @@ class ChatBackend {
   /// `topic → uid → member json`, filled from subscriber rows.
   final Map<String, Map<String, Map<String, dynamic>>> _members = {};
 
-  /// `topic → uids` currently online, from Tinode `pres` frames.
+  /// `topic → uids` currently online, from chat `pres` frames.
   final Map<String, Set<String>> _online = {};
   ChatTransport? _watchedClient;
   StreamSubscription<ChatEvent>? _clientEvents;
@@ -55,18 +53,17 @@ class ChatBackend {
   final Map<String, int> _maxSeq = {};
 
   ChatTransport get _client {
-    final client = _ref.read(tinodeClientProvider).value;
+    final client = _ref.read(chatClientProvider).value;
     if (client == null) {
       throw StateError('聊天服务尚未登录');
     }
     return client;
   }
 
-  bool get usesAuthoritativeChat => _client is CentrifugoClient;
 
   String? get selfUid {
-    final client = _ref.read(tinodeClientProvider).value;
-    return client?.userId == null ? null : tinodeUid(client!.userId!);
+    final client = _ref.read(chatClientProvider).value;
+    return client?.userId == null ? null : chatUid(client!.userId!);
   }
 
   /// Signed-in member's display name/avatar, used to label outgoing messages
@@ -157,7 +154,7 @@ class ChatBackend {
     return byUid.values.toList(growable: false);
   }
 
-  /// Online members of [topic], from Tinode presence.
+  /// Online members of [topic], from chat presence.
   Map<String, dynamic> onlineStatus(String topic) {
     final uids = _online[topic] ?? const <String>{};
     final names = <String>[];
@@ -177,7 +174,7 @@ class ChatBackend {
   }
 
   Map<String, dynamic> memberFor(String topic, String uid) {
-    final normalized = tinodeUid(uid);
+    final normalized = chatUid(uid);
     return _members[topic]?[normalized] ??
         chatMemberJson(
           {'topic': topic, 'user': normalized, 'public': {}},
@@ -219,7 +216,7 @@ class ChatBackend {
       _maxSeq[topic] ?? _int(_subs[topic]?['seq']);
 
   /// One realtime frame translated into the Solar message JSON shape.
-  Map<String, dynamic> messageJsonFor(TinodeMessage message) {
+  Map<String, dynamic> messageJsonFor(ChatMessage message) {
     if (message.seq > (_maxSeq[message.topic] ?? 0)) {
       _maxSeq[message.topic] = message.seq;
     }
@@ -325,30 +322,14 @@ class ChatBackend {
 
   Future<SnChatMessage?> fetchMessage(String topic, String messageId) async {
     await _ensureClient();
-    if (_client case final CentrifugoClient client) {
-      final row = await client.message(messageId);
-      return row == null ? null : _toRemote(topic, row);
-    }
-    final seq = _seqFromId(topic, messageId);
-    if (seq != null) {
-      await _ensureClient();
-      final raw = await _client.history(
-        topic,
-        limit: 1,
-        before: seq + 1,
-        since: seq,
-      );
-      if (raw.isEmpty) return null;
-      return _toRemote(topic, raw.last);
-    }
-    // Server ids are opaque; scan the newest page before giving up.
+    final row = await _client.message(messageId);
+    return row == null ? null : _toRemote(topic, row);
+  }
+
+  Future<SnChatMessage?> fetchSequence(String topic, int seq) async {
     await _ensureClient();
-    final raw = await _client.history(topic, limit: 100);
-    for (final message in raw) {
-      final remote = _toRemote(topic, message);
-      if (remote.id == messageId) return remote;
-    }
-    return null;
+    final rows = await _client.history(topic, since: seq, before: seq + 1, limit: 1);
+    return rows.isEmpty ? null : _toRemote(topic, rows.single);
   }
 
   Future<SnChatMessage> send(String topic, Map<String, dynamic> payload) async {
@@ -389,14 +370,7 @@ class ChatBackend {
 
   Future<void> deleteMessage(String topic, String messageId) async {
     await _ensureClient();
-    if (_client case final CentrifugoClient client) {
-      await client.recall(messageId);
-      return;
-    }
-    final seq = _seqFromId(topic, messageId);
-    if (seq == null) return;
-    await _ensureClient();
-    await _client.deleteMessage(topic, seq);
+    await _client.recall(messageId);
   }
 
   Future<List<Map<String, dynamic>>> messagesSince(
@@ -413,22 +387,22 @@ class ChatBackend {
   }
 
   bool acceptsStoredSession(String session) {
-    final client = _ref.read(tinodeClientProvider).value;
-    return client is CentrifugoClient && client.ownsSession(session);
+    final client = _ref.read(chatClientProvider).value;
+    return client?.ownsSession(session) ?? false;
   }
 
   void acknowledgeStored(String room, int seq, String session) {
-    final client = _ref.read(tinodeClientProvider).value;
-    if (client is CentrifugoClient) client.acknowledge(room, seq, session);
+    final client = _ref.read(chatClientProvider).value;
+    client?.acknowledge(room, seq, session);
   }
 
   void retryStored(String room, String session) {
-    final client = _ref.read(tinodeClientProvider).value;
-    if (client is CentrifugoClient) client.retryFromDurable(room, session);
+    final client = _ref.read(chatClientProvider).value;
+    client?.retryFromDurable(room, session);
   }
 
   void markRead(String topic, int seq) {
-    final client = _ref.read(tinodeClientProvider).value;
+    final client = _ref.read(chatClientProvider).value;
     client?.markRead(topic, seq);
   }
 
@@ -439,7 +413,7 @@ class ChatBackend {
   }
 
   void typing(String topic) {
-    final client = _ref.read(tinodeClientProvider).value;
+    final client = _ref.read(chatClientProvider).value;
     client?.typing(topic);
   }
 
@@ -464,10 +438,10 @@ class ChatBackend {
     return created ?? chatRoomJson({'topic': topic}, selfUid: selfUid);
   }
 
-  /// Opens (or creates) a direct chat with a Tinode user.
+  /// Opens (or creates) a direct chat with a chat user.
   Future<Map<String, dynamic>> directRoom(String uid) async {
     await _ensureClient();
-    final peer = tinodeUid(uid);
+    final peer = chatUid(uid);
     final subscribed = await _client.subscribe(peer, presence: true);
     final topic = subscribed.topic ?? peer;
     final created = await room(topic);
@@ -477,12 +451,12 @@ class ChatBackend {
 
   Future<void> addMember(String topic, String uid) async {
     await _ensureClient();
-    await _client.addSubscriber(topic, tinodeUid(uid));
+    await _client.addSubscriber(topic, chatUid(uid));
   }
 
   Future<void> removeMember(String topic, String uid) async {
     await _ensureClient();
-    await _client.removeSubscriber(topic, tinodeUid(uid));
+    await _client.removeSubscriber(topic, chatUid(uid));
   }
 
   Future<void> updateRoom(
@@ -510,7 +484,7 @@ class ChatBackend {
   // ── Internals ────────────────────────────────────────────────────────────
 
   Future<void> _ensureClient() async {
-    final client = await _ref.read(tinodeClientProvider.future);
+    final client = await _ref.read(chatClientProvider.future);
     // The provider mints a new client after a reconnect; re-attach so presence
     // keeps flowing instead of listening to the dead connection.
     if (client != null && !identical(client, _watchedClient)) {
@@ -521,7 +495,7 @@ class ChatBackend {
     }
   }
 
-  /// Pulls LKM display names/avatars for Tinode uids and patches the cached
+  /// Pulls LKM display names/avatars for chat uids and patches the cached
   /// member rows, so later messages reuse the enriched account.
   Future<void> _enrichProfiles(
     String topic,
@@ -561,7 +535,7 @@ class ChatBackend {
     }
   }
 
-  void _onClientEvent(TinodeEvent event) {
+  void _onClientEvent(ChatEvent event) {
     if (event.kind == 'closed') { _online.clear(); return; }
     if (event.kind == 'meta' && event.payload['topic'] == 'me') {
       final rows = event.payload['sub'];
@@ -597,19 +571,19 @@ class ChatBackend {
     final online = _online.putIfAbsent(topic, () => <String>{});
     switch (what) {
       case 'on':
-        online.add(tinodeUid(src));
+        online.add(chatUid(src));
       case 'off':
-        online.remove(tinodeUid(src));
+        online.remove(chatUid(src));
     }
   }
 
   SnChatMessage _toRemote(
     String topic,
-    TinodeMessage message, {
+    ChatMessage message, {
     Map<String, dynamic>? fallbackContent,
   }) {
     final effective = message.content.isEmpty && fallbackContent != null
-        ? TinodeMessage(
+        ? ChatMessage(
             topic: message.topic,
             from: message.from.isEmpty ? (selfUid ?? '') : message.from,
             seq: message.seq,
@@ -644,20 +618,14 @@ class ChatBackend {
     final user = sub['user']?.toString();
     if (user == null) return;
     final existing = _members.putIfAbsent(topic, () => {});
-    existing[tinodeUid(user)] = chatMemberJson(
+    existing[chatUid(user)] = chatMemberJson(
       {...sub, 'user': user},
       topic: topic,
       selfUid: selfUid,
     );
   }
 
-  static int? _seqFromId(String topic, String messageId) {
-    final prefix = '$topic:';
-    if (messageId.startsWith(prefix)) {
-      return int.tryParse(messageId.substring(prefix.length));
-    }
-    return null;
-  }
+
 }
 
 Map<String, dynamic>? _asMap(dynamic raw) {
@@ -677,7 +645,7 @@ int _int(dynamic raw, [int fallback = 0]) {
   return int.tryParse('${raw ?? ''}') ?? fallback;
 }
 
-/// The signed-in chat identity as Tinode/other clients should see it.
+/// The signed-in chat identity as other clients should see it.
 class ChatSelfProfile {
   const ChatSelfProfile({required this.uid, required this.name, this.avatar});
 
@@ -688,30 +656,26 @@ class ChatSelfProfile {
 
 final chatBackendProvider = Provider<ChatBackend>(ChatBackend.new);
 
-/// The signed-in Tinode uid, the identity chat rows compare against.
+/// The signed-in chat uid, the identity chat rows compare against.
 /// Awaits the identity instead of reading whatever is cached, for callers that
 /// already run inside an async flow (a sync read sees `loading` in tests).
 Future<String?> resolveChatSelfId(Ref ref) async {
-  final uid = ref.read(tinodeClientProvider).value?.userId;
-  if (uid != null) return tinodeUid(uid);
-  return (await ref.read(userInfoProvider.future))?.id;
+  return (await ref.read(chatClientProvider.future))?.userId;
 }
 
 final chatSelfIdProvider = Provider<String?>((ref) {
-  final client = ref.watch(tinodeClientProvider).value;
+  final client = ref.watch(chatClientProvider).value;
   final uid = client?.userId;
-  if (uid != null) return tinodeUid(uid);
-  // Tests and the pre-Tinode session still drive the Solar identity.
-  return ref.watch(userInfoProvider).value?.id;
+  return uid;
 });
 
 final chatSelfProfileProvider = Provider<ChatSelfProfile>((ref) {
-  final client = ref.watch(tinodeClientProvider).value;
+  final client = ref.watch(chatClientProvider).value;
   final account = ref.watch(lkmMeProvider).value;
   final uid = client?.userId;
   final name = account?.displayName.trim() ?? '';
   return ChatSelfProfile(
-    uid: uid == null ? null : tinodeUid(uid),
+    uid: uid == null ? null : chatUid(uid),
     name: name.isEmpty ? (uid ?? '我') : name,
     avatar: account == null
         ? null

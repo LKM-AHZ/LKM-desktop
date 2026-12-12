@@ -48,7 +48,7 @@ class CallParticipantAccountCache extends _$CallParticipantAccountCache {
     _cache[identity] = const AsyncLoading();
 
     try {
-      // LiveKit identities are Tinode uids, not usernames; resolve them through
+      // LiveKit identities are chat uids, not usernames; resolve them through
       // the LKM chat profile bridge instead of the Solar account API.
       final profiles = await ref
           .read(chatSupportApiProvider)
@@ -56,7 +56,7 @@ class CallParticipantAccountCache extends _$CallParticipantAccountCache {
       final profile =
           profiles[identity] ?? (profiles.isEmpty ? null : profiles.values.first);
       if (profile == null) throw StateError('未找到通话参与者资料');
-      final uid = profile.tinodeUid.isNotEmpty ? profile.tinodeUid : identity;
+      final uid = profile.chatUid.isNotEmpty ? profile.chatUid : identity;
       final account = SnAccount.fromJson(
         chatAccountJson(uid: uid, name: profile.name, avatar: profile.avatarUrl),
       );

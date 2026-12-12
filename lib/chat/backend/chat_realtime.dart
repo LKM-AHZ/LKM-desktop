@@ -8,15 +8,14 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:island/chat/backend/chat_backend.dart';
 import 'package:island/chat/backend/chat_models.dart';
 import 'package:island/chat/transport/chat_transport.dart';
-import 'package:island/chat/centrifugo/centrifugo_client.dart';
-import 'package:island/chat/tinode/tinode_provider.dart';
+import 'package:island/chat/transport/chat_provider.dart';
 
 /// The chat realtime channel.
 ///
-/// Tinode has no Solar gateway packets, so this service translates in both
+/// The chat transport has no Solar gateway packets, so this service translates in both
 /// directions: inbound `data`/`info`/`pres` frames become the `messages.*`
 /// packets the chat pipeline already understands, and the packets the UI sends
-/// (`messages.subscribe`, `read`, `typing`, `send`) become Tinode requests.
+/// (`messages.subscribe`, `read`, `typing`, `send`) become chat transport requests.
 ///
 /// It extends the SDK service only to satisfy the chat module's existing
 /// `websocketProvider` typing; no Solar socket is opened.
@@ -29,7 +28,7 @@ class ChatRealtimeService extends SolarWebSocketService {
   final _packets = StreamController<WebSocketPacket>.broadcast();
   final _statuses = StreamController<WebSocketState>.broadcast();
 
-  StreamSubscription<TinodeEvent>? _events;
+  StreamSubscription<ChatEvent>? _events;
   ProviderSubscription<AsyncValue<ChatTransport?>>? _clientWatch;
   ChatTransport? _attached;
   bool _connected = false;
@@ -49,11 +48,11 @@ class ChatRealtimeService extends SolarWebSocketService {
   Future<void> connect() async {
     _closed = false;
     _clientWatch ??= _ref.listen<AsyncValue<ChatTransport?>>(
-      tinodeClientProvider,
+      chatClientProvider,
       (_, next) => _attach(next.value),
       fireImmediately: true,
     );
-    await _attach(_ref.read(tinodeClientProvider).value);
+    await _attach(_ref.read(chatClientProvider).value);
   }
 
   Future<void> _attach(ChatTransport? client) async {
@@ -66,7 +65,7 @@ class ChatRealtimeService extends SolarWebSocketService {
       return;
     }
     _events = client.events.listen(_onEvent);
-    if (client is CentrifugoClient) client.startRealtime();
+    client.startRealtime();
     _setConnected(client.isConnected);
   }
 
@@ -134,7 +133,7 @@ class ChatRealtimeService extends SolarWebSocketService {
     }
   }
 
-  void _onEvent(TinodeEvent event) {
+  void _onEvent(ChatEvent event) {
     switch (event.kind) {
       case 'connected':
         _reconnectTimer?.cancel();
@@ -162,7 +161,6 @@ class ChatRealtimeService extends SolarWebSocketService {
         break;
       case 'closed':
         _setConnected(false);
-        if (_attached is! CentrifugoClient) _scheduleReconnect();
         break;
     }
   }
@@ -170,13 +168,13 @@ class ChatRealtimeService extends SolarWebSocketService {
   Future<void> _onMessage(Map<String, dynamic> payload) async {
     final topic = '${payload['topic'] ?? ''}';
     if (topic.isEmpty) return;
-    final message = TinodeMessage.fromJson(topic, payload);
+    final message = ChatMessage.fromJson(topic, payload);
     final json = _ref.read(chatBackendProvider).messageJsonFor(message);
     final eventType = message.content['x_type']?.toString();
     final mutationTypes = {'messages.update', 'messages.sync.file',
       'messages.sync.finalize', 'messages.sync.links', 'messages.delete',
       'messages.reaction.added', 'messages.reaction.removed'};
-    final type = _attached is CentrifugoClient && mutationTypes.contains(eventType)
+    final type = mutationTypes.contains(eventType)
         ? eventType! : 'messages.new';
     _packets.add(WebSocketPacket(type: type, endpoint: 'messager', data: {
       ...json, if (payload['transport_session'] != null)
@@ -187,7 +185,7 @@ class ChatRealtimeService extends SolarWebSocketService {
   void _onInfo(Map<String, dynamic> payload) {
     final topic = '${payload['topic'] ?? ''}';
     if (topic.isEmpty) return;
-    final from = tinodeUid('${payload['from'] ?? ''}');
+    final from = chatUid('${payload['from'] ?? ''}');
     final what = '${payload['what'] ?? ''}';
     final backend = _ref.read(chatBackendProvider);
     switch (what) {
@@ -224,27 +222,13 @@ class ChatRealtimeService extends SolarWebSocketService {
     }
   }
 
-  void _scheduleReconnect() {
-    if (_closed || _reconnectTimer?.isActive == true) return;
-    _reconnectTimer = Timer(const Duration(seconds: 5), () async {
-      if (_closed) return;
-      _ref.invalidate(tinodeClientProvider);
-      try {
-        await _attach(await _ref.read(tinodeClientProvider.future));
-      } catch (error) {
-        _logger.info('Chat reconnect failed: $error');
-        _scheduleReconnect();
-      }
-    });
-  }
-
   @override
   void manualReconnect() {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
-    _ref.invalidate(tinodeClientProvider);
+    _ref.invalidate(chatClientProvider);
     unawaited(
-      _ref.read(tinodeClientProvider.future).then(_attach).catchError((
+      _ref.read(chatClientProvider.future).then(_attach).catchError((
         Object error,
       ) {
         _logger.info('Manual chat reconnect failed: $error');
