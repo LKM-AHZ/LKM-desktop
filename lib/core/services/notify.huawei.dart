@@ -1,3 +1,4 @@
+import 'package:island/chat/transport/chat_device.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -39,7 +40,7 @@ final huaweiPushRegistrationProvider = Provider<void>((ref) {
     if (registeredToken == token) return;
     await session.client.post(
       '/notification/me/tokens',
-      body: {'token': token, 'platform': 'huawei'},
+      body: {'token': token, 'platform': 'huawei', 'device_id': await chatDeviceId()},
     );
     if (!disposed && generation == identityGeneration) {
       registeredToken = token;
@@ -128,6 +129,6 @@ Future<void> subscribeHuaweiPush(ApiClient client) async {
   final token = await HuaweiPush.getToken();
   await client.post(
     '/notification/me/tokens',
-    body: {'token': token, 'platform': 'huawei'},
+    body: {'token': token, 'platform': 'huawei', 'device_id': await chatDeviceId()},
   );
 }

@@ -69,6 +69,42 @@ class BlogComment {
   }
 }
 
+class BlogFile {
+  const BlogFile({required this.content, required this.version});
+  final String content;
+  final int version;
+
+  factory BlogFile.fromJson(Object? raw) {
+    if (raw is! Map ||
+        raw['content'] is! String ||
+        raw['version'] is! int ||
+        (raw['version'] as int) < 1) {
+      throw const FormatException('Invalid blog file response');
+    }
+    return BlogFile(
+      content: raw['content'] as String,
+      version: raw['version'] as int,
+    );
+  }
+}
+
+class BlogRevision {
+  const BlogRevision({
+    required this.version,
+    required this.createdAt,
+    this.message,
+  });
+  final int version;
+  final String createdAt;
+  final String? message;
+
+  factory BlogRevision.fromJson(Map<String, dynamic> raw) => BlogRevision(
+    version: raw['version'] as int,
+    createdAt: raw['created_at'] as String,
+    message: raw['message'] as String?,
+  );
+}
+
 class BlogApi {
   const BlogApi(this.client);
   final ApiClient client;
@@ -105,31 +141,98 @@ class BlogApi {
     return raw['content'] as String;
   }
 
-  Future<String> createSeries(String title, String repoName) async {
-    final raw = await client.post(
-      '/blog/series',
-      body: {'title': title, 'repo_name': repoName},
-    );
+  Future<String> createSeries(String title) async {
+    final raw = await client.post('/blog/series', body: {'title': title});
     if (raw is! Map || raw['id'] is! String) {
       throw const FormatException('Invalid series response');
     }
     return raw['id'] as String;
   }
 
-  Future<void> save(String id, String path, String content) async {
+  String _filePath(String id, String path) {
     validatePath(path);
+    return '/blog/series/${Uri.encodeComponent(id)}/files/${path.split('/').map(Uri.encodeComponent).join('/')}';
+  }
+
+  Future<BlogFile> file(String id, String path) async =>
+      BlogFile.fromJson(await client.get(_filePath(id, path)));
+
+  Future<BlogFile> save(
+    String id,
+    String path,
+    String content, {
+    required int baseVersion,
+  }) async => BlogFile.fromJson(
     await client.put(
-      '/blog/series/${Uri.encodeComponent(id)}/files/${path.split('/').map(Uri.encodeComponent).join('/')}',
-      body: {'content': content, 'message': 'save'},
+      _filePath(id, path),
+      body: {
+        'content': content,
+        'base_version': baseVersion,
+        'message': 'save',
+      },
+    ),
+  );
+
+  Future<List<BlogRevision>> revisions(
+    String id,
+    String path, {
+    int? before,
+  }) async {
+    validatePath(path);
+    final raw = await client.get(
+      '/blog/series/${Uri.encodeComponent(id)}/revisions',
+      query: {'filepath': path, if (before != null) 'before_version': before},
+    );
+    if (raw is! Map || raw['items'] is! List) {
+      throw const FormatException('Invalid blog history response');
+    }
+    return [
+      for (final item in raw['items'] as List)
+        BlogRevision.fromJson(Map<String, dynamic>.from(item as Map)),
+    ];
+  }
+
+  Future<BlogFile> revision(String id, String path, int version) async {
+    validatePath(path);
+    return BlogFile.fromJson(
+      await client.get(
+        '/blog/series/${Uri.encodeComponent(id)}/revisions/$version',
+        query: {'filepath': path},
+      ),
     );
   }
 
-  Future<void> publish(String id, String path, String title) async {
+  Future<BlogFile> restore(
+    String id,
+    String path,
+    int version, {
+    required int baseVersion,
+  }) async {
+    validatePath(path);
+    return BlogFile.fromJson(
+      await client.post(
+        '/blog/series/${Uri.encodeComponent(id)}/restore',
+        body: {
+          'filepath': path,
+          'version': version,
+          'base_version': baseVersion,
+        },
+      ),
+    );
+  }
+
+  Future<void> publish(
+    String id,
+    String path,
+    String title, {
+    required int baseVersion,
+  }) async {
     validatePath(path);
     await client.post(
       '/blog/series/${Uri.encodeComponent(id)}/publish',
       body: {
         'filepath': path,
+        'base_version': baseVersion,
         if (title.trim().isNotEmpty) 'override': {'title': title},
       },
     );
@@ -163,10 +266,9 @@ class BlogApi {
     return BlogComment.fromJson(Map<String, dynamic>.from(raw));
   }
 
-  Future<void> deleteComment(String id, String commentId) =>
-      client.delete(
-        '/blog/series/${Uri.encodeComponent(id)}/comments/$commentId',
-      );
+  Future<void> deleteComment(String id, String commentId) => client.delete(
+    '/blog/series/${Uri.encodeComponent(id)}/comments/$commentId',
+  );
 
   static void validatePath(String path) {
     if (path.isEmpty ||

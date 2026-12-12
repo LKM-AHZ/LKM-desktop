@@ -5811,6 +5811,8 @@
     "star": "星標系列",
     "commentsEmpty": "暫無評論",
     "deleteComment": "刪除評論",
+    "serverHistory": "伺服器版本（所有裝置共用）",
+    "earlierVersions": "更早版本",
     "localHistory": "本機版本（僅此裝置）",
     "restore": "預覽並還原",
     "empty": "尚無儲存版本",

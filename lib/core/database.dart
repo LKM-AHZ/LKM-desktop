@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/data/database.dart';
+import 'package:island/core/chat_cache_epoch.dart';
 
 import 'package:island/data/database.native.dart'
     if (dart.library.js_interop) 'package:island/data/database.web.dart';
@@ -18,6 +19,7 @@ Future<void> resetDatabase(WidgetRef ref, {bool deleteStorage = false}) async {
   await db.reset();
   if (!kIsWeb) await db.close();
   if (deleteStorage) await deleteDatabaseStorage();
+  await resetChatSyncCursors();
 
   // Force refresh the database provider to create a new instance
   ref.invalidate(databaseProvider);

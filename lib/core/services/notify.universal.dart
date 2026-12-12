@@ -1,3 +1,4 @@
+import 'package:island/chat/transport/chat_device.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
@@ -732,6 +733,7 @@ Future<void> _putTokenToRemote(
     "/notification/me/tokens",
     data: {
       "token": token,
+      "device_id": await chatDeviceId(),
       "platform": type == PushNotificationProvider.apple.remoteType
           ? "apns"
           : "fcm",

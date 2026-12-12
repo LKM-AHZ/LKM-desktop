@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _Adapter implements HttpClientAdapter {
   final requests = <RequestOptions>[];
   String content = '# other device';
+  int version = 2;
   @override
   void close({bool force = false}) {}
   @override
@@ -27,10 +28,29 @@ class _Adapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    final fileRequest = options.uri.path.contains('/files/');
+    final conflict =
+        options.method == 'PUT' &&
+        (options.data as Map)['base_version'] != version;
+    if (options.method == 'PUT' && !conflict) {
+      content = (options.data as Map)['content'] as String;
+      version++;
+    }
     return ResponseBody.fromString(
       jsonEncode(
-        options.method == 'PUT'
-            ? {'code': 0, 'message': 'ok', 'data': null}
+        conflict
+            ? {'code': 1, 'message': 'Version conflict', 'data': null}
+            : fileRequest
+            ? {
+                'code': 0,
+                'message': 'ok',
+                'data': {
+                  'filepath': 'a.md',
+                  'content': content,
+                  'version': version,
+                  'updated_at': '2026-12-12T00:00:00Z',
+                },
+              }
             : {
                 'data': {
                   'blogSeriesDetail': {
@@ -41,11 +61,10 @@ class _Adapter implements HttpClientAdapter {
                       {'name': 'a.md', 'type': 'blob'},
                     ],
                   },
-                  'blogFileContent': {'content': content},
                 },
               },
       ),
-      200,
+      conflict ? 409 : 200,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
       },
@@ -74,6 +93,7 @@ void main() {
         'title': 'Draft',
         'content': '# unsaved edit',
         'baseContent': '# original',
+        'baseVersion': 1,
       };
       await store.save(draft, snapshot: true);
       tester.view.physicalSize = const Size(1400, 1000);
@@ -101,9 +121,7 @@ void main() {
               ],
               child: Builder(
                 builder: (context) => MaterialApp(
-                  localizationsDelegates: [
-                    ...context.localizationDelegates,
-                  ],
+                  localizationsDelegates: [...context.localizationDelegates],
                   supportedLocales: context.supportedLocales,
                   locale: context.locale,
                   home: const SeriesEditorScreen(),
@@ -128,17 +146,27 @@ void main() {
       await tester.runAsync(() => editor.run(editor.save) as Future<void>);
       await tester.pumpAndSettle();
       expect(editor.error, isNotNull);
-      expect(adapter.requests.where((r) => r.method == 'PUT'), isEmpty);
+      expect(adapter.requests.where((r) => r.method == 'PUT').length, 1);
+      expect(editor.savedVersion, 1);
       expect(
         store.documents().firstWhere((d) => d['id'] == 'draft1')['content'],
         '# unsaved edit',
       );
 
-      adapter.content = '# original';
+      // Explicitly reopen to obtain the current version, then reapply the draft.
+      await tester.runAsync(
+        () =>
+            editor.run(() async {
+                  await editor.openRemote('a.md');
+                })
+                as Future<void>,
+      );
+      editor.compose.contentController.text = '# unsaved edit';
       await tester.runAsync(() => editor.run(editor.save) as Future<void>);
       await tester.pumpAndSettle();
       expect(editor.error, isNull);
-      expect(adapter.requests.where((r) => r.method == 'PUT').length, 1);
+      expect(adapter.requests.where((r) => r.method == 'PUT').length, 2);
+      expect(editor.savedVersion, 3);
       expect(
         store.documents().firstWhere((d) => d['id'] == 'draft1')['baseContent'],
         '# unsaved edit',

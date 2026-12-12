@@ -5997,6 +5997,8 @@
     "star": "Star series",
     "commentsEmpty": "No comments yet",
     "deleteComment": "Delete comment",
+    "serverHistory": "Server versions (all devices)",
+    "earlierVersions": "Earlier versions",
     "localHistory": "Local versions (this device)",
     "restore": "Preview and restore",
     "empty": "No saved versions",

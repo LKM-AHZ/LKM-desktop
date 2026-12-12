@@ -7,7 +7,8 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 import 'package:island/chat/backend/chat_backend.dart';
 import 'package:island/chat/backend/chat_models.dart';
-import 'package:island/chat/tinode/tinode_client.dart';
+import 'package:island/chat/transport/chat_transport.dart';
+import 'package:island/chat/centrifugo/centrifugo_client.dart';
 import 'package:island/chat/tinode/tinode_provider.dart';
 
 /// The chat realtime channel.
@@ -29,8 +30,8 @@ class ChatRealtimeService extends SolarWebSocketService {
   final _statuses = StreamController<WebSocketState>.broadcast();
 
   StreamSubscription<TinodeEvent>? _events;
-  ProviderSubscription<AsyncValue<TinodeClient?>>? _clientWatch;
-  TinodeClient? _attached;
+  ProviderSubscription<AsyncValue<ChatTransport?>>? _clientWatch;
+  ChatTransport? _attached;
   bool _connected = false;
   bool _closed = false;
   Timer? _reconnectTimer;
@@ -47,7 +48,7 @@ class ChatRealtimeService extends SolarWebSocketService {
   @override
   Future<void> connect() async {
     _closed = false;
-    _clientWatch ??= _ref.listen<AsyncValue<TinodeClient?>>(
+    _clientWatch ??= _ref.listen<AsyncValue<ChatTransport?>>(
       tinodeClientProvider,
       (_, next) => _attach(next.value),
       fireImmediately: true,
@@ -55,7 +56,7 @@ class ChatRealtimeService extends SolarWebSocketService {
     await _attach(_ref.read(tinodeClientProvider).value);
   }
 
-  Future<void> _attach(TinodeClient? client) async {
+  Future<void> _attach(ChatTransport? client) async {
     if (identical(_attached, client) && _events != null) return;
     await _events?.cancel();
     _events = null;
@@ -65,6 +66,7 @@ class ChatRealtimeService extends SolarWebSocketService {
       return;
     }
     _events = client.events.listen(_onEvent);
+    if (client is CentrifugoClient) client.startRealtime();
     _setConnected(client.isConnected);
   }
 
@@ -134,6 +136,10 @@ class ChatRealtimeService extends SolarWebSocketService {
 
   void _onEvent(TinodeEvent event) {
     switch (event.kind) {
+      case 'connected':
+        _reconnectTimer?.cancel();
+        _setConnected(true);
+        break;
       case 'data':
         unawaited(_onMessage(event.payload));
         break;
@@ -156,7 +162,7 @@ class ChatRealtimeService extends SolarWebSocketService {
         break;
       case 'closed':
         _setConnected(false);
-        _scheduleReconnect();
+        if (_attached is! CentrifugoClient) _scheduleReconnect();
         break;
     }
   }
@@ -166,9 +172,16 @@ class ChatRealtimeService extends SolarWebSocketService {
     if (topic.isEmpty) return;
     final message = TinodeMessage.fromJson(topic, payload);
     final json = _ref.read(chatBackendProvider).messageJsonFor(message);
-    _packets.add(
-      WebSocketPacket(type: 'messages.new', endpoint: 'messager', data: json),
-    );
+    final eventType = message.content['x_type']?.toString();
+    final mutationTypes = {'messages.update', 'messages.sync.file',
+      'messages.sync.finalize', 'messages.sync.links', 'messages.delete',
+      'messages.reaction.added', 'messages.reaction.removed'};
+    final type = _attached is CentrifugoClient && mutationTypes.contains(eventType)
+        ? eventType! : 'messages.new';
+    _packets.add(WebSocketPacket(type: type, endpoint: 'messager', data: {
+      ...json, if (payload['transport_session'] != null)
+        'transport_session': payload['transport_session'],
+    }));
   }
 
   void _onInfo(Map<String, dynamic> payload) {
@@ -200,7 +213,7 @@ class ChatRealtimeService extends SolarWebSocketService {
             data: {
               'chat_room_id': topic,
               'account_id': from,
-              'last_read_at': DateTime.now().toUtc().toIso8601String(),
+              'last_read_at': payload['read_at'] ?? DateTime.now().toUtc().toIso8601String(),
               'seq': payload['seq'],
             },
           ),

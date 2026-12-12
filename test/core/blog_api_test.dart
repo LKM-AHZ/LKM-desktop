@@ -43,7 +43,7 @@ ResponseBody _envelope(Object? data) =>
 
 void main() {
   test(
-    'series tree and source read use GraphQL; writes encode nested paths',
+    'series tree and public read use GraphQL; writes carry server versions',
     () async {
       final adapter = _Adapter((options) {
         if (options.uri.path == '/graphql/v1') {
@@ -78,7 +78,12 @@ void main() {
             },
           });
         }
-        return _envelope(null);
+        return _envelope({
+          'filepath': 'posts/a b.md',
+          'content': '# changed',
+          'version': 2,
+          'updated_at': '2026-12-12T00:00:00Z',
+        });
       });
       final api = BlogApi(
         ApiClient(
@@ -88,13 +93,21 @@ void main() {
       );
       expect((await api.detail('s1')).paths, ['posts/a b.md']);
       expect(await api.content('s1', 'posts/a b.md'), '# test');
-      await api.save('s1', 'posts/a b.md', '# changed');
+      final saved = await api.save(
+        's1',
+        'posts/a b.md',
+        '# changed',
+        baseVersion: 1,
+      );
+      expect(saved.version, 2);
+      expect((adapter.requests.last.data as Map)['base_version'], 1);
       expect(
         adapter.requests.last.uri.path,
         '/api/v1/blog/series/s1/files/posts/a%20b.md',
       );
       expect((adapter.requests.last.data as Map)['content'], '# changed');
-      await api.publish('s1', 'posts/a b.md', 'Title');
+      await api.publish('s1', 'posts/a b.md', 'Title', baseVersion: 2);
+      expect((adapter.requests.last.data as Map)['base_version'], 2);
       expect((adapter.requests.last.data as Map)['filepath'], 'posts/a b.md');
     },
   );

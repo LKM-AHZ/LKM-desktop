@@ -221,10 +221,11 @@ class ChatApiInterceptor extends Interceptor {
       final accept = inviteMatch.group(2) == 'accept';
       // Join first: if Tinode refuses the topic, the invite must stay pending
       // so the user can retry instead of losing it.
-      if (accept) await _backend.subscribe(topic);
+      if (accept && !_backend.usesAuthoritativeChat) await _backend.subscribe(topic);
       await _ref
           .read(chatSupportApiProvider)
           .respondInvite(topic, accept: accept);
+      if (accept && _backend.usesAuthoritativeChat) await _backend.subscribe(topic);
       return const _ApiResult(null);
     }
     if (path.startsWith('/messager/chat/realtime/')) {
@@ -268,7 +269,7 @@ class ChatApiInterceptor extends Interceptor {
             updated == null ? const {} : (await _withMls([updated])).first,
           );
         case 'DELETE':
-          await _backend.unsubscribe(topic);
+          await _backend.deleteRoom(topic);
           return const _ApiResult(null);
       }
     }

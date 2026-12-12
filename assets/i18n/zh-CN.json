@@ -5984,6 +5984,8 @@
     "star": "星标系列",
     "commentsEmpty": "暂无评论",
     "deleteComment": "删除评论",
+    "serverHistory": "服务器版本（所有设备共享）",
+    "earlierVersions": "更早版本",
     "localHistory": "本机版本（仅此设备）",
     "restore": "预览并恢复",
     "empty": "暂无保存版本",

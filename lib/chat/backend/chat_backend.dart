@@ -7,7 +7,8 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 import 'package:island/chat/backend/chat_models.dart';
 import 'package:island/chat/backend/chat_support_api.dart';
-import 'package:island/chat/tinode/tinode_client.dart';
+import 'package:island/chat/transport/chat_transport.dart';
+import 'package:island/chat/centrifugo/centrifugo_client.dart';
 import 'package:island/chat/tinode/tinode_provider.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/community/user_pod.dart';
@@ -47,18 +48,21 @@ class ChatBackend {
 
   /// `topic → uids` currently online, from Tinode `pres` frames.
   final Map<String, Set<String>> _online = {};
-  TinodeClient? _watchedClient;
+  ChatTransport? _watchedClient;
+  StreamSubscription<ChatEvent>? _clientEvents;
 
   /// `topic → highest seq` so pagination does not need a meta round trip.
   final Map<String, int> _maxSeq = {};
 
-  TinodeClient get _client {
+  ChatTransport get _client {
     final client = _ref.read(tinodeClientProvider).value;
     if (client == null) {
       throw StateError('聊天服务尚未登录');
     }
     return client;
   }
+
+  bool get usesAuthoritativeChat => _client is CentrifugoClient;
 
   String? get selfUid {
     final client = _ref.read(tinodeClientProvider).value;
@@ -126,6 +130,15 @@ class ChatBackend {
     await _ensureClient();
     _online.remove(topic);
     await _client.leave(topic);
+  }
+
+  Future<void> deleteRoom(String topic) async {
+    await _ensureClient();
+    final meta = await _client.meta(topic, 'desc');
+    await _client.deleteTopic(topic, hard: meta?['owner'] == selfUid);
+    _subs.remove(topic);
+    _members.remove(topic);
+    _online.remove(topic);
   }
 
   // ── Members ──────────────────────────────────────────────────────────────
@@ -311,6 +324,11 @@ class ChatBackend {
   }
 
   Future<SnChatMessage?> fetchMessage(String topic, String messageId) async {
+    await _ensureClient();
+    if (_client case final CentrifugoClient client) {
+      final row = await client.message(messageId);
+      return row == null ? null : _toRemote(topic, row);
+    }
     final seq = _seqFromId(topic, messageId);
     if (seq != null) {
       await _ensureClient();
@@ -370,6 +388,11 @@ class ChatBackend {
   }
 
   Future<void> deleteMessage(String topic, String messageId) async {
+    await _ensureClient();
+    if (_client case final CentrifugoClient client) {
+      await client.recall(messageId);
+      return;
+    }
     final seq = _seqFromId(topic, messageId);
     if (seq == null) return;
     await _ensureClient();
@@ -387,6 +410,21 @@ class ChatBackend {
       for (final message in raw)
         chatMessageJson(message, memberFor: (uid) => memberFor(topic, uid)),
     ];
+  }
+
+  bool acceptsStoredSession(String session) {
+    final client = _ref.read(tinodeClientProvider).value;
+    return client is CentrifugoClient && client.ownsSession(session);
+  }
+
+  void acknowledgeStored(String room, int seq, String session) {
+    final client = _ref.read(tinodeClientProvider).value;
+    if (client is CentrifugoClient) client.acknowledge(room, seq, session);
+  }
+
+  void retryStored(String room, String session) {
+    final client = _ref.read(tinodeClientProvider).value;
+    if (client is CentrifugoClient) client.retryFromDurable(room, session);
   }
 
   void markRead(String topic, int seq) {
@@ -430,10 +468,11 @@ class ChatBackend {
   Future<Map<String, dynamic>> directRoom(String uid) async {
     await _ensureClient();
     final peer = tinodeUid(uid);
-    await _client.subscribe(peer, presence: true);
-    final created = await room(peer);
+    final subscribed = await _client.subscribe(peer, presence: true);
+    final topic = subscribed.topic ?? peer;
+    final created = await room(topic);
     return created ??
-        chatRoomJson({'topic': peer, 'public': {}}, selfUid: selfUid);
+        chatRoomJson({'topic': topic, 'public': {}}, selfUid: selfUid);
   }
 
   Future<void> addMember(String topic, String uid) async {
@@ -477,7 +516,8 @@ class ChatBackend {
     if (client != null && !identical(client, _watchedClient)) {
       _watchedClient = client;
       _online.clear();
-      client.events.listen(_onClientEvent);
+      await _clientEvents?.cancel();
+      _clientEvents = client.events.listen(_onClientEvent);
     }
   }
 
@@ -522,6 +562,33 @@ class ChatBackend {
   }
 
   void _onClientEvent(TinodeEvent event) {
+    if (event.kind == 'closed') { _online.clear(); return; }
+    if (event.kind == 'meta' && event.payload['topic'] == 'me') {
+      final rows = event.payload['sub'];
+      if (rows is List) {
+        final active = <String>{};
+        for (final raw in rows.whereType<Map>()) {
+          final sub = Map<String, dynamic>.from(raw);
+          final room = '${sub['topic'] ?? ''}';
+          if (room.isEmpty) continue;
+          active.add(room);
+          _subs[room] = sub;
+          _maxSeq[room] = _int(sub['seq']);
+        }
+        _subs.removeWhere((room, _) => !active.contains(room));
+      }
+      return;
+    }
+    if (event.kind == 'info' && event.payload['what'] == 'read') {
+      if (event.payload['from'] == selfUid) {
+        final room = '${event.payload['topic']}';
+        final sub = _subs[room];
+        if (sub != null && _int(event.payload['seq']) > _int(sub['read'])) {
+          sub['read'] = _int(event.payload['seq']);
+        }
+      }
+      return;
+    }
     if (event.kind != 'pres') return;
     final topic = '${event.payload['topic'] ?? ''}';
     final src = '${event.payload['src'] ?? ''}';

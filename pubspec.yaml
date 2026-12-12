@@ -94,6 +94,7 @@ dependencies:
   # firebase_messaging 16.4.x refers to a removed FirebasePlugin API.
   firebase_messaging: ^17.1.0
   firebase_core: ^5.2.0
+  centrifuge: 0.21.0
   web_socket_channel: ^3.0.3
   material_symbols_icons: ^4.2960.0
   drift: ^2.35.4

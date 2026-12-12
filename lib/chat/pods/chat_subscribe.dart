@@ -76,7 +76,9 @@ class ChatReadSyncNotifier extends AsyncNotifier<void> {
     }
 
     final currentUserId = ref.read(chatSelfIdProvider);
-    if (accountId == currentUserId) {
+    if (accountId == currentUserId &&
+        (data['seq'] is! num || (data['seq'] as num).toInt() >=
+          ref.read(chatBackendProvider).unreadSeqFor(roomId))) {
       await ref.read(chatSummaryProvider.notifier).clearUnreadCount(roomId);
     }
 

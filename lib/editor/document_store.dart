@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Like the website version-store: local snapshots, scoped to deployment/account.
-/// The service exposes current content only, so these are not Git history.
+/// Unsaved local recovery is separate from PostgreSQL revision history.
 class DocumentStore {
   DocumentStore(this.prefs, String server, String user)
     : key = 'editor:${Uri.encodeComponent(server)}:$user';

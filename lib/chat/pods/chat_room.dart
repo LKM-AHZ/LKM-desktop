@@ -225,6 +225,9 @@ DateTime _parseSyncTimestamp(dynamic value) {
 class ChatGlobalSyncNotifier extends _$ChatGlobalSyncNotifier {
   StreamSubscription? _wsSubscription;
   Future<void>? _ongoingSync;
+  final _incomingQueues = <String, Future<void>>{};
+  Future<void> _incomingTail = Future<void>.value();
+  final _incomingGeneration = <String, int>{};
   DateTime? _lastSyncStartedAt;
   static const Duration _minSyncInterval = Duration(seconds: 4);
   static const int _maxSyncPagesPerRound = 25;
@@ -319,11 +322,48 @@ class ChatGlobalSyncNotifier extends _$ChatGlobalSyncNotifier {
   Future<void> build() async {
     // Set up global WebSocket listener for real-time message handling
     final ws = ref.watch(chatRealtimeProvider);
-    _wsSubscription = ws.dataStream.listen(_handleWebSocketMessage);
+    _wsSubscription = ws.dataStream.listen(_queueWebSocketMessage);
 
     ref.onDispose(() {
       _wsSubscription?.cancel();
     });
+  }
+
+  void _queueWebSocketMessage(WebSocketPacket packet) {
+    final session = packet.data?['transport_session']?.toString();
+    if (session == null) {
+      unawaited(_handleWebSocketMessage(packet));
+      return;
+    }
+    final room = packet.data?['chat_room_id']?.toString();
+    if (room == null) return;
+    final generation = _incomingGeneration[room] ?? 0;
+    // The local SQLite store has a bounded room cache; serialize durable
+    // writes globally while retaining room-specific retry generations.
+    final previous = _incomingTail;
+    late final Future<void> queued;
+    queued = previous.then((_) async {
+      if (!ref.mounted || generation != (_incomingGeneration[room] ?? 0) ||
+          !ref.read(chatBackendProvider).acceptsStoredSession(session)) return;
+      await _handleWebSocketMessage(packet);
+    }).catchError((Object error, StackTrace stack) {
+      _incomingGeneration[room] = generation + 1;
+      if (ref.mounted) ref.read(chatBackendProvider).retryStored(room, session);
+      Logger('ChatSync').warning('Local chat persistence failed', error, stack);
+    }).whenComplete(() {
+      if (identical(_incomingQueues[room], queued)) _incomingQueues.remove(room);
+    });
+    _incomingQueues[room] = queued;
+    _incomingTail = queued;
+  }
+
+  void _acknowledgeStored(WebSocketPacket packet) {
+    final session = packet.data?['transport_session'];
+    final seq = packet.data?['room_sequence'];
+    final room = packet.data?['chat_room_id'];
+    if (ref.mounted && session is String && seq is num && room is String) {
+      ref.read(chatBackendProvider).acknowledgeStored(room, seq.toInt(), session);
+    }
   }
 
   /// Handle incoming WebSocket messages globally
@@ -380,6 +420,7 @@ class ChatGlobalSyncNotifier extends _$ChatGlobalSyncNotifier {
     if (isMutationEnvelope) {
       await _applyMessageUpdateToTarget(db, message);
       eventBus.fire(ChatMessageUpdateEvent(message));
+      _acknowledgeStored(pkt);
       return;
     }
 
@@ -541,6 +582,7 @@ class ChatGlobalSyncNotifier extends _$ChatGlobalSyncNotifier {
           );
         }
     }
+    _acknowledgeStored(pkt);
   }
 
   Future<LocalChatMessage?> _fetchMessageFromDb(

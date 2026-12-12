@@ -27,12 +27,14 @@ class ChatContentKeys {
 String tinodeUid(String raw) {
   final value = raw.trim();
   if (value.isEmpty) return value;
-  return value.startsWith('usr') ? value : 'usr$value';
+  return value.startsWith('usr') && value.length != 11 && value.length != 22
+      ? value : 'usr$value';
 }
 
 String tinodeBareUid(String raw) {
   final value = raw.trim();
-  return value.startsWith('usr') ? value.substring(3) : value;
+  return value.startsWith('usr') && value.length != 11 && value.length != 22
+      ? value.substring(3) : value;
 }
 
 DateTime _time(dynamic raw) {
@@ -143,14 +145,14 @@ Map<String, dynamic> chatMemberJson(
     'timeout_until': null,
     'chat_group_id': null,
     'chat_group': null,
-    'last_read_at': lastReadAt is num
+    'last_read_at': sub['read_at'] ?? (lastReadAt is num
         ? _time(
             DateTime.fromMillisecondsSinceEpoch(
               lastReadAt.toInt() * 1000,
               isUtc: true,
             ),
           ).toIso8601String()
-        : null,
+        : null),
     'status': null,
     'created_at': _timeOrNull(sub['created_at']) ?? now,
     'updated_at': _timeOrNull(sub['updated_at']) ?? now,

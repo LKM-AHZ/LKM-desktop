@@ -51,6 +51,7 @@ class _EditorState extends ConsumerState<_Editor> {
   Timer? timer;
   String id = '';
   String? savedContent;
+  int? savedVersion;
   bool busy = false;
   bool loading = false;
   int mode = 0;
@@ -66,6 +67,7 @@ class _EditorState extends ConsumerState<_Editor> {
     'title': compose.titleController.text,
     'content': compose.contentController.text,
     'baseContent': savedContent,
+    'baseVersion': savedVersion,
   };
 
   @override
@@ -115,6 +117,7 @@ class _EditorState extends ConsumerState<_Editor> {
     compose.titleController.clear();
     compose.contentController.clear();
     savedContent = null;
+    savedVersion = null;
     loading = false;
   }
 
@@ -143,44 +146,39 @@ class _EditorState extends ConsumerState<_Editor> {
     if (series.text.trim().isEmpty) {
       throw StateError('seriesEditor.seriesRequired'.tr());
     }
-    // Do not overwrite an existing remote file when creating a new local draft.
-    if (savedContent == null) {
-      final detail = await ref
-          .read(lkmApiSessionProvider)
-          .run(() => api.detail(series.text));
-      if (detail.paths.contains(path.text)) {
-        throw StateError('seriesEditor.openExisting'.tr());
-      }
+    if (savedContent != null && savedVersion == null) {
+      // Old local drafts have no server revision; reopening is required to
+      // establish a baseline without silently accepting another device's edit.
+      throw StateError('seriesEditor.openExisting'.tr());
     }
-    if (savedContent != null) {
-      final remote = await ref
-          .read(lkmApiSessionProvider)
-          .run(() => api.content(series.text, path.text));
-      if (remote != savedContent) {
-        throw StateError('seriesEditor.conflict'.tr());
-      }
-    }
-    await ref
+    final saved = await ref
         .read(lkmApiSessionProvider)
         .run(
           () => api.save(
             current['series'] as String,
             current['path'] as String,
             current['content'] as String,
+            baseVersion: savedVersion ?? 0,
           ),
         );
-    savedContent = current['content'] as String;
+    savedContent = saved.content;
+    savedVersion = saved.version;
     if (!paths.contains(current['path'])) {
       paths = [...paths, current['path'] as String];
     }
-    await store.save({...current, 'baseContent': savedContent}, snapshot: true);
+    await store.save({
+      ...current,
+      'baseContent': savedContent,
+      'baseVersion': savedVersion,
+    }, snapshot: true);
     if (mounted) setState(() {});
   }
 
   Future<void> openRemote(String name) async {
-    final content = await ref
+    final remote = await ref
         .read(lkmApiSessionProvider)
-        .run(() => api.content(series.text, name));
+        .run(() => api.file(series.text, name));
+    final content = remote.content;
     await store.save(document, snapshot: true);
     loading = true;
     id =
@@ -196,6 +194,7 @@ class _EditorState extends ConsumerState<_Editor> {
         '';
     compose.contentController.text = content;
     savedContent = content;
+    savedVersion = remote.version;
     loading = false;
     await store.save(document, snapshot: true);
   }
@@ -209,6 +208,7 @@ class _EditorState extends ConsumerState<_Editor> {
     compose.titleController.text = selected['title'] as String;
     compose.contentController.text = selected['content'] as String;
     savedContent = selected['baseContent'] as String?;
+    savedVersion = (selected['baseVersion'] as num?)?.toInt();
     paths = [];
     if (series.text.isNotEmpty && path.text.isNotEmpty) {
       final remote = await ref
@@ -268,31 +268,100 @@ class _EditorState extends ConsumerState<_Editor> {
         store.documents().where((d) => d['id'] == id).firstOrNull?['history']
             as List? ??
         [];
-    final chosen = await showDialog<Map>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text('seriesEditor.localHistory'.tr()),
-        children: [
-          if (entries.isEmpty)
+    final remoteAvailable = savedVersion != null && series.text.isNotEmpty;
+    final revisions = <BlogRevision>[];
+    Map? chosen;
+    var more = remoteAvailable;
+    String? historyError;
+    while (mounted) {
+      if (more) {
+        try {
+          final page = await ref
+              .read(lkmApiSessionProvider)
+              .run(
+                () => api.revisions(
+                  series.text,
+                  path.text,
+                  before: revisions.isEmpty ? null : revisions.last.version,
+                ),
+              );
+          revisions.addAll(page);
+          more = page.length == 20;
+        } catch (e) {
+          historyError = '$e';
+          more = false;
+        }
+      }
+      if (!mounted) return;
+      chosen = await showDialog<Map>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text('seriesEditor.history'.tr()),
+          children: [
+            if (historyError != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(historyError),
+              ),
+            if (remoteAvailable)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('seriesEditor.serverHistory'.tr()),
+              ),
+            for (final revision in revisions)
+              SimpleDialogOption(
+                onPressed: () =>
+                    Navigator.pop(context, {'revision': revision.version}),
+                child: Text(
+                  'v${revision.version} · ${revision.createdAt} · ${revision.message ?? ''}',
+                ),
+              ),
+            if (more)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, {'more': true}),
+                child: Text('seriesEditor.earlierVersions'.tr()),
+              ),
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text('seriesEditor.empty'.tr()),
+              child: Text('seriesEditor.localHistory'.tr()),
             ),
-          for (final entry in entries)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, entry),
-              child: Text('${entry['time']} · ${entry['title']}'),
-            ),
-        ],
-      ),
-    );
+            if (entries.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('seriesEditor.empty'.tr()),
+              ),
+            for (final entry in entries)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, entry),
+                child: Text('${entry['time']} · ${entry['title']}'),
+              ),
+          ],
+        ),
+      );
+      if (chosen?['more'] != true) break;
+    }
     if (chosen == null || !mounted) return;
+    final selected = Map<String, dynamic>.from(chosen);
+    final revision = selected['revision'] as int?;
+    if (revision != null) {
+      final remote = await ref
+          .read(lkmApiSessionProvider)
+          .run(() => api.revision(series.text, path.text, revision));
+      selected['content'] = remote.content;
+      selected['title'] =
+          RegExp(
+            r'^# +(.+)$',
+            multiLine: true,
+          ).firstMatch(remote.content)?.group(1) ??
+          compose.titleController.text;
+    }
+    if (!mounted) return;
     final restore = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('seriesEditor.restore'.tr()),
         content: SingleChildScrollView(
-          child: MarkdownTextContent(content: chosen['content'] as String),
+          child: MarkdownTextContent(content: selected['content'] as String),
         ),
         actions: [
           TextButton(
@@ -308,8 +377,24 @@ class _EditorState extends ConsumerState<_Editor> {
     );
     if (restore == true && mounted) {
       await store.save(document, snapshot: true);
-      compose.contentController.text = chosen['content'] as String;
-      compose.titleController.text = chosen['title'] as String;
+      if (revision != null) {
+        final restored = await ref
+            .read(lkmApiSessionProvider)
+            .run(
+              () => api.restore(
+                series.text,
+                path.text,
+                revision,
+                baseVersion: savedVersion!,
+              ),
+            );
+        savedContent = restored.content;
+        savedVersion = restored.version;
+      }
+      loading = true;
+      compose.contentController.text = selected['content'] as String;
+      compose.titleController.text = selected['title'] as String;
+      loading = false;
       await store.save(document);
       setState(() {});
     }
@@ -344,7 +429,7 @@ class _EditorState extends ConsumerState<_Editor> {
                           .run(() => api.star(series.text));
                       if (mounted) setState(() => starred = value);
                     } catch (err) {
-                      if (!mounted) return;
+                      if (!context.mounted) return;
                       ScaffoldMessenger.of(
                         context,
                       ).showSnackBar(SnackBar(content: Text('$err')));
@@ -385,6 +470,7 @@ class _EditorState extends ConsumerState<_Editor> {
                             series.text,
                             path.text,
                             compose.titleController.text,
+                            baseVersion: savedVersion!,
                           ),
                         );
                     if (context.mounted) {
@@ -449,12 +535,7 @@ class _EditorState extends ConsumerState<_Editor> {
                           }
                           series.text = await ref
                               .read(lkmApiSessionProvider)
-                              .run(
-                                () => api.createSeries(
-                                  title,
-                                  'desktop-${DateTime.now().microsecondsSinceEpoch}',
-                                ),
-                              );
+                              .run(() => api.createSeries(title));
                           paths = [];
                           await store.save(document);
                         }),
@@ -654,9 +735,9 @@ class _SeriesCommentsSheet extends ConsumerWidget {
                               ref.invalidate(_seriesCommentsProvider(seriesId));
                             } catch (error) {
                               if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('$error')),
-                              );
+                              ScaffoldMessenger.of(
+                                context,
+                              ).showSnackBar(SnackBar(content: Text('$error')));
                             }
                           },
                           icon: const Icon(Icons.delete_outline),
