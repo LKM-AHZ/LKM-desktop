@@ -6498,5 +6498,23 @@
     "available": "添加页面",
     "hide": "隐藏{page}",
     "reorder": "拖动调整顺序"
-  }
+  },
+    "chatSharing": {
+        "updateServer": "请升级服务端，以使用默认保存 7 天的聊天附件。",
+        "title": "分享到聊天",
+        "posts": "站内帖子",
+        "empty": "没有匹配的内容",
+        "previous": "上一页",
+        "next": "下一页",
+        "permanent": "长期保存",
+        "expires": "有效期至 {}",
+        "file": "共享文件",
+        "post": "站内帖子",
+        "unavailable": "内容不可用、已过期或暂无访问权限",
+        "retention": "保存期限",
+        "keepInLibrary": "共享到文件库并长期保存",
+        "submitted": "已提交文件库审核，文件将长期保存。",
+        "retentionHint": "新上传的聊天文件默认保存 7 天。在文件详情中选择共享到文件库，可长期保存。",
+        "sendFailed": "分享失败：{}"
+    }
 }

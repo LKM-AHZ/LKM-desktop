@@ -10,6 +10,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/screens/profile.dart';
 import 'package:island/core/database.dart';
+import 'package:island/chat/widgets/chat_shared_link.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/core/widgets/content/lightbox_launcher.dart';
@@ -341,6 +342,7 @@ class MarkdownTextContent extends HookConsumerWidget {
         content: content,
       ),
       if (embedPostLinks) postLinkEmbedTag: PostLinkEmbedBuilder(),
+      if (embedPostLinks) chatSharedLinkTag: ChatSharedLinkBuilder(),
       latexTag: LatexBuilder(isDark: isDark),
       ...extraBuilders,
     };
@@ -411,6 +413,7 @@ class MarkdownTextContent extends HookConsumerWidget {
       ],
       blockSyntaxes: [
         if (embedPostLinks) const PostLinkEmbedSyntax(),
+        if (embedPostLinks) const ChatSharedLinkSyntax(),
         ...extraBlockSyntaxList,
       ],
       builders: builders,

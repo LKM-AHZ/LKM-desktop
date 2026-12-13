@@ -371,4 +371,71 @@ void main() {
     expect(api.requests.last.uri.path, '/api/v1/files/f1/content');
     expect(call, 2);
   });
+  test(
+    'chat uploads send room scope in both direct and multipart flows',
+    () async {
+      for (final direct in [false, true]) {
+        final adapter = _Adapter((options) {
+          if (options.path.endsWith('/upload-init')) {
+            return _envelope(
+              direct
+                  ? {
+                      'mode': 'direct',
+                      'upload_id': 'up',
+                      'presigned_url': 'https://objects.example/up',
+                    }
+                  : {'mode': 'sync'},
+            );
+          }
+          return _envelope({
+            ..._fileRow,
+            'status': 'approved',
+            'chat_room_id': 'grp',
+            'expires_at': '2026-12-20T12:00:00Z',
+          });
+        });
+        final putAdapter = _Adapter((_) => _json({}));
+        final api = FilesApi(
+          ApiClient(
+            serverUrl: 'https://example.com',
+            dio: Dio()..httpClientAdapter = adapter,
+          ),
+          putClient: Dio()..httpClientAdapter = putAdapter,
+        );
+        final file = await api.upload(
+          bytes: Uint8List.fromList([1]),
+          originalName: 'chat.txt',
+          mimeType: 'text/plain',
+          chatRoomId: 'grp',
+        );
+        expect((adapter.requests.first.data as Map)['chat_room_id'], 'grp');
+        if (!direct) {
+          expect(
+            Map.fromEntries(
+              (adapter.requests.last.data as FormData).fields,
+            )['chat_room_id'],
+            'grp',
+          );
+        }
+        expect(file.chatRoomId, 'grp');
+        expect(file.expiresAt!.toUtc(), DateTime.utc(2026, 12, 20, 12));
+      }
+    },
+  );
+
+  test('explicit library retention submits through its own endpoint', () async {
+    final adapter = _Adapter(
+      (_) => _envelope({..._fileRow, 'id': 'library-copy'}),
+    );
+    final api = FilesApi(
+      ApiClient(
+        serverUrl: 'https://example.com',
+        dio: Dio()..httpClientAdapter = adapter,
+      ),
+    );
+    final copy = await api.shareToLibrary('f1');
+    expect(adapter.requests.single.method, 'POST');
+    expect(adapter.requests.single.path, '/files/f1/share-to-library');
+    expect(copy.id, 'library-copy');
+  });
 }

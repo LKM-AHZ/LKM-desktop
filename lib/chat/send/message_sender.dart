@@ -313,6 +313,7 @@ class MessageSender {
               displayName: p.basename(filePath),
             ),
             usage: 'chat_message',
+            chatRoomId: _roomId,
           )
           .future;
       if (cloudFile == null) {
@@ -624,6 +625,7 @@ class MessageSender {
             fileData: attachment,
             encryptPassword: _fileEncryptKey,
             usage: 'chat_message',
+            chatRoomId: _roomId,
             onProgress: (progress, _) => reportProgress(progress),
           )
           .future;

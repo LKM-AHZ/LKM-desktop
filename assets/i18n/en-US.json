@@ -6528,5 +6528,23 @@
     "available": "Add pages",
     "hide": "Hide {page}",
     "reorder": "Drag to reorder"
-  }
+  },
+    "chatSharing": {
+        "updateServer": "Update the server to enable chat attachments with 7-day retention.",
+        "title": "Share in chat",
+        "posts": "Posts",
+        "empty": "No matching content",
+        "previous": "Previous page",
+        "next": "Next page",
+        "permanent": "Saved indefinitely",
+        "expires": "Available until {}",
+        "file": "Shared file",
+        "post": "Shared post",
+        "unavailable": "Content unavailable, expired, or access restricted",
+        "retention": "File retention",
+        "keepInLibrary": "Share to library and keep indefinitely",
+        "submitted": "Submitted for library review. File will be kept indefinitely.",
+        "retentionHint": "New chat uploads are kept for 7 days. Open the file details to share it to the library and keep it indefinitely.",
+        "sendFailed": "Could not share: {}"
+    }
 }

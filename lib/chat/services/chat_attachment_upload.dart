@@ -94,6 +94,7 @@ class ChatAttachmentUploads {
           poolId: poolId,
           encryptPassword: encryptKey ?? fileEncryptKey,
           usage: 'chat_message',
+          chatRoomId: roomId,
           mode: attachment.type == UniversalFileType.file
               ? FileUploadMode.generic
               : FileUploadMode.mediaSafe,

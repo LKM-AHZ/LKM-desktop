@@ -1,4 +1,5 @@
 import 'package:island/core/api/file_upload_service.dart';
+import 'package:island/chat/widgets/chat_share_picker.dart';
 import "dart:async";
 import "package:desktop_drop/desktop_drop.dart";
 import 'package:island/chat/backend/chat_backend.dart';
@@ -199,7 +200,9 @@ class _ChatTimeoutBanner extends StatelessWidget {
         vertical: SolSpace.sm,
       ),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.75),
+        color: Theme.of(
+          context,
+        ).colorScheme.errorContainer.withValues(alpha: 0.75),
         borderRadius: BorderRadius.circular(SolRadius.md),
         border: Border.all(
           color: Theme.of(context).colorScheme.error.withValues(alpha: 0.2),
@@ -386,7 +389,9 @@ class _TypingIndicatorDotsState extends State<_TypingIndicatorDots>
                   height: size,
                   decoration: BoxDecoration(
                     color: Color.lerp(
-                      activeColor.withValues(alpha: widget.isUploading ? 0.24 : 0.32),
+                      activeColor.withValues(
+                        alpha: widget.isUploading ? 0.24 : 0.32,
+                      ),
                       activeColor,
                       progress,
                     ),
@@ -473,7 +478,10 @@ class _ChatActivityLine extends StatelessWidget {
     return Row(
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: SolSpace.xxs, right: SolSpace.sm),
+          padding: const EdgeInsets.only(
+            left: SolSpace.xxs,
+            right: SolSpace.sm,
+          ),
           child: _TypingIndicatorDots(isUploading: false),
         ),
         Expanded(
@@ -752,7 +760,9 @@ class _ExpandedSectionState extends State<_ExpandedSection>
               preferredSize: const Size.fromHeight(kExpandedSectionTabHeight),
               child: TabBar(
                 controller: _tabController,
-                splashBorderRadius: const BorderRadius.all(Radius.circular(SolRadius.pill)),
+                splashBorderRadius: const BorderRadius.all(
+                  Radius.circular(SolRadius.pill),
+                ),
                 tabs: [
                   Tab(text: 'features'.tr(), height: kExpandedSectionTabHeight),
                   Tab(
@@ -770,7 +780,9 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                             ),
                             decoration: BoxDecoration(
                               color: Theme.of(context).colorScheme.primary,
-                              borderRadius: BorderRadius.circular(SolRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                SolRadius.pill,
+                              ),
                             ),
                             child: Text(
                               widget.attachments.length.toString(),
@@ -1144,7 +1156,9 @@ class _AttachmentsExpandedTab extends StatelessWidget {
                 width: shouldShareWidth ? sharedWidth : minCardWidth,
                 height: actionCardHeight,
                 child: InkWell(
-                  borderRadius: const BorderRadius.all(Radius.circular(SolRadius.xs)),
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(SolRadius.xs),
+                  ),
                   onTap: action.onTap,
                   child: Card(
                     margin: EdgeInsets.zero,
@@ -1206,6 +1220,13 @@ class _AttachmentsExpandedTab extends StatelessWidget {
                 itemBuilder: (context, index) => buildAction(actions[index]),
               );
             },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: SolSpace.md),
+          child: Text(
+            'chatSharing.retentionHint'.tr(),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
         Expanded(
@@ -2130,9 +2151,9 @@ class ChatInput extends HookConsumerWidget {
                         return Container(
                           key: const ValueKey('selected-work-status'),
                           padding: const EdgeInsets.symmetric(
-                          horizontal: SolSpace.lg,
-                          vertical: SolSpace.sm,
-                        ),
+                            horizontal: SolSpace.lg,
+                            vertical: SolSpace.sm,
+                          ),
                           decoration: BoxDecoration(
                             color: Theme.of(
                               context,
@@ -2146,11 +2167,11 @@ class ChatInput extends HookConsumerWidget {
                             ),
                           ),
                           margin: const EdgeInsets.only(
-                          left: SolSpace.sm,
-                          right: SolSpace.sm,
-                          top: SolSpace.sm,
-                          bottom: SolSpace.sm,
-                        ),
+                            left: SolSpace.sm,
+                            right: SolSpace.sm,
+                            top: SolSpace.sm,
+                            bottom: SolSpace.sm,
+                          ),
                           child: Row(
                             children: [
                               Icon(
@@ -2178,7 +2199,9 @@ class ChatInput extends HookConsumerWidget {
                                   icon: const Icon(Icons.close, size: 18),
                                   onPressed: () => onEmbedsChanged(
                                     embeds
-                                        .where((e) => e['type'] != 'work_status')
+                                        .where(
+                                          (e) => e['type'] != 'work_status',
+                                        )
                                         .toList(),
                                   ),
                                   tooltip: 'clear'.tr(),
@@ -2425,7 +2448,9 @@ class ChatInput extends HookConsumerWidget {
                                     : Theme.of(
                                         context,
                                       ).colorScheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(SolRadius.xl),
+                                borderRadius: BorderRadius.circular(
+                                  SolRadius.xl,
+                                ),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -2606,7 +2631,9 @@ class ChatInput extends HookConsumerWidget {
                                       ? sticker.name!
                                       : sticker.slug;
                                   leading = ClipRRect(
-                                    borderRadius: BorderRadius.circular(SolRadius.xs),
+                                    borderRadius: BorderRadius.circular(
+                                      SolRadius.xs,
+                                    ),
                                     child: SizedBox(
                                       width: 28,
                                       height: 28,
@@ -2655,6 +2682,27 @@ class ChatInput extends HookConsumerWidget {
                             ),
                           ),
                   ),
+                  if (!isVoiceMode.value)
+                    IconButton(
+                      key: const ValueKey('chat-share-content'),
+                      tooltip: 'chatSharing.title'.tr(),
+                      icon: const Icon(Symbols.ios_share),
+                      onPressed: !canCompose
+                          ? null
+                          : () async {
+                              final link = await showModalBottomSheet<String>(
+                                context: context,
+                                isScrollControlled: true,
+                                useRootNavigator: true,
+                                builder: (_) => const ChatSharePicker(),
+                              );
+                              if (link == null || !context.mounted) return;
+                              _insertPlaceholder(
+                                messageController,
+                                '${messageController.text.isEmpty ? '' : '\n\n'}$link\n\n',
+                              );
+                            },
+                    ),
                   if (!isVoiceMode.value)
                     IconButton.filled(
                       tooltip: 'send'.tr(),

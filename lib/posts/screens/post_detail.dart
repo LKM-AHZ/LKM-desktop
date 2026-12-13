@@ -4049,11 +4049,12 @@ class _ActionsRow extends HookConsumerWidget {
 
     Future<void> share() async {
       final host = ref.read(lkmServerUrlProvider);
-      await Clipboard.setData(
-        ClipboardData(text: '$host/forum/post/${item.id}'),
+      showShareSheetLink(
+        context: context,
+        link: Uri.parse(host).resolve('/content/${item.id}').toString(),
+        title: item.title,
+        toSystem: true,
       );
-      if (!context.mounted) return;
-      showSnackBar('copiedToClipboard'.tr());
       try {
         await notifier.forward();
       } catch (_) {

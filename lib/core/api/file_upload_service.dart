@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:dio/dio.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mime/mime.dart';
@@ -11,6 +12,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/files_api.dart';
+import 'package:island/core/server_compatibility.dart';
 
 /// Replaces the retired Solar Drive uploader: bytes go to the LKM file
 /// library, and the returned [SnCloudFile] is a compatibility view over the
@@ -45,6 +47,7 @@ class FileUploadService {
     String? encryptPassword,
     FileUploadMode? mode,
     String? usage,
+    String? chatRoomId,
     String? applicationType,
     bool? imageCompressionEnabled,
     int? imageCompressionQuality,
@@ -64,6 +67,7 @@ class FileUploadService {
       fileData: fileData,
       name: name,
       usage: usage,
+      chatRoomId: chatRoomId,
       onProgress: onProgress,
     ).then(completer.complete).catchError((Object error, StackTrace stack) {
       completer.completeError(error, stack);
@@ -75,11 +79,20 @@ class FileUploadService {
     required UniversalFile fileData,
     required String name,
     String? usage,
+    String? chatRoomId,
     Function(double? progress, Duration estimate)? onProgress,
   }) async {
     final session = _ref.read(lkmApiSessionProvider);
     if (!session.isSignedIn) {
       throw StateError('请先登录再上传文件');
+    }
+    if (usage == 'chat_message') {
+      final capabilities = await _ref.read(serverCapabilitiesProvider.future);
+      if (chatRoomId == null ||
+          capabilities['chat_files']?.enabled != true ||
+          (capabilities['chat_files']?.revision ?? 0) < 1) {
+        throw StateError('chatSharing.updateServer'.tr());
+      }
     }
     final bytes = await _readBytes(fileData.data);
     final api = _ref.read(filesApiProvider);
@@ -89,6 +102,7 @@ class FileUploadService {
         originalName: name,
         mimeType: mimeTypeOf(fileData),
         tags: usage == null ? const [] : [usage],
+        chatRoomId: chatRoomId,
         onProgress: (progress) => onProgress?.call(progress, Duration.zero),
       ),
     );
@@ -170,7 +184,7 @@ SnCloudFile cloudFileFromLibrary(LkmFile file, {required String previewUrl}) {
     childrenCount: 0,
     permissionStatus: null,
     uploadedAt: file.createdAt,
-    expiredAt: null,
+    expiredAt: file.expiresAt,
     updatedAt: now,
     createdAt: now,
     deletedAt: null,

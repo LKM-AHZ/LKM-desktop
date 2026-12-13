@@ -34,6 +34,7 @@ class FakeUploader extends FileUploadService {
     String? encryptPassword,
     FileUploadMode? mode,
     String? usage,
+    String? chatRoomId,
     String? applicationType,
     bool? imageCompressionEnabled,
     int? imageCompressionQuality,

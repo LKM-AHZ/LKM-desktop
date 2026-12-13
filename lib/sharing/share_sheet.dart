@@ -17,7 +17,7 @@ import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:island/posts/compose.dart';
 import 'package:island/core/link_preview.dart';
-import 'package:island/chat/backend/chat_api.dart';
+import 'package:island/chat/pods/chat_outbox.dart';
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as path;
 import 'package:island/shared/widgets/content/cloud_files.dart';
@@ -272,89 +272,35 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
   Future<void> _shareToSpecificChat(SnChatRoom chatRoom) async {
     setState(() => _isLoading = true);
     try {
-      final apiClient = ref.read(chatApiProvider);
-
-      String content = _messageController.text.trim();
-      List<String> attachmentIds = [];
-
-      // Handle different content types
-      switch (_currentContent.type) {
-        case ShareContentType.text:
-          if (content.isEmpty) {
-            content = _currentContent.text ?? '';
-          } else if (_currentContent.text?.isNotEmpty == true) {
-            content = '$content\n\n${_currentContent.text}';
-          }
-          break;
-        case ShareContentType.link:
-          if (content.isEmpty) {
-            content = _currentContent.link ?? '';
-          } else if (_currentContent.link?.isNotEmpty == true) {
-            content = '$content\n\n${_currentContent.link}';
-          }
-          break;
-        case ShareContentType.file:
-          // Upload files to cloud storage
-          if (_currentContent.files?.isNotEmpty == true) {
-            final universalFiles = _currentContent.files!.map((file) {
-              UniversalFileType fileType;
-              if (file.mimeType?.startsWith('image/') == true) {
-                fileType = UniversalFileType.image;
-              } else if (file.mimeType?.startsWith('video/') == true) {
-                fileType = UniversalFileType.video;
-              } else if (file.mimeType?.startsWith('audio/') == true) {
-                fileType = UniversalFileType.audio;
-              } else {
-                fileType = UniversalFileType.file;
-              }
-              return UniversalFile(data: file, type: fileType);
-            }).toList();
-
-            // Initialize progress tracking
-            final messageId = DateTime.now().millisecondsSinceEpoch.toString();
-            _fileUploadProgress[messageId] = List.filled(
-              universalFiles.length,
-              0.0,
-            );
-
-            // Upload each file
-            for (var idx = 0; idx < universalFiles.length; idx++) {
-              final file = universalFiles[idx];
-              final cloudFile = await ref
-                  .read(fileUploadServiceProvider)
-                  .createCloudFile(
-                    fileData: file,
-                    usage: 'post',
-                    onProgress: (progress, _) {
-                      if (mounted) {
-                        setState(() {
-                          _fileUploadProgress[messageId]?[idx] =
-                              progress ?? 0.0;
-                        });
-                      }
-                    },
-                  )
-                  .future;
-
-              if (cloudFile == null) {
-                throw Exception('Failed to upload file: ${file.data.name}');
-              }
-              attachmentIds.add(cloudFile.id);
-            }
-            if (mounted) setState(() => _hasCompleted = true);
-          }
-          break;
-      }
-
-      if (content.isEmpty && attachmentIds.isEmpty) {
-        throw Exception('No content to share');
-      }
-
-      // Send message to chat room
-      await apiClient.post(
-        '/messager/chat/${chatRoom.id}/messages',
-        data: {'content': content, 'attachments_id': attachmentIds, 'meta': {}},
+      final latestRoom = await ref.read(chatRoomProvider(chatRoom.id).future);
+      final sender = await ref.read(
+        chatRoomIdentityProvider(chatRoom.id).future,
       );
+      if (latestRoom == null || sender == null) {
+        throw StateError('Chat unavailable');
+      }
+      final sharedText = _currentContent.type == ShareContentType.text
+          ? _currentContent.text
+          : _currentContent.link;
+      final content = [
+        _messageController.text.trim(),
+        sharedText?.trim() ?? '',
+      ].where((part) => part.isNotEmpty).join('\n\n');
+      final attachments = [
+        for (final file in _currentContent.files ?? <XFile>[])
+          UniversalFile(data: file, type: UniversalFileType.file),
+      ];
+      final result = await ref
+          .read(chatOutboxProvider.notifier)
+          .enqueueText(
+            roomId: chatRoom.id,
+            content: content,
+            attachments: attachments,
+            sender: sender,
+            encryptionMode: latestRoom.encryptionMode,
+            mlsGroupId: latestRoom.mlsGroupId,
+          );
+      if (!result.success) throw StateError(result.error ?? 'Send failed');
 
       if (mounted) {
         // Show success message
@@ -371,19 +317,21 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
           icon: Symbols.check_circle,
         );
 
+        if (!mounted) return;
+        final router = StackRouterScope.of(context)?.controller;
         // Close the share sheet
         if (mounted) {
           Navigator.of(context).pop();
         }
 
         // Navigate to chat if requested
-        if (shouldNavigate == true && mounted) {
-          context.router.push(ChatRoomRoute(id: chatRoom.id));
+        if (shouldNavigate == true && router != null) {
+          router.push(ChatRoomRoute(id: chatRoom.id));
         }
       }
     } catch (e) {
       if (mounted) {
-        showSnackBar('Failed to share to chat: $e');
+        showSnackBar('chatSharing.sendFailed'.tr(args: ['$e']));
       }
     } finally {
       if (mounted) {

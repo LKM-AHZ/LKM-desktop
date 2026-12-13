@@ -30,6 +30,9 @@ class LkmFile {
     this.version = 1,
     this.rootFileId,
     this.createdAt,
+    this.chatRoomId,
+    this.expiresAt,
+    this.libraryFileId,
   });
 
   final String id;
@@ -52,6 +55,9 @@ class LkmFile {
   final int version;
   final String? rootFileId;
   final DateTime? createdAt;
+  final String? chatRoomId;
+  final DateTime? expiresAt;
+  final String? libraryFileId;
 
   bool get isPending => status == 'pending';
   bool get isApproved => status == 'approved';
@@ -60,6 +66,9 @@ class LkmFile {
   factory LkmFile.fromJson(Map<String, dynamic> json) {
     final tags = json['tags'];
     return LkmFile(
+      chatRoomId: json['chat_room_id'] as String?,
+      expiresAt: DateTime.tryParse('${json['expires_at'] ?? ''}')?.toLocal(),
+      libraryFileId: json['library_file_id'] as String?,
       id: '${json['id'] ?? ''}',
       originalName: '${json['original_name'] ?? ''}',
       mimeType: '${json['mime_type'] ?? ''}',
@@ -153,6 +162,7 @@ class FilesApi {
     List<String> tags = const [],
     String classification = 'public',
     String? projectId,
+    String? chatRoomId,
   }) async {
     final body = await _client.post(
       '/files/upload-init',
@@ -164,6 +174,7 @@ class FilesApi {
         'tags': tags,
         'classification': classification,
         'project_id': ?projectId,
+        'chat_room_id': ?chatRoomId,
       },
     );
     if (body is! Map) {
@@ -220,6 +231,11 @@ class FilesApi {
       },
       parseItem: LkmFile.fromJson,
     );
+  }
+
+  Future<LkmFile> shareToLibrary(String fileId) async {
+    final body = await _client.post('/files/$fileId/share-to-library');
+    return LkmFile.fromJson(Map<String, dynamic>.from(body as Map));
   }
 
   /// `GET /files/{id}/versions` — revisions visible to the current viewer.
@@ -284,6 +300,7 @@ class FilesApi {
     List<String> tags = const [],
     String classification = 'public',
     String? projectId,
+    String? chatRoomId,
     void Function(double? progress)? onProgress,
   }) async {
     final init = await uploadInit(
@@ -294,6 +311,7 @@ class FilesApi {
       tags: tags,
       classification: classification,
       projectId: projectId,
+      chatRoomId: chatRoomId,
     );
     if (init.mode == LkmUploadMode.direct &&
         init.presignedUrl != null &&
@@ -321,6 +339,7 @@ class FilesApi {
       'tags': jsonEncode(tags),
       'classification': classification,
       'project_id': ?projectId,
+      'chat_room_id': ?chatRoomId,
     });
     final body = await _client.postForm('/files', form: form);
     if (body is! Map) {

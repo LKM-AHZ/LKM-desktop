@@ -8,6 +8,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/files_api.dart';
 import 'package:island/files/upload_dialog.dart';
+import 'package:island/chat/widgets/chat_share_picker.dart';
+import 'package:island/sharing/share_sheet.dart';
 import 'package:island/files/library_screen.dart';
 import 'package:island/posts/widgets/compose/post_item.dart';
 import 'package:island/route.gr.dart';
@@ -157,6 +159,18 @@ class FileDetailScreen extends HookConsumerWidget {
       appBar: AppBar(
         leading: const AutoLeadingButton(),
         title: Text('library.fileTitle'.tr()),
+        actions: [
+          if (file.value?.isApproved == true)
+            IconButton(
+              tooltip: 'share'.tr(),
+              icon: const Icon(Symbols.share),
+              onPressed: () => showShareSheetLink(
+                context: context,
+                link: chatShareUrl(id: id, file: true),
+                title: file.value!.originalName,
+              ),
+            ),
+        ],
       ),
       body: file.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -193,6 +207,47 @@ class FileDetailScreen extends HookConsumerWidget {
             const SizedBox(height: 12),
             if (value.documentCode != null)
               _Info('libraryUpload.documentCode'.tr(), value.documentCode!),
+            if (value.chatRoomId != null) ...[
+              _Info(
+                'chatSharing.retention'.tr(),
+                value.expiresAt == null
+                    ? 'chatSharing.permanent'.tr()
+                    : 'chatSharing.expires'.tr(
+                        args: [
+                          DateFormat(
+                            'yyyy-MM-dd HH:mm',
+                          ).format(value.expiresAt!),
+                        ],
+                      ),
+              ),
+              if (session.userId == value.uploaderId &&
+                  value.libraryFileId == null)
+                OutlinedButton.icon(
+                  icon: const Icon(Symbols.library_add),
+                  label: Text('chatSharing.keepInLibrary'.tr()),
+                  onPressed: busy.value
+                      ? null
+                      : () async {
+                          busy.value = true;
+                          try {
+                            await session.run(
+                              () => ref
+                                  .read(filesApiProvider)
+                                  .shareToLibrary(value.id),
+                            );
+                            ref.invalidate(fileDetailProvider(id));
+                            ref.invalidate(libraryFilesProvider);
+                            if (context.mounted) {
+                              showSnackBar('chatSharing.submitted'.tr());
+                            }
+                          } catch (error) {
+                            if (context.mounted) showSnackBar('$error');
+                          } finally {
+                            if (context.mounted) busy.value = false;
+                          }
+                        },
+                ),
+            ],
             _Info('library.versions'.tr(), 'v${value.version}'),
             _Info(
               'libraryUpload.classification'.tr(),
@@ -249,7 +304,8 @@ class FileDetailScreen extends HookConsumerWidget {
                 label: Text('libraryMore.preview'.tr()),
                 onPressed: busy.value ? null : () => preview(value),
               ),
-            if (session.userId == value.uploaderId &&
+            if (value.chatRoomId == null &&
+                session.userId == value.uploaderId &&
                 (value.isApproved || value.isPending))
               OutlinedButton.icon(
                 onPressed: busy.value ? null : () => uploadVersion(value),
