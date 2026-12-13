@@ -95,33 +95,28 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
 
-  testWidgets(
-    'guest dashboard greets with the mascot sticker and a login CTA',
-    (tester) async {
-      await _pump(
-        tester,
-        size: const Size(400, 800),
-        brightness: Brightness.light,
-      );
+  testWidgets('guest dashboard greets with LKM branding and a login CTA', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      size: const Size(400, 800),
+      brightness: Brightness.light,
+    );
 
-      // The resident mascot waves hello instead of a generic person icon.
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Image &&
-              w.image is AssetImage &&
-              (w.image as AssetImage).assetName ==
-                  'assets/images/stickers/hello.webp',
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Phientist'), findsOneWidget);
-      // Subcopy comes from the catalog, not a hardcoded English string.
-      expect(find.textContaining('Public community sections'), findsOneWidget);
-      expect(find.byIcon(Symbols.login), findsOneWidget);
-      expect(find.text('Login'), findsOneWidget);
-    },
-  );
+    expect(find.text('LKM'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Welcome to Phientist'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Welcome to Phientist'), findsOneWidget);
+    expect(find.byIcon(Symbols.waving_hand), findsOneWidget);
+    // Subcopy comes from the catalog, not a hardcoded English string.
+    expect(find.textContaining('Public community sections'), findsOneWidget);
+    expect(find.byIcon(Symbols.login), findsOneWidget);
+    expect(find.text('Login'), findsOneWidget);
+  });
 
   testWidgets(
     'guest view renders in dark mode and the wide layout without errors',
@@ -133,7 +128,12 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('Phientist'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Welcome to Phientist'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Welcome to Phientist'), findsOneWidget);
       expect(find.text('Login'), findsOneWidget);
     },
   );

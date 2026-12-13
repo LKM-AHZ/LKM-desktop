@@ -6238,7 +6238,14 @@
     "files": "File library",
     "empty": "No matching content yet",
     "loadFailed": "Could not load this section",
-    "viewAll": "View all"
+    "viewAll": "View all",
+    "communityTitle": "Around the community",
+    "shortcutTitle": {
+      "questions": "Q&A",
+      "columns": "Articles",
+      "projects": "Projects",
+      "competitions": "Contests"
+    }
   },
   "legalDocument": {
     "language": "This document is provided in Simplified Chinese."

@@ -6022,7 +6022,14 @@
     "files": "檔案庫",
     "empty": "暫無符合條件的內容",
     "loadFailed": "此區塊載入失敗",
-    "viewAll": "查看全部"
+    "viewAll": "查看全部",
+    "communityTitle": "社群正在發生",
+    "shortcutTitle": {
+      "questions": "問答",
+      "columns": "專欄",
+      "projects": "專案",
+      "competitions": "競賽"
+    }
   },
   "legalDocument": {
     "language": "本文以簡體中文提供。"

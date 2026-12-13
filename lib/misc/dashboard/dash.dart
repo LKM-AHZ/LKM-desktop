@@ -14,7 +14,6 @@ import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/accounts/event_calendar.dart';
 import 'package:island/chat/widgets/chat_room_list_tile.dart';
-import 'package:island/core/services/responsive.dart';
 import 'package:island/notifications/notification.dart';
 import 'package:island/posts/widgets/compose/post_featured.dart';
 import 'package:island/route.dart';
@@ -32,6 +31,7 @@ import 'package:styled_widget/styled_widget.dart';
 import 'package:island/misc/dashboard/dash_customize.dart';
 import 'package:island/misc/dashboard/dashboard_layout.dart';
 import 'package:island/misc/dashboard/community_cards.dart';
+import 'package:island/misc/dashboard/home_navigation.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/community/user_pod.dart';
 import 'package:island/misc/dashboard/weather.dart';
@@ -39,19 +39,8 @@ import 'package:island/core/config.dart';
 import 'package:island/core/theme.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
-// Dashboard rhythm. One spacing scale for both breakpoints: roomy page
-// gutters, `_kCardGap` between cards, and a generous top band so the overview
-// reads as a calm glance instead of a dense wall of cards.
-const _kCardGap = SolSpace.xl;
-const _kBlockGap = SolSpace.xxxl;
 const _kCardPadding = SolSpace.card;
 const _kCardHeaderPadding = SolSpace.lg;
-const _kGutterCompact = SolSpace.page;
-const _kGutterExpanded = SolSpace.pageWide;
-// Top band, as a fraction of viewport height, that rests the clock/search row
-// (and everything under it) lower in the viewport. It lives inside the scroll
-// view, so it scrolls away instead of permanently eating the viewport.
-const _kTopBand = 0.2;
 
 @RoutePage()
 class DashboardScreen extends HookConsumerWidget {
@@ -71,7 +60,7 @@ class DashboardScreen extends HookConsumerWidget {
       isNoBackground: false,
       body: Stack(
         children: [
-          Center(child: DashboardGrid()),
+          Center(child: DashboardGrid(showNavigation: isPortrait)),
           // The dashboard no longer carries a header pill, so portrait keeps a
           // single glass hamburger at the top-left as its navigation entry.
           if (isPortrait)
@@ -117,7 +106,7 @@ class DashboardRenderer {
         ref.watch(lkmMeProvider);
         return ref.watch(lkmApiSessionProvider).isSignedIn
             ? const PersonalDashboardCard()
-            : _UnauthorizedCard(isWide: isWideScreen(ref.context));
+            : const _UnauthorizedCard();
       case 'questions':
       case 'projects':
       case 'columns':
@@ -151,329 +140,157 @@ class DashboardRenderer {
 }
 
 class DashboardGrid extends HookConsumerWidget {
-  const DashboardGrid({super.key});
+  const DashboardGrid({super.key, this.showNavigation = false});
+
+  final bool showNavigation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isWide = isWideScreen(context);
-    final devicePadding = MediaQuery.paddingOf(context);
-    // Only the safe area stays fixed; the breathing band scrolls with the
-    // content, so it never permanently eats the viewport.
-    final topBand = isWide
-        ? SolSpace.xxl
-        : MediaQuery.sizeOf(context).height * _kTopBand;
-
-    return Stack(
-      children: [
-        Container(
-          padding: EdgeInsets.only(top: devicePadding.top),
-          child: isWide
-              ? _DashboardGridWide(topBand: topBand)
-              : _DashboardGridNarrowScroll(topBand: topBand),
-        ),
-        // Customize button (positioned for wide screens only)
-        if (isWide)
-          Positioned(
-            bottom: _kGutterExpanded - 8,
-            right: _kGutterExpanded - 8,
-            child: TextButton.icon(
-              onPressed: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  useRootNavigator: true,
-                  builder: (context) => const DashboardCustomizationSheet(),
-                );
-              },
-              icon: Icon(
-                Symbols.tune,
-                size: 16,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              label: Text(
-                'customize',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ).tr(),
-              style: TextButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.surface,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _DashboardGridWide extends HookConsumerWidget {
-  const _DashboardGridWide({required this.topBand});
-
-  /// Breathing room above the clock/search row; scrolls away with the content.
-  final double topBand;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final appSettings = ref.watch(appSettingsProvider);
-    final scrollController = useScrollController();
-    final canScrollDown = useState(false);
-
-    final showClock =
-        appSettings.dashboardConfig?.showClockAndCountdown ?? true;
-
-    final List<Widget> cards = [];
-
-    // Desktop waterfall: individual cards from horizontalLayouts (migrated).
-    final cardIds = DashboardLayout.resolveCardLayouts(
-      appSettings.dashboardConfig?.horizontalLayouts,
-    );
-
-    for (final cardId in cardIds) {
-      cards.add(DashboardRenderer.buildCard(cardId, ref));
-    }
-
-    // The band arrives above the clock/search row and repeats at the end, so
-    // the last row can settle with the same room.
-    final bottomSpacerHeight =
-        SolSpace.huge + MediaQuery.paddingOf(context).bottom;
-
-    void updateScrollHint() {
-      if (!scrollController.hasClients) {
-        canScrollDown.value = false;
-        return;
-      }
-      final position = scrollController.position;
-      // More content below the viewport (with a small threshold).
-      canScrollDown.value =
-          position.maxScrollExtent > 0 &&
-          position.pixels < position.maxScrollExtent - 4;
-    }
-
-    useEffect(() {
-      void listener() => updateScrollHint();
-      scrollController.addListener(listener);
-      WidgetsBinding.instance.addPostFrameCallback((_) => updateScrollHint());
-      return () => scrollController.removeListener(listener);
-    }, [scrollController]);
-
+    final settings = ref.watch(appSettingsProvider);
     final theme = Theme.of(context);
-    final fadeColor = theme.scaffoldBackgroundColor;
+    final safeArea = MediaQuery.paddingOf(context);
 
-    return Stack(
-      children: [
-        NotificationListener<ScrollMetricsNotification>(
-          onNotification: (_) {
-            updateScrollHint();
-            return false;
-          },
-          child: CustomScrollView(
-            controller: scrollController,
-            primary: false,
-            slivers: [
-              SliverToBoxAdapter(child: SizedBox(height: topBand)),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  _kGutterExpanded,
-                  0,
-                  _kGutterExpanded,
-                  _kCardGap,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'workbench.overview'.tr(),
-                        style: theme.textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'workbench.overviewHint'.tr(),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+    void customize() => showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      builder: (_) => const DashboardCustomizationSheet(),
+    );
+
+    void openSection(String kind) => context.router.push(switch (kind) {
+      'questions' => HubRoute(),
+      'columns' => HubRoute(initialTab: 1),
+      'projects' => HubRoute(initialTab: 2),
+      _ => const ExamHallRoute(),
+    });
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Use the actual pane width: desktop navigation also occupies space.
+        final wide = constraints.maxWidth >= 760;
+        final gutter = wide ? SolSpace.pageWide : SolSpace.page;
+        final inset = constraints.maxWidth > 1344
+            ? (constraints.maxWidth - 1280) / 2
+            : gutter;
+        final contentWidth = constraints.maxWidth - inset * 2;
+        final columns = contentWidth >= 1120
+            ? 3
+            : contentWidth >= 680
+            ? 2
+            : 1;
+        final ids = DashboardLayout.resolveCardLayouts(
+          wide
+              ? settings.dashboardConfig?.horizontalLayouts
+              : settings.dashboardConfig?.verticalLayouts,
+        );
+        return CustomScrollView(
+          key: const PageStorageKey('lkm-home-scroll'),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                inset,
+                safeArea.top + SolSpace.lg,
+                inset,
+                SolSpace.xxl,
               ),
-              if (showClock)
-                SliverToBoxAdapter(
-                  child: ClockCard().padding(
-                    horizontal: _kGutterExpanded,
-                    bottom: _kCardGap,
-                  ),
-                ),
-
-              // Waterfall of section cards, centered on ultra-wide monitors.
-              if (cards.isNotEmpty)
-                SliverLayoutBuilder(
-                  builder: (context, constraints) {
-                    const maxContentWidth = 1400.0;
-                    final available = constraints.crossAxisExtent;
-                    final sideInset = available > maxContentWidth
-                        ? (available - maxContentWidth) / 2
-                        : 0.0;
-
-                    return SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        _kGutterExpanded + sideInset,
-                        0,
-                        _kGutterExpanded + sideInset,
-                        0,
-                      ),
-                      sliver: SliverMasonryGrid(
-                        // Three wide columns on a full-width display instead of
-                        // four narrow ones: fewer, calmer cards per row.
-                        gridDelegate:
-                            const SliverSimpleGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 480,
+              sliver: SliverToBoxAdapter(
+                child: Row(
+                  children: [
+                    if (showNavigation) const SizedBox(width: SolSpace.control),
+                    Expanded(
+                      child: Wrap(
+                        spacing: SolSpace.sm,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'LKM',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 2,
                             ),
-                        mainAxisSpacing: _kCardGap,
-                        crossAxisSpacing: _kCardGap,
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) => cards[index],
-                          childCount: cards.length,
-                        ),
+                          ),
+                          Text(
+                            'startupBrandName'.tr(),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                    );
-                  },
+                    ),
+                    IconButton(
+                      onPressed: customize,
+                      tooltip: 'customize'.tr(),
+                      icon: const Icon(Symbols.tune, size: 20),
+                    ),
+                  ],
                 ),
-              // Match the top band so content can settle with the same breathing room.
-              SliverToBoxAdapter(child: SizedBox(height: bottomSpacerHeight)),
-            ],
-          ),
-        ),
-        // Fade at the bottom when more content is scrollable below.
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: 80,
-          child: IgnorePointer(
-            child: AnimatedOpacity(
-              opacity: canScrollDown.value ? 1 : 0,
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      fadeColor.withOpacity(0),
-                      fadeColor.withOpacity(0.72),
-                      fadeColor.withOpacity(0.95),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    HomeNavigation(onOpen: openSection),
+                    if (settings.dashboardConfig?.showClockAndCountdown ??
+                        true) ...[
+                      const SizedBox(height: SolSpace.lg),
+                      const ClockCard(),
                     ],
-                    stops: const [0.0, 0.55, 1.0],
+                    const SizedBox(height: SolSpace.xxl),
+                    Text(
+                      'home.communityTitle'.tr(),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: SolSpace.xl),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              sliver: SliverMasonryGrid(
+                gridDelegate: SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                ),
+                mainAxisSpacing: SolSpace.xl,
+                crossAxisSpacing: SolSpace.xl,
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => Consumer(
+                    builder: (context, ref, _) =>
+                        DashboardRenderer.buildCard(ids[index], ref),
+                  ),
+                  childCount: ids.length,
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  SolSpace.xxxl,
+                  inset,
+                  safeArea.bottom + SolSpace.huge * 2,
+                ),
+                child: Center(
+                  child: Text(
+                    'startupCommunityMotto'.tr(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      letterSpacing: 2,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Narrow dashboard: the band, the clock/search row and the card column share
-/// one scroll, so the whole sheet moves together — nothing is pinned.
-class _DashboardGridNarrowScroll extends HookConsumerWidget {
-  const _DashboardGridNarrowScroll({required this.topBand});
-
-  /// Breathing room above the clock/search row; scrolls away with the content.
-  final double topBand;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final appSettings = ref.watch(appSettingsProvider);
-    final showClock =
-        appSettings.dashboardConfig?.showClockAndCountdown ?? true;
-
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(child: SizedBox(height: topBand)),
-        if (showClock)
-          SliverToBoxAdapter(
-            child: ClockCard(
-              compact: true,
-            ).padding(horizontal: _kGutterCompact, bottom: _kCardGap),
-          ),
-        if (showClock)
-          const SliverToBoxAdapter(child: SizedBox(height: _kGutterCompact)),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: _kGutterCompact),
-          sliver: SliverToBoxAdapter(child: _DashboardGridNarrow()),
-        ),
-      ],
-    );
-  }
-}
-
-class _DashboardGridNarrow extends HookConsumerWidget {
-  const _DashboardGridNarrow();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final appSettings = ref.watch(appSettingsProvider);
-
-    final List<Widget> children = [];
-
-    // Mobile single-column: individual cards from verticalLayouts.
-    final cardIds = DashboardLayout.resolveCardLayouts(
-      appSettings.dashboardConfig?.verticalLayouts,
-    );
-
-    for (final cardId in cardIds) {
-      children.add(DashboardRenderer.buildCard(cardId, ref));
-    }
-
-    // Add customize button at the end
-    children.add(
-      Center(
-        child: TextButton.icon(
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              useRootNavigator: true,
-              builder: (context) => const DashboardCustomizationSheet(),
-            );
-          },
-          icon: Icon(
-            Symbols.tune,
-            size: 16,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          label: Text(
-            'customize',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          ).tr(),
-          style: TextButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.surface,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-        ).padding(bottom: MediaQuery.paddingOf(context).bottom + _kBlockGap),
-      ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: _kCardGap,
-      children: children,
+          ],
+        );
+      },
     );
   }
 }
@@ -506,8 +323,8 @@ class ClockCard extends HookConsumerWidget {
     // Determine icon based on time of day
     final int hour = time.value.hour;
     final IconData timeIcon = (hour >= 6 && hour < 18)
-        ? Symbols.sunny_rounded
-        : Symbols.dark_mode_rounded;
+        ? Symbols.sunny
+        : Symbols.dark_mode;
 
     useEffect(() {
       timer.value = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -1209,87 +1026,52 @@ class _OracleActionRow extends StatelessWidget {
   }
 }
 
-class _UnauthorizedCard extends HookConsumerWidget {
-  final bool isWide;
-  const _UnauthorizedCard({required this.isWide});
+class _UnauthorizedCard extends StatelessWidget {
+  const _UnauthorizedCard();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: Card(
-        margin: EdgeInsets.zero,
-        elevation: 0,
-        color: colorScheme.surfaceContainerLow,
-        shape: const RoundedRectangleBorder(borderRadius: SolRadius.cardRadius),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: isWide ? 48 : 32,
-            vertical: isWide ? 40 : 32,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // The island's resident mascot waves hello, inviting a
-              // logged-out guest back into their personal space.
-              Image.asset(
-                'assets/images/stickers/hello.webp',
-                width: 136,
-                height: 136,
-                fit: BoxFit.contain,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: colors.primaryContainer.withValues(alpha: 0.4),
+      elevation: 0,
+      shape: const RoundedRectangleBorder(borderRadius: SolRadius.cardRadius),
+      child: Padding(
+        padding: const EdgeInsets.all(SolSpace.xxl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Symbols.waving_hand, size: 28, color: colors.primary),
+            const SizedBox(height: SolSpace.xl),
+            Text(
+              'home.welcome'.tr(),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-              const Gap(24),
-              Text(
-                'home.welcome'.tr(),
-                style: textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
-                  height: 1.25,
-                ),
-                textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: SolSpace.md),
+            Text(
+              'home.signIn'.tr(),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+                height: 1.7,
               ),
-              const Gap(12),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 320),
-                child: Text(
-                  'home.signIn'.tr(),
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    height: 1.5,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
+            ),
+            const SizedBox(height: SolSpace.xxl),
+            FilledButton.icon(
+              onPressed: () => showModalBottomSheet(
+                context: context,
+                useRootNavigator: true,
+                isScrollControlled: true,
+                builder: (_) => const LoginModal(),
               ),
-              const Gap(32),
-              FilledButton.icon(
-                onPressed: () {
-                  showModalBottomSheet(
-                    context: context,
-                    useRootNavigator: true,
-                    isScrollControlled: true,
-                    builder: (context) => const LoginModal(),
-                  );
-                },
-                icon: const Icon(Symbols.login, size: 20),
-                label: Text('login'.tr()),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 16,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ],
-          ),
+              icon: const Icon(Symbols.login, size: 18),
+              label: Text('login'.tr()),
+            ),
+          ],
         ),
       ),
     );

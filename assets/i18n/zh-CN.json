@@ -6195,7 +6195,14 @@
     "files": "文件库",
     "empty": "暂无符合条件的内容",
     "loadFailed": "此区块加载失败",
-    "viewAll": "查看全部"
+    "viewAll": "查看全部",
+    "communityTitle": "社区正在发生",
+    "shortcutTitle": {
+      "questions": "问答",
+      "columns": "专栏",
+      "projects": "项目",
+      "competitions": "竞赛"
+    }
   },
   "legalDocument": {
     "language": "本文以简体中文提供。"

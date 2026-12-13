@@ -136,19 +136,36 @@ class CommunityDashboardCard extends ConsumerWidget {
             ? _Hint('home.empty'.tr())
             : Column(
                 children: [
-                  for (final entry in entries)
+                  for (final (index, entry) in entries.indexed)
                     ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: SolSpace.card,
+                        vertical: SolSpace.xs,
+                      ),
+                      leading: Text(
+                        (index + 1).toString().padLeft(2, '0'),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
                       title: Text(
                         entry.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          height: 1.5,
+                        ),
                       ),
                       subtitle: Text(
                         entry.subtitleKey.tr(args: entry.args),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      trailing: const Icon(Symbols.chevron_right, size: 18),
                       onTap: () => context.router.push(entry.route),
                     ),
                 ],
@@ -235,13 +252,33 @@ class DashboardLeaderboardCard extends ConsumerWidget {
                 children: [
                   for (final (index, user) in page.items.take(5).indexed)
                     ListTile(
-                      leading: Text('${index + 1}'),
+                      leading: Container(
+                        width: SolSpace.xxxl,
+                        height: SolSpace.xxxl,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: index == 0
+                              ? Theme.of(context).colorScheme.primaryContainer
+                              : Theme.of(context).colorScheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(SolRadius.xs),
+                        ),
+                        child: Text(
+                          '${index + 1}',
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                      ),
                       title: Text(
                         user.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      trailing: Text('${user.balance}'),
+                      trailing: Text(
+                        '${user.balance}',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       onTap: () => context.router.push(
                         AccountProfileRoute(name: '', id: user.userId),
                       ),
@@ -253,7 +290,7 @@ class DashboardLeaderboardCard extends ConsumerWidget {
   }
 }
 
-/// Uses the upstream dashboard's card surface, spacing and typography.
+/// One section remains usable even when another request fails.
 class _DashboardSection extends StatelessWidget {
   const _DashboardSection({
     required this.title,
@@ -277,7 +314,12 @@ class _DashboardSection extends StatelessWidget {
       elevation: 0,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      shape: theme.cardTheme.shape,
+      shape: RoundedRectangleBorder(
+        borderRadius: SolRadius.cardRadius,
+        side: BorderSide(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -292,7 +334,7 @@ class _DashboardSection extends StatelessWidget {
             child: Row(
               children: [
                 Icon(icon, size: 20, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
+                const SizedBox(width: SolSpace.md),
                 Expanded(
                   child: Text(
                     title,
@@ -306,11 +348,6 @@ class _DashboardSection extends StatelessWidget {
                   onPressed: onRefresh,
                   icon: const Icon(Symbols.refresh, size: 20),
                 ),
-                IconButton(
-                  tooltip: 'home.viewAll'.tr(),
-                  onPressed: onOpen,
-                  icon: const Icon(Symbols.arrow_forward, size: 20),
-                ),
               ],
             ),
           ),
@@ -319,7 +356,22 @@ class _DashboardSection extends StatelessWidget {
             color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
           ),
           child,
-          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.md,
+              0,
+              SolSpace.md,
+              SolSpace.sm,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onOpen,
+                icon: const Icon(Symbols.arrow_forward, size: 16),
+                label: Text('home.viewAll'.tr()),
+              ),
+            ),
+          ),
         ],
       ),
     );
