@@ -33,8 +33,10 @@ final chatRoomMemberDetailsProvider = FutureProvider.autoDispose
       final apiClient = ref.watch(chatApiProvider);
       const take = 100;
       var offset = 0;
+      // 服务端按 offset/take 分页并返回 X-Total；缺头时退回「本页不满即结束」。
+      int? total;
 
-      while (true) {
+      while (total == null || offset < total) {
         final response = await apiClient.get(
           '/messager/chat/${lookup.roomId}/members',
           queryParameters: {
@@ -43,6 +45,7 @@ final chatRoomMemberDetailsProvider = FutureProvider.autoDispose
             'withStatus': true,
           },
         );
+        total = int.tryParse(response.headers.value('X-Total') ?? '');
         final members = (response.data as List)
             .map((e) => SnChatMember.fromJson(e as Map<String, dynamic>))
             .toList();
@@ -52,6 +55,7 @@ final chatRoomMemberDetailsProvider = FutureProvider.autoDispose
         if (members.length < take) return null;
         offset += members.length;
       }
+      return null;
     });
 
 class ChatRoomMemberCard extends HookConsumerWidget {

@@ -310,6 +310,37 @@ void main() {
     });
   });
 
+  group('images', () {
+    testWidgets('a caption and alt from markdown metadata render and keep', (
+      tester,
+    ) async {
+      final controller = SolarEditorController(
+        initialMarkdown:
+            '![Pic](solian://files/1 "lkm:align=right;caption=Sunset%21")',
+        config: SolarEditorConfig(
+          imageUrlResolver: (context, src) => Container(
+            width: 40,
+            height: 24,
+            color: const Color(0xFF000000),
+          ),
+        ),
+      );
+      addTearDown(controller.dispose);
+      await _pumpEditor(tester, controller);
+
+      expect(_paintedText(tester), contains('Sunset!'));
+      expect(
+        solarDocumentToMarkdown(controller.editorState.document),
+        contains('caption=Sunset!'),
+      );
+      expect(
+        controller.editorState.document.root.children.single.attributes[
+            ImageBlockKeys.alt],
+        'Pic',
+      );
+    });
+  });
+
   group('decoder never drops content', () {
     test('a fenced code block survives the round-trip', () {
       const src = '```ts\nconst a = 1;\n```';

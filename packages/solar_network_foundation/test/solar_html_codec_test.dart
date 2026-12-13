@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:island_editor/island_editor.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 
 /// Mail bodies arrive from other people's clients, so these are the shapes a
@@ -129,6 +130,27 @@ void main() {
       final html = solarDocumentToHTML(document);
       expect(html, contains('<pre><code class="language-dart">'));
       expect(html, contains('final x = 1;'));
+    });
+
+    test('image alt, layout and caption survive the mail round-trip', () {
+      final document = solarMarkdownToDocument(
+        '![Pic](https://example.com/a.png '
+        '"lkm:align=right;w=200;caption=Hi%21")',
+      );
+      final html = solarDocumentToHTML(document);
+      expect(html, contains('alt="Pic"'));
+      expect(html, contains('width="200"'));
+      expect(html, contains('data-align="right"'));
+      expect(html, contains('data-caption="Hi!"'));
+
+      final back = solarHTMLToDocument(html);
+      final image = back.root.children
+          .where((node) => node.type == ImageBlockKeys.type)
+          .single;
+      expect(image.attributes[ImageBlockKeys.alt], 'Pic');
+      expect(image.attributes[ImageBlockKeys.align], 'right');
+      expect(image.attributes[ImageBlockKeys.width], 200.0);
+      expect(image.attributes[ImageBlockKeys.caption], 'Hi!');
     });
   });
 }

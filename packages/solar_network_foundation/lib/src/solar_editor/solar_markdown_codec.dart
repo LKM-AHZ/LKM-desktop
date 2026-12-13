@@ -19,6 +19,7 @@ import 'package:island_editor/island_editor.dart';
 
 import 'blocks/solar_code_block.dart';
 import 'blocks/solar_highlight_spoiler_syntaxes.dart';
+import 'blocks/solar_image_block.dart';
 
 const _deepEquality = DeepCollectionEquality();
 
@@ -26,7 +27,10 @@ const _deepEquality = DeepCollectionEquality();
 Document solarMarkdownToDocument(String markdown) {
   final document = markdownToDocument(
     markdown,
-    markdownParsers: const [SolarCodeBlockParser()],
+    markdownParsers: const [
+      SolarCodeBlockParser(),
+      SolarImageMarkdownParser(),
+    ],
   );
   _applySolarInlineSyntaxToDocument(document);
   return document;
@@ -59,6 +63,8 @@ String solarDocumentToMarkdown(
       const QuoteNodeParser(),
       const CodeBlockNodeParser(),
       const HeadingNodeParser(),
+      // Before the stock parser: ours writes alt/caption/layout metadata.
+      const SolarImageNodeParser(),
       const ImageNodeParser(),
       const TableNodeParser(),
       const DividerNodeParser(),

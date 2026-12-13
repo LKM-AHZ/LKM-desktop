@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 
 import 'blocks/solar_code_block.dart';
 import 'blocks/solar_highlight_spoiler_syntaxes.dart';
+import 'blocks/solar_image_block.dart';
 import 'solar_context_menu.dart';
 import 'solar_html_codec.dart';
 import 'solar_paste_command.dart';
@@ -431,6 +432,12 @@ class _SolarBlockEditorState extends State<SolarBlockEditor> {
       ...standardBlockComponentBuilderMap,
       SolarCodeBlockKeys.type: SolarCodeBlockComponentBuilder(
         configuration: config,
+      ),
+      // Hover menu: alignment and alt/caption editing.
+      ImageBlockKeys.type: ImageBlockComponentBuilder(
+        configuration: config,
+        showMenu: true,
+        menuBuilder: buildSolarImageMenu,
       ),
       ...widget.controller.config.blockComponentBuilders,
       // Solar styling on the text-bearing blocks.

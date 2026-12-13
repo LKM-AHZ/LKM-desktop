@@ -394,12 +394,31 @@ class DocumentHTMLDecoder extends Converter<String, Document> {
 
   Node _parseImageElement(dom.Element element) {
     final src = element.attributes['src'];
-    if (src == null || src.isEmpty || !src.startsWith('http')) {
+    if (src == null || src.isEmpty) {
       return paragraphNode(); // return empty paragraph
     }
-    // only support network image
+    // Network images plus app-scheme images (`solian://files/<id>`); local
+    // file paths stay rejected so a pasted `<img src="/etc/passwd">` cannot
+    // point the editor at the filesystem.
+    final scheme = Uri.tryParse(src)?.scheme;
+    if (!src.startsWith('http') && scheme != 'solian') {
+      return paragraphNode();
+    }
+    final width = double.tryParse(element.attributes['width'] ?? '');
+    final height = double.tryParse(element.attributes['height'] ?? '');
+    final align =
+        element.attributes['data-align'] ?? element.attributes['align'];
+    final caption = element.attributes['data-caption'];
     return imageNode(
       url: src,
+      width: width,
+      height: height,
+      align: switch (align) {
+        'left' || 'right' => align!,
+        _ => 'center',
+      },
+      alt: element.attributes['alt'],
+      caption: caption,
     );
   }
 

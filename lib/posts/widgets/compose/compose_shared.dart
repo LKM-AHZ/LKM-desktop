@@ -185,6 +185,24 @@ class ComposeState {
     };
     if (cloudFile == null) return null;
     if (cloudFile.mimeType.split('/').first != 'image') return null;
+
+    // The post's `attachments` list is what the reading view resolves
+    // `solian://files/<id>` against; without this the image rendered in the
+    // editor but vanished from the published post.
+    final existingIds = attachments.value
+        .where((item) => item.isOnCloud)
+        .map((item) => item.data.id)
+        .toSet();
+    if (existingIds.add(cloudFile.id)) {
+      attachments.value = [
+        ...attachments.value,
+        UniversalFile(
+          data: cloudFile,
+          type: UniversalFileType.image,
+          isLink: true,
+        ),
+      ];
+    }
     return 'solian://files/${cloudFile.id}';
   }
 
@@ -1285,7 +1303,10 @@ class ComposeLogic {
 
   /// Uploads the attachment at [index], joining the upload that is already
   /// running for it (auto upload, or a send that already took it over).
-  static Future<void> uploadAttachment(
+  ///
+  /// Returns the cloud file when the upload settled, so callers that need the
+  /// file id (paste-insert) do not have to re-find the replaced attachment.
+  static Future<SnCloudFile?> uploadAttachment(
     WidgetRef ref,
     ComposeState state,
     int index, {
@@ -1294,7 +1315,10 @@ class ComposeLogic {
     int? imageCompressionQuality,
   }) async {
     final attachment = state.attachments.value[index];
-    if (attachment.isOnCloud) return;
+    if (attachment.isOnCloud) {
+      final data = attachment.data;
+      return data is SnCloudFile ? data : null;
+    }
 
     final manager = ref.read(attachmentUploadManagerProvider);
     final startedHere = manager.entryFor(attachment) == null;
@@ -1323,12 +1347,14 @@ class ComposeLogic {
       if (cloudFile == null) {
         throw ArgumentError('Failed to upload the file...');
       }
+      return cloudFile;
     } catch (err) {
       // Cancelling an upload is a user action, and an upload taken over by the
       // send process reports its own failures there.
       if (startedHere && !entry.isCancelled && !entry.isAdopted) {
         showErrorAlert(err);
       }
+      return null;
     }
   }
 
@@ -2251,7 +2277,7 @@ class ComposeLogic {
   /// Returns true when something was found and attached (paste consumed),
   /// false to let the editor paste clipboard text as markdown.
   static Future<bool> handlePaste(WidgetRef ref, ComposeState state) async {
-    var attached = false;
+    final pasted = <UniversalFile>[];
 
     // Desktop file pastes (Finder/Explorer copies) arrive as file URLs, not
     // as image bytes. iOS returns local paths; Android returns content://
@@ -2270,21 +2296,16 @@ class ComposeLogic {
           'audio' => UniversalFileType.audio,
           _ => UniversalFileType.file,
         };
-        state.attachments.value = [
-          ...state.attachments.value,
-          UniversalFile(data: xfile, type: fileType),
-        ];
-        attached = true;
+        pasted.add(UniversalFile(data: xfile, type: fileType));
       }
     }
 
     // A copied image file can expose both file and bitmap flavors. Prefer the
     // original files so one paste never uploads an extra bitmap copy.
-    final image = attached ? null : await Pasteboard.image;
-    if (!ref.context.mounted) return attached;
+    final image = pasted.isEmpty ? await Pasteboard.image : null;
+    if (!ref.context.mounted) return pasted.isNotEmpty;
     if (image != null) {
-      state.attachments.value = [
-        ...state.attachments.value,
+      pasted.add(
         UniversalFile(
           displayName: 'image.jpeg',
           data: XFile.fromData(
@@ -2294,12 +2315,39 @@ class ComposeLogic {
           ),
           type: UniversalFileType.image,
         ),
-      ];
-      attached = true;
+      );
     }
 
-    if (attached) autoUploadAttachments(ref, state);
-    return attached;
+    if (pasted.isEmpty) return false;
+    state.attachments.value = [...state.attachments.value, ...pasted];
+    autoUploadAttachments(ref, state);
+
+    // Pasted images land in the editor at the caret once uploaded (serialized
+    // so multiple images keep their paste order). Non-image files stay in the
+    // attachment tray only.
+    final images = pasted.where((f) => f.type == UniversalFileType.image);
+    if (images.isNotEmpty) {
+      unawaited(() async {
+        for (final file in images) {
+          await _uploadAndInsertPastedImage(ref, state, file);
+        }
+      }());
+    }
+    return true;
+  }
+
+  /// Uploads a just-pasted image (joining any auto upload already running) and
+  /// inserts its `solian://files/<id>` reference at the current caret.
+  static Future<void> _uploadAndInsertPastedImage(
+    WidgetRef ref,
+    ComposeState state,
+    UniversalFile file,
+  ) async {
+    final index = state.attachments.value.indexOf(file);
+    if (index == -1) return;
+    final cloudFile = await uploadAttachment(ref, state, index);
+    if (state.disposed || cloudFile == null) return;
+    state.insertImage('solian://files/${cloudFile.id}');
   }
 
   static KeyEventResult handleKeyPress(

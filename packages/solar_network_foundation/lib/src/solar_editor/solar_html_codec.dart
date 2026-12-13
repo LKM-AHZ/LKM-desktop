@@ -545,7 +545,18 @@ class _MailImageNodeParser extends HTMLNodeParser {
   }) {
     final src = node.attributes[ImageBlockKeys.url];
     if (src is! String || src.isEmpty) return const [];
-    return [dom.Element.tag(HTMLTags.image)..attributes['src'] = src];
+    final image = dom.Element.tag(HTMLTags.image)..attributes['src'] = src;
+    final alt = node.attributes[ImageBlockKeys.alt] as String? ?? '';
+    final caption = node.attributes[ImageBlockKeys.caption] as String? ?? '';
+    final align = node.attributes[ImageBlockKeys.align] as String? ?? 'center';
+    final width = (node.attributes[ImageBlockKeys.width] as num?)?.toDouble();
+    final height = (node.attributes[ImageBlockKeys.height] as num?)?.toDouble();
+    if (alt.isNotEmpty) image.attributes['alt'] = alt;
+    if (caption.isNotEmpty) image.attributes['data-caption'] = caption;
+    if (align != 'center') image.attributes['data-align'] = align;
+    if (width != null) image.attributes['width'] = width.round().toString();
+    if (height != null) image.attributes['height'] = height.round().toString();
+    return [image];
   }
 }
 

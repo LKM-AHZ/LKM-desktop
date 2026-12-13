@@ -434,6 +434,8 @@ class MarkdownTextContent extends HookConsumerWidget {
         await openExternalLink(url, ref);
       },
       imageBuilder: (uri, title, alt) {
+        final meta = parseSolarImageTitle(title);
+        Widget image;
         if (uri.scheme == 'solian' &&
             uri.host == 'files' &&
             uri.pathSegments.isNotEmpty) {
@@ -442,7 +444,7 @@ class MarkdownTextContent extends HookConsumerWidget {
           );
           if (file == null) return const SizedBox.shrink();
 
-          return InkWell(
+          image = InkWell(
             onTap: () {
               showCloudFileLightbox(
                 context,
@@ -467,8 +469,10 @@ class MarkdownTextContent extends HookConsumerWidget {
               ),
             ),
           );
+        } else {
+          image = MarkdownRemoteImage(uri: uri);
         }
-        return MarkdownRemoteImage(uri: uri);
+        return _SolarImageFigure(meta: meta, alt: alt ?? '', child: image);
       },
     );
 
@@ -1001,5 +1005,67 @@ class _MarkdownCodeBlockViewState extends State<_MarkdownCodeBlockView> {
         ],
       ),
     );
+  }
+}
+
+/// Applies the Solar image title metadata (alignment, caption) and the alt
+/// text the editor stored, matching what the composer showed.
+class _SolarImageFigure extends StatelessWidget {
+  const _SolarImageFigure({
+    required this.meta,
+    required this.alt,
+    required this.child,
+  });
+
+  final SolarImageMeta meta;
+  final String alt;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final crossAxis = switch (meta.align) {
+      'left' => CrossAxisAlignment.start,
+      'right' => CrossAxisAlignment.end,
+      _ => CrossAxisAlignment.center,
+    };
+    final textAlign = switch (meta.align) {
+      'left' => TextAlign.left,
+      'right' => TextAlign.right,
+      _ => TextAlign.center,
+    };
+
+    Widget content = child;
+    if (alt.isNotEmpty) {
+      content = Semantics(label: alt, image: true, child: content);
+    }
+    if (meta.align == 'left' || meta.align == 'right') {
+      content = Align(
+        alignment: meta.align == 'right'
+            ? Alignment.centerRight
+            : Alignment.centerLeft,
+        child: content,
+      );
+    }
+    if (meta.caption.isNotEmpty) {
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: crossAxis,
+        children: [
+          content,
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              meta.caption,
+              textAlign: textAlign,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return content;
   }
 }

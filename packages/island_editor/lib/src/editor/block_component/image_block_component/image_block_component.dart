@@ -20,6 +20,12 @@ class ImageBlockKeys {
   /// It can be a url or a base64 string(web).
   static const String url = 'url';
 
+  /// Alternative text, for accessibility and markdown's `![alt]` slot.
+  static const String alt = 'alt';
+
+  /// Visible caption rendered under the image.
+  static const String caption = 'caption';
+
   /// The height of a image block.
   ///
   /// The value is a double.
@@ -36,6 +42,8 @@ Node imageNode({
   String align = 'center',
   double? height,
   double? width,
+  String? alt,
+  String? caption,
 }) {
   return Node(
     type: ImageBlockKeys.type,
@@ -44,6 +52,8 @@ Node imageNode({
       ImageBlockKeys.align: align,
       ImageBlockKeys.height: height,
       ImageBlockKeys.width: width,
+      if (alt != null && alt.isNotEmpty) ImageBlockKeys.alt: alt,
+      if (caption != null && caption.isNotEmpty) ImageBlockKeys.caption: caption,
     },
   );
 }
@@ -143,6 +153,8 @@ class ImageBlockComponentWidgetState extends State<ImageBlockComponentWidget>
     final width = attributes[ImageBlockKeys.width]?.toDouble() ??
         MediaQuery.of(context).size.width;
     final height = attributes[ImageBlockKeys.height]?.toDouble();
+    final alt = attributes[ImageBlockKeys.alt] as String? ?? '';
+    final caption = attributes[ImageBlockKeys.caption] as String? ?? '';
 
     Widget child = ResizableImage(
       src: src,
@@ -159,6 +171,41 @@ class ImageBlockComponentWidgetState extends State<ImageBlockComponentWidget>
         editorState.apply(transaction);
       },
     );
+
+    if (alt.isNotEmpty) {
+      child = Semantics(label: alt, image: true, child: child);
+    }
+
+    if (caption.isNotEmpty) {
+      final theme = Theme.of(context);
+      final crossAxis = switch (alignment) {
+        Alignment.centerLeft => CrossAxisAlignment.start,
+        Alignment.centerRight => CrossAxisAlignment.end,
+        _ => CrossAxisAlignment.center,
+      };
+      final textAlign = switch (alignment) {
+        Alignment.centerLeft => TextAlign.left,
+        Alignment.centerRight => TextAlign.right,
+        _ => TextAlign.center,
+      };
+      child = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: crossAxis,
+        children: [
+          child,
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              caption,
+              textAlign: textAlign,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     child = Padding(
       key: imageKey,

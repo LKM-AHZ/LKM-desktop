@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:island_editor/island_editor.dart';
 import 'package:solar_network_foundation/src/solar_editor/blocks/solar_code_block.dart';
 import 'package:solar_network_foundation/src/solar_editor/blocks/solar_highlight_spoiler_syntaxes.dart';
 import 'package:solar_network_foundation/src/solar_editor/solar_markdown_codec.dart';
@@ -163,7 +164,38 @@ void main() {
     test('quote and image blocks stay separated', () {
       const src = '> quoted\n\n![alt](solian://files/1)';
       final out = solarDocumentToMarkdown(solarMarkdownToDocument(src));
-      expect(out, contains('> quoted\n\n![]'));
+      expect(out, contains('> quoted\n\n![alt](solian://files/1)'));
+    });
+
+    test('image alt, layout and caption round-trip through the title', () {
+      const src =
+          '![A cat](solian://files/1 "lkm:align=right;w=320;caption=Nice%20cat")';
+      final document = solarMarkdownToDocument(src);
+      final node = document.root.children.single;
+
+      expect(node.type, ImageBlockKeys.type);
+      expect(node.attributes[ImageBlockKeys.alt], 'A cat');
+      expect(node.attributes[ImageBlockKeys.align], 'right');
+      expect(node.attributes[ImageBlockKeys.width], 320.0);
+      expect(node.attributes[ImageBlockKeys.caption], 'Nice cat');
+
+      final out = solarDocumentToMarkdown(document);
+      expect(out, contains('![A cat](solian://files/1 "lkm:'));
+      // Second pass is stable (the encoder normalizes key order).
+      expect(
+        solarDocumentToMarkdown(solarMarkdownToDocument(out)),
+        out,
+      );
+    });
+
+    test('a plain markdown title is not mistaken for Solar metadata', () {
+      const src = '![x](https://example.com/a.png "just a title")';
+      final document = solarMarkdownToDocument(src);
+      final node = document.root.children.single;
+
+      expect(node.attributes[ImageBlockKeys.alt], 'x');
+      expect(node.attributes[ImageBlockKeys.align], 'center');
+      expect(node.attributes[ImageBlockKeys.caption], isNull);
     });
 
     test('fenced code decodes to a code node and round-trips', () {
