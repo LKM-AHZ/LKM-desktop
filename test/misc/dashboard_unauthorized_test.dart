@@ -115,7 +115,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.textContaining('LKM'), findsOneWidget);
+      expect(find.textContaining('Phientist'), findsOneWidget);
       // Subcopy comes from the catalog, not a hardcoded English string.
       expect(find.textContaining('Public community sections'), findsOneWidget);
       expect(find.byIcon(Symbols.login), findsOneWidget);
@@ -133,7 +133,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('LKM'), findsOneWidget);
+      expect(find.textContaining('Phientist'), findsOneWidget);
       expect(find.text('Login'), findsOneWidget);
     },
   );

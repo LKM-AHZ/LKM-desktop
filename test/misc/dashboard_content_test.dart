@@ -355,7 +355,7 @@ void main() {
         ),
         size: Size(width, 1100),
       );
-      expect(find.text('Welcome to LKM'), findsOneWidget);
+      expect(find.text('Welcome to Phientist'), findsOneWidget);
       if (width == 400) {
         await tester.drag(
           find.byType(CustomScrollView).first,
