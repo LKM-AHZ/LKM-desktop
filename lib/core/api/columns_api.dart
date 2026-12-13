@@ -8,7 +8,7 @@ const String _columnFields =
 
 const String _columnsQuery =
     'query Columns(\$page: Int!, \$pageSize: Int!) { '
-    'columns(page: \$page, pageSize: \$pageSize) { $_columnFields '
+    'columns(page: \$page, pageSize: \$pageSize) { items { $_columnFields } '
     'total page pages } }';
 
 const String _columnPostsQuery =
