@@ -71,12 +71,12 @@ jobs:
           path: build/windows/x64/runner/Release
       # Portable build: same Release folder as the installer, just zipped.
       - name: Create portable archive
-        run: Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "Solian-windows-x86_64-portable.zip"
+        run: Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "lkm-windows-x86_64-portable.zip"
       - name: Archive portable artifact
         uses: actions/upload-artifact@v4
         with:
           name: build-output-windows-portable
-          path: Solian-windows-x86_64-portable.zip
+          path: lkm-windows-x86_64-portable.zip
       - name: Compile Installer
         shell: pwsh
         # Invoke ISCC directly (the runner image ships it in this path) so any
@@ -132,7 +132,7 @@ jobs:
             throw 'Extract Version produced no outputs.'
           }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path 'build/Solian.msix'))
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path 'build/lkm.msix'))
           try {
             $entry = $zip.GetEntry('AppxManifest.xml')
             if ($null -eq $entry) { throw 'AppxManifest.xml is missing from the MSIX.' }
@@ -148,7 +148,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-output-windows-msix
-          path: build/Solian.msix
+          path: build/lkm.msix
   build-linux:
     if: github.event_name == 'push' || github.event.inputs.platform == 'all' || github.event.inputs.platform == 'linux'
     runs-on: ubuntu-latest

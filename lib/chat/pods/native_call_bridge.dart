@@ -13,7 +13,7 @@ import 'package:island/core/utils/call_kit_utils.dart';
 part 'native_call_bridge.g.dart';
 
 const _unset = Object();
-const _nativeCallChannel = MethodChannel('dev.solsynth.solian/native_call');
+const _nativeCallChannel = MethodChannel('dev.solsynth.lkm/native_call');
 
 bool get isNativeCallAvailable =>
     !kIsWeb && (Platform.isIOS || Platform.isAndroid);

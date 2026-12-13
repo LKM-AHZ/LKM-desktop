@@ -63,7 +63,7 @@ Rules a client must follow:
 
 3. **Consumers must tolerate a repeated frame.** Dedupe side effects (unread
    counters, sounds, toasts, event bus) by payload id; state writes can be
-   idempotent upserts. `BoundedIdSet` in the Solian app is one such guard.
+   idempotent upserts. `BoundedIdSet` in the lkm app is one such guard.
 
 The stamp lives on the envelope, not inside `data`, and the generated
 `WebSocketPacket` model drops unknown keys — read it from the raw JSON before

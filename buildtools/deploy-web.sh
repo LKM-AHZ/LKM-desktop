@@ -4,7 +4,7 @@
 set -e
 
 # --- CONFIGURATION ---
-PROJECT_NAME="solian"
+PROJECT_NAME="lkm"
 PUBSPEC_FILE="pubspec.yaml"
 # ---------------------
 

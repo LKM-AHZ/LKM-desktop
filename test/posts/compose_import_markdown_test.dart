@@ -35,7 +35,7 @@ Read the [guide](docs/guide.pdf) before continuing.
         () {
       const content = '''
 ![remote](https://example.com/a.png)
-[scheme](solian://files/abc123)
+[scheme](lkm://files/abc123)
 [anchor](#section)
 [data](data:image/png;base64,AAAA)
 ![rel][undefined]

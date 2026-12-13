@@ -29,7 +29,7 @@ final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
     FlutterLocalNotificationsPlugin();
 
 const _iosCommunicationNotificationChannel = MethodChannel(
-  'dev.solsynth.solian/local_communication_notification',
+  'dev.solsynth.lkm/local_communication_notification',
 );
 
 AppLifecycleState _appLifecycleState = AppLifecycleState.resumed;
@@ -247,8 +247,8 @@ Future<void> initializeLocalNotifications(WidgetRef ref) async {
   const WindowsInitializationSettings initializationSettingsWindows =
       WindowsInitializationSettings(
         appName: 'Island',
-        appUserModelId: 'dev.solsynth.solian',
-        guid: 'dev.solsynth.solian',
+        appUserModelId: 'dev.solsynth.lkm',
+        guid: 'dev.solsynth.lkm',
       );
 
   const InitializationSettings initializationSettings = InitializationSettings(

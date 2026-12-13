@@ -157,13 +157,13 @@ OH-Flutter 扩展 `TargetPlatform.ohos`。纯 Dart/Flutter 包也可能因此无
 | 通道 | 当前用途 | OHOS 处理 |
 | --- | --- | --- |
 | `ltd.lkmahz.desktop/deeplink` | Apple 侧深链回调 | HAP Ability 接收 Want 并转发 Flutter；现有平台判断不覆盖 OHOS |
-| `dev.solsynth.solian/native_call` | Android 原生来电桥 | 需要鸿蒙来电/后台方案，不能只替换 CallKit 插件 |
-| `dev.solsynth.solian/widget` | Android/iOS 桌面组件同步 | 当前手机判断会跳过 OHOS；鸿蒙卡片需另做原生入口 |
-| `dev.solsynth.solian/app_icon` | Apple 更换图标 | 维持平台保护或提供明确回退 |
-| `dev.solsynth.solian/cache` | iOS 缓存统计/清理 | 维持平台保护，鸿蒙使用对应沙箱实现 |
-| `dev.solsynth.solian/store_purchase` | Apple 商店购买环境 | 维持 Apple 保护；鸿蒙商店链单独实现 |
-| `dev.solsynth.solian/share_suggestions` | iOS 分享建议 | 维持 iOS 保护或另做鸿蒙方案 |
-| `dev.solsynth.solian/local_communication_notification` | iOS 通信通知 | 维持 iOS 保护，鸿蒙通知按其自身实现验证 |
+| `dev.solsynth.lkm/native_call` | Android 原生来电桥 | 需要鸿蒙来电/后台方案，不能只替换 CallKit 插件 |
+| `dev.solsynth.lkm/widget` | Android/iOS 桌面组件同步 | 当前手机判断会跳过 OHOS；鸿蒙卡片需另做原生入口 |
+| `dev.solsynth.lkm/app_icon` | Apple 更换图标 | 维持平台保护或提供明确回退 |
+| `dev.solsynth.lkm/cache` | iOS 缓存统计/清理 | 维持平台保护，鸿蒙使用对应沙箱实现 |
+| `dev.solsynth.lkm/store_purchase` | Apple 商店购买环境 | 维持 Apple 保护；鸿蒙商店链单独实现 |
+| `dev.solsynth.lkm/share_suggestions` | iOS 分享建议 | 维持 iOS 保护或另做鸿蒙方案 |
+| `dev.solsynth.lkm/local_communication_notification` | iOS 通信通知 | 维持 iOS 保护，鸿蒙通知按其自身实现验证 |
 
 `WindowMethodChannel('island/call')` 属于桌面多窗口调用，同样不应直接套到手机端。
 

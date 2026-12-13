@@ -5,7 +5,7 @@ void main() {
   test('parses the server social-login token pair metadata', () {
     final data = parseAuthCallbackTokenData(
       Uri.parse(
-        'solian://auth/callback?token=atk&refreshToken=rtk&expiresIn=259200&refreshExpiresIn=2592000',
+        'lkm://auth/callback?token=atk&refreshToken=rtk&expiresIn=259200&refreshExpiresIn=2592000',
       ),
     );
 
@@ -17,7 +17,7 @@ void main() {
   test('accepts snake-case callback metadata for compatibility', () {
     final data = parseAuthCallbackTokenData(
       Uri.parse(
-        'solian://auth/callback?refresh_token=rtk&expires_in=10&refresh_expires_in=20',
+        'lkm://auth/callback?refresh_token=rtk&expires_in=10&refresh_expires_in=20',
       ),
     );
 

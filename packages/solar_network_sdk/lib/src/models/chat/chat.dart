@@ -48,6 +48,14 @@ sealed class SnChatRoom with _$SnChatRoom {
     required DateTime updatedAt,
     required DateTime? deletedAt,
     required List<SnChatMember>? members,
+    // 房间治理：群号、人数上限与当前人数、群公告、全员禁言。
+    @JsonKey(name: 'room_number') int? roomNumber,
+    @JsonKey(name: 'max_members') @Default(3000) int maxMembers,
+    @JsonKey(name: 'member_count') int? memberCount,
+    String? announcement,
+    @JsonKey(name: 'announcement_updated_at') DateTime? announcementUpdatedAt,
+    @JsonKey(name: 'announcement_author') String? announcementAuthor,
+    @JsonKey(name: 'mute_all') @Default(false) bool muteAll,
     // Frontend data
     @Default(false) bool isPinned,
   }) = _SnChatRoom;

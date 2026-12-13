@@ -5,7 +5,7 @@ set -e
 
 # --- CONFIGURATION ---
 RCLONE_REMOTE="r2"
-S3_BUCKET="solsynth-files/solian"
+S3_BUCKET="solsynth-files/lkm"
 
 # Paths
 FLUTTER_PROJECT_DIR=$(pwd)

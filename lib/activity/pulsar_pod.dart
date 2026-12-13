@@ -470,7 +470,7 @@ class PulsarClient {
     String? urn,
     int listenedSeconds = 0,
     int durationSeconds = 0,
-    String clientName = 'Solian',
+    String clientName = 'lkm',
   }) async {
     const zeroUuid = '00000000-0000-0000-0000-000000000000';
     await _dio.post(

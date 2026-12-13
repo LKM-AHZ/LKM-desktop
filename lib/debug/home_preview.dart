@@ -23,7 +23,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
-  SolianWidgetsFlutterBinding();
+  lkmWidgetsFlutterBinding();
   // A separate in-memory preference store keeps installed app settings intact.
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({

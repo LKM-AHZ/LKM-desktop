@@ -73,7 +73,7 @@ Map<String, dynamic> _challenge(String id, {int stepRemain = 1}) => {
   'audiences': <String>[],
   'scopes': <String>[],
   'ip_address': '127.0.0.1',
-  'user_agent': 'Solian/test',
+  'user_agent': 'lkm/test',
   'account_id': 'account-1',
   'created_at': DateTime.utc(2026).toIso8601String(),
   'updated_at': DateTime.utc(2026).toIso8601String(),

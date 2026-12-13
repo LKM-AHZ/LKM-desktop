@@ -164,7 +164,7 @@ void main() {
       service = SolarWebSocketService(
         uri: () => Uri.parse(
           '${gateway.baseUrl}/ws'.replaceFirst('http', 'ws'),
-        ).replace(queryParameters: {'namespace': 'dev.solsynth.solian'}),
+        ).replace(queryParameters: {'namespace': 'dev.solsynth.lkm'}),
         token: () async => _jwtExpiringIn(const Duration(hours: 1)),
       );
       await service.connect();

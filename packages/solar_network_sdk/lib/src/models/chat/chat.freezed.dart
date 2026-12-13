@@ -310,7 +310,7 @@ as DateTime,
 /// @nodoc
 mixin _$SnChatRoom {
 
- String get id; String? get name; String? get description; String? get slug; int get type;@JsonKey(name: 'encryption_mode') int get encryptionMode;@JsonKey(name: 'mls_group_id') String? get mlsGroupId; bool get isPublic; bool get isCommunity;@JsonKey(name: 'is_read_receipts_public') bool get isReadReceiptsPublic; SnCloudFileReference? get picture; SnCloudFileReference? get background; String? get realmId; String? get accountId; SnRealm? get realm; DateTime get createdAt; DateTime get updatedAt; DateTime? get deletedAt; List<SnChatMember>? get members; bool get isPinned;
+ String get id; String? get name; String? get description; String? get slug; int get type;@JsonKey(name: 'encryption_mode') int get encryptionMode;@JsonKey(name: 'mls_group_id') String? get mlsGroupId; bool get isPublic; bool get isCommunity;@JsonKey(name: 'is_read_receipts_public') bool get isReadReceiptsPublic; SnCloudFileReference? get picture; SnCloudFileReference? get background; String? get realmId; String? get accountId; SnRealm? get realm; DateTime get createdAt; DateTime get updatedAt; DateTime? get deletedAt; List<SnChatMember>? get members;@JsonKey(name: 'room_number') int? get roomNumber;@JsonKey(name: 'max_members') int get maxMembers;@JsonKey(name: 'member_count') int? get memberCount; String? get announcement;@JsonKey(name: 'announcement_updated_at') DateTime? get announcementUpdatedAt;@JsonKey(name: 'announcement_author') String? get announcementAuthor;@JsonKey(name: 'mute_all') bool get muteAll; bool get isPinned;
 /// Create a copy of SnChatRoom
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -324,20 +324,20 @@ $SnChatRoomCopyWith<SnChatRoom> get copyWith => _$SnChatRoomCopyWithImpl<SnChatR
 @override
 bool operator ==(Object other) {
   final _this = this as SnChatRoom;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SnChatRoom&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.slug, _this.slug) || other.slug == _this.slug)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.encryptionMode, _this.encryptionMode) || other.encryptionMode == _this.encryptionMode)&&(identical(other.mlsGroupId, _this.mlsGroupId) || other.mlsGroupId == _this.mlsGroupId)&&(identical(other.isPublic, _this.isPublic) || other.isPublic == _this.isPublic)&&(identical(other.isCommunity, _this.isCommunity) || other.isCommunity == _this.isCommunity)&&(identical(other.isReadReceiptsPublic, _this.isReadReceiptsPublic) || other.isReadReceiptsPublic == _this.isReadReceiptsPublic)&&(identical(other.picture, _this.picture) || other.picture == _this.picture)&&(identical(other.background, _this.background) || other.background == _this.background)&&(identical(other.realmId, _this.realmId) || other.realmId == _this.realmId)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId)&&(identical(other.realm, _this.realm) || other.realm == _this.realm)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt)&&const DeepCollectionEquality().equals(other.members, _this.members)&&(identical(other.isPinned, _this.isPinned) || other.isPinned == _this.isPinned));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SnChatRoom&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.slug, _this.slug) || other.slug == _this.slug)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.encryptionMode, _this.encryptionMode) || other.encryptionMode == _this.encryptionMode)&&(identical(other.mlsGroupId, _this.mlsGroupId) || other.mlsGroupId == _this.mlsGroupId)&&(identical(other.isPublic, _this.isPublic) || other.isPublic == _this.isPublic)&&(identical(other.isCommunity, _this.isCommunity) || other.isCommunity == _this.isCommunity)&&(identical(other.isReadReceiptsPublic, _this.isReadReceiptsPublic) || other.isReadReceiptsPublic == _this.isReadReceiptsPublic)&&(identical(other.picture, _this.picture) || other.picture == _this.picture)&&(identical(other.background, _this.background) || other.background == _this.background)&&(identical(other.realmId, _this.realmId) || other.realmId == _this.realmId)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId)&&(identical(other.realm, _this.realm) || other.realm == _this.realm)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt)&&const DeepCollectionEquality().equals(other.members, _this.members)&&(identical(other.roomNumber, _this.roomNumber) || other.roomNumber == _this.roomNumber)&&(identical(other.maxMembers, _this.maxMembers) || other.maxMembers == _this.maxMembers)&&(identical(other.memberCount, _this.memberCount) || other.memberCount == _this.memberCount)&&(identical(other.announcement, _this.announcement) || other.announcement == _this.announcement)&&(identical(other.announcementUpdatedAt, _this.announcementUpdatedAt) || other.announcementUpdatedAt == _this.announcementUpdatedAt)&&(identical(other.announcementAuthor, _this.announcementAuthor) || other.announcementAuthor == _this.announcementAuthor)&&(identical(other.muteAll, _this.muteAll) || other.muteAll == _this.muteAll)&&(identical(other.isPinned, _this.isPinned) || other.isPinned == _this.isPinned));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SnChatRoom;
-  return Object.hashAll([runtimeType,_this.id,_this.name,_this.description,_this.slug,_this.type,_this.encryptionMode,_this.mlsGroupId,_this.isPublic,_this.isCommunity,_this.isReadReceiptsPublic,_this.picture,_this.background,_this.realmId,_this.accountId,_this.realm,_this.createdAt,_this.updatedAt,_this.deletedAt,const DeepCollectionEquality().hash(_this.members),_this.isPinned]);
+  return Object.hashAll([runtimeType,_this.id,_this.name,_this.description,_this.slug,_this.type,_this.encryptionMode,_this.mlsGroupId,_this.isPublic,_this.isCommunity,_this.isReadReceiptsPublic,_this.picture,_this.background,_this.realmId,_this.accountId,_this.realm,_this.createdAt,_this.updatedAt,_this.deletedAt,const DeepCollectionEquality().hash(_this.members),_this.roomNumber,_this.maxMembers,_this.memberCount,_this.announcement,_this.announcementUpdatedAt,_this.announcementAuthor,_this.muteAll,_this.isPinned]);
 }
 
 @override
 String toString() {
   final _this = this as SnChatRoom;
-  return 'SnChatRoom(id: ${_this.id}, name: ${_this.name}, description: ${_this.description}, slug: ${_this.slug}, type: ${_this.type}, encryptionMode: ${_this.encryptionMode}, mlsGroupId: ${_this.mlsGroupId}, isPublic: ${_this.isPublic}, isCommunity: ${_this.isCommunity}, isReadReceiptsPublic: ${_this.isReadReceiptsPublic}, picture: ${_this.picture}, background: ${_this.background}, realmId: ${_this.realmId}, accountId: ${_this.accountId}, realm: ${_this.realm}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, deletedAt: ${_this.deletedAt}, members: ${_this.members}, isPinned: ${_this.isPinned})';
+  return 'SnChatRoom(id: ${_this.id}, name: ${_this.name}, description: ${_this.description}, slug: ${_this.slug}, type: ${_this.type}, encryptionMode: ${_this.encryptionMode}, mlsGroupId: ${_this.mlsGroupId}, isPublic: ${_this.isPublic}, isCommunity: ${_this.isCommunity}, isReadReceiptsPublic: ${_this.isReadReceiptsPublic}, picture: ${_this.picture}, background: ${_this.background}, realmId: ${_this.realmId}, accountId: ${_this.accountId}, realm: ${_this.realm}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, deletedAt: ${_this.deletedAt}, members: ${_this.members}, roomNumber: ${_this.roomNumber}, maxMembers: ${_this.maxMembers}, memberCount: ${_this.memberCount}, announcement: ${_this.announcement}, announcementUpdatedAt: ${_this.announcementUpdatedAt}, announcementAuthor: ${_this.announcementAuthor}, muteAll: ${_this.muteAll}, isPinned: ${_this.isPinned})';
 }
 
 
@@ -348,7 +348,7 @@ abstract mixin class $SnChatRoomCopyWith<$Res>  {
   factory $SnChatRoomCopyWith(SnChatRoom value, $Res Function(SnChatRoom) _then) = _$SnChatRoomCopyWithImpl;
 @useResult
 $Res call({
- String id, String? name, String? description, String? slug, int type,@JsonKey(name: 'encryption_mode') int encryptionMode,@JsonKey(name: 'mls_group_id') String? mlsGroupId, bool isPublic, bool isCommunity,@JsonKey(name: 'is_read_receipts_public') bool isReadReceiptsPublic, SnCloudFileReference? picture, SnCloudFileReference? background, String? realmId, String? accountId, SnRealm? realm, DateTime createdAt, DateTime updatedAt, DateTime? deletedAt, List<SnChatMember>? members, bool isPinned
+ String id, String? name, String? description, String? slug, int type,@JsonKey(name: 'encryption_mode') int encryptionMode,@JsonKey(name: 'mls_group_id') String? mlsGroupId, bool isPublic, bool isCommunity,@JsonKey(name: 'is_read_receipts_public') bool isReadReceiptsPublic, SnCloudFileReference? picture, SnCloudFileReference? background, String? realmId, String? accountId, SnRealm? realm, DateTime createdAt, DateTime updatedAt, DateTime? deletedAt, List<SnChatMember>? members,@JsonKey(name: 'room_number') int? roomNumber,@JsonKey(name: 'max_members') int maxMembers,@JsonKey(name: 'member_count') int? memberCount, String? announcement,@JsonKey(name: 'announcement_updated_at') DateTime? announcementUpdatedAt,@JsonKey(name: 'announcement_author') String? announcementAuthor,@JsonKey(name: 'mute_all') bool muteAll, bool isPinned
 });
 
 
@@ -365,7 +365,7 @@ class _$SnChatRoomCopyWithImpl<$Res>
 
 /// Create a copy of SnChatRoom
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = freezed,Object? description = freezed,Object? slug = freezed,Object? type = null,Object? encryptionMode = null,Object? mlsGroupId = freezed,Object? isPublic = null,Object? isCommunity = null,Object? isReadReceiptsPublic = null,Object? picture = freezed,Object? background = freezed,Object? realmId = freezed,Object? accountId = freezed,Object? realm = freezed,Object? createdAt = null,Object? updatedAt = null,Object? deletedAt = freezed,Object? members = freezed,Object? isPinned = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = freezed,Object? description = freezed,Object? slug = freezed,Object? type = null,Object? encryptionMode = null,Object? mlsGroupId = freezed,Object? isPublic = null,Object? isCommunity = null,Object? isReadReceiptsPublic = null,Object? picture = freezed,Object? background = freezed,Object? realmId = freezed,Object? accountId = freezed,Object? realm = freezed,Object? createdAt = null,Object? updatedAt = null,Object? deletedAt = freezed,Object? members = freezed,Object? roomNumber = freezed,Object? maxMembers = null,Object? memberCount = freezed,Object? announcement = freezed,Object? announcementUpdatedAt = freezed,Object? announcementAuthor = freezed,Object? muteAll = null,Object? isPinned = null,}) {
   return _then(SnChatRoom(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -386,7 +386,14 @@ as SnRealm?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,members: freezed == members ? _self.members : members // ignore: cast_nullable_to_non_nullable
-as List<SnChatMember>?,isPinned: null == isPinned ? _self.isPinned : isPinned // ignore: cast_nullable_to_non_nullable
+as List<SnChatMember>?,roomNumber: freezed == roomNumber ? _self.roomNumber : roomNumber // ignore: cast_nullable_to_non_nullable
+as int?,maxMembers: null == maxMembers ? _self.maxMembers : maxMembers // ignore: cast_nullable_to_non_nullable
+as int,memberCount: freezed == memberCount ? _self.memberCount : memberCount // ignore: cast_nullable_to_non_nullable
+as int?,announcement: freezed == announcement ? _self.announcement : announcement // ignore: cast_nullable_to_non_nullable
+as String?,announcementUpdatedAt: freezed == announcementUpdatedAt ? _self.announcementUpdatedAt : announcementUpdatedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,announcementAuthor: freezed == announcementAuthor ? _self.announcementAuthor : announcementAuthor // ignore: cast_nullable_to_non_nullable
+as String?,muteAll: null == muteAll ? _self.muteAll : muteAll // ignore: cast_nullable_to_non_nullable
+as bool,isPinned: null == isPinned ? _self.isPinned : isPinned // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -505,10 +512,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? name,  String? description,  String? slug,  int type, @JsonKey(name: 'encryption_mode')  int encryptionMode, @JsonKey(name: 'mls_group_id')  String? mlsGroupId,  bool isPublic,  bool isCommunity, @JsonKey(name: 'is_read_receipts_public')  bool isReadReceiptsPublic,  SnCloudFileReference? picture,  SnCloudFileReference? background,  String? realmId,  String? accountId,  SnRealm? realm,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt,  List<SnChatMember>? members,  bool isPinned)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? name,  String? description,  String? slug,  int type, @JsonKey(name: 'encryption_mode')  int encryptionMode, @JsonKey(name: 'mls_group_id')  String? mlsGroupId,  bool isPublic,  bool isCommunity, @JsonKey(name: 'is_read_receipts_public')  bool isReadReceiptsPublic,  SnCloudFileReference? picture,  SnCloudFileReference? background,  String? realmId,  String? accountId,  SnRealm? realm,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt,  List<SnChatMember>? members, @JsonKey(name: 'room_number')  int? roomNumber, @JsonKey(name: 'max_members')  int maxMembers, @JsonKey(name: 'member_count')  int? memberCount,  String? announcement, @JsonKey(name: 'announcement_updated_at')  DateTime? announcementUpdatedAt, @JsonKey(name: 'announcement_author')  String? announcementAuthor, @JsonKey(name: 'mute_all')  bool muteAll,  bool isPinned)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SnChatRoom() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.slug,_that.type,_that.encryptionMode,_that.mlsGroupId,_that.isPublic,_that.isCommunity,_that.isReadReceiptsPublic,_that.picture,_that.background,_that.realmId,_that.accountId,_that.realm,_that.createdAt,_that.updatedAt,_that.deletedAt,_that.members,_that.isPinned);case _:
+return $default(_that.id,_that.name,_that.description,_that.slug,_that.type,_that.encryptionMode,_that.mlsGroupId,_that.isPublic,_that.isCommunity,_that.isReadReceiptsPublic,_that.picture,_that.background,_that.realmId,_that.accountId,_that.realm,_that.createdAt,_that.updatedAt,_that.deletedAt,_that.members,_that.roomNumber,_that.maxMembers,_that.memberCount,_that.announcement,_that.announcementUpdatedAt,_that.announcementAuthor,_that.muteAll,_that.isPinned);case _:
   return orElse();
 
 }
@@ -526,10 +533,10 @@ return $default(_that.id,_that.name,_that.description,_that.slug,_that.type,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? name,  String? description,  String? slug,  int type, @JsonKey(name: 'encryption_mode')  int encryptionMode, @JsonKey(name: 'mls_group_id')  String? mlsGroupId,  bool isPublic,  bool isCommunity, @JsonKey(name: 'is_read_receipts_public')  bool isReadReceiptsPublic,  SnCloudFileReference? picture,  SnCloudFileReference? background,  String? realmId,  String? accountId,  SnRealm? realm,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt,  List<SnChatMember>? members,  bool isPinned)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? name,  String? description,  String? slug,  int type, @JsonKey(name: 'encryption_mode')  int encryptionMode, @JsonKey(name: 'mls_group_id')  String? mlsGroupId,  bool isPublic,  bool isCommunity, @JsonKey(name: 'is_read_receipts_public')  bool isReadReceiptsPublic,  SnCloudFileReference? picture,  SnCloudFileReference? background,  String? realmId,  String? accountId,  SnRealm? realm,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt,  List<SnChatMember>? members, @JsonKey(name: 'room_number')  int? roomNumber, @JsonKey(name: 'max_members')  int maxMembers, @JsonKey(name: 'member_count')  int? memberCount,  String? announcement, @JsonKey(name: 'announcement_updated_at')  DateTime? announcementUpdatedAt, @JsonKey(name: 'announcement_author')  String? announcementAuthor, @JsonKey(name: 'mute_all')  bool muteAll,  bool isPinned)  $default,) {final _that = this;
 switch (_that) {
 case _SnChatRoom():
-return $default(_that.id,_that.name,_that.description,_that.slug,_that.type,_that.encryptionMode,_that.mlsGroupId,_that.isPublic,_that.isCommunity,_that.isReadReceiptsPublic,_that.picture,_that.background,_that.realmId,_that.accountId,_that.realm,_that.createdAt,_that.updatedAt,_that.deletedAt,_that.members,_that.isPinned);}
+return $default(_that.id,_that.name,_that.description,_that.slug,_that.type,_that.encryptionMode,_that.mlsGroupId,_that.isPublic,_that.isCommunity,_that.isReadReceiptsPublic,_that.picture,_that.background,_that.realmId,_that.accountId,_that.realm,_that.createdAt,_that.updatedAt,_that.deletedAt,_that.members,_that.roomNumber,_that.maxMembers,_that.memberCount,_that.announcement,_that.announcementUpdatedAt,_that.announcementAuthor,_that.muteAll,_that.isPinned);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -543,10 +550,10 @@ return $default(_that.id,_that.name,_that.description,_that.slug,_that.type,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? name,  String? description,  String? slug,  int type, @JsonKey(name: 'encryption_mode')  int encryptionMode, @JsonKey(name: 'mls_group_id')  String? mlsGroupId,  bool isPublic,  bool isCommunity, @JsonKey(name: 'is_read_receipts_public')  bool isReadReceiptsPublic,  SnCloudFileReference? picture,  SnCloudFileReference? background,  String? realmId,  String? accountId,  SnRealm? realm,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt,  List<SnChatMember>? members,  bool isPinned)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? name,  String? description,  String? slug,  int type, @JsonKey(name: 'encryption_mode')  int encryptionMode, @JsonKey(name: 'mls_group_id')  String? mlsGroupId,  bool isPublic,  bool isCommunity, @JsonKey(name: 'is_read_receipts_public')  bool isReadReceiptsPublic,  SnCloudFileReference? picture,  SnCloudFileReference? background,  String? realmId,  String? accountId,  SnRealm? realm,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt,  List<SnChatMember>? members, @JsonKey(name: 'room_number')  int? roomNumber, @JsonKey(name: 'max_members')  int maxMembers, @JsonKey(name: 'member_count')  int? memberCount,  String? announcement, @JsonKey(name: 'announcement_updated_at')  DateTime? announcementUpdatedAt, @JsonKey(name: 'announcement_author')  String? announcementAuthor, @JsonKey(name: 'mute_all')  bool muteAll,  bool isPinned)?  $default,) {final _that = this;
 switch (_that) {
 case _SnChatRoom() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.slug,_that.type,_that.encryptionMode,_that.mlsGroupId,_that.isPublic,_that.isCommunity,_that.isReadReceiptsPublic,_that.picture,_that.background,_that.realmId,_that.accountId,_that.realm,_that.createdAt,_that.updatedAt,_that.deletedAt,_that.members,_that.isPinned);case _:
+return $default(_that.id,_that.name,_that.description,_that.slug,_that.type,_that.encryptionMode,_that.mlsGroupId,_that.isPublic,_that.isCommunity,_that.isReadReceiptsPublic,_that.picture,_that.background,_that.realmId,_that.accountId,_that.realm,_that.createdAt,_that.updatedAt,_that.deletedAt,_that.members,_that.roomNumber,_that.maxMembers,_that.memberCount,_that.announcement,_that.announcementUpdatedAt,_that.announcementAuthor,_that.muteAll,_that.isPinned);case _:
   return null;
 
 }
@@ -558,7 +565,7 @@ return $default(_that.id,_that.name,_that.description,_that.slug,_that.type,_tha
 @JsonSerializable()
 
 class _SnChatRoom implements SnChatRoom {
-  const _SnChatRoom({required this.id, required this.name, required this.description, this.slug, required this.type, @JsonKey(name: 'encryption_mode') this.encryptionMode = 0, @JsonKey(name: 'mls_group_id') this.mlsGroupId, this.isPublic = false, this.isCommunity = false, @JsonKey(name: 'is_read_receipts_public') this.isReadReceiptsPublic = true, required this.picture, required this.background, required this.realmId, required this.accountId, required this.realm, required this.createdAt, required this.updatedAt, required this.deletedAt, required  List<SnChatMember>? members, this.isPinned = false}): _members = members;
+  const _SnChatRoom({required this.id, required this.name, required this.description, this.slug, required this.type, @JsonKey(name: 'encryption_mode') this.encryptionMode = 0, @JsonKey(name: 'mls_group_id') this.mlsGroupId, this.isPublic = false, this.isCommunity = false, @JsonKey(name: 'is_read_receipts_public') this.isReadReceiptsPublic = true, required this.picture, required this.background, required this.realmId, required this.accountId, required this.realm, required this.createdAt, required this.updatedAt, required this.deletedAt, required  List<SnChatMember>? members, @JsonKey(name: 'room_number') this.roomNumber, @JsonKey(name: 'max_members') this.maxMembers = 3000, @JsonKey(name: 'member_count') this.memberCount, this.announcement, @JsonKey(name: 'announcement_updated_at') this.announcementUpdatedAt, @JsonKey(name: 'announcement_author') this.announcementAuthor, @JsonKey(name: 'mute_all') this.muteAll = false, this.isPinned = false}): _members = members;
   factory _SnChatRoom.fromJson(Map<String, dynamic> json) => _$SnChatRoomFromJson(json);
 
 @override final  String id;
@@ -588,6 +595,13 @@ class _SnChatRoom implements SnChatRoom {
   return EqualUnmodifiableListView(value);
 }
 
+@override@JsonKey(name: 'room_number') final  int? roomNumber;
+@override@JsonKey(name: 'max_members') final  int maxMembers;
+@override@JsonKey(name: 'member_count') final  int? memberCount;
+@override final  String? announcement;
+@override@JsonKey(name: 'announcement_updated_at') final  DateTime? announcementUpdatedAt;
+@override@JsonKey(name: 'announcement_author') final  String? announcementAuthor;
+@override@JsonKey(name: 'mute_all') final  bool muteAll;
 @override@JsonKey() final  bool isPinned;
 
 /// Create a copy of SnChatRoom
@@ -603,18 +617,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SnChatRoom&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.slug, slug) || other.slug == slug)&&(identical(other.type, type) || other.type == type)&&(identical(other.encryptionMode, encryptionMode) || other.encryptionMode == encryptionMode)&&(identical(other.mlsGroupId, mlsGroupId) || other.mlsGroupId == mlsGroupId)&&(identical(other.isPublic, isPublic) || other.isPublic == isPublic)&&(identical(other.isCommunity, isCommunity) || other.isCommunity == isCommunity)&&(identical(other.isReadReceiptsPublic, isReadReceiptsPublic) || other.isReadReceiptsPublic == isReadReceiptsPublic)&&(identical(other.picture, picture) || other.picture == picture)&&(identical(other.background, background) || other.background == background)&&(identical(other.realmId, realmId) || other.realmId == realmId)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.realm, realm) || other.realm == realm)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt)&&const DeepCollectionEquality().equals(other.members, _members)&&(identical(other.isPinned, isPinned) || other.isPinned == isPinned));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SnChatRoom&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.slug, slug) || other.slug == slug)&&(identical(other.type, type) || other.type == type)&&(identical(other.encryptionMode, encryptionMode) || other.encryptionMode == encryptionMode)&&(identical(other.mlsGroupId, mlsGroupId) || other.mlsGroupId == mlsGroupId)&&(identical(other.isPublic, isPublic) || other.isPublic == isPublic)&&(identical(other.isCommunity, isCommunity) || other.isCommunity == isCommunity)&&(identical(other.isReadReceiptsPublic, isReadReceiptsPublic) || other.isReadReceiptsPublic == isReadReceiptsPublic)&&(identical(other.picture, picture) || other.picture == picture)&&(identical(other.background, background) || other.background == background)&&(identical(other.realmId, realmId) || other.realmId == realmId)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.realm, realm) || other.realm == realm)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt)&&const DeepCollectionEquality().equals(other.members, _members)&&(identical(other.roomNumber, roomNumber) || other.roomNumber == roomNumber)&&(identical(other.maxMembers, maxMembers) || other.maxMembers == maxMembers)&&(identical(other.memberCount, memberCount) || other.memberCount == memberCount)&&(identical(other.announcement, announcement) || other.announcement == announcement)&&(identical(other.announcementUpdatedAt, announcementUpdatedAt) || other.announcementUpdatedAt == announcementUpdatedAt)&&(identical(other.announcementAuthor, announcementAuthor) || other.announcementAuthor == announcementAuthor)&&(identical(other.muteAll, muteAll) || other.muteAll == muteAll)&&(identical(other.isPinned, isPinned) || other.isPinned == isPinned));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,id,name,description,slug,type,encryptionMode,mlsGroupId,isPublic,isCommunity,isReadReceiptsPublic,picture,background,realmId,accountId,realm,createdAt,updatedAt,deletedAt,const DeepCollectionEquality().hash(_members),isPinned]);
+    return Object.hashAll([runtimeType,id,name,description,slug,type,encryptionMode,mlsGroupId,isPublic,isCommunity,isReadReceiptsPublic,picture,background,realmId,accountId,realm,createdAt,updatedAt,deletedAt,const DeepCollectionEquality().hash(_members),roomNumber,maxMembers,memberCount,announcement,announcementUpdatedAt,announcementAuthor,muteAll,isPinned]);
 }
 
 @override
 String toString() {
-    return 'SnChatRoom(id: $id, name: $name, description: $description, slug: $slug, type: $type, encryptionMode: $encryptionMode, mlsGroupId: $mlsGroupId, isPublic: $isPublic, isCommunity: $isCommunity, isReadReceiptsPublic: $isReadReceiptsPublic, picture: $picture, background: $background, realmId: $realmId, accountId: $accountId, realm: $realm, createdAt: $createdAt, updatedAt: $updatedAt, deletedAt: $deletedAt, members: $members, isPinned: $isPinned)';
+    return 'SnChatRoom(id: $id, name: $name, description: $description, slug: $slug, type: $type, encryptionMode: $encryptionMode, mlsGroupId: $mlsGroupId, isPublic: $isPublic, isCommunity: $isCommunity, isReadReceiptsPublic: $isReadReceiptsPublic, picture: $picture, background: $background, realmId: $realmId, accountId: $accountId, realm: $realm, createdAt: $createdAt, updatedAt: $updatedAt, deletedAt: $deletedAt, members: $members, roomNumber: $roomNumber, maxMembers: $maxMembers, memberCount: $memberCount, announcement: $announcement, announcementUpdatedAt: $announcementUpdatedAt, announcementAuthor: $announcementAuthor, muteAll: $muteAll, isPinned: $isPinned)';
 }
 
 
@@ -625,7 +639,7 @@ abstract mixin class _$SnChatRoomCopyWith<$Res> implements $SnChatRoomCopyWith<$
   factory _$SnChatRoomCopyWith(_SnChatRoom value, $Res Function(_SnChatRoom) _then) = __$SnChatRoomCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? name, String? description, String? slug, int type,@JsonKey(name: 'encryption_mode') int encryptionMode,@JsonKey(name: 'mls_group_id') String? mlsGroupId, bool isPublic, bool isCommunity,@JsonKey(name: 'is_read_receipts_public') bool isReadReceiptsPublic, SnCloudFileReference? picture, SnCloudFileReference? background, String? realmId, String? accountId, SnRealm? realm, DateTime createdAt, DateTime updatedAt, DateTime? deletedAt, List<SnChatMember>? members, bool isPinned
+ String id, String? name, String? description, String? slug, int type,@JsonKey(name: 'encryption_mode') int encryptionMode,@JsonKey(name: 'mls_group_id') String? mlsGroupId, bool isPublic, bool isCommunity,@JsonKey(name: 'is_read_receipts_public') bool isReadReceiptsPublic, SnCloudFileReference? picture, SnCloudFileReference? background, String? realmId, String? accountId, SnRealm? realm, DateTime createdAt, DateTime updatedAt, DateTime? deletedAt, List<SnChatMember>? members,@JsonKey(name: 'room_number') int? roomNumber,@JsonKey(name: 'max_members') int maxMembers,@JsonKey(name: 'member_count') int? memberCount, String? announcement,@JsonKey(name: 'announcement_updated_at') DateTime? announcementUpdatedAt,@JsonKey(name: 'announcement_author') String? announcementAuthor,@JsonKey(name: 'mute_all') bool muteAll, bool isPinned
 });
 
 
@@ -642,7 +656,7 @@ class __$SnChatRoomCopyWithImpl<$Res>
 
 /// Create a copy of SnChatRoom
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = freezed,Object? description = freezed,Object? slug = freezed,Object? type = null,Object? encryptionMode = null,Object? mlsGroupId = freezed,Object? isPublic = null,Object? isCommunity = null,Object? isReadReceiptsPublic = null,Object? picture = freezed,Object? background = freezed,Object? realmId = freezed,Object? accountId = freezed,Object? realm = freezed,Object? createdAt = null,Object? updatedAt = null,Object? deletedAt = freezed,Object? members = freezed,Object? isPinned = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = freezed,Object? description = freezed,Object? slug = freezed,Object? type = null,Object? encryptionMode = null,Object? mlsGroupId = freezed,Object? isPublic = null,Object? isCommunity = null,Object? isReadReceiptsPublic = null,Object? picture = freezed,Object? background = freezed,Object? realmId = freezed,Object? accountId = freezed,Object? realm = freezed,Object? createdAt = null,Object? updatedAt = null,Object? deletedAt = freezed,Object? members = freezed,Object? roomNumber = freezed,Object? maxMembers = null,Object? memberCount = freezed,Object? announcement = freezed,Object? announcementUpdatedAt = freezed,Object? announcementAuthor = freezed,Object? muteAll = null,Object? isPinned = null,}) {
   return _then(_SnChatRoom(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -663,7 +677,14 @@ as SnRealm?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,members: freezed == members ? _self._members : members // ignore: cast_nullable_to_non_nullable
-as List<SnChatMember>?,isPinned: null == isPinned ? _self.isPinned : isPinned // ignore: cast_nullable_to_non_nullable
+as List<SnChatMember>?,roomNumber: freezed == roomNumber ? _self.roomNumber : roomNumber // ignore: cast_nullable_to_non_nullable
+as int?,maxMembers: null == maxMembers ? _self.maxMembers : maxMembers // ignore: cast_nullable_to_non_nullable
+as int,memberCount: freezed == memberCount ? _self.memberCount : memberCount // ignore: cast_nullable_to_non_nullable
+as int?,announcement: freezed == announcement ? _self.announcement : announcement // ignore: cast_nullable_to_non_nullable
+as String?,announcementUpdatedAt: freezed == announcementUpdatedAt ? _self.announcementUpdatedAt : announcementUpdatedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,announcementAuthor: freezed == announcementAuthor ? _self.announcementAuthor : announcementAuthor // ignore: cast_nullable_to_non_nullable
+as String?,muteAll: null == muteAll ? _self.muteAll : muteAll // ignore: cast_nullable_to_non_nullable
+as bool,isPinned: null == isPinned ? _self.isPinned : isPinned // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

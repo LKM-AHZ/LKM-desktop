@@ -98,7 +98,7 @@ void main(List<String> args) async {
     _earlyLogs.add(record);
   });
 
-  final widgetsBinding = SolianWidgetsFlutterBinding();
+  final widgetsBinding = lkmWidgetsFlutterBinding();
   // Cap Flutter's decoded RGBA image cache (off-heap/GPU memory) so feeds and
   // kept-alive tabs don't balloon native RSS.
   PaintingBinding.instance.imageCache.maximumSize = 200;
@@ -113,7 +113,7 @@ void main(List<String> args) async {
 
   if (!kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows)) {
     Logger.root.info("[SplashScreen] Initializing desktop window manager...");
-    await protocolHandler.register('solian');
+    await protocolHandler.register('lkm');
     Logger.root.info("[SplashScreen] Desktop window manager is ready!");
   }
 

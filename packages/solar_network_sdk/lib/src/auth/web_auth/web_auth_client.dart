@@ -33,7 +33,7 @@ class WebAuthClient {
     };
     if (state != null && state.isNotEmpty) params['state'] = state;
     return Uri(
-      scheme: 'solian',
+      scheme: 'lkm',
       host: 'auth',
       path: '/web',
       queryParameters: params,
@@ -53,7 +53,7 @@ class WebAuthClient {
     if (secretId != null && secretId.isNotEmpty) params['secret_id'] = secretId;
     if (state != null && state.isNotEmpty) params['state'] = state;
     return Uri(
-      scheme: 'solian',
+      scheme: 'lkm',
       host: 'auth',
       path: '/web',
       queryParameters: params,

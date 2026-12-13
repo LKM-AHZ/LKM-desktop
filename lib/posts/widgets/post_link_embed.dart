@@ -21,7 +21,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 /// answers to.
 const String postLinkEmbedTag = 'post-embed';
 
-/// Post ids are UUIDs, so a bare `solian.app/posts/<something>` only counts as
+/// Post ids are UUIDs, so a bare `lkm.app/posts/<something>` only counts as
 /// a post link when the segment after `posts` is one. Without this, routes that
 /// merely live under `/posts` (`/posts/categories`) would be fetched as posts.
 final RegExp _postIdPattern = RegExp(
@@ -29,7 +29,7 @@ final RegExp _postIdPattern = RegExp(
   caseSensitive: false,
 );
 
-/// A paragraph made of nothing but a Solian post link becomes a [PostLinkEmbed]
+/// A paragraph made of nothing but a lkm post link becomes a [PostLinkEmbed]
 /// instead of a link: the preview reads better than the URL it replaces, which
 /// is exactly the case a bare URL makes worst (it is not even a link here —
 /// nothing linkifies bare URLs in this renderer).
@@ -74,7 +74,7 @@ class PostLinkEmbedSyntax extends markdown.BlockSyntax {
       ..attributes['href'] = link.href;
   }
 
-  /// The Solian post link [content] holds and nothing else, or null when the
+  /// The lkm post link [content] holds and nothing else, or null when the
   /// line carries anything more, points somewhere else, or names a
   /// non-post id.
   static ({String id, String href})? _linkOnLine(String content) {
@@ -124,7 +124,7 @@ class PostLinkEmbedBuilder extends MarkdownElementBuilder {
   }
 }
 
-/// The post a Solian link points at, drawn inline in the content that linked
+/// The post a lkm link points at, drawn inline in the content that linked
 /// it: who wrote it, what it says, its media, and how much conversation it has.
 ///
 /// The fetch goes through [postProvider] — the same one the post detail screen
@@ -410,7 +410,7 @@ class _PostLinkEmbedSkeleton extends StatelessWidget {
 }
 
 /// What is left of the link when the post cannot be shown: the URL itself,
-/// tappable through the same path any other Solian link takes, next to a retry
+/// tappable through the same path any other lkm link takes, next to a retry
 /// for the loads that fail merely because the network was away.
 class _UnavailablePostLink extends ConsumerWidget {
   final String postId;

@@ -2,7 +2,7 @@
 
 客户端使用 `@kit.PushKit` 的真实设备 token，通过与其它 LKM 通知相同的
 `POST /api/v1/notification/me/tokens` 注册，字段为 `token` 和
-`platform: "huawei"`。此 token 不进入 Firebase 或旧 Solian 的 provider 枚举。
+`platform: "huawei"`。此 token 不进入 Firebase 或旧 lkm 的 provider 枚举。
 同一 Huawei token 注册到新账号时，服务端在事务锁下移除旧账号绑定，避免账号切换后仍收到旧账号通知。
 现有 token 字段足以存储 Push Kit 的 112 字符 token，无数据库迁移。
 

@@ -16,7 +16,7 @@ final huaweiPushPlatformProvider = Provider<bool>(
 );
 
 /// Watch once from the app's root Consumer. Uses the LKM session and API envelope,
-/// independently of the legacy Firebase/Solian notification bootstrap.
+/// independently of the legacy Firebase/lkm notification bootstrap.
 final huaweiPushRegistrationProvider = Provider<void>((ref) {
   if (!ref.watch(huaweiPushPlatformProvider)) return;
   var disposed = false;

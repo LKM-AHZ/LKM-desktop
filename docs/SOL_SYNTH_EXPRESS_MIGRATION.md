@@ -61,8 +61,8 @@ Authorization: Bearer <Sphere publisher token>
 Content-Type: application/json
 
 {
-  "slug": "solian",
-  "name": "Solian"
+  "slug": "lkm",
+  "name": "lkm"
 }
 ```
 
@@ -99,7 +99,7 @@ The publish operation is not performed by GitHub Actions.
 
 ## GitHub repository configuration
 
-Configure the Island repository (`Solsynth/Solian`) with these repository
+Configure the Island repository (`Solsynth/lkm`) with these repository
 variables:
 
 | Name | Value |
@@ -117,11 +117,11 @@ With the GitHub CLI, non-secret variables can be configured as follows:
 
 ```sh
 gh variable set DISTRIBUTION_API_BASE_URL \
-  --repo Solsynth/Solian \
+  --repo Solsynth/lkm \
   --body 'https://distribution.example.com/api'
 
 gh variable set DISTRIBUTION_PRODUCT_ID \
-  --repo Solsynth/Solian \
+  --repo Solsynth/lkm \
   --body '<distribution-center-product-uuid>'
 ```
 
@@ -129,7 +129,7 @@ Set secrets through standard input so they are not included in shell history:
 
 ```sh
 printf '%s' "$DISTRIBUTION_UPLOAD_KEY" |
-  gh secret set DISTRIBUTION_UPLOAD_KEY --repo Solsynth/Solian
+  gh secret set DISTRIBUTION_UPLOAD_KEY --repo Solsynth/lkm
 
 ```
 
@@ -290,8 +290,8 @@ git push origin v1.2.3
 Monitor the workflow:
 
 ```sh
-gh run list --repo Solsynth/Solian --workflow build.yml
-gh run watch --repo Solsynth/Solian
+gh run list --repo Solsynth/lkm --workflow build.yml
+gh run watch --repo Solsynth/lkm
 ```
 
 Confirm that the workflow completes the artifact upload steps and leaves the

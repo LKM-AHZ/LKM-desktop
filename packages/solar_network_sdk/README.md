@@ -29,7 +29,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 final tokenStorage = SharedPreferencesTokenStorage(key: 'solar_token');
 final sdk = SolarNetworkSDK.create(
-  serverUrl: 'https://api.solian.app',
+  serverUrl: 'https://api.lkm.app',
   tokenStorage: tokenStorage,
 );
 ```
@@ -44,7 +44,7 @@ wire protocol.
 
 ```dart
 final service = SolarWebSocketService(
-  uri: () => Uri.parse('wss://api.solian.app/ws?namespace=dev.solsynth.solian'),
+  uri: () => Uri.parse('wss://api.lkm.app/ws?namespace=dev.solsynth.lkm'),
   token: () => tokenStorage.readToken(),
 );
 
@@ -62,34 +62,34 @@ control the transport.
 ```dart
 final server = WebAuthServer(
   getToken: () => tokenStorage.getToken(),
-  webUrl: 'https://app.solian.fr',
+  webUrl: 'https://app.lkm.fr',
   getDio: () => sdk.apiClient,
 );
 
 final port = await server.start();
-final authUrl = 'https://app.solian.fr/auth/web?port=$port';
+final authUrl = 'https://app.lkm.fr/auth/web?port=$port';
 
 // Open authUrl in browser, then wait for auth
 final result = await WebAuthClient(
   baseUrl: 'http://127.0.0.1',
   port: port,
-  webUrl: 'https://app.solian.fr',
+  webUrl: 'https://app.lkm.fr',
 ).waitForAuth();
 ```
 
-### Native App Connect (solian://)
+### Native App Connect (lkm://)
 
-For native apps (iOS/Android), you can use the `solian://auth/web` protocol
+For native apps (iOS/Android), you can use the `lkm://auth/web` protocol
 to request a challenge and exchange a signed challenge with redirect callbacks.
 
 ```dart
 final client = WebAuthClient(
   baseUrl: 'http://127.0.0.1',
   port: port,
-  webUrl: 'https://app.solian.fr',
+  webUrl: 'https://app.lkm.fr',
 );
 
-// Step 1: request challenge (opens Solian app)
+// Step 1: request challenge (opens lkm app)
 final challengeUrl = client.getProtocolChallengeUrl(
   appSlug: 'sopush',
   redirectUri: 'acme://auth/callback',

@@ -68,7 +68,7 @@ Future<ServerSocket> _blindRelay(int upstreamPort) async {
 }
 
 void main() {
-  const serverHost = 'api.solian.test';
+  const serverHost = 'api.lkm.test';
   const target = RelayProbeTarget(
     serverHost: serverHost,
     allowUntrustedCertificate: true,
@@ -167,9 +167,9 @@ void main() {
         ),
         contains(
           allOf(
-            contains('presented for api.solian.test'),
+            contains('presented for api.lkm.test'),
             contains('subject='),
-            contains('CN=api.solian.test'),
+            contains('CN=api.lkm.test'),
           ),
         ),
       );
@@ -267,7 +267,7 @@ void main() {
       // one, so a probe that ignored it would compare against the wrong dial.
       final result = await probeDirect(
         target: const RelayProbeTarget(
-          serverHost: 'api.solian.test',
+          serverHost: 'api.lkm.test',
           allowUntrustedCertificate: true,
         ),
         fallback: (uri, proxyHost, proxyPort) async =>
@@ -322,14 +322,14 @@ void main() {
 
       final described = describeRelayConfig(
         route: route,
-        serverHost: 'api.solian.app',
+        serverHost: 'api.lkm.app',
         serverPort: 443,
       );
 
       expect(described, contains('route=CNlongY.Guangdong'));
       expect(described, contains('region=can'));
       expect(described, contains('dials=net.cnlongy.cc:12443'));
-      expect(described, contains('carries=api.solian.app:443'));
+      expect(described, contains('carries=api.lkm.app:443'));
       expect(described, contains('certificate=verified'));
     });
 

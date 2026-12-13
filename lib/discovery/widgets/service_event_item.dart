@@ -1077,7 +1077,7 @@ final _serviceEventAccountProvider = FutureProvider.autoDispose
 
 /// Resolves a realm referenced by a `realm.created` or `realm.joined` event.
 ///
-/// Realm 属于已裁减的 Solian 域，LKM 没有 realm 概念；事件卡片用 payload 里的
+/// Realm 属于已裁减的 lkm 域，LKM 没有 realm 概念；事件卡片用 payload 里的
 /// fallback 名称展示，不再请求老主机。
 final _serviceEventRealmProvider = FutureProvider.autoDispose
     .family<SnRealm?, String>((ref, slug) async => null);

@@ -11,7 +11,7 @@ $FirebaseSDKVersion = '12.19.0'
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
-project 'Solian', {
+project 'lkm', {
   'Debug' => :debug,
   'Profile' => :release,
   'Release' => :release,
@@ -34,7 +34,7 @@ require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelpe
 
 flutter_ios_podfile_setup
 
-target 'Solian' do
+target 'lkm' do
   use_frameworks!
   use_modular_headers!
 
@@ -44,15 +44,15 @@ target 'Solian' do
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
 
-  target 'SolianTests' do
+  target 'lkmTests' do
     inherit! :search_paths
   end
 
-  target 'SolianShareExtension' do
+  target 'lkmShareExtension' do
     inherit! :search_paths
   end
 
-  target 'SolianNotificationService' do
+  target 'lkmNotificationService' do
     pod 'Kingfisher', '~> 8.0'
     pod 'KingfisherWebP'
 
@@ -60,7 +60,7 @@ target 'Solian' do
   end
 end
 
-target 'SolianWatchApp' do
+target 'lkmWatchApp' do
   platform :watchos, '11.0'
 
   use_frameworks!

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/auth/oidc_pkce.dart';
 
-/// The console's `solian` client is a public client, so the only thing binding
+/// The console's `lkm` client is a public client, so the only thing binding
 /// an authorization code to this device is PKCE. These assertions mirror what
 /// Stargate checks: an S256 challenge derived from a fresh verifier, a
 /// verifier inside RFC 7636's 43–128 window, and a request the provider will
@@ -37,13 +37,13 @@ void main() {
     final url = buildAuthorizationUrl(
       pkce: pkce,
       redirectUri: 'http://127.0.0.1:53682/auth/callback',
-      endpoint: Uri.parse('https://id.solian.app/auth/authorize'),
+      endpoint: Uri.parse('https://id.lkm.app/auth/authorize'),
     );
 
-    expect(url.host, 'id.solian.app');
+    expect(url.host, 'id.lkm.app');
     expect(url.queryParameters, {
       'response_type': 'code',
-      'client_id': 'solian',
+      'client_id': 'lkm',
       'redirect_uri': 'http://127.0.0.1:53682/auth/callback',
       'scope': '*',
       'state': 'state-1',
@@ -54,11 +54,11 @@ void main() {
 
   test('token endpoint follows the configured gateway', () {
     expect(
-      solianTokenEndpoint('https://api.solian.app').toString(),
-      'https://api.solian.app/stargate/auth/open/token',
+      lkmTokenEndpoint('https://api.lkm.app').toString(),
+      'https://api.lkm.app/stargate/auth/open/token',
     );
     expect(
-      solianTokenEndpoint('https://example.test/').toString(),
+      lkmTokenEndpoint('https://example.test/').toString(),
       'https://example.test/stargate/auth/open/token',
     );
   });

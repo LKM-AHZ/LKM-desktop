@@ -75,7 +75,7 @@ class UniversalImage extends HookConsumerWidget {
   final Widget Function(BuildContext context, Object error)? errorBuilder;
 
   /// Headers for hosts this widget does not own (LKM-service attachment URLs
-  /// need the desktop's LKM bearer; the built-in rule only knows the Solian
+  /// need the desktop's LKM bearer; the built-in rule only knows the lkm
   /// server).
   final Map<String, String>? httpHeaders;
   final Widget Function(BuildContext context, double? progress)?

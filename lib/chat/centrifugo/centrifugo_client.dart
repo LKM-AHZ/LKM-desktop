@@ -105,6 +105,12 @@ class CentrifugoClient implements ChatTransport {
     _listeners.add(client.publication.listen((event) {
       final data = _decode(event.data);
       final room = data['room_id']?.toString();
+      // Room-level changes (announcement, mute-all, membership) are pushed to
+      // each member's own channel. Surface them so an open room can refresh
+      // instead of waiting for the next rebuild.
+      if (data['event'] == 'room_changed' && room != null) {
+        _emit(ChatEvent('room_changed', {'room_id': room}));
+      }
       if (room != null && _rooms.contains(room)) _background(_sync(room));
       _background(_discover());
     }));
@@ -402,7 +408,20 @@ class CentrifugoClient implements ChatTransport {
 
   @override
   Future<List<Map<String, dynamic>>> subscribers(String topic) async {
-    final rows = _list(await api.get('/chat/rooms/${Uri.encodeComponent(topic)}/members'));
+    // 服务端成员接口是分页的（默认 100/页，上限 500）。一次性只取第一页会让
+    // 大群的成员列表、@ 选择器都只看到前 100 个人，所以这里翻到底。
+    const take = 500;
+    final rows = <Map<String, dynamic>>[];
+    var offset = 0;
+    while (true) {
+      final page = _list(await api.get(
+        '/chat/rooms/${Uri.encodeComponent(topic)}/members',
+        query: {'offset': offset, 'take': take},
+      ));
+      rows.addAll(page);
+      if (page.length < take) break;
+      offset += page.length;
+    }
     for (final member in rows) {
       _emit(ChatEvent('pres', {'topic': topic, 'src': member['user'],
         'what': member['online'] == true ? 'on' : 'off'}));

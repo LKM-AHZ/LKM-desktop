@@ -316,7 +316,7 @@ void main() {
     ) async {
       final controller = SolarEditorController(
         initialMarkdown:
-            '![Pic](solian://files/1 "lkm:align=right;caption=Sunset%21")',
+            '![Pic](lkm://files/1 "lkm:align=right;caption=Sunset%21")',
         config: SolarEditorConfig(
           imageUrlResolver: (context, src) => Container(
             width: 40,

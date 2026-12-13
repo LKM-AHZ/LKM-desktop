@@ -1,6 +1,6 @@
 # island_editor
 
-Flutter block editor used by the Solar Network clients (Solian, SolWatt).
+Flutter block editor used by the Solar Network clients (lkm, SolWatt).
 
 Forked from [AppFlowy Editor](https://github.com/AppFlowy-IO/appflowy-editor)
 6.2.0 and vendored in `socommon` so the editor can be patched in lockstep with

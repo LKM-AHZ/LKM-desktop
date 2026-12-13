@@ -23,6 +23,7 @@ import 'package:island/chat/utils/chat_room_ordering.dart';
 import 'package:island/chat/widgets/chat_groups_manager.dart';
 import 'package:island/chat/widgets/chat_invites_sheet.dart';
 import 'package:island/chat/widgets/chat_room_form.dart';
+import 'package:island/chat/widgets/chat_room_search_screen.dart';
 import 'package:island/chat/widgets/chat_room_list_tile.dart';
 import 'package:island/chat/widgets/chat_room_widgets.dart';
 import 'package:island/chat/widgets/chat_window.dart';
@@ -1236,6 +1237,19 @@ class ChatScreen extends HookConsumerWidget {
               ),
             ),
             onTap: openInvites,
+          ),
+          ListTile(
+            title: Text('chatJoinByNumber').tr(),
+            leading: const Icon(Symbols.group_search),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => const ChatRoomSearchScreen(),
+                ),
+              );
+            },
           ),
           const Gap(16),
         ],

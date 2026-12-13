@@ -63,7 +63,7 @@ const String kDeviceCodeGrantType =
 ///
 /// This is the browser build's flow. A page cannot receive an OAuth redirect
 /// into itself — neither a custom scheme nor a loopback listener is reachable
-/// from one — and the console's `solian` client registers no web redirect URI.
+/// from one — and the console's `lkm` client registers no web redirect URI.
 /// The device grant needs no redirect at all, so it is the flow that finishes
 /// there; it also works behind any proxy, being plain form posts.
 Future<OAuthTokenSet> signInWithDeviceCode({
@@ -82,7 +82,7 @@ Future<OAuthTokenSet> signInWithDeviceCode({
   try {
     final request = await requestDeviceAuthorization(
       dio: dio,
-      endpoint: solianDeviceAuthorizationEndpoint(serverUrl),
+      endpoint: lkmDeviceAuthorizationEndpoint(serverUrl),
       deviceId: deviceId,
       deviceName: deviceName,
       platform: platform,
@@ -90,7 +90,7 @@ Future<OAuthTokenSet> signInWithDeviceCode({
     onDeviceCode?.call(request);
     return await awaitDeviceApproval(
       dio: dio,
-      tokenEndpoint: solianTokenEndpoint(serverUrl),
+      tokenEndpoint: lkmTokenEndpoint(serverUrl),
       request: request,
     );
   } finally {
@@ -102,8 +102,8 @@ Future<OAuthTokenSet> signInWithDeviceCode({
 Future<DeviceAuthorization> requestDeviceAuthorization({
   required Dio dio,
   required Uri endpoint,
-  String clientId = kSolianOAuthClientId,
-  String scope = kSolianOAuthScope,
+  String clientId = klkmOAuthClientId,
+  String scope = klkmOAuthScope,
   String? deviceId,
   String? deviceName,
   int? platform,
@@ -169,7 +169,7 @@ Future<OAuthTokenSet> awaitDeviceApproval({
   required Uri tokenEndpoint,
   required DeviceAuthorization request,
   Duration timeout = kDeviceSignInTimeout,
-  String clientId = kSolianOAuthClientId,
+  String clientId = klkmOAuthClientId,
 }) async {
   var wait = request.interval;
   final deadline = DateTime.now().add(timeout);

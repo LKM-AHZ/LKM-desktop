@@ -1,7 +1,7 @@
 /// The Solar Network editor, built on [island_editor].
 ///
 /// This module owns everything editor-related so every Solar Network client
-/// (Solian, SolWatt, …) renders and serializes the same way:
+/// (lkm, SolWatt, …) renders and serializes the same way:
 ///
 /// - [solarDocumentToMarkdown] / [solarMarkdownToDocument]: the markdown
 ///   bridge, including Solar's own inline syntaxes (`@mention`,

@@ -47,7 +47,7 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-Solian.AppDir
+lkm.AppDir
 *.AppImage
 buildtools/.env
 .env

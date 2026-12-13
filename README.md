@@ -127,7 +127,7 @@ flutter build <platform>
 - 明确说明您所做的任何修改
 - 向通过网络与服务交互的用户提供相应的源代码（包括提供 API）
 
-本项目fork自[Solsynth/Solian](https://github.com/Solsynth/Solian)
+本项目fork自[Solsynth/lkm](https://github.com/Solsynth/lkm)
 
 
 参见：

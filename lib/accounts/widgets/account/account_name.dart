@@ -147,11 +147,11 @@ class AccountName extends StatelessWidget {
       final canUseCustomColor =
           ignorePermissions ||
           switch (tier) {
-            'solian.stellar.primary' =>
+            'lkm.stellar.primary' =>
               usernameColor.type == 'plain' &&
                   kUsernamePlainColors.containsKey(usernameColor.value),
-            'solian.stellar.nova' => usernameColor.type == 'plain',
-            'solian.stellar.supernova' => true,
+            'lkm.stellar.nova' => usernameColor.type == 'plain',
+            'lkm.stellar.supernova' => true,
             _ => false,
           };
 
@@ -273,9 +273,9 @@ class AccountName extends StatelessWidget {
       // Default membership colors if no custom color is set
       nameStyle = nameStyle.copyWith(
         color: (switch (account.perkSubscription!.identifier) {
-          'solian.stellar.primary' => Colors.blueAccent,
-          'solian.stellar.nova' => Color.fromRGBO(57, 197, 187, 1),
-          'solian.stellar.supernova' => Colors.amberAccent,
+          'lkm.stellar.primary' => Colors.blueAccent,
+          'lkm.stellar.nova' => Color.fromRGBO(57, 197, 187, 1),
+          'lkm.stellar.supernova' => Colors.amberAccent,
           _ => null,
         }),
       );
@@ -394,11 +394,11 @@ class StellarMembershipMark extends StatelessWidget {
 
   String _getMembershipTierName(String identifier) {
     switch (identifier) {
-      case 'solian.stellar.primary':
+      case 'lkm.stellar.primary':
         return 'membershipTierStellar'.tr();
-      case 'solian.stellar.nova':
+      case 'lkm.stellar.nova':
         return 'membershipTierNova'.tr();
-      case 'solian.stellar.supernova':
+      case 'lkm.stellar.supernova':
         return 'membershipTierSupernova'.tr();
       default:
         return 'membershipTierUnknown'.tr();
@@ -407,11 +407,11 @@ class StellarMembershipMark extends StatelessWidget {
 
   Color _getMembershipTierColor(String identifier) {
     switch (identifier) {
-      case 'solian.stellar.primary':
+      case 'lkm.stellar.primary':
         return Colors.blue;
-      case 'solian.stellar.nova':
+      case 'lkm.stellar.nova':
         return Color.fromRGBO(57, 197, 187, 1);
-      case 'solian.stellar.supernova':
+      case 'lkm.stellar.supernova':
         return Colors.amber;
       default:
         return Colors.grey;

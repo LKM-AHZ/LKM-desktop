@@ -383,7 +383,7 @@ _resolveIpLocationFromPublicApi() async {
     BaseOptions(
       connectTimeout: const Duration(seconds: 8),
       receiveTimeout: const Duration(seconds: 8),
-      headers: const {'User-Agent': 'Solian/Island'},
+      headers: const {'User-Agent': 'lkm/Island'},
     ),
   );
 

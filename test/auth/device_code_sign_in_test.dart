@@ -65,7 +65,7 @@ void main() {
     expect(requests.single, {
       'grant_type': kDeviceCodeGrantType,
       'device_code': 'device-code-1',
-      'client_id': 'solian',
+      'client_id': 'lkm',
     });
   });
 
@@ -150,7 +150,7 @@ void main() {
       'USER-CODE',
     );
     expect(requests.single, {
-      'client_id': 'solian',
+      'client_id': 'lkm',
       'scope': '*',
       'device_id': 'device-1',
       'device_name': 'Browser',

@@ -35,7 +35,7 @@ class _Preview extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Solian'),
+        title: const Text('lkm'),
         actions: [
           IconButton(onPressed: () {}, icon: const Icon(Icons.search)),
           IconButton(onPressed: () {}, icon: const Icon(Icons.more_horiz)),
@@ -112,7 +112,7 @@ class _Preview extends StatelessWidget {
                     children: const [
                       Chip(label: Text('design')),
                       Chip(label: Text('release')),
-                      Chip(label: Text('solian')),
+                      Chip(label: Text('lkm')),
                     ],
                   ),
                   const SizedBox(height: SolSpace.lg),

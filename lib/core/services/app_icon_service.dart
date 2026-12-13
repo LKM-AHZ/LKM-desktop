@@ -15,7 +15,7 @@ class AppIconState {
 }
 
 /// Bridges alternate app icon switching to the native
-/// `dev.solsynth.solian/app_icon` channel (iOS + macOS).
+/// `dev.solsynth.lkm/app_icon` channel (iOS + macOS).
 ///
 /// Preview artwork for the picker is bundled as Flutter assets (see
 /// `assets/icons/`); this service only reads and sets the active icon.
@@ -23,7 +23,7 @@ class AppIconService {
   AppIconService._();
 
   static final instance = AppIconService._();
-  static const _channel = MethodChannel('dev.solsynth.solian/app_icon');
+  static const _channel = MethodChannel('dev.solsynth.lkm/app_icon');
 
   /// Alternate icon names bundled with the app.
   static const String cuiteIconName = 'AppIcon-Cuite';

@@ -10,7 +10,7 @@ export class DeepLinkBridge implements MethodCallHandler {
     this.channel.setMethodCallHandler(this);
   }
   receive(raw: string | undefined): void {
-    if (raw == null || raw.length > 8192 || !/^(lkm|solian):\/\//i.test(raw)) return;
+    if (raw == null || raw.length > 8192 || !/^(lkm|lkm):\/\//i.test(raw)) return;
     // ponytail: retain at most 64 links before Flutter consumes them; discard oldest on external floods.
     if (this.pending.length === 64) this.pending.shift();
     this.pending.push(raw);

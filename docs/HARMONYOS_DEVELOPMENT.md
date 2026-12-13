@@ -39,7 +39,7 @@
 
 ### 关键入口
 
-- `EntryAbility.ets`：初始化 Huawei Push、分发快捷方式、接收 `lkm://`/`solian://`
+- `EntryAbility.ets`：初始化 Huawei Push、分发快捷方式、接收 `lkm://`/`lkm://`
   深链，注册插件。
 - `DeepLinkBridge.ets`：复用 Apple 宿主的 `consumePendingDeepLink` / `onDeepLink`
   契约，Dart 侧不需要第二套路由。
@@ -398,7 +398,7 @@ grep -rn "Platform.isAndroid || Platform.isIOS" lib/
 
 ### 9.2 真机验收清单
 
-- [ ] 冷/暖启动、深链 `lkm://` / `solian://`
+- [ ] 冷/暖启动、深链 `lkm://` / `lkm://`
 - [ ] 登录、找回、2FA、Passkey（真实 RP/签名关联）
 - [ ] 相机、图片选择、录音、相册保存、文件选择/保存
 - [ ] NFC 标签读写与护照扫描

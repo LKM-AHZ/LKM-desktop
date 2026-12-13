@@ -1,6 +1,6 @@
 /// HTML at the editor boundary, for mail-shaped documents.
 ///
-/// Solian posts are markdown; mail goes to the service as `text/html` and
+/// lkm posts are markdown; mail goes to the service as `text/html` and
 /// comes back as whatever the sender's client produced. This module is the
 /// only place that translates between [Document] and that HTML, so every
 /// client accepts and sends the same subset.

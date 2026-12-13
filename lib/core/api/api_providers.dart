@@ -102,7 +102,7 @@ final reviewApiProvider = Provider<ReviewApi>((ref) {
 ///
 /// [reachable] and [isLkmService] are separate on purpose: a host that answers
 /// HTTP but is not this backend (a plain web server, a wrong port, an old
-/// Solian deployment) must read as "reached something that is not LKM-service"
+/// lkm deployment) must read as "reached something that is not LKM-service"
 /// rather than as "offline".
 class LkmServerProbe {
   const LkmServerProbe({

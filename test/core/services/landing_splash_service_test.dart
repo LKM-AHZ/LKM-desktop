@@ -54,7 +54,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     PackageInfo.setMockInitialValues(
       appName: 'Solar Network',
-      packageName: 'dev.solsynth.solian',
+      packageName: 'dev.solsynth.lkm',
       version: '3.15.0',
       buildNumber: '306',
       buildSignature: '',
@@ -78,13 +78,13 @@ void main() {
       kLandingSplashManifestKey: jsonEncode([
         CloudLandingAsset(
           id: 'general',
-          url: 'https://cdn.solian.app/general.png',
+          url: 'https://cdn.lkm.app/general.png',
           orientation: 'landscape',
           localPath: generalFile.path,
         ).toJson(),
         CloudLandingAsset(
           id: 'event',
-          url: 'https://cdn.solian.app/event.png',
+          url: 'https://cdn.lkm.app/event.png',
           orientation: 'landscape',
           isLimitedTime: true,
           startsAt: DateTime.utc(2026, 6, 1),
@@ -93,7 +93,7 @@ void main() {
         ).toJson(),
         CloudLandingAsset(
           id: 'expired',
-          url: 'https://cdn.solian.app/expired.png',
+          url: 'https://cdn.lkm.app/expired.png',
           orientation: 'landscape',
           isLimitedTime: true,
           startsAt: DateTime.utc(2026, 5, 1),
@@ -127,7 +127,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
 
     var cdnDownloads = 0;
-    var activeUrl = 'https://cdn.solian.app/landing/a.png';
+    var activeUrl = 'https://cdn.lkm.app/landing/a.png';
 
     final apiDio = Dio()
       ..httpClientAdapter = _FakeAdapter((options) async {
@@ -182,7 +182,7 @@ void main() {
 
     // Updating URL downloads the new asset and prunes the old file.
     final oldPath = first.localPath!;
-    activeUrl = 'https://cdn.solian.app/landing/b.png';
+    activeUrl = 'https://cdn.lkm.app/landing/b.png';
     await syncLandingSplashAssets(
       apiClient: apiDio,
       prefs: prefs,
@@ -205,7 +205,7 @@ void main() {
       kLandingSplashManifestKey: jsonEncode([
         CloudLandingAsset(
           id: 'cloud-vertical',
-          url: 'https://cdn.solian.app/cloud.png',
+          url: 'https://cdn.lkm.app/cloud.png',
           orientation: 'vertical',
           backgroundColorValue: 0xFF123456,
           localPath: localFile.path,

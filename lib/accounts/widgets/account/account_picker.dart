@@ -20,7 +20,7 @@ Future<List<SnAccount>> searchAccounts(Ref ref, {required String query}) async {
     return [];
   }
 
-  // LKM deployments only expose the chat user search. The old Solian account
+  // LKM deployments only expose the chat user search. The old lkm account
   // directory (`/stargate/accounts/search`) is not served here, so a failure is
   // surfaced through the provider instead of silently retrying a dead host.
   return ref.read(chatSupportApiProvider).searchAccounts(query);

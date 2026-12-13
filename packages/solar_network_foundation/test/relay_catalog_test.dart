@@ -23,7 +23,7 @@ void main() {
         'relays': [
           {
             'id': 'jp-01',
-            'endpoint': 'relay-jp.solian.app',
+            'endpoint': 'relay-jp.lkm.app',
             'port': 443,
             'region': 'jp',
             'weight': 2,
@@ -35,12 +35,12 @@ void main() {
       expect(entries, hasLength(1));
       final entry = entries.single;
       expect(entry.id, 'jp-01');
-      expect(entry.endpoint, 'relay-jp.solian.app');
+      expect(entry.endpoint, 'relay-jp.lkm.app');
       expect(entry.port, 443);
       expect(entry.region, 'jp');
       expect(entry.weight, 2);
       expect(entry.healthy, isTrue);
-      expect(entry.displayEndpoint, 'relay-jp.solian.app');
+      expect(entry.displayEndpoint, 'relay-jp.lkm.app');
     });
 
     test('orders healthy relays first, then by weight and id', () {
@@ -96,16 +96,16 @@ void main() {
 
   group('RelayRoute', () {
     test('round-trips through JSON and compares by dial target', () {
-      const route = RelayRoute(id: 'jp-01', host: 'relay-jp.solian.app', port: 8443, region: 'jp');
+      const route = RelayRoute(id: 'jp-01', host: 'relay-jp.lkm.app', port: 8443, region: 'jp');
       final decoded = RelayRoute.fromJson(jsonDecode(jsonEncode(route.toJson())) as Map<String, dynamic>);
 
       expect(decoded, route);
       expect(decoded.hashCode, route.hashCode);
       expect(decoded.isValid, isTrue);
-      expect(decoded.displayHost, 'relay-jp.solian.app:8443');
+      expect(decoded.displayHost, 'relay-jp.lkm.app:8443');
       expect(
-        const RelayRoute(id: 'jp-01', host: 'relay-jp.solian.app', port: 443).displayHost,
-        'relay-jp.solian.app',
+        const RelayRoute(id: 'jp-01', host: 'relay-jp.lkm.app', port: 443).displayHost,
+        'relay-jp.lkm.app',
       );
     });
 
@@ -123,7 +123,7 @@ void main() {
     test('parses a live gateway response', () async {
       final server = await _mockGateway({
         'relays': [
-          {'id': 'eu-01', 'endpoint': 'relay-eu.solian.app', 'port': 443, 'region': 'eu', 'healthy': true},
+          {'id': 'eu-01', 'endpoint': 'relay-eu.lkm.app', 'port': 443, 'region': 'eu', 'healthy': true},
         ],
       }, 200);
       addTearDown(server.close);
@@ -177,7 +177,7 @@ void main() {
     test('stays reachable while a connection factory is installed', () async {
       final server = await _mockGateway({
         'relays': [
-          {'id': 'jp-01', 'endpoint': 'relay-jp.solian.app', 'port': 443, 'healthy': true},
+          {'id': 'jp-01', 'endpoint': 'relay-jp.lkm.app', 'port': 443, 'healthy': true},
         ],
       }, 200);
       addTearDown(server.close);

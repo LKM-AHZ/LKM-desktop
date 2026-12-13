@@ -239,6 +239,7 @@ class ChatOutboxNotifier extends Notifier<Map<String, List<ChatOutboxEntry>>> {
     SnChatMessage? forwardingTo,
     SnChatMessage? replyingTo,
     SnChatMessage? threadingTo,
+    List<String> membersMentioned = const [],
   }) async {
     if (content.trim().isEmpty &&
         attachments.isEmpty &&
@@ -257,6 +258,7 @@ class ChatOutboxNotifier extends Notifier<Map<String, List<ChatOutboxEntry>>> {
         forwardingTo: forwardingTo,
         replyingTo: replyingTo,
         threadingTo: threadingTo,
+        membersMentioned: membersMentioned,
       ),
       encryptionMode: encryptionMode,
       mlsGroupId: mlsGroupId,

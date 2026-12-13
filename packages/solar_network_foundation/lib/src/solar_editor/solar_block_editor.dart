@@ -57,8 +57,8 @@ class SolarEditorConfig {
   /// Resolves an image block's `src` to a widget. Return null to fall back
   /// to Island Editor's default rendering (network/base64/local file).
   ///
-  /// Use this for app-specific schemes — e.g. Solian's
-  /// `solian://files/<id>` resolves through its cloud file widget; a plain
+  /// Use this for app-specific schemes — e.g. lkm's
+  /// `lkm://files/<id>` resolves through its cloud file widget; a plain
   /// `Image.network` would fail because the scheme is not http(s).
   final Widget? Function(BuildContext context, String src)? imageUrlResolver;
 

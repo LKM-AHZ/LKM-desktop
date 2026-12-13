@@ -29,7 +29,7 @@ class ApiClient(private val context: Context) {
         }
         val body = json.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
         val request = Request.Builder()
-            .url("https://solian.dev/api/rooms/$roomId/messages")
+            .url("https://lkm.dev/api/rooms/$roomId/messages")
             .header("Authorization", "Bearer $token")
             .post(body)
             .build()

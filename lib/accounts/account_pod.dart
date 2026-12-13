@@ -27,7 +27,7 @@ const _bootstrapRetryTimeouts = <Duration>[
 class UserInfoNotifier extends AsyncNotifier<SnAccount?> {
   @override
   Future<SnAccount?> build() async {
-    // The LKM session is the only login truth now; the legacy Solian token is
+    // The LKM session is the only login truth now; the legacy lkm token is
     // no longer written by the login flow, so gating on it left fresh sign-ins
     // with no profile.
     final session = ref.watch(lkmApiSessionProvider);

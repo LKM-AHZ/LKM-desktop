@@ -110,6 +110,7 @@ class MessageSender {
         forwardingTo: request.forwardingTo,
         threadingTo: request.threadingTo,
         embeds: request.embeds,
+        membersMentioned: request.membersMentioned,
       );
 
       _logger.info('[send:$clientMessageId] Sending to server');
@@ -666,6 +667,7 @@ class MessageSender {
     String? forwardedMessageId,
     String? threadId,
     List<Map<String, dynamic>>? embeds,
+    List<String> membersMentioned = const [],
   }) async {
     final resolvedRepliedId = repliedMessageId ?? replyingTo?.id;
     final resolvedForwardedId = forwardedMessageId ?? forwardingTo?.id;
@@ -714,6 +716,7 @@ class MessageSender {
       'replied_message_id': resolvedRepliedId,
       'thread_id': resolvedThreadId,
       'forwarded_message_id': resolvedForwardedId,
+      if (membersMentioned.isNotEmpty) 'members_mentioned': membersMentioned,
       if (embeds != null && embeds.isNotEmpty) 'embeds': embeds,
       'meta': meta,
       'client_message_id': clientMessageId,

@@ -46,8 +46,8 @@ change; runtime source and licenses are retained, upstream examples/tests omitte
 
 ## Why vendored
 
-LKM-desktop diverges from Solian on both branding and backend (LKM-service replaces
-`api.solian.app`), so the SDK layer is modified in place. Keeping the packages in this
+LKM-desktop diverges from lkm on both branding and backend (LKM-service replaces
+`api.lkm.app`), so the SDK layer is modified in place. Keeping the packages in this
 repository makes those changes atomic with the app: no submodule pointer bump, no second
 checkout, one CI run.
 

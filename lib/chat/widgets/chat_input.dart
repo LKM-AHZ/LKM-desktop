@@ -235,6 +235,81 @@ class _ChatTimeoutBanner extends StatelessWidget {
   }
 }
 
+class _MentionRoleBadge extends StatelessWidget {
+  const _MentionRoleBadge({required this.role});
+
+  final String role;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (background, foreground) = role == 'owner'
+        ? (scheme.primary, scheme.onPrimary)
+        : (scheme.tertiary, scheme.onTertiary);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(SolRadius.xl),
+      ),
+      child: Text(
+        role == 'owner' ? 'chatRoleOwner'.tr() : 'chatRoleAdmin'.tr(),
+        style: TextStyle(fontSize: 10, color: foreground),
+      ),
+    );
+  }
+}
+
+class _ChatRoomMutedBanner extends StatelessWidget {
+  const _ChatRoomMutedBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('chat-room-muted'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.md,
+        vertical: SolSpace.sm,
+      ),
+      decoration: BoxDecoration(
+        color: Theme.of(
+          context,
+        ).colorScheme.errorContainer.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(SolRadius.md),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.2),
+          width: 1,
+        ),
+      ),
+      margin: const EdgeInsets.only(
+        left: SolSpace.sm,
+        right: SolSpace.sm,
+        top: SolSpace.xs,
+        bottom: SolSpace.xs,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Symbols.voice_over_off,
+            size: 18,
+            color: Theme.of(context).colorScheme.onErrorContainer,
+          ),
+          const Gap(SolSpace.sm),
+          Expanded(
+            child: Text(
+              'chatRoomMutedBanner'.tr(),
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                fontWeight: FontWeight.w500,
+                color: Theme.of(context).colorScheme.onErrorContainer,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _TypingIndicatorDots extends StatefulWidget {
   final bool isUploading;
 
@@ -1311,6 +1386,9 @@ class ChatInput extends HookConsumerWidget {
     final timeoutUntil = effectiveIdentity?.timeoutUntil;
     final hasActiveTimeout =
         timeoutUntil != null && timeoutUntil.isAfter(DateTime.now());
+    // 全员禁言只挡普通成员：群主与管理员要能继续发公告、维持秩序。
+    final selfRole = effectiveIdentity?.role ?? SnChatRole.member;
+    final isRoomMuted = chatRoom.muteAll && !selfRole.isManager;
     final needsDirectMessageConfirmation =
         chatRoom.type == 1 &&
         effectiveIdentity?.joinedAt != null &&
@@ -1322,6 +1400,7 @@ class ChatInput extends HookConsumerWidget {
             effectiveIdentity.leaveAt != null);
     final canCompose =
         !hasActiveTimeout &&
+        !isRoomMuted &&
         !needsDirectMessageConfirmation &&
         !isDirectMessageInactive;
 
@@ -1473,14 +1552,14 @@ class ChatInput extends HookConsumerWidget {
     }
 
     useEffect(() {
-      if (hasActiveTimeout) {
+      if (hasActiveTimeout || isRoomMuted) {
         isExpanded.value = false;
         if (isVoiceMode.value) {
           leaveVoiceMode();
         }
       }
       return null;
-    }, [hasActiveTimeout]);
+    }, [hasActiveTimeout, isRoomMuted]);
 
     void insertNewLine() {
       final text = messageController.text;
@@ -1663,6 +1742,7 @@ class ChatInput extends HookConsumerWidget {
               ),
               if (hasActiveTimeout)
                 _ChatTimeoutBanner(timeoutUntil: timeoutUntil),
+              if (isRoomMuted) const _ChatRoomMutedBanner(),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 150),
                 switchInCurve: Curves.fastEaseInToSlowEaseOut,
@@ -2468,6 +2548,7 @@ class ChatInput extends HookConsumerWidget {
                             itemBuilder: (context, suggestion) {
                               String title = 'unknown'.tr();
                               Widget leading = Icon(Symbols.help);
+                              Widget? trailing;
 
                               // Ensure all keys are snake_case before deserialization
                               final normalizedData = _convertKeysToSnakeCase(
@@ -2485,6 +2566,14 @@ class ChatInput extends HookConsumerWidget {
                                     fallbackName: user.nick,
                                     radius: 18,
                                   );
+                                  // Role rides along in `data` so managers
+                                  // can tell at a glance who they are @-ing.
+                                  final role = suggestion.data is Map
+                                      ? '${(suggestion.data as Map)['role'] ?? ''}'
+                                      : '';
+                                  if (role == 'owner' || role == 'admin') {
+                                    trailing = _MentionRoleBadge(role: role);
+                                  }
                                   break;
                                 case 'chatroom':
                                   final chatRoom = SnChatRoom.fromJson(
@@ -2533,6 +2622,7 @@ class ChatInput extends HookConsumerWidget {
                                 leading: leading,
                                 title: Text(title),
                                 subtitle: Text(suggestion.keyword),
+                                trailing: trailing,
                                 dense: true,
                               );
                             },

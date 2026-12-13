@@ -26,7 +26,7 @@ class ResizableImage extends StatefulWidget {
 
   /// Resolves [src] to a widget before the default base64/network/file
   /// branches. Return null to use the default behavior. Lets hosts render
-  /// app-specific schemes (e.g. `solian://files/<id>`) through their own
+  /// app-specific schemes (e.g. `lkm://files/<id>`) through their own
   /// widget.
   final Widget? Function(String src)? customResolver;
 

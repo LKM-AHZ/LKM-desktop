@@ -8,7 +8,7 @@ import 'package:island/core/multiview/multiview.dart';
 
 /// Routes native window lifecycle events back to the features that own
 /// secondary windows.
-class SolianWindowObserver extends WindowObserver {
+class lkmWindowObserver extends WindowObserver {
   @override
   void onWindowClosed(int viewId) {
     handleCallWindowClosed(viewId);
@@ -20,4 +20,4 @@ class SolianWindowObserver extends WindowObserver {
   }
 }
 
-final List<WindowObserver> appWindowObservers = [SolianWindowObserver()];
+final List<WindowObserver> appWindowObservers = [lkmWindowObserver()];

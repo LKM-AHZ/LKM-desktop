@@ -65,32 +65,49 @@ _SnChatRoom _$SnChatRoomFromJson(Map<String, dynamic> json) => _SnChatRoom(
   members: (json['members'] as List<dynamic>?)
       ?.map((e) => SnChatMember.fromJson(e as Map<String, dynamic>))
       .toList(),
+  roomNumber: (json['room_number'] as num?)?.toInt(),
+  maxMembers: (json['max_members'] as num?)?.toInt() ?? 3000,
+  memberCount: (json['member_count'] as num?)?.toInt(),
+  announcement: json['announcement'] as String?,
+  announcementUpdatedAt: json['announcement_updated_at'] == null
+      ? null
+      : DateTime.parse(json['announcement_updated_at'] as String),
+  announcementAuthor: json['announcement_author'] as String?,
+  muteAll: json['mute_all'] as bool? ?? false,
   isPinned: json['is_pinned'] as bool? ?? false,
 );
 
-Map<String, dynamic> _$SnChatRoomToJson(_SnChatRoom instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'name': instance.name,
-      'description': instance.description,
-      'slug': instance.slug,
-      'type': instance.type,
-      'encryption_mode': instance.encryptionMode,
-      'mls_group_id': instance.mlsGroupId,
-      'is_public': instance.isPublic,
-      'is_community': instance.isCommunity,
-      'is_read_receipts_public': instance.isReadReceiptsPublic,
-      'picture': instance.picture?.toJson(),
-      'background': instance.background?.toJson(),
-      'realm_id': instance.realmId,
-      'account_id': instance.accountId,
-      'realm': instance.realm?.toJson(),
-      'created_at': instance.createdAt.toIso8601String(),
-      'updated_at': instance.updatedAt.toIso8601String(),
-      'deleted_at': instance.deletedAt?.toIso8601String(),
-      'members': instance.members?.map((e) => e.toJson()).toList(),
-      'is_pinned': instance.isPinned,
-    };
+Map<String, dynamic> _$SnChatRoomToJson(
+  _SnChatRoom instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'name': instance.name,
+  'description': instance.description,
+  'slug': instance.slug,
+  'type': instance.type,
+  'encryption_mode': instance.encryptionMode,
+  'mls_group_id': instance.mlsGroupId,
+  'is_public': instance.isPublic,
+  'is_community': instance.isCommunity,
+  'is_read_receipts_public': instance.isReadReceiptsPublic,
+  'picture': instance.picture?.toJson(),
+  'background': instance.background?.toJson(),
+  'realm_id': instance.realmId,
+  'account_id': instance.accountId,
+  'realm': instance.realm?.toJson(),
+  'created_at': instance.createdAt.toIso8601String(),
+  'updated_at': instance.updatedAt.toIso8601String(),
+  'deleted_at': instance.deletedAt?.toIso8601String(),
+  'members': instance.members?.map((e) => e.toJson()).toList(),
+  'room_number': instance.roomNumber,
+  'max_members': instance.maxMembers,
+  'member_count': instance.memberCount,
+  'announcement': instance.announcement,
+  'announcement_updated_at': instance.announcementUpdatedAt?.toIso8601String(),
+  'announcement_author': instance.announcementAuthor,
+  'mute_all': instance.muteAll,
+  'is_pinned': instance.isPinned,
+};
 
 _SnChatEncryptionMeta _$SnChatEncryptionMetaFromJson(
   Map<String, dynamic> json,

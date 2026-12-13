@@ -130,7 +130,7 @@ final userAgentProvider = FutureProvider<String>((ref) async {
 
   final packageInfo = await PackageInfo.fromPlatform();
 
-  return 'Solian/${packageInfo.version}+${packageInfo.buildNumber} ($platformInfo)';
+  return 'lkm/${packageInfo.version}+${packageInfo.buildNumber} ($platformInfo)';
 });
 
 const Duration _tokenExpirySkew = Duration(seconds: 30);
@@ -923,7 +923,7 @@ final apiClientProvider = Provider<Dio>((ref) {
     ),
   ]);
 
-  // The API shares `solian.app` with the identity console, so the session
+  // The API shares `lkm.app` with the identity console, so the session
   // cookie the console sets is a valid credential for these requests too. The
   // browser withholds it unless the request opts in.
   enableSharedCookieCredentials(dio);

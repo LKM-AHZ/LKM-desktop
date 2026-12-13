@@ -143,7 +143,7 @@ class ComposeState {
         imageUrlResolver: (context, src) {
           final uri = Uri.tryParse(src);
           if (uri == null ||
-              uri.scheme != 'solian' ||
+              uri.scheme != 'lkm' ||
               uri.host != 'files' ||
               uri.pathSegments.isEmpty) {
             return null;
@@ -187,7 +187,7 @@ class ComposeState {
     if (cloudFile.mimeType.split('/').first != 'image') return null;
 
     // The post's `attachments` list is what the reading view resolves
-    // `solian://files/<id>` against; without this the image rendered in the
+    // `lkm://files/<id>` against; without this the image rendered in the
     // editor but vanished from the published post.
     final existingIds = attachments.value
         .where((item) => item.isOnCloud)
@@ -203,7 +203,7 @@ class ComposeState {
         ),
       ];
     }
-    return 'solian://files/${cloudFile.id}';
+    return 'lkm://files/${cloudFile.id}';
   }
 
   /// WidgetRef the host widget assigns on mount, used by editor flows
@@ -246,7 +246,7 @@ class ComposeState {
   }
 
   /// Wraps the current editor selection with [left] and [right] delimiters
-  /// for Solian's inline syntaxes (`=!spoiler!=`, `==highlight==`). A
+  /// for lkm's inline syntaxes (`=!spoiler!=`, `==highlight==`). A
   /// collapsed caret inserts an empty pair with the caret between the
   /// delimiters, and a range keeps the wrapped text selected.
   void wrapSelection(String left, String right) {
@@ -256,7 +256,7 @@ class ComposeState {
   }
 
   /// Inserts an image at the current selection. Image attachments are
-  /// stored as markdown images (`![](solian://files/<id>)`).
+  /// stored as markdown images (`![](lkm://files/<id>)`).
   void insertImage(String url) {
     insertContent('![]($url)');
   }
@@ -1454,7 +1454,7 @@ class ComposeLogic {
       return;
     }
     final cloudFile = attachment.data as IDisplayableCloudFile;
-    state.insertImage('solian://files/${cloudFile.id}');
+    state.insertImage('lkm://files/${cloudFile.id}');
   }
 
   static void setEmbedView(ComposeState state, SnPostEmbedView embedView) {
@@ -2337,7 +2337,7 @@ class ComposeLogic {
   }
 
   /// Uploads a just-pasted image (joining any auto upload already running) and
-  /// inserts its `solian://files/<id>` reference at the current caret.
+  /// inserts its `lkm://files/<id>` reference at the current caret.
   static Future<void> _uploadAndInsertPastedImage(
     WidgetRef ref,
     ComposeState state,
@@ -2347,7 +2347,7 @@ class ComposeLogic {
     if (index == -1) return;
     final cloudFile = await uploadAttachment(ref, state, index);
     if (state.disposed || cloudFile == null) return;
-    state.insertImage('solian://files/${cloudFile.id}');
+    state.insertImage('lkm://files/${cloudFile.id}');
   }
 
   static KeyEventResult handleKeyPress(
@@ -2412,7 +2412,7 @@ class ComposeLogic {
   }
 }
 
-/// Renders a `solian://files/<id>` block inside the compose editor at its
+/// Renders a `lkm://files/<id>` block inside the compose editor at its
 /// actual aspect ratio so height resizes proportionally with width.
 class _EditorCloudAttachment extends StatefulWidget {
   final String fileId;

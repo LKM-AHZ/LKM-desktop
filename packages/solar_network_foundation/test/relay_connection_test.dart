@@ -56,8 +56,8 @@ void main() {
   group('resolveRelayDialTarget', () {
     test('routes TLS traffic for the server host through the relay', () {
       final target = resolveRelayDialTarget(
-        uri: Uri.parse('https://api.solian.app/ws'),
-        serverHost: 'api.solian.app',
+        uri: Uri.parse('https://api.lkm.app/ws'),
+        serverHost: 'api.lkm.app',
         route: relay,
       );
 
@@ -66,8 +66,8 @@ void main() {
 
     test('matches the server host case-insensitively and trims it', () {
       final target = resolveRelayDialTarget(
-        uri: Uri.parse('https://API.Solian.app/'),
-        serverHost: '  api.solian.app  ',
+        uri: Uri.parse('https://API.lkm.app/'),
+        serverHost: '  api.lkm.app  ',
         route: relay,
       );
 
@@ -77,8 +77,8 @@ void main() {
     test('never touches plain HTTP', () {
       expect(
         resolveRelayDialTarget(
-          uri: Uri.parse('http://api.solian.app/'),
-          serverHost: 'api.solian.app',
+          uri: Uri.parse('http://api.lkm.app/'),
+          serverHost: 'api.lkm.app',
           route: relay,
         ),
         isNull,
@@ -88,16 +88,16 @@ void main() {
     test('leaves a non-standard port direct', () {
       expect(
         resolveRelayDialTarget(
-          uri: Uri.parse('https://api.solian.app:8443/'),
-          serverHost: 'api.solian.app',
+          uri: Uri.parse('https://api.lkm.app:8443/'),
+          serverHost: 'api.lkm.app',
           route: relay,
         ),
         isNull,
       );
       expect(
         resolveRelayDialTarget(
-          uri: Uri.parse('https://api.solian.app:443/'),
-          serverHost: 'api.solian.app',
+          uri: Uri.parse('https://api.lkm.app:443/'),
+          serverHost: 'api.lkm.app',
           route: relay,
         )?.port,
         7443,
@@ -105,13 +105,13 @@ void main() {
     });
 
     test('routes the URL WebSocket.connect rewrites a wss URL into', () {
-      final rewritten = _websocketRewrite('wss://api.solian.app/ws');
+      final rewritten = _websocketRewrite('wss://api.lkm.app/ws');
       expect(rewritten.port, 0, reason: 'dart:io sends the port verbatim');
 
       expect(
         resolveRelayDialTarget(
           uri: rewritten,
-          serverHost: 'api.solian.app',
+          serverHost: 'api.lkm.app',
           route: relay,
         ),
         const RelayDialTarget(host: '127.0.0.1', port: 7443),
@@ -121,8 +121,8 @@ void main() {
     test('routes only the port the configured server answers on', () {
       expect(
         resolveRelayDialTarget(
-          uri: Uri.parse('https://api.solian.app:8443/'),
-          serverHost: 'api.solian.app',
+          uri: Uri.parse('https://api.lkm.app:8443/'),
+          serverHost: 'api.lkm.app',
           serverPort: 8443,
           route: relay,
         ),
@@ -130,8 +130,8 @@ void main() {
       );
       expect(
         resolveRelayDialTarget(
-          uri: _websocketRewrite('wss://api.solian.app:8443/ws'),
-          serverHost: 'api.solian.app',
+          uri: _websocketRewrite('wss://api.lkm.app:8443/ws'),
+          serverHost: 'api.lkm.app',
           serverPort: 8443,
           route: relay,
         ),
@@ -139,8 +139,8 @@ void main() {
       );
       expect(
         resolveRelayDialTarget(
-          uri: Uri.parse('https://api.solian.app/'),
-          serverHost: 'api.solian.app',
+          uri: Uri.parse('https://api.lkm.app/'),
+          serverHost: 'api.lkm.app',
           serverPort: 8443,
           route: relay,
         ),
@@ -153,29 +153,29 @@ void main() {
       expect(
         resolveRelayDialTarget(
           uri: Uri.parse('https://cdn.example.com/'),
-          serverHost: 'api.solian.app',
+          serverHost: 'api.lkm.app',
           route: relay,
         ),
         isNull,
       );
       expect(
         resolveRelayDialTarget(
-          uri: Uri.parse('https://api.solian.app/'),
-          serverHost: 'api.solian.app',
+          uri: Uri.parse('https://api.lkm.app/'),
+          serverHost: 'api.lkm.app',
         ),
         isNull,
       );
       expect(
         resolveRelayDialTarget(
-          uri: Uri.parse('https://api.solian.app/'),
-          serverHost: 'api.solian.app',
+          uri: Uri.parse('https://api.lkm.app/'),
+          serverHost: 'api.lkm.app',
           route: const RelayRoute(id: 'broken', host: '', port: 0),
         ),
         isNull,
       );
       expect(
         resolveRelayDialTarget(
-          uri: Uri.parse('https://api.solian.app/'),
+          uri: Uri.parse('https://api.lkm.app/'),
           serverHost: '   ',
           route: relay,
         ),
@@ -186,11 +186,11 @@ void main() {
 
   group('relayRequestPort', () {
     test('reads the port a request is dialed on', () {
-      expect(relayRequestPort(Uri.parse('https://api.solian.app/')), 443);
-      expect(relayRequestPort(Uri.parse('https://api.solian.app:8443/')), 8443);
-      expect(relayRequestPort(Uri.parse('http://api.solian.app/')), 80);
+      expect(relayRequestPort(Uri.parse('https://api.lkm.app/')), 443);
+      expect(relayRequestPort(Uri.parse('https://api.lkm.app:8443/')), 8443);
+      expect(relayRequestPort(Uri.parse('http://api.lkm.app/')), 80);
       expect(
-        relayRequestPort(Uri.parse('wss://api.solian.app/ws')),
+        relayRequestPort(Uri.parse('wss://api.lkm.app/ws')),
         443,
         reason: 'a scheme without a default port still dials the TLS port',
       );
@@ -203,13 +203,13 @@ void main() {
       addTearDown(relayServer.close);
       final received = Completer<List<int>>();
       relayServer.listen((socket) async {
-        final bytes = await _readUntil(socket, 'api.solian.app');
+        final bytes = await _readUntil(socket, 'api.lkm.app');
         if (!received.isCompleted) received.complete(bytes);
         await socket.close();
       });
 
       final factory = createRelayConnectionFactory(
-        serverHost: 'api.solian.app',
+        serverHost: 'api.lkm.app',
         route: RelayRoute(
           id: 'local',
           host: relayServer.address.address,
@@ -221,7 +221,7 @@ void main() {
       );
 
       final task = await factory(
-        Uri.parse('https://api.solian.app/ws'),
+        Uri.parse('https://api.lkm.app/ws'),
         null,
         null,
       );
@@ -236,7 +236,7 @@ void main() {
       // A TLS ClientHello carrying the logical host as the server name.
       expect(clientHello.first, 0x16);
       expect(
-        _contains(clientHello, ascii.encode('api.solian.app')),
+        _contains(clientHello, ascii.encode('api.lkm.app')),
         isTrue,
         reason: 'ClientHello must request the logical server, not the relay',
       );
@@ -252,7 +252,7 @@ void main() {
       });
 
       final factory = createRelayConnectionFactory(
-        serverHost: 'api.solian.app',
+        serverHost: 'api.lkm.app',
         route: RelayRoute(
           id: 'local',
           host: relayServer.address.address,
@@ -264,7 +264,7 @@ void main() {
       );
 
       final task = await factory(
-        _websocketRewrite('wss://api.solian.app/ws'),
+        _websocketRewrite('wss://api.lkm.app/ws'),
         null,
         null,
       );
@@ -281,18 +281,18 @@ void main() {
 
     test('delegates every other connection to the fallback', () async {
       final factory = createRelayConnectionFactory(
-        serverHost: 'api.solian.app',
+        serverHost: 'api.lkm.app',
         route: relay,
         fallback: (uri, proxyHost, proxyPort) async =>
             throw StateError('fallback handled $uri'),
       );
 
       await expectLater(
-        factory(Uri.parse('https://api.solian.app:8443/'), null, null),
+        factory(Uri.parse('https://api.lkm.app:8443/'), null, null),
         throwsStateError,
       );
       await expectLater(
-        factory(Uri.parse('http://api.solian.app/'), null, null),
+        factory(Uri.parse('http://api.lkm.app/'), null, null),
         throwsStateError,
       );
       await expectLater(
@@ -307,7 +307,7 @@ void main() {
       final accepted = Completer<int>();
       direct.listen((socket) => accepted.complete(socket.remotePort));
 
-      final factory = createRelayConnectionFactory(serverHost: 'api.solian.app');
+      final factory = createRelayConnectionFactory(serverHost: 'api.lkm.app');
       final task = await factory(
         Uri.parse('http://127.0.0.1:${direct.port}/'),
         null,

@@ -9,7 +9,7 @@ import 'package:island/core/session_cookie.dart';
 
 /// Preference key holding the LKM-service token pair.
 ///
-/// Deliberately distinct from the Solian key (`dyn_user_tk`): both backends'
+/// Deliberately distinct from the lkm key (`dyn_user_tk`): both backends'
 /// credentials live on the same device until the old domain is removed, and a
 /// shared key would let one engine's rotation corrupt the other's session.
 const String kLkmTokenPairStoreKey = 'lkm_api_token_pair';
@@ -154,7 +154,7 @@ class SessionExpiredException implements Exception {
 ///
 /// Two properties matter more than the API surface:
 ///
-/// 1. **Nobody else reads or writes the token preference.** The old Solian
+/// 1. **Nobody else reads or writes the token preference.** The old lkm
 ///    code has four separate readers of its own key and the service rotates
 ///    refresh tokens on every use (`consume_once` in `auth/service_auth.py`),
 ///    so a second reader that replays a stale refresh token revokes the live

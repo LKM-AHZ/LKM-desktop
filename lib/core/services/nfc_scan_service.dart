@@ -127,7 +127,7 @@ class NfcScanService {
         if (trimmed.toLowerCase().startsWith('lkm://')) {
           final uri = Uri.tryParse(trimmed);
           if (uri != null) {
-            Logger.root.info('NfcScanService: Parsed solian URI: $uri');
+            Logger.root.info('NfcScanService: Parsed lkm URI: $uri');
             return uri;
           }
         }

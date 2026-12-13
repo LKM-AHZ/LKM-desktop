@@ -152,7 +152,7 @@ class _ActivityPresenceWidgetState extends State<ActivityPresenceWidget>
   String _resolveArtworkUrl(WidgetRef ref, String? imageUri) {
     if (imageUri == null) return '';
     // `sha256:` is a Stargate blob reference; LKM has no artwork endpoint, so
-    // resolve to empty instead of pointing at the old Solian host.
+    // resolve to empty instead of pointing at the old lkm host.
     if (imageUri.startsWith('sha256:')) return '';
     return imageUri;
   }

@@ -5,12 +5,12 @@ import 'package:island/accounts/account_pod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/services/notify.dart';
 
-/// Post-login tasks for a **Solian** session: refresh user info, subscribe to
+/// Post-login tasks for a **lkm** session: refresh user info, subscribe to
 /// push notifications, close the login dialog.
 ///
 /// Kept out of `login_content.dart` (which now hosts the LKM challenge login)
 /// because only the stargate web-sign-in deep link still calls it; it goes away
-/// with the rest of the Solian auth surface.
+/// with the rest of the lkm auth surface.
 Future<void> performPostLogin(BuildContext context, WidgetRef ref) async {
   final userNotifier = ref.read(userInfoProvider.notifier);
   await userNotifier.fetchUser();

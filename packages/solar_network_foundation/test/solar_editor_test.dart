@@ -162,14 +162,14 @@ void main() {
     });
 
     test('quote and image blocks stay separated', () {
-      const src = '> quoted\n\n![alt](solian://files/1)';
+      const src = '> quoted\n\n![alt](lkm://files/1)';
       final out = solarDocumentToMarkdown(solarMarkdownToDocument(src));
-      expect(out, contains('> quoted\n\n![alt](solian://files/1)'));
+      expect(out, contains('> quoted\n\n![alt](lkm://files/1)'));
     });
 
     test('image alt, layout and caption round-trip through the title', () {
       const src =
-          '![A cat](solian://files/1 "lkm:align=right;w=320;caption=Nice%20cat")';
+          '![A cat](lkm://files/1 "lkm:align=right;w=320;caption=Nice%20cat")';
       final document = solarMarkdownToDocument(src);
       final node = document.root.children.single;
 
@@ -180,7 +180,7 @@ void main() {
       expect(node.attributes[ImageBlockKeys.caption], 'Nice cat');
 
       final out = solarDocumentToMarkdown(document);
-      expect(out, contains('![A cat](solian://files/1 "lkm:'));
+      expect(out, contains('![A cat](lkm://files/1 "lkm:'));
       // Second pass is stable (the encoder normalizes key order).
       expect(
         solarDocumentToMarkdown(solarMarkdownToDocument(out)),

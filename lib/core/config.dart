@@ -32,7 +32,7 @@ const kNetworkServerStoreKey = 'app_server_url';
 
 /// LKM-service 后端地址。
 ///
-/// 与上面的 Solian 地址分开存放，因为两套后端在本仓库里共存到迁移收口
+/// 与上面的 lkm 地址分开存放，因为两套后端在本仓库里共存到迁移收口
 /// （见 `docs/桌面端接入后端方案.md` P4）：共用同一个 key 会让任一侧改地址时
 /// 把另一侧也指到错的服务器上。用户只填域名，`/api/v1` 由 `ApiClient` 补。
 const kLkmServerDefault = String.fromEnvironment(
@@ -41,15 +41,15 @@ const kLkmServerDefault = String.fromEnvironment(
 );
 const kLkmServerStoreKey = 'lkm_api_server_url';
 
-/// Product multi-tenant id for Solian (Island).
+/// Product multi-tenant id for lkm (Island).
 ///
 /// Used for both Ring notification `app` / `app_id` filtering and the Blade
 /// wsgateway connection `namespace` query param. SolWatt uses
 /// `dev.solsynth.solarwatt` for the same pair. See
 /// Blade `docs/WEBSOCKET_GATEWAY.md`.
 const kProductTenantId = String.fromEnvironment(
-  'SOLIAN_PRODUCT_TENANT_ID',
-  defaultValue: 'dev.solsynth.solian',
+  'lkm_PRODUCT_TENANT_ID',
+  defaultValue: 'dev.solsynth.lkm',
 );
 
 /// Ring multi-tenant app id (alias of [kProductTenantId]).
@@ -67,13 +67,13 @@ const kWebsocketNamespace = kProductTenantId;
 /// `--dart-define=SHARE_BASE_URL=https://community.example`.
 const kShareBaseUrl = String.fromEnvironment(
   'SHARE_BASE_URL',
-  defaultValue: 'https://solian.app',
+  defaultValue: 'https://lkm.app',
 );
 
 /// Solar file service opened from chat/file previews.
-const kSolianFileServiceUrl = String.fromEnvironment(
-  'SOLIAN_FS_URL',
-  defaultValue: 'https://fs.solian.app',
+const klkmFileServiceUrl = String.fromEnvironment(
+  'lkm_FS_URL',
+  defaultValue: 'https://fs.lkm.app',
 );
 
 /// Runtime status page linked from the network status sheet.
@@ -105,7 +105,7 @@ const kContactEmail = String.fromEnvironment(
 /// User-Agent used for outbound weather/geolocation calls.
 const kAppUserAgent = String.fromEnvironment(
   'APP_USER_AGENT',
-  defaultValue: 'Solian/Island (https://solsynth.dev)',
+  defaultValue: 'lkm/Island (https://solsynth.dev)',
 );
 
 /// Apple sign-in client and redirect registered with the identity provider.
@@ -115,7 +115,7 @@ const kAppleOAuthClientId = String.fromEnvironment(
 );
 const kAppleRedirectUri = String.fromEnvironment(
   'APPLE_REDIRECT_URI',
-  defaultValue: 'https://solian.app/auth/callback',
+  defaultValue: 'https://lkm.app/auth/callback',
 );
 
 const kAppBackgroundStoreKey = 'app_has_background';

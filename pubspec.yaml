@@ -339,9 +339,9 @@ msix_config:
   msix_version: 3.9.0.0
   output_path: build
   # Otherwise the package is named after the Dart package ("island").
-  # The release workflow reads build/Solian.msix back for the version check,
+  # The release workflow reads build/lkm.msix back for the version check,
   # so this name has to stay in sync with .github/workflows/build.yml.
-  output_name: Solian
+  output_name: lkm
   # Never let packaging run `flutter build windows` itself: the rebuild drops
   # the --dart-define distribution settings and overwrites the release output
   # the installer and portable zip are cut from.

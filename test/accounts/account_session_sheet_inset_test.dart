@@ -8,12 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 final _now = DateTime.utc(2026, 11, 19, 12);
-const _rowLabel = 'Solian/4.0.0+30 Longgang District';
+const _rowLabel = 'lkm/4.0.0+30 Longgang District';
 
 SnAuthSession _session(String id, {bool current = false, String? label}) {
   return SnAuthSession(
     id: id,
-    label: label ?? 'Solian/4.0.0+30',
+    label: label ?? 'lkm/4.0.0+30',
     lastGrantedAt: _now,
     type: 0,
     accountId: 'account-1',

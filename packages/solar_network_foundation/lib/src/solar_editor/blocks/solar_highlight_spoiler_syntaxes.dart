@@ -1,6 +1,6 @@
 /// Solar's own inline markdown syntaxes for the Island Editor bridge.
 ///
-/// These are the syntaxes Solian's renderer (`MarkdownTextContent`) already
+/// These are the syntaxes lkm's renderer (`MarkdownTextContent`) already
 /// supports; registering them with the editor's markdown codec keeps the
 /// editor and the published post in agreement:
 ///

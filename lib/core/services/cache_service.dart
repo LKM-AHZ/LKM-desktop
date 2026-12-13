@@ -36,7 +36,7 @@ class DiskSpaceInfo {
 }
 
 class CacheService {
-  static const _nativeChannel = MethodChannel('dev.solsynth.solian/cache');
+  static const _nativeChannel = MethodChannel('dev.solsynth.lkm/cache');
 
   static Future<DiskSpaceInfo?> getDiskSpace() async {
     try {

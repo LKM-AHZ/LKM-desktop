@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Welcome to the Solar Network app project aka Solian (or you can call it's code Island)!
+Welcome to the Solar Network app project aka lkm (or you can call it's code Island)!
 
 We're welcome for any contribution,
 from bug reports to feature requests to code contributions.

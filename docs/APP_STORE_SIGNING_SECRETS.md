@@ -34,7 +34,7 @@ Use **repository secrets**, not repository variables. Never commit certificates,
 | --- | --- |
 | `MACOS_APP_STORE_CERTIFICATE_P12_BASE64` | Exported Mac App Store distribution certificate and private key (`.p12`) |
 | `MACOS_APP_STORE_CERTIFICATE_PASSWORD` | Password chosen while exporting the `.p12` |
-| `MACOS_APP_STORE_PROVISIONING_PROFILE_BASE64` | Mac App Store provisioning profile for `dev.solsynth.solian` |
+| `MACOS_APP_STORE_PROVISIONING_PROFILE_BASE64` | Mac App Store provisioning profile for `dev.solsynth.lkm` |
 | `MACOS_APP_STORE_SIGNING_IDENTITY` | Exact certificate identity shown by `security find-identity` |
 
 `APPLE_BUILD_KEYCHAIN_PASSWORD` is not required. The macOS workflow generates a random temporary keychain password on the GitHub runner.
@@ -128,7 +128,7 @@ Use the exact output from your machine. Do not use `Apple Development` or `Devel
 3. Select the App ID:
 
    ```text
-   dev.solsynth.solian
+   dev.solsynth.lkm
    ```
 
 4. Select the Mac App Distribution certificate created above.
@@ -136,7 +136,7 @@ Use the exact output from your machine. Do not use `Apple Development` or `Devel
 6. Encode it:
 
    ```bash
-   base64 < Solian.provisionprofile | tr -d '\n' | pbcopy
+   base64 < lkm.provisionprofile | tr -d '\n' | pbcopy
    ```
 
 7. Create this GitHub secret using the clipboard contents:

@@ -98,7 +98,7 @@ void main() {
       expect(
         PulsarArtwork.resolve(
           'sha256:abc123',
-          serverUrl: 'https://api.solian.app/',
+          serverUrl: 'https://api.lkm.app/',
         ),
         isEmpty,
       );
@@ -141,7 +141,7 @@ void main() {
       expect(
         PulsarArtwork.topEntityUrls(
           entity,
-          serverUrl: 'https://api.solian.app',
+          serverUrl: 'https://api.lkm.app',
         ),
         isEmpty,
       );

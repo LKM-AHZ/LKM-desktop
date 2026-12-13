@@ -397,11 +397,11 @@ class DocumentHTMLDecoder extends Converter<String, Document> {
     if (src == null || src.isEmpty) {
       return paragraphNode(); // return empty paragraph
     }
-    // Network images plus app-scheme images (`solian://files/<id>`); local
+    // Network images plus app-scheme images (`lkm://files/<id>`); local
     // file paths stay rejected so a pasted `<img src="/etc/passwd">` cannot
     // point the editor at the filesystem.
     final scheme = Uri.tryParse(src)?.scheme;
-    if (!src.startsWith('http') && scheme != 'solian') {
+    if (!src.startsWith('http') && scheme != 'lkm') {
       return paragraphNode();
     }
     final width = double.tryParse(element.attributes['width'] ?? '');

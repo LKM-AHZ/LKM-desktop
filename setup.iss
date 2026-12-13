@@ -1,6 +1,6 @@
 ; ==================================================
 ; Installer version, taken from pubspec.yaml -- the same file Flutter uses to
-; stamp the version into Solian.exe -- so the two can never drift and there is
+; stamp the version into lkm.exe -- so the two can never drift and there is
 ; nothing to bump by hand here.
 ;
 ; A build may still override it with
@@ -67,7 +67,7 @@ SolidCompression=yes
 LZMAUseSeparateProcess=yes
 LZMANumBlockThreads=4
 
-; Force-close a still-running Solian through the Restart Manager instead of
+; Force-close a still-running lkm through the Restart Manager instead of
 ; pausing for confirmation: the in-app updater spawns Setup detached and
 ; force-exits right after, so an unattended upgrade must never stall on the
 ; tearing-down instance, and manual upgrades must not ask about an instance
@@ -81,10 +81,10 @@ PrivilegesRequired=admin
 Source: ".\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
-; Builds from before DefaultGroupName existed left a loose Solian.lnk in the
+; Builds from before DefaultGroupName existed left a loose lkm.lnk in the
 ; Programs folder root. Drop it on upgrade so the Start menu only shows the
-; Solian group instead of both.
-Type: files; Name: "{commonprograms}\Solian.lnk"
+; lkm group instead of both.
+Type: files; Name: "{commonprograms}\lkm.lnk"
 
 [Icons]
 Name: "{group}\理科迷"; Filename: "{app}\Phientist.exe";IconFilename: "{app}\Phientist.exe"

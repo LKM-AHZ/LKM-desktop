@@ -522,7 +522,7 @@ Future<void> openExternalLinkWithContainer(
   if (routePath != null) {
     final router = container.read(routerProvider);
     if (tryNavigateToRoutePath(router, routePath)) {
-      // Solian links (custom scheme or https://community.example) map onto in-app
+      // lkm links (custom scheme or https://community.example) map onto in-app
       // routes — open them here instead of handing them to the OS/browser.
       return;
     }

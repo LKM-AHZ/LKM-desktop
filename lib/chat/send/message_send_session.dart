@@ -40,6 +40,9 @@ class MessageSendRequest {
   final bool isVoice;
   final String? voiceFilePath;
   final int? voiceDurationMs;
+  /// Account ids written as `@name` in [content]; the server uses these to
+  /// decide who gets a "mentioned you" push.
+  final List<String> membersMentioned;
 
   const MessageSendRequest({
     required this.roomId,
@@ -54,6 +57,7 @@ class MessageSendRequest {
     this.isVoice = false,
     this.voiceFilePath,
     this.voiceDurationMs,
+    this.membersMentioned = const [],
   });
 
   MessageSendRequest copyWith({
@@ -69,6 +73,7 @@ class MessageSendRequest {
     bool? isVoice,
     String? voiceFilePath,
     int? voiceDurationMs,
+    List<String>? membersMentioned,
   }) {
     return MessageSendRequest(
       roomId: roomId ?? this.roomId,
@@ -83,6 +88,7 @@ class MessageSendRequest {
       isVoice: isVoice ?? this.isVoice,
       voiceFilePath: voiceFilePath ?? this.voiceFilePath,
       voiceDurationMs: voiceDurationMs ?? this.voiceDurationMs,
+      membersMentioned: membersMentioned ?? this.membersMentioned,
     );
   }
 }

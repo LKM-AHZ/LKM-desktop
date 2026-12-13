@@ -70,7 +70,7 @@ Future<void> _pumpSettings(
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(
     pathProviderChannel,
-    (call) async => '/tmp/solian-settings-test',
+    (call) async => '/tmp/lkm-settings-test',
   );
   addTearDown(
     () => messenger.setMockMethodCallHandler(pathProviderChannel, null),

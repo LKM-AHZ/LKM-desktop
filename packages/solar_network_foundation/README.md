@@ -14,7 +14,7 @@ Reusable building blocks shared by Solar Network Flutter clients:
   and a mail-shaped HTML bridge (`solarHTMLToDocument` /
   `solarDocumentToHTML`: `<br>` as soft breaks, lists, quotes, headings,
   inline code and colours).
-- `drive/` — the cloud drive service shared by Solian and SolWatt.
+- `drive/` — the cloud drive service shared by lkm and SolWatt.
 - `auth/` — the multi-factor auth form primitives, the factor picker, and the
   step-up elevation (sudo) flow every client needs before a gated mutation.
 
@@ -51,7 +51,7 @@ Both apps wire these in `lib/core/drive_wiring.dart`, and both use the same
 The drive reports progress through `DriveTaskSink` using `DriveTaskStatus` and
 `DriveTaskTypes` / `DriveUploadStage` / `DriveUploadTaskMeta` /
 `DriveDownloadTaskMeta`. `DriveTaskStatus` is re-exported from
-`solar_network_sdk`; the host maps it onto its own task model (Solian's and
+`solar_network_sdk`; the host maps it onto its own task model (lkm's and
 SolWatt's task models differ, so this is the only way to keep one drive copy).
 
 ### Localization
@@ -130,8 +130,8 @@ auth keys (`sudoPromptTitle`, `sudoPromptDescription`, `sudoNoFactors`,
 
 ## Consuming this package
 
-The package lives in the Solian repo and is consumed either by relative path
-(Solian itself) or through the repo's git remote (SolWatt). Relative path
+The package lives in the lkm repo and is consumed either by relative path
+(lkm itself) or through the repo's git remote (SolWatt). Relative path
 dependencies (`../solar_network_sdk`, `../island_ui_foundation`) are resolved
 within the same checkout, so all Solar Network packages must come from a single
 source in a given app — mixing one package from `path:` and another from `git:`

@@ -118,20 +118,20 @@ class SharingIntentService {
     final pendingTarget = await IosShareSuggestionsService.instance
         .consumePendingTarget();
 
-    String? solianDeepLink;
+    String? lkmDeepLink;
     for (final url in links) {
       final normalized = url.trim();
       final uri = Uri.tryParse(normalized);
       if (uri != null && lkmLinkToRoutePath(uri) != null) {
-        solianDeepLink = normalized;
+        lkmDeepLink = normalized;
         break;
       }
     }
-    if (solianDeepLink != null) {
-      final uri = Uri.tryParse(solianDeepLink);
+    if (lkmDeepLink != null) {
+      final uri = Uri.tryParse(lkmDeepLink);
       if (uri != null) {
         Logger.root.info(
-          "SharingIntentService: Dispatching deep link $solianDeepLink",
+          "SharingIntentService: Dispatching deep link $lkmDeepLink",
         );
         eventBus.fire(LkmDeepLinkEvent(uri));
         return;

@@ -331,8 +331,7 @@ class ChatSupportApi {
   }
 
   /// Promotes [uid] to admin or demotes them back to member. Owner-only.
-  Future<void> setMemberRole(String roomId, String uid, SnChatRole role) async {
-    await _client.patch(
+  Future<void> setMemberRole(String roomId, String uid, SnChatRole role) async {    await _client.patch(
       '/chat/rooms/${Uri.encodeComponent(roomId)}/members/'
       '${Uri.encodeComponent(uid)}/role',
       body: {'role': role.name},
@@ -345,6 +344,50 @@ class ChatSupportApi {
       '/chat/rooms/${Uri.encodeComponent(roomId)}/members/'
       '${Uri.encodeComponent(uid)}/transfer',
     );
+  }
+
+  /// Publishes (or, with an empty string, withdraws) the room announcement.
+  /// Owner and admins only; the server enforces it.
+  Future<Map<String, dynamic>> setAnnouncement(String roomId, String text) async {
+    final data = await _client.put(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/announcement',
+      body: {'announcement': text},
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  /// Turns the room-wide mute on or off. Members cannot send while it is on;
+  /// owner and admins are unaffected.
+  Future<Map<String, dynamic>> setMuteAll(String roomId, {required bool enabled}) async {
+    final data = await _client.put(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/mute-all',
+      body: {'enabled': enabled},
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  /// Searches public rooms by group number (digits, exact) or name (fuzzy).
+  /// Private and direct rooms never appear, even when the number is known.
+  ///
+  /// The REST client hands back the body only, so paging is driven by page
+  /// size: a full page means there may be more.
+  Future<({List<Map<String, dynamic>> items, bool hasMore})> searchRooms({
+    required String query,
+    int offset = 0,
+    int take = 20,
+  }) async {
+    if (query.trim().isEmpty) {
+      return (items: const <Map<String, dynamic>>[], hasMore: false);
+    }
+    final data = await _client.get(
+      '/chat/rooms/search',
+      query: {'query': query.trim(), 'offset': offset, 'take': take},
+    );
+    final items = [
+      for (final row in (data is List ? data : const []))
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+    return (items: items, hasMore: items.length >= take);
   }
 
   Future<Map<String, dynamic>> roomMls(String roomId) async {

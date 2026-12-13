@@ -1,15 +1,15 @@
 # Flutter macOS Memory Benchmark & Audit Report
 
 - **Date:** 2026-12-04
-- **App:** Solian (`dev.solsynth.solian` 4.2.0+321)
+- **App:** lkm (`dev.solsynth.lkm` 4.2.0+321)
 - **Toolchain:** Flutter `3.47.9` (stable) / Dart `3.13.7` / macOS ARM64 (`--profile` AOT build)
-- **Purpose:** Measure why Solian consumes significantly more memory than native AppKit, Qt, or wxWidgets apps, separate inherent Flutter baseline costs from app-specific issues, and provide a reusable audit checklist for other Flutter desktop apps.
+- **Purpose:** Measure why lkm consumes significantly more memory than native AppKit, Qt, or wxWidgets apps, separate inherent Flutter baseline costs from app-specific issues, and provide a reusable audit checklist for other Flutter desktop apps.
 
 ---
 
 ## 1. Executive Summary
 
-At idle (~15–22 seconds after cold launch, without user interaction), Solian (`--profile` AOT) reached:
+At idle (~15–22 seconds after cold launch, without user interaction), lkm (`--profile` AOT) reached:
 
 - **Physical Footprint (`footprint` / Activity Monitor):** **1,170–1,182 MB** (**1,486 MB peak**)
 - **Idle CPU:** **64–135%**
@@ -42,7 +42,7 @@ Inherent Flutter desktop overhead (~100–180 MB vs. ~40–90 MB for native/Qt/w
 | `Malloc Small` | 76–89 MB | 51 MB | −25 to −38 MB |
 | `Untagged` (Dart VM heap + mmap) | 154–167 MB | 127 MB | −27 to −40 MB |
 
-*\*Measured on a temporary copy of `Solian.app` with `FLTEnableImpeller = false` and `FLTEnableFlutterGPU = false` in `Info.plist`, re-signed ad-hoc.*
+*\*Measured on a temporary copy of `lkm.app` with `FLTEnableImpeller = false` and `FLTEnableFlutterGPU = false` in `Info.plist`, re-signed ad-hoc.*
 
 For reference on the same machine, native macOS `Finder` sat at **~87 MB RSS**.
 
@@ -116,14 +116,14 @@ Two active isolates in the same isolate group: `main` and `Drift isolate worker`
 **Baseline expectations on macOS (Release/Profile AOT):**
 - Native AppKit / SwiftUI / Qt / wxWidgets app: **~40–90 MB**
 - Minimal / well-tuned Flutter macOS app: **~120–250 MB**
-- Unoptimized Flutter macOS app (like Solian today): **600 MB–1.5 GB+**
+- Unoptimized Flutter macOS app (like lkm today): **600 MB–1.5 GB+**
 
 ---
 
-## 4. Root Causes Identified in Solian
+## 4. Root Causes Identified in lkm
 
 ### A. Impeller (MetalSDF) + `FLTEnableFlutterGPU` on macOS
-- **Where:** `macos/Solian/Info.plist` (`FLTEnableFlutterGPU = true`)
+- **Where:** `macos/lkm/Info.plist` (`FLTEnableFlutterGPU = true`)
 - **What happens:** Forces Impeller (MetalSDF) on macOS. Combined with frequent repaints, Impeller keeps huge Metal resource pools, 131 MB of `IOSurface`s, and fragmented `Malloc Large` regions.
 - **Measured win when disabled (`FLTEnableImpeller=false`, `FLTEnableFlutterGPU=false`):** **−512 MB footprint (−44%)**, **−675 MB peak (−45%)**, **−120 MB IOSurface (−92%)**, **~4× lower idle CPU**.
 - **Note:** Check whether `liquid_glass_renderer` requires Flutter GPU on desktop (`glassEffects` currently defaults to `false` in `lib/core/config.dart`).
@@ -133,8 +133,8 @@ Two active isolates in the same isolate group: `main` and `Drift isolate worker`
 - **What happens:** `UniversalImage` carefully calculates `memCacheWidth` / `memCacheHeight` using coarse pixel buckets and passes them to `CachedNetworkImage`. **However**, it also passes an `imageBuilder: (context, imageProvider) => Image(image: imageProvider, ...)`.
 - Inside `cached_network_image` v4.x (`_octoImageBuilder`), `OctoImage` decodes the resized image (`ResizeImage(_image, ...)`), **and then `CachedNetworkImage` passes the raw, unresized `_image` to `imageBuilder`**, discarding `OctoImage`'s resized `child`.
 - **Proof from VM Service:** Almost every avatar appeared **twice** in `MultiImageStreamCompleter`:
-  - `https://api.solian.app/drive/files/... - Resized(128×null)`
-  - `https://api.solian.app/drive/files/...` *(full original resolution!)*
+  - `https://api.lkm.app/drive/files/... - Resized(128×null)`
+  - `https://api.lkm.app/drive/files/...` *(full original resolution!)*
 - **Fix:** Inside `imageBuilder`, wrap with `ResizeImage.resizeIfNeeded(memCacheWidth, memCacheHeight, imageProvider)` — **or** avoid `imageBuilder` and use `OctoImage` directly (which hands you the already-resized `Widget child`) or standard `Image(image: ResizeImage.resizeIfNeeded(...))`.
 - **Also audit raw call sites:** Direct `CachedNetworkImage` / `Image.network` / `NetworkImage` calls without `memCacheWidth`/`cacheWidth` were found in `activity_presence.dart`, `board.dart`, `publisher_profile.dart`, `profile_timeline.dart`, `post_reaction_sheet.dart`, `post_interactions.dart`, `account_settings.dart`, `share_sheet.dart`, `thoughts.dart`, and `file_detail.dart`.
 
@@ -143,7 +143,7 @@ Two active isolates in the same isolate group: `main` and `Drift isolate worker`
 - **What happens:** Live animated GIF/WebP streams (`deepfish+03`, `deepfish+08`, animated avatars) run repeating `_Timer` loops at 5–10+ FPS even when the window is unfocused or the user is idle. Each frame decodes on CPU (`wuffs_lzw`, `VP8ParseIntraModeRow`) and uploads a fresh Metal texture, driving 64–135% CPU and bloating GPU pools.
 - **Fix:**
   1. Ensure animated stickers/avatars are actually resized (fixing Root Cause B immediately shrinks every decoded frame).
-  2. Wrap the app or feed in `TickerMode(enabled: isWindowFocused)` (Solian already tracks `desktopWindowFocusedProvider`) or pause off-screen animated images when scrolled away / window unfocused.
+  2. Wrap the app or feed in `TickerMode(enabled: isWindowFocused)` (lkm already tracks `desktopWindowFocusedProvider`) or pause off-screen animated images when scrolled away / window unfocused.
   3. Consider rendering static first-frame thumbnails for stickers/avatars until hovered or in view.
 
 ### D. Full SQLite Database Mirrored in RAM (`AppDatabase._memory`)
@@ -228,7 +228,7 @@ Inside `alloc.json`, check:
 
 ## 7. Before / After Verification (All Optimizations Applied)
 
-After applying all optimizations above (removing `glass_effects` / `liquid_glass_renderer` across Solian and `island_ui_foundation`, fixing `UniversalImage` double-decoding, removing `noCacheOptimization: true` on the 16×16 sticker preview in `lib/chat/widgets/chat_room_widgets.dart`, lazy per-room LRU chat loading, unfocused `TickerMode`, lazy `latest_10y` timezone DB, and bounded caches), we re-benchmarked **both Skia and Impeller** on the optimized macOS `--profile` AOT bundle:
+After applying all optimizations above (removing `glass_effects` / `liquid_glass_renderer` across lkm and `island_ui_foundation`, fixing `UniversalImage` double-decoding, removing `noCacheOptimization: true` on the 16×16 sticker preview in `lib/chat/widgets/chat_room_widgets.dart`, lazy per-room LRU chat loading, unfocused `TickerMode`, lazy `latest_10y` timezone DB, and bounded caches), we re-benchmarked **both Skia and Impeller** on the optimized macOS `--profile` AOT bundle:
 
 | Metric (macOS Profile AOT, Idle) | Before (Unoptimized Impeller) | Optimized + Skia | **Optimized + Impeller (`FLTEnableFlutterGPU` removed)** | Total Delta |
 |---|---:|---:|---:|---:|

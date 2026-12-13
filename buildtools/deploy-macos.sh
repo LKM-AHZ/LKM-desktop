@@ -5,10 +5,10 @@ set -e
 
 # --- CONFIGURATION ---
 APP_NAME="Phientist"
-CASK_NAME="solian"
+CASK_NAME="lkm"
 RCLONE_REMOTE="r2" # Name of your rclone remote
 
-S3_BUCKET="solsynth-files/solian" # Change to your actual bucket and path
+S3_BUCKET="solsynth-files/lkm" # Change to your actual bucket and path
 
 # Load environment variables from .env
 if [ -f ".env" ]; then
@@ -36,7 +36,7 @@ fi
 # NOTE: TAP_DIR / S3_BUCKET / DOWNLOAD_URL below are still Solsynth upstream
 # infrastructure placeholders; point them at the LKM runtime before releasing.)
 FLUTTER_PROJECT_DIR=$(pwd)
-TAP_DIR="../homebrew-solian"
+TAP_DIR="../homebrew-lkm"
 CASK_FILE="$TAP_DIR/Casks/$CASK_NAME.rb"
 PUBSPEC_FILE="pubspec.yaml"
 # ---------------------
@@ -140,7 +140,7 @@ echo "☁️ Uploading archive to S3 via rclone..."
 rclone copyto "$ARCHIVE_NAME" "${RCLONE_REMOTE}:${S3_BUCKET}/$ARCHIVE_NAME" --progress
 
 # Get the public S3 URL
-DOWNLOAD_URL="https://raw.solsynth.dev/solian/$ARCHIVE_NAME"
+DOWNLOAD_URL="https://raw.solsynth.dev/lkm/$ARCHIVE_NAME"
 
 # 7. Update local Homebrew Cask file
 echo "📝 Updating Homebrew Cask file..."

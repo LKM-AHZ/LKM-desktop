@@ -2,7 +2,7 @@
 ///
 /// `multiview_desktop` links `dart:ffi` and `dart:io`, so the web target cannot
 /// compile it at all. Shared widgets still reference its types and statics for
-/// secondary native windows, so this file mirrors only the surface Solian uses
+/// secondary native windows, so this file mirrors only the surface lkm uses
 /// with inert implementations. Secondary native windows never exist on the web
 /// and every call site is guarded by `multiViewDesktopEnabled` /
 /// `isMultiViewDesktopSupported`, so these stubs are never exercised.

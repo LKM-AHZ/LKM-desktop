@@ -31,7 +31,7 @@ OHOS libmpv/WebRTC 运行库由 `buildtools/prepare-ohos-media.py` 从固定来�
 | snow_fall_animation | 纯 Flutter 动画，未发现需 OHOS 原生注册的调用；随同应用编译/测试 |
 | flutter_native_splash | Android/iOS 插件入口保留；OHOS 使用已有原生启动窗口/FlutterAbility 生命周期 |
 | image_picker_android | Android 实现只在 Android 注册；OHOS 已使用统一 image_picker_ohos |
-| protocol_handler | 桌面入口保留；OHOS 复用现有 Apple 宿主 consumePendingDeepLink/onDeepLink 契约，处理 lkm/solian 冷暖启动，无第二套路由业务 |
+| protocol_handler | 桌面入口保留；OHOS 复用现有 Apple 宿主 consumePendingDeepLink/onDeepLink 契约，处理 lkm/lkm 冷暖启动，无第二套路由业务 |
 | sign_in_with_apple | Apple 原生入口保留；OHOS 复用现有服务端 OAuth 浏览器授权入口，不使用旧 Solarpass 客户端硬编码配置 |
 | in_app_purchase、in_app_purchase_storekit | 当前 Apple IAP UI/调用保持 iOS/macOS 白名单；不会将 Apple SKU 当作华为商品 |
 | firebase_core、firebase_analytics、firebase_messaging | 不在 OHOS 初始化不支持的 Firebase 原生服务；已有业务功能继续使用共享 API/WebSocket，不伪造 FCM/Huawei token 兼容性 |

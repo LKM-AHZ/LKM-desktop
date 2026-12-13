@@ -127,7 +127,7 @@ class ChatLinkAttachment extends HookConsumerWidget {
                             'fileIdLinkHint',
                           ).tr().fontSize(13).opacity(0.85),
                           onTap: () {
-                            launchUrlString(kSolianFileServiceUrl);
+                            launchUrlString(klkmFileServiceUrl);
                           },
                         ).padding(horizontal: 14),
                         const Gap(16),

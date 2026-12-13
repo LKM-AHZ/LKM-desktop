@@ -18,7 +18,7 @@ class MarkdownRemoteImage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final domainTrustService = ref.watch(domainTrustServiceProvider);
     // LKM attachment previews (`/api/v1/files/{id}/preview`) are gated on a
-    // bearer token; the image widget only knows the Solian server, so pass the
+    // bearer token; the image widget only knows the lkm server, so pass the
     // LKM header explicitly for that host.
     final lkmHost = ref.watch(lkmServerUrlProvider);
     final lkmToken = ref.watch(lkmApiSessionProvider).cachedAccessToken;

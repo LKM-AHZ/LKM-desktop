@@ -17,7 +17,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 
 /// Sentinel default for [UniversalVideo.controls]: replaced in [build] with
-/// Solian's custom cinema controls. An explicit `null` (i.e.
+/// lkm's custom cinema controls. An explicit `null` (i.e.
 /// [NoVideoControls]) is preserved, disabling the controls.
 const Widget Function(VideoState) _unsetControls = _noOpControlsForUnset;
 
@@ -297,7 +297,7 @@ class UniversalVideoState extends ConsumerState<UniversalVideo> {
       aspectRatio: widget.aspectRatio != 1 ? widget.aspectRatio : null,
       fit: BoxFit.contain,
       controls: identical(widget.controls, _unsetControls)
-          ? (state) => _SolianVideoControls(state: state, owner: this)
+          ? (state) => _lkmVideoControls(state: state, owner: this)
           : widget.controls,
       fill: const Color.fromARGB(0, 0, 0, 0),
       filterQuality: FilterQuality.high,
@@ -307,20 +307,20 @@ class UniversalVideoState extends ConsumerState<UniversalVideo> {
 
 /// Custom cinema-grade controls for [UniversalVideo], working identically in
 /// inline, fullscreen viewer, lightbox, and native fullscreen routes.
-class _SolianVideoControls extends StatefulWidget {
+class _lkmVideoControls extends StatefulWidget {
   final VideoState state;
 
   /// The inline viewer that owns this video, used to detect when the shared
   /// player was disposed and to rebuild it on demand.
   final UniversalVideoState? owner;
 
-  const _SolianVideoControls({required this.state, this.owner});
+  const _lkmVideoControls({required this.state, this.owner});
 
   @override
-  State<_SolianVideoControls> createState() => _SolianVideoControlsState();
+  State<_lkmVideoControls> createState() => _lkmVideoControlsState();
 }
 
-class _SolianVideoControlsState extends State<_SolianVideoControls> {
+class _lkmVideoControlsState extends State<_lkmVideoControls> {
   static const Duration _autoHideDelay = Duration(seconds: 3);
   static const List<double> _rates = MediaPlaybackController.playbackRates;
 

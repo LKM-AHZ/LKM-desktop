@@ -15,8 +15,8 @@ void main() {
           'id': 'artifact-1',
           'platform': 'macos',
           'architecture': 'arm64',
-          'file_name': 'solian.zip',
-          'download_url': 'https://cdn.example/solian.zip',
+          'file_name': 'lkm.zip',
+          'download_url': 'https://cdn.example/lkm.zip',
           'size': 42,
         },
         {'platform': 'windows', 'architecture': 'amd64', 'download_url': ''},
@@ -28,7 +28,7 @@ void main() {
     expect(release.forceUpdate, isTrue);
     expect(
       release.artifactFor('macos', 'arm64')!.downloadUrl,
-      'https://cdn.example/solian.zip',
+      'https://cdn.example/lkm.zip',
     );
     expect(release.artifactFor('windows', 'amd64'), isNull);
   });

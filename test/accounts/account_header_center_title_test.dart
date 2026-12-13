@@ -112,7 +112,7 @@ void main() {
       reason: 'the title must be vertically centered against the toggle',
     );
 
-    // The page shows the LKM identity, not the old Solian profile block.
+    // The page shows the LKM identity, not the old lkm profile block.
     expect(find.text('Alice'), findsOneWidget);
     expect(find.text('@alice'), findsOneWidget);
     expect(find.text('Logout'), findsOneWidget);

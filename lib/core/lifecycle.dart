@@ -20,7 +20,7 @@ AppLifecycleState normalizeAppLifecycleState(AppLifecycleState state) {
 
 /// Binding that routes lifecycle reports through
 /// [normalizeAppLifecycleState].
-class SolianWidgetsFlutterBinding extends WidgetsFlutterBinding {
+class lkmWidgetsFlutterBinding extends WidgetsFlutterBinding {
   @override
   void handleAppLifecycleStateChanged(AppLifecycleState state) {
     super.handleAppLifecycleStateChanged(normalizeAppLifecycleState(state));

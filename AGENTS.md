@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Solian (Solar Network) is a cross-platform Flutter client for the Solar Network
+lkm (Solar Network) is a cross-platform Flutter client for the Solar Network
 backend. It targets iOS, macOS, Android, Windows, Linux, and Web from one
 codebase. This file records the commands, architecture, and implicit rules that
 are not obvious from a single file.
@@ -176,7 +176,7 @@ auto_route `RootStackRouter`).
 - Always import `package:island/core/multiview/multiview.dart`, never
   `package:multiview_desktop/...` directly. The package links `dart:ffi`, so web
   builds resolve `lib/core/multiview/multiview_web.dart`, a no-op mirror of the
-  API Solian uses. A new window API used from shared code must be mirrored there
+  API lkm uses. A new window API used from shared code must be mirrored there
   as well or `flutter build web` stops compiling.
 - All windows share one Flutter engine, one isolate, and one provider
   container. Do not create a second `ProviderScope`.
@@ -185,7 +185,7 @@ auto_route `RootStackRouter`).
   shell (see `lib/chat/widgets/call_window.dart`,
   `lib/shared/widgets/content/mini_player_window.dart`,
   `lib/chat/widgets/chat_window.dart`).
-- Register window cleanup in `SolianWindowObserver`
+- Register window cleanup in `lkmWindowObserver`
   (`lib/core/desktop_window_observer.dart`) via `appWindowObservers`; add a
   `handleXxxWindowClosed(viewId)` next to the existing call/mini-player/chat
   handlers.
@@ -213,11 +213,11 @@ auto_route `RootStackRouter`).
 
 - Use `apiClientProvider` (Dio) for REST or `solarNetworkClientProvider` for
   the typed SDK. Server URL is `serverUrlProvider`, default
-  `https://api.solian.app`.
+  `https://api.lkm.app`.
 - Token refresh, expiry skew, relay routing, and IP override live in
   `lib/core/network.dart` and `lib/core/network/relay.dart`. Do not build a
   separate Dio client for app requests.
-- WebSocket gateway URL is `$serverUrl/ws?namespace=dev.solsynth.solian`. Keep
+- WebSocket gateway URL is `$serverUrl/ws?namespace=dev.solsynth.lkm`. Keep
   the namespace/product tenant (`kWebsocketNamespace`) intact so presence and
   pushes stay isolated from SolWatt.
 - Auth bootstrap is in `lib/main.dart` and `authHostOverrides()`; shared

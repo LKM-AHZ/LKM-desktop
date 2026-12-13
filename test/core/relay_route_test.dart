@@ -28,7 +28,7 @@ void main() {
         mode: IpOverrideMode.off,
         settings: idleSettings,
         domains: const [],
-        serverUrl: 'https://api.solian.app',
+        serverUrl: 'https://api.lkm.app',
       ),
       isNull,
     );
@@ -40,7 +40,7 @@ void main() {
         mode: IpOverrideMode.off,
         settings: idleSettings,
         domains: const [],
-        serverUrl: 'https://api.solian.app',
+        serverUrl: 'https://api.lkm.app',
         relay: () => relay,
       ),
       isA<HttpOverrides>(),
@@ -50,7 +50,7 @@ void main() {
         mode: IpOverrideMode.off,
         settings: idleSettings,
         domains: const [],
-        serverUrl: 'https://api.solian.app',
+        serverUrl: 'https://api.lkm.app',
         relay: () => const RelayRoute(id: 'broken', host: '', port: 0),
       ),
       isNull,
@@ -72,7 +72,7 @@ void main() {
               mode: IpOverrideMode.off,
               settings: idleSettings,
               domains: const [],
-              serverUrl: 'https://api.solian.app:8443',
+              serverUrl: 'https://api.lkm.app:8443',
               relay: () => RelayRoute(
                 id: 'local',
                 host: relayServer.address.address,
@@ -83,7 +83,7 @@ void main() {
 
     _dial(
       overrides.connectionFactory!,
-      Uri.parse('https://api.solian.app:8443/probe'),
+      Uri.parse('https://api.lkm.app:8443/probe'),
     );
 
     expect(
@@ -95,12 +95,12 @@ void main() {
 
   group('relayLogSuffix', () {
     const route = RelayRoute(id: 'jp-01', host: 'relay-jp.example', port: 7443);
-    const serverUrl = 'https://api.solian.app';
+    const serverUrl = 'https://api.lkm.app';
 
     test('marks the configured server and leaves everything else silent', () {
       expect(
         relayLogSuffix(
-          uri: Uri.parse('https://api.solian.app/sphere/timeline?take=20'),
+          uri: Uri.parse('https://api.lkm.app/sphere/timeline?take=20'),
           serverUrl: serverUrl,
           route: route,
         ),
@@ -117,7 +117,7 @@ void main() {
       );
       expect(
         relayLogSuffix(
-          uri: Uri.parse('https://api.solian.app/sphere/timeline'),
+          uri: Uri.parse('https://api.lkm.app/sphere/timeline'),
           serverUrl: serverUrl,
           route: null,
         ),
@@ -129,7 +129,7 @@ void main() {
     test('reads a WebSocket URL the way dart:io dials it', () {
       expect(
         relayLogSuffix(
-          uri: Uri.parse('wss://api.solian.app/ws?namespace=app'),
+          uri: Uri.parse('wss://api.lkm.app/ws?namespace=app'),
           serverUrl: serverUrl,
           route: route,
         ),
@@ -137,7 +137,7 @@ void main() {
       );
       expect(
         relayLogSuffix(
-          uri: Uri.parse('ws://api.solian.app/ws'),
+          uri: Uri.parse('ws://api.lkm.app/ws'),
           serverUrl: serverUrl,
           route: route,
         ),
@@ -169,11 +169,11 @@ void main() {
       final prefs = await _prefsWith(null);
       await prefs.setString(
         kNetworkServerStoreKey,
-        'https://api.solian.app:8443',
+        'https://api.lkm.app:8443',
       );
 
       expect(await written(prefs), [
-        '[relay] Config: direct, no relay selected for api.solian.app:8443',
+        '[relay] Config: direct, no relay selected for api.lkm.app:8443',
       ]);
     });
 
@@ -207,12 +207,12 @@ void main() {
 
     test('serves a cached catalog without asking the server', () async {
       final prefs = await _prefsWith(null);
-      await writeCachedRelayCatalog(prefs, 'https://api.solian.app', [entry]);
+      await writeCachedRelayCatalog(prefs, 'https://api.lkm.app', [entry]);
 
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWith((ref) => prefs),
-          serverUrlProvider.overrideWith((ref) => 'https://api.solian.app'),
+          serverUrlProvider.overrideWith((ref) => 'https://api.lkm.app'),
         ],
       );
       addTearDown(container.dispose);
@@ -227,19 +227,19 @@ void main() {
       final prefs = await _prefsWith(null);
       await writeCachedRelayCatalog(prefs, 'https://other.example', [entry]);
 
-      expect(readCachedRelayCatalog(prefs, 'https://api.solian.app'), isNull);
+      expect(readCachedRelayCatalog(prefs, 'https://api.lkm.app'), isNull);
     });
 
     test('ignores a catalog past its age limit', () async {
       final prefs = await _prefsWith(null);
-      await writeCachedRelayCatalog(prefs, 'https://api.solian.app', [entry]);
+      await writeCachedRelayCatalog(prefs, 'https://api.lkm.app', [entry]);
       // The cache is stamped with the clock, so the read needs a later one.
       await Future<void>.delayed(const Duration(milliseconds: 2));
 
       expect(
         readCachedRelayCatalog(
           prefs,
-          'https://api.solian.app',
+          'https://api.lkm.app',
           maxAge: Duration.zero,
         ),
         isNull,
@@ -355,7 +355,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWith((ref) => prefs),
-          serverUrlProvider.overrideWith((ref) => 'https://api.solian.app'),
+          serverUrlProvider.overrideWith((ref) => 'https://api.lkm.app'),
           relayCatalogProvider.overrideWith(
             () => _StubCatalog(
               () async => const [
@@ -397,8 +397,8 @@ void main() {
       expect(
         records.where((message) => message.contains('[API] OK 200 GET')),
         [
-          '[API] OK 200 GET https://api.solian.app/sphere/timeline via jp-01',
-          '[API] OK 200 GET https://api.solian.app/sphere/timeline',
+          '[API] OK 200 GET https://api.lkm.app/sphere/timeline via jp-01',
+          '[API] OK 200 GET https://api.lkm.app/sphere/timeline',
         ],
       );
     });
@@ -461,7 +461,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWith((ref) => prefs),
-          serverUrlProvider.overrideWith((ref) => 'https://api.solian.app'),
+          serverUrlProvider.overrideWith((ref) => 'https://api.lkm.app'),
           relayCatalogProvider.overrideWith(
             () => _StubCatalog(
               () async => [
@@ -485,7 +485,7 @@ void main() {
 
       _dial(
         overrides.connectionFactory!,
-        Uri.parse('https://api.solian.app/probe'),
+        Uri.parse('https://api.lkm.app/probe'),
       );
 
       expect(
@@ -536,7 +536,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWith((ref) => prefs),
-        serverUrlProvider.overrideWith((ref) => 'https://api.solian.app'),
+        serverUrlProvider.overrideWith((ref) => 'https://api.lkm.app'),
         relayRouteProvider.overrideWith(_RelayRouteNotifier.new),
         // The route is reconciled against the catalog before it is dialed, so
         // the test has to say what the catalog holds — and must not fetch it.
@@ -575,7 +575,7 @@ void main() {
     expect(
       records.map((record) => record.message).whereType<String>(),
       contains(
-        '[API] OK 200 GET https://api.solian.app/sphere/timeline?take=20&mode=la via jp-01',
+        '[API] OK 200 GET https://api.lkm.app/sphere/timeline?take=20&mode=la via jp-01',
       ),
     );
   });

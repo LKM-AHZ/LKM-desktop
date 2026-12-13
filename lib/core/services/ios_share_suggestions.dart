@@ -16,7 +16,7 @@ class IosShareSuggestionsService {
 
   static final instance = IosShareSuggestionsService._();
   static const _channel = MethodChannel(
-    'dev.solsynth.solian/share_suggestions',
+    'dev.solsynth.lkm/share_suggestions',
   );
 
   bool get _isSupported => !kIsWeb && Platform.isIOS;

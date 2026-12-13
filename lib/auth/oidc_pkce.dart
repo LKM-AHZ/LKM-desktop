@@ -9,16 +9,16 @@ import 'package:dio/dio.dart';
 /// Stargate registers it on the identity console, so the social sign-in
 /// buttons this app used to carry are no longer needed: the console owns the
 /// providers and answers here with a plain authorization code.
-const String kSolianOAuthClientId = String.fromEnvironment(
-  'SOLIAN_OAUTH_CLIENT_ID',
-  defaultValue: 'solian',
+const String klkmOAuthClientId = String.fromEnvironment(
+  'lkm_OAUTH_CLIENT_ID',
+  defaultValue: 'lkm',
 );
 
-/// The scope Stargate's `solian` client allows. It is a first-party client, so
+/// The scope Stargate's `lkm` client allows. It is a first-party client, so
 /// it asks for everything with `*`; `openid`, `profile` and `email` are refused
 /// for it even though the provider advertises them.
-const String kSolianOAuthScope = String.fromEnvironment(
-  'SOLIAN_OAUTH_SCOPE',
+const String klkmOAuthScope = String.fromEnvironment(
+  'lkm_OAUTH_SCOPE',
   defaultValue: '*',
 );
 
@@ -26,17 +26,17 @@ const String kSolianOAuthScope = String.fromEnvironment(
 ///
 /// It is a different origin from the API, so it cannot be derived from the
 /// configured server. A self-hosted pair points it elsewhere at build time:
-/// `--dart-define=SOLIAN_AUTHORIZATION_ENDPOINT=https://id.example.com/auth/authorize`.
-const String kSolianAuthorizationEndpoint = String.fromEnvironment(
-  'SOLIAN_AUTHORIZATION_ENDPOINT',
-  defaultValue: 'https://id.solian.app/auth/authorize',
+/// `--dart-define=lkm_AUTHORIZATION_ENDPOINT=https://id.example.com/auth/authorize`.
+const String klkmAuthorizationEndpoint = String.fromEnvironment(
+  'lkm_AUTHORIZATION_ENDPOINT',
+  defaultValue: 'https://id.lkm.app/auth/authorize',
 );
 
 /// The provider's token endpoint on the configured gateway.
 ///
 /// A configured server may carry a trailing slash; the endpoint is appended, so
 /// it is trimmed first rather than producing a doubled separator.
-Uri solianTokenEndpoint(String serverUrl) {
+Uri lkmTokenEndpoint(String serverUrl) {
   final base = serverUrl.endsWith('/')
       ? serverUrl.substring(0, serverUrl.length - 1)
       : serverUrl;
@@ -48,7 +48,7 @@ Uri solianTokenEndpoint(String serverUrl) {
 /// The browser build has no way to receive a redirect, so it signs in with
 /// RFC 8628's device grant instead: this endpoint issues the code, the token
 /// endpoint redeems it once the person approved it.
-Uri solianDeviceAuthorizationEndpoint(String serverUrl) {
+Uri lkmDeviceAuthorizationEndpoint(String serverUrl) {
   final base = serverUrl.endsWith('/')
       ? serverUrl.substring(0, serverUrl.length - 1)
       : serverUrl;
@@ -142,11 +142,11 @@ PkceChallenge createPkceChallenge({String? verifier, String? state}) {
 Uri buildAuthorizationUrl({
   required PkceChallenge pkce,
   required String redirectUri,
-  String clientId = kSolianOAuthClientId,
-  String scope = kSolianOAuthScope,
+  String clientId = klkmOAuthClientId,
+  String scope = klkmOAuthScope,
   Uri? endpoint,
 }) {
-  return (endpoint ?? Uri.parse(kSolianAuthorizationEndpoint)).replace(
+  return (endpoint ?? Uri.parse(klkmAuthorizationEndpoint)).replace(
     queryParameters: {
       'response_type': 'code',
       'client_id': clientId,
@@ -170,7 +170,7 @@ Future<OAuthTokenSet> exchangeAuthorizationCode({
   required String code,
   required String redirectUri,
   required String verifier,
-  String clientId = kSolianOAuthClientId,
+  String clientId = klkmOAuthClientId,
 }) async {
   final response = await dio.post<dynamic>(
     tokenEndpoint.toString(),

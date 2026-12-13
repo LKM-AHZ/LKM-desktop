@@ -16,7 +16,7 @@ import 'package:flutter/foundation.dart'
 /// ```
 const _projectId = String.fromEnvironment(
   'FIREBASE_PROJECT_ID',
-  defaultValue: 'solian-0x001',
+  defaultValue: 'lkm-0x001',
 );
 const _senderId = String.fromEnvironment(
   'FIREBASE_MESSAGING_SENDER_ID',
@@ -24,7 +24,7 @@ const _senderId = String.fromEnvironment(
 );
 const _storageBucket = String.fromEnvironment(
   'FIREBASE_STORAGE_BUCKET',
-  defaultValue: 'solian-0x001.firebasestorage.app',
+  defaultValue: 'lkm-0x001.firebasestorage.app',
 );
 const _webApiKey = String.fromEnvironment(
   'FIREBASE_WEB_API_KEY',
@@ -36,7 +36,7 @@ const _webAppId = String.fromEnvironment(
 );
 const _webAuthDomain = String.fromEnvironment(
   'FIREBASE_AUTH_DOMAIN',
-  defaultValue: 'solian-0x001.firebaseapp.com',
+  defaultValue: 'lkm-0x001.firebaseapp.com',
 );
 const _webMeasurementId = String.fromEnvironment(
   'FIREBASE_MEASUREMENT_ID',
@@ -70,7 +70,7 @@ const _iosClientId = String.fromEnvironment(
 );
 const _iosBundleId = String.fromEnvironment(
   'FIREBASE_IOS_BUNDLE_ID',
-  defaultValue: 'dev.solsynth.solian',
+  defaultValue: 'dev.solsynth.lkm',
 );
 
 class DefaultFirebaseOptions {

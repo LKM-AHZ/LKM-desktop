@@ -258,7 +258,7 @@ class MarkdownTextContent extends HookConsumerWidget {
   final bool noMentionChip;
   final MarkdownHeadingRegistry? headingAnchors;
 
-  /// Whether a paragraph that is nothing but a Solian post link
+  /// Whether a paragraph that is nothing but a lkm post link
   /// (`https://community.example/posts/<id>`, `lkm://posts/<id>`) renders as an
   /// inline [PostLinkEmbed] preview.
   ///
@@ -436,7 +436,7 @@ class MarkdownTextContent extends HookConsumerWidget {
       imageBuilder: (uri, title, alt) {
         final meta = parseSolarImageTitle(title);
         Widget image;
-        if (uri.scheme == 'solian' &&
+        if (uri.scheme == 'lkm' &&
             uri.host == 'files' &&
             uri.pathSegments.isNotEmpty) {
           final file = attachments?.firstWhereOrNull(

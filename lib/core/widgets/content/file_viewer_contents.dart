@@ -145,7 +145,7 @@ class TextFileContent extends HookConsumerWidget {
     final showLineNumbers = useState(!isInline);
 
     final textFuture = useMemoized(() async {
-      // LKM file previews need the LKM bearer; the old Solian client would
+      // LKM file previews need the LKM bearer; the old lkm client would
       // send its own (absent) token at the same absolute URL and private files
       // would fail. Public text files work either way, so pick by origin.
       final parsed = Uri.tryParse(uri);
@@ -683,7 +683,7 @@ class AudioFileContent extends HookConsumerWidget {
 }
 
 /// App-themed Markdown renderer hook for [SolarRemoteFilePreview].
-Widget solianFilePreviewMarkdownBuilder(
+Widget lkmFilePreviewMarkdownBuilder(
   BuildContext context,
   String source, {
   bool compact = false,
@@ -702,7 +702,7 @@ Widget solianFilePreviewMarkdownBuilder(
 }
 
 /// App-themed monospace code style for [SolarRemoteFilePreview].
-TextStyle solianFilePreviewCodeStyle(BuildContext context) {
+TextStyle lkmFilePreviewCodeStyle(BuildContext context) {
   return GoogleFonts.robotoMono(color: Theme.of(context).colorScheme.onSurface);
 }
 
@@ -734,8 +734,8 @@ class DocumentFileContent extends ConsumerWidget {
       compact: compact,
       showFrame: showFrame,
       markdownBuilder: (ctx, source) =>
-          solianFilePreviewMarkdownBuilder(ctx, source, compact: compact),
-      codeTextStyle: solianFilePreviewCodeStyle(context),
+          lkmFilePreviewMarkdownBuilder(ctx, source, compact: compact),
+      codeTextStyle: lkmFilePreviewCodeStyle(context),
       onCopied: () => showSnackBar('copiedToClipboard'.tr()),
       fallbackBuilder: (_) => allowWebFallback
           ? WebPreviewFileContent(item: item)
@@ -810,18 +810,18 @@ class WebPreviewFileContent extends HookConsumerWidget {
     var origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
     var origSend = XMLHttpRequest.prototype.send;
     XMLHttpRequest.prototype.open = function(method, url) {
-      this.__solianAuth = shouldAuthorize(url);
-      this.__solianHasAuth = false;
+      this.__lkmAuth = shouldAuthorize(url);
+      this.__lkmHasAuth = false;
       return origOpen.apply(this, arguments);
     };
     XMLHttpRequest.prototype.setRequestHeader = function(name, value) {
       if (typeof name === 'string' && name.toLowerCase() === 'authorization') {
-        this.__solianHasAuth = true;
+        this.__lkmHasAuth = true;
       }
       return origSetHeader.apply(this, arguments);
     };
     XMLHttpRequest.prototype.send = function() {
-      if (this.__solianAuth && !this.__solianHasAuth) {
+      if (this.__lkmAuth && !this.__lkmHasAuth) {
         try { origSetHeader.call(this, 'Authorization', auth); } catch (_) {}
       }
       return origSend.apply(this, arguments);
@@ -832,13 +832,13 @@ class WebPreviewFileContent extends HookConsumerWidget {
   }
 
   /// Resolves the Drive web frontend preview URL when the API gateway host
-  /// (`api.solian.app`) was reflected into `url` by the backend.
+  /// (`api.lkm.app`) was reflected into `url` by the backend.
   static String _normalizePreviewUrl(String rawUrl) {
     final parsed = Uri.tryParse(rawUrl);
     if (parsed == null) return rawUrl;
-    if (parsed.host == 'api.solian.app' &&
+    if (parsed.host == 'api.lkm.app' &&
         parsed.path.startsWith('/preview')) {
-      return parsed.replace(host: 'fs.solian.app').toString();
+      return parsed.replace(host: 'fs.lkm.app').toString();
     }
     return rawUrl;
   }

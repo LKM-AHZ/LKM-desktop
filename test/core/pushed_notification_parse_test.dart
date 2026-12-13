@@ -16,7 +16,7 @@ void main() {
       'content': 'body text',
       'created_at': '2026-11-21T03:00:00Z',
       'viewed_at': null,
-      'app_id': 'dev.solsynth.solian',
+      'app_id': 'dev.solsynth.lkm',
       'account_id': 'a1',
       'meta': {'action_uri': '/chat/1'},
     });
@@ -26,7 +26,7 @@ void main() {
     expect(notification.title, 'Hello');
     expect(notification.subtitle, 'from someone');
     expect(notification.body, 'body text');
-    expect(notification.appId, 'dev.solsynth.solian');
+    expect(notification.appId, 'dev.solsynth.lkm');
     expect(notification.accountId, 'a1');
     expect(notification.viewedAt, isNull);
     expect(notification.meta['action_uri'], '/chat/1');

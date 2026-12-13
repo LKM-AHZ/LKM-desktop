@@ -4,7 +4,7 @@
     "details": [
       {
         "appIDs": [
-          "W7HPZ53V6B.dev.solsynth.solian"
+          "W7HPZ53V6B.dev.solsynth.lkm"
         ],
         "paths": [
           "*"
@@ -19,7 +19,7 @@
   },
   "webcredentials": {
     "apps": [
-      "W7HPZ53V6B.dev.solsynth.solian"
+      "W7HPZ53V6B.dev.solsynth.lkm"
     ]
   }
 }

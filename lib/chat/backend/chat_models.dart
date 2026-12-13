@@ -20,6 +20,21 @@ class ChatContentKeys {
   static const replyPreview = 'x_reply_preview';
 }
 
+/// The name a mention is written with: room nick first, then account nick.
+///
+/// The @ picker inserts exactly this string, and the send path looks for it
+/// again to work out who was mentioned, so both must use this one function.
+String mentionDisplayName(
+  Map<String, dynamic> member,
+  Map<String, dynamic> account,
+) {
+  for (final candidate in [member['nick'], account['nick'], account['name']]) {
+    final value = candidate?.toString().trim() ?? '';
+    if (value.isNotEmpty) return value;
+  }
+  return '';
+}
+
 /// Canonical AUTH-issued chat account id.
 String chatUid(String raw) => raw.trim();
 
@@ -184,6 +199,14 @@ Map<String, dynamic> chatRoomJson(Map<String, dynamic> sub, {String? selfUid}) {
     'updated_at': updated ?? created ?? now,
     'deleted_at': null,
     'members': null,
+    // 房间治理字段由服务端 ``room_json`` 直出；私聊没有群号与公告。
+    'room_number': sub['room_number'],
+    'max_members': sub['max_members'] ?? 3000,
+    'member_count': sub['member_count'],
+    'announcement': sub['announcement'],
+    'announcement_updated_at': sub['announcement_updated_at'],
+    'announcement_author': sub['announcement_author'],
+    'mute_all': sub['mute_all'] == true,
     'is_pinned': private['is_pinned'] == true,
   };
 }
@@ -312,6 +335,13 @@ Map<String, dynamic> chatContentFromPayload(
       ChatContentKeys.threadId: payload['thread_id'],
     if (payload['forwarded_message_id'] != null)
       ChatContentKeys.forwardedMessageId: payload['forwarded_message_id'],
+    // 提及名单是路由元数据（服务端按它决定给谁发「被提及」通知），必须原样
+    // 带到服务端；丢了它，被 @ 的人收不到通知。
+    if (payload['members_mentioned'] is List &&
+        (payload['members_mentioned'] as List).isNotEmpty)
+      ChatContentKeys.membersMentioned: [
+        for (final id in (payload['members_mentioned'] as List)) '$id',
+      ],
     if (meta.isNotEmpty) ChatContentKeys.meta: meta,
     if (embeds.isNotEmpty) ChatContentKeys.embeds: embeds,
     ChatContentKeys.senderName: senderName,

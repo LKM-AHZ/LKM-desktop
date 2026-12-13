@@ -9,7 +9,7 @@ import 'package:island/discovery/discovery_service.dart';
 import 'package:island/posts/widgets/compose/block_mention_autocomplete.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 
-/// The Solian compose content editor: the shared [SolarBlockEditor]
+/// The lkm compose content editor: the shared [SolarBlockEditor]
 /// (Island Editor-based, Notion-like) over the markdown-backed
 /// [ComposeState.contentController].
 ///
@@ -171,14 +171,14 @@ class _BlockContentEditorState extends ConsumerState<BlockContentEditor> {
   }
 }
 
-/// Solian's editor theme hooks, shared by every host surface.
-SolarEditorConfig solianEditorConfig() {
+/// lkm's editor theme hooks, shared by every host surface.
+SolarEditorConfig lkmEditorConfig() {
   return const SolarEditorConfig();
 }
 
-/// Solian's inline styling for Solar-specific attributes (mention,
+/// lkm's inline styling for Solar-specific attributes (mention,
 /// highlight, spoiler, sticker) — mirrored in the editor bridge.
-TextStyle? solianSolarSpanStyle(
+TextStyle? lkmSolarSpanStyle(
   BuildContext context,
   TextStyle base,
   Map<String, dynamic> attributes,

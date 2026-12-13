@@ -16,7 +16,7 @@ final passkeyCeremonyProvider = Provider<PasskeyCeremony>(
   (ref) => runPasskeyCeremony,
 );
 
-/// Same plugin the Solian login uses, so both backends go through one
+/// Same plugin the lkm login uses, so both backends go through one
 /// implementation of the ceremony.
 Future<LkmPasskeyAssertion> runPasskeyCeremony(LkmPasskeyOptions options) async {
   final authenticator = PasskeyAuthenticator(debugMode: kDebugMode);

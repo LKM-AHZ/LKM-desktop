@@ -217,7 +217,7 @@ class _AboutBody extends HookConsumerWidget {
                 title: 'aboutScreenLicenseTitle'.tr(),
                 subtitle: 'aboutScreenLicenseContent'.tr(),
                 onTap: () => _open(
-                  'https://github.com/Solsynth/Solian/blob/v3/LICENSE.txt',
+                  'https://github.com/Solsynth/lkm/blob/v3/LICENSE.txt',
                 ),
               ),
               if (kIsWeb || !(Platform.isMacOS || Platform.isIOS))

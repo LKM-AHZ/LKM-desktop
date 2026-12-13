@@ -29,7 +29,7 @@
           {
             "entities": ["entity.system.browsable"],
             "actions": ["ohos.want.action.viewData"],
-            "uris": [{"scheme": "lkm"}, {"scheme": "solian"}]
+            "uris": [{"scheme": "lkm"}, {"scheme": "lkm"}]
           },
           {
             "entities": [

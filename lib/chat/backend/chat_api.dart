@@ -289,10 +289,30 @@ class ChatApiInterceptor extends Interceptor {
       await _backend.unsubscribe(topic);
       return const _ApiResult(null);
     }
+    if (rest == 'announcement' && method == 'PUT') {
+      final support = _ref.read(chatSupportApiProvider);
+      final room = await support.setAnnouncement(
+        topic,
+        '${body['announcement'] ?? ''}',
+      );
+      return _ApiResult(_roomResult(room));
+    }
+    if (rest == 'mute-all' && method == 'PUT') {
+      final support = _ref.read(chatSupportApiProvider);
+      final room = await support.setMuteAll(
+        topic,
+        enabled: body['enabled'] == true,
+      );
+      return _ApiResult(_roomResult(room));
+    }
     if (rest == 'members/online' && method == 'GET') {
       return _ApiResult(_backend.onlineStatus(topic));
     }
-    if (rest == 'autocomplete') return const _ApiResult([]);
+    if (rest == 'autocomplete' && method == 'POST') {
+      return _ApiResult(
+        await _memberSuggestions(topic, '${body['content'] ?? ''}'),
+      );
+    }
     if (rest == 'members/me/notify' || rest == 'members/me/profile') {
       final uid = _backend.selfUid;
       if (uid != null) {
@@ -720,4 +740,51 @@ class ChatApiInterceptor extends Interceptor {
       'total_count': messages.length,
     };
   }
+
+  /// `@` mention candidates for [topic], filtered by whatever follows the last
+  /// `@` in [raw]. Answers come from the cached member directory, so typing
+  /// does not re-page a large room on every keystroke.
+  Future<List<Map<String, dynamic>>> _memberSuggestions(
+    String topic,
+    String raw,
+  ) async {
+    final at = raw.lastIndexOf('@');
+    if (at == -1) return const [];
+    final keyword = raw.substring(at + 1).trim().toLowerCase();
+    // A space after the handle ends the mention: the user has moved on.
+    if (keyword.contains(' ')) return const [];
+    final self = _backend.selfUid;
+    final members = await _backend.memberDirectory(topic);
+    final suggestions = <Map<String, dynamic>>[];
+    for (final member in members) {
+      final uid = '${member['account_id'] ?? ''}';
+      if (uid.isEmpty || uid == self) continue;
+      final account = member['account'] is Map
+          ? Map<String, dynamic>.from(member['account'] as Map)
+          : <String, dynamic>{};
+      final display = _mentionName(member, account);
+      if (display.isEmpty) continue;
+      if (keyword.isNotEmpty &&
+          !display.toLowerCase().contains(keyword) &&
+          !uid.toLowerCase().contains(keyword)) {
+        continue;
+      }
+      suggestions.add({
+        'type': 'user',
+        // Trailing space so the next word does not glue onto the handle.
+        'keyword': '@$display ',
+        'data': {...account, 'id': uid, 'role': '${member['role'] ?? 'member'}'},
+      });
+      if (suggestions.length >= 20) break;
+    }
+    return suggestions;
+  }
 }
+
+/// The name a mention is written with: room nick first, then account nick.
+String _mentionName(Map<String, dynamic> member, Map<String, dynamic> account) =>
+    mentionDisplayName(member, account);
+
+/// A governance response (`room_json`) in the Solar room shape the UI reads.
+Map<String, dynamic> _roomResult(Map<String, dynamic> room) =>
+    chatRoomJson(room);

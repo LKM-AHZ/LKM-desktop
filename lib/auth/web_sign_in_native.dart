@@ -28,7 +28,7 @@ const Duration kWebSignInTimeout = Duration(minutes: 5);
 /// the verifier never leaves this process.
 ///
 /// The code arrives on a loopback listener rather than a `lkm://` custom
-/// scheme — the console's `solian` client answers native apps on
+/// scheme — the console's `lkm` client answers native apps on
 /// `http://127.0.0.1:<port>/auth/callback` and refuses a custom scheme.
 Future<OAuthTokenSet?> signInOverWeb({
   required String serverUrl,
@@ -70,7 +70,7 @@ Future<OAuthTokenSet?> signInOverWeb({
     try {
       return await exchangeAuthorizationCode(
         dio: dio,
-        tokenEndpoint: solianTokenEndpoint(serverUrl),
+        tokenEndpoint: lkmTokenEndpoint(serverUrl),
         code: authorizationCode,
         redirectUri: redirectUri,
         verifier: pkce.verifier,
@@ -137,7 +137,7 @@ Future<String> awaitLoopbackCallback(HttpServer server, String state) {
       return;
     }
 
-    _respond(request, 'You can close this window and return to Solian.');
+    _respond(request, 'You can close this window and return to lkm.');
     if (!completer.isCompleted) completer.complete(code);
   });
   return completer.future.timeout(kWebSignInTimeout);
@@ -157,7 +157,7 @@ void _respond(HttpRequest request, String message, {int status = 200}) {
     ..headers.contentType = ContentType.html
     ..write(
       '<!doctype html><meta charset="utf-8">'
-      '<title>Solian</title>'
+      '<title>lkm</title>'
       '<body style="font-family: system-ui, sans-serif; margin: 3rem;">'
       '<p>${_escapeHtml(message)}</p></body>',
     );

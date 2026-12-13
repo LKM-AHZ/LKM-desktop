@@ -1,4 +1,4 @@
-// The drive (shared by Solian and SolWatt) needs these two constants; both
+// The drive (shared by lkm and SolWatt) needs these two constants; both
 // hosts keep their own `AppTaskType` for app-domain jobs and point the drive
 // entries at these values so the wire strings stay single-sourced.
 abstract final class DriveTaskTypes {

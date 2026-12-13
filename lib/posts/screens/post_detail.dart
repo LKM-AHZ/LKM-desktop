@@ -91,7 +91,7 @@ class PostState extends Notifier<AsyncValue<SnPost?>> {
   AsyncValue<SnPost?> build() {
     // ref.listen only fires on *later* changes — it does not replay the
     // provider's current state. postProvider is autoDispose but kept alive by
-    // a PostLinkEmbed on the same screen (inline solian.app link previews) or
+    // a PostLinkEmbed on the same screen (inline lkm.app link previews) or
     // by this very notifier after an earlier visit, so it often holds a
     // resolved post already; seeding with `loading` alone would then never
     // resolve and the detail view spins forever.
@@ -179,8 +179,8 @@ String? _getBlogUrl(SnPost post) {
   return null;
 }
 
-/// The post id a Solian post link points at, in any of its shapes
-/// (`solian://posts/<id>`, `https://solian.app/posts/<id>`). Null when [url]
+/// The post id a lkm post link points at, in any of its shapes
+/// (`lkm://posts/<id>`, `https://lkm.app/posts/<id>`). Null when [url]
 /// is not a post link at all.
 String? extractInternalPostIdFromUri(Uri url) => parsePostLinkId(url);
 

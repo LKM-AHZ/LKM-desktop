@@ -13,6 +13,7 @@ import 'package:island/chat/widgets/message_indicators.dart';
 import 'package:island/chat/pods/chat_online_count.dart';
 import 'package:island/chat/pods/chat_foreground_rooms.dart';
 import 'package:island/chat/pods/chat_room.dart';
+import 'package:island/chat/transport/chat_provider.dart';
 import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/chat/utils/chat_room_ordering.dart';
 import 'package:island/chat/widgets/chat_room_picker_filter.dart';
@@ -51,6 +52,7 @@ import 'package:island/core/services/analytics_service.dart';
 import 'package:island/data/message.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
 import 'package:island/chat/widgets/pinned_messages_bar.dart';
+import 'package:island/chat/widgets/chat_announcement_bar.dart';
 import 'package:island/route.gr.dart';
 
 import 'package:island/shared/widgets/alert.dart';
@@ -246,6 +248,22 @@ class ChatRoomScreen extends HookConsumerWidget {
           if (controller.isChatVoiceOf(id)) controller.close();
         });
       };
+    }, [id]);
+
+    // Room-level changes pushed by the server (announcement, mute-all,
+    // membership) arrive on the member's own channel. Without this an open
+    // room keeps showing a stale announcement, and a member muted by the
+    // owner could still type until they reopened the room.
+    useEffect(() {
+      final client = ref.read(chatClientProvider).value;
+      if (client == null) return null;
+      final subscription = client.events.listen((event) {
+        if (event.kind != 'room_changed') return;
+        if (event.payload['room_id'] != id) return;
+        ref.invalidate(chatRoomProvider(id));
+        ref.invalidate(chatRoomIdentityProvider(id));
+      });
+      return subscription.cancel;
     }, [id]);
 
     // Universal chat room state - manages all UI state for this room.
@@ -1513,9 +1531,11 @@ class ChatRoomScreen extends HookConsumerWidget {
                             }
                           },
                         ),
+                      if (currentRoom != null &&
+                          (currentRoom.announcement?.isNotEmpty ?? false))
+                        ChatAnnouncementBar(room: currentRoom, roomId: id),
                       if (pinnedPins.value.isNotEmpty)
-                        PinnedMessagesBar(
-                          pins: pinnedPins.value,
+                        PinnedMessagesBar(                          pins: pinnedPins.value,
                           isCollapsed: isPinnedBarCollapsed.value,
                           onToggleCollapse: () {
                             isPinnedBarCollapsed.value =

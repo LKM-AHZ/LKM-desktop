@@ -28,7 +28,7 @@ enum FileListViewMode { list, columns, waterfall }
 /// present, otherwise the LKM file-library preview for its id.
 ///
 /// Shared with the post media backdrops, which otherwise fall back to the old
-/// Solian `/drive/files/{id}` route — absent in an LKM-only deployment.
+/// lkm `/drive/files/{id}` route — absent in an LKM-only deployment.
 String libraryStorageUrl(
   WidgetRef ref, {
   IDisplayableCloudFile? file,
@@ -45,7 +45,7 @@ String libraryStorageUrl(
 ///
 /// LKM previews are bearer-gated: attach the session token and force the web
 /// HttpGet renderer, otherwise private files would 401 or be fetched with the
-/// old Solian token.
+/// old lkm token.
 ImageProvider libraryFileImageProvider(
   WidgetRef ref,
   IDisplayableCloudFile file, {
@@ -334,12 +334,12 @@ class CloudFileWidget extends HookConsumerWidget {
                       fileSize: item.size > 0 ? item.size : null,
                       compact: true,
                       markdownBuilder: (ctx, source) =>
-                          solianFilePreviewMarkdownBuilder(
+                          lkmFilePreviewMarkdownBuilder(
                             ctx,
                             source,
                             compact: true,
                           ),
-                      codeTextStyle: solianFilePreviewCodeStyle(context),
+                      codeTextStyle: lkmFilePreviewCodeStyle(context),
                     ),
                   ),
                   Positioned(

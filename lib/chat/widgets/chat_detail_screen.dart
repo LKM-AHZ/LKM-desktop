@@ -361,6 +361,161 @@ class _ChatBasisWidget extends HookConsumerWidget {
   }
 }
 
+/// The group number, with a tap-to-copy affordance.
+class _ChatRoomNumberTile extends StatelessWidget {
+  final SnChatRoom room;
+
+  const _ChatRoomNumberTile({required this.room});
+
+  @override
+  Widget build(BuildContext context) {
+    final number = room.roomNumber;
+    if (number == null) return const SizedBox.shrink();
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+      leading: Icon(
+        Symbols.tag,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      title: Text('chatRoomNumber'.tr()),
+      subtitle: Text('$number'),
+      trailing: IconButton(
+        icon: const Icon(Symbols.content_copy, size: 18),
+        tooltip: 'copy'.tr(),
+        onPressed: () {
+          Clipboard.setData(ClipboardData(text: '$number'));
+          showSnackBar('chatRoomNumberCopied'.tr());
+        },
+      ),
+    );
+  }
+}
+
+/// The announcement, editable by the owner and admins.
+class _ChatAnnouncementTile extends HookConsumerWidget {
+  final SnChatRoom room;
+  final String roomId;
+
+  const _ChatAnnouncementTile({required this.room, required this.roomId});
+
+  Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController(text: room.announcement ?? '');
+    final result = await showDialog<String?>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('chatAnnouncement'.tr()),
+        content: TextField(
+          controller: controller,
+          maxLines: 6,
+          minLines: 3,
+          maxLength: 2000,
+          decoration: InputDecoration(
+            hintText: 'chatAnnouncementHint'.tr(),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('cancel'.tr()),
+          ),
+          if (room.announcement?.isNotEmpty == true)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(''),
+              child: Text('chatAnnouncementClear'.tr()),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: Text('confirm'.tr()),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result == null || !context.mounted) return;
+    try {
+      await ref.read(chatApiProvider).put(
+        '/messager/chat/$roomId/announcement',
+        data: {'announcement': result},
+      );
+      ref.invalidate(chatRoomProvider(roomId));
+      if (context.mounted) showSnackBar('chatAnnouncementUpdated'.tr());
+    } catch (err) {
+      if (context.mounted) showErrorAlert(err);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selfRole = ref.watch(chatRoomIdentityProvider(roomId)).value?.role;
+    final canEdit = selfRole?.isManager ?? false;
+    final announcement = room.announcement;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+      leading: Icon(
+        Symbols.campaign,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      title: Text('chatAnnouncement'.tr()),
+      subtitle: Text(
+        announcement?.isNotEmpty == true
+            ? announcement!
+            : 'chatAnnouncementNone'.tr(),
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: canEdit
+          ? IconButton(
+              icon: const Icon(Symbols.edit, size: 18),
+              tooltip: 'edit'.tr(),
+              onPressed: () => _edit(context, ref),
+            )
+          : null,
+      onTap: canEdit ? () => _edit(context, ref) : null,
+    );
+  }
+}
+
+/// Room-wide mute: blocks ordinary members, never the owner or admins.
+class _ChatMuteAllTile extends HookConsumerWidget {
+  final SnChatRoom room;
+  final String roomId;
+
+  const _ChatMuteAllTile({required this.room, required this.roomId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selfRole = ref.watch(chatRoomIdentityProvider(roomId)).value?.role;
+    if (!(selfRole?.isManager ?? false)) return const SizedBox.shrink();
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+      secondary: Icon(
+        Symbols.voice_over_off,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      title: Text('chatMuteAll'.tr()),
+      subtitle: Text('chatMuteAllDescription'.tr()),
+      value: room.muteAll,
+      onChanged: (value) async {
+        try {
+          await ref.read(chatApiProvider).put(
+            '/messager/chat/$roomId/mute-all',
+            data: {'enabled': value},
+          );
+          ref.invalidate(chatRoomProvider(roomId));
+          if (context.mounted) {
+            showSnackBar(
+              value ? 'chatMuteAllEnabled'.tr() : 'chatMuteAllDisabled'.tr(),
+            );
+          }
+        } catch (err) {
+          if (context.mounted) showErrorAlert(err);
+        }
+      },
+    );
+  }
+}
+
 @RoutePage()
 class ChatDetailScreen extends HookConsumerWidget {
   final String id;
@@ -526,6 +681,11 @@ class ChatDetailScreen extends HookConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (currentRoom.type == 0) ...[
+                      _ChatRoomNumberTile(room: currentRoom),
+                      _ChatAnnouncementTile(room: currentRoom, roomId: id),
+                      _ChatMuteAllTile(room: currentRoom, roomId: id),
+                    ],
                     // Pin/Unpin Switch
                     if (isPinned.value != null)
                       SwitchListTile(

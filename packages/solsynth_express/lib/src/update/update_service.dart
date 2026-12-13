@@ -199,7 +199,7 @@ class UpdateService {
             : switch (target!.platform) {
                 'android' => () => installAndroidUpdate(
                   artifact.downloadUrl,
-                  apkName: 'solian-update-${release.tagName}.apk',
+                  apkName: 'lkm-update-${release.tagName}.apk',
                 ),
                 'windows' => () => performAutomaticWindowsUpdate(
                   context,
@@ -384,17 +384,17 @@ class UpdateService {
       final fileName = path.basename(entity.path);
       final removableFile =
           entity is File &&
-          ((fileName.startsWith('solian-update-') &&
+          ((fileName.startsWith('lkm-update-') &&
                   fileName.endsWith('.apk')) ||
-              (fileName.startsWith('solian-installer-') &&
+              (fileName.startsWith('lkm-installer-') &&
                   fileName.endsWith('.zip')) ||
-              (fileName.startsWith('solian-linux-') &&
+              (fileName.startsWith('lkm-linux-') &&
                   (fileName.endsWith('.zip') ||
                       fileName.endsWith('.AppImage'))));
       final removableDirectory =
           entity is Directory &&
-          (fileName.startsWith('solian-installer-') ||
-              fileName.startsWith('solian-linux-'));
+          (fileName.startsWith('lkm-installer-') ||
+              fileName.startsWith('lkm-linux-'));
       if (!removableFile && !removableDirectory) continue;
       try {
         await entity.delete(recursive: entity is Directory);
@@ -429,7 +429,7 @@ class UpdateService {
           url,
           apkName,
           'launcher_icon',
-          'https://apps.apple.com/us/app/solian/id6499032345',
+          'https://apps.apple.com/us/app/lkm/id6499032345',
         ),
       );
     } catch (error) {
@@ -578,7 +578,7 @@ class UpdateService {
       final tempDir = await getTemporaryDirectory();
       final extractDir = path.join(
         tempDir.path,
-        'solian-installer-${DateTime.now().millisecondsSinceEpoch}',
+        'lkm-installer-${DateTime.now().millisecondsSinceEpoch}',
       );
       final archive = ZipDecoder().decodeBytes(
         await File(zipPath).readAsBytes(),
@@ -662,7 +662,7 @@ class UpdateService {
       final tempDir = await getTemporaryDirectory();
       extractDir = path.join(
         tempDir.path,
-        'solian-linux-${DateTime.now().millisecondsSinceEpoch}',
+        'lkm-linux-${DateTime.now().millisecondsSinceEpoch}',
       );
       final archive = ZipDecoder().decodeBytes(
         await File(zipPath).readAsBytes(),
@@ -684,7 +684,7 @@ class UpdateService {
       if (home == null || home.isEmpty) return false;
       final destinationDir = path.join(home, '.local', 'bin');
       await Directory(destinationDir).create(recursive: true);
-      await File(appImage).copy(path.join(destinationDir, 'solian.AppImage'));
+      await File(appImage).copy(path.join(destinationDir, 'lkm.AppImage'));
       return true;
     } catch (error) {
       Logger.root.severe('[Solsynth Express] Linux install failed: $error');
@@ -761,7 +761,7 @@ class _InstallProgressDialogState extends State<_InstallProgressDialog> {
       await widget.service.cleanupPreviousUpdateArtifacts();
       downloaded = await widget.service._download(
         widget.updateUrl,
-        widget.linux ? 'solian-linux-' : 'solian-installer-',
+        widget.linux ? 'lkm-linux-' : 'lkm-installer-',
         widget.linux ? '.zip' : '.zip',
         onProgress: (received, total) {
           if (!mounted) return;

@@ -154,6 +154,25 @@ class ChatBackend {
     return byUid.values.toList(growable: false);
   }
 
+  /// Members of [topic], reused from the last fetch when there is one.
+  ///
+  /// The @ picker calls this on every keystroke; refetching a large room per
+  /// character would mean paging the whole member list again and again.
+  Future<List<Map<String, dynamic>>> memberDirectory(String topic) async {
+    final cached = _members[topic];
+    if (cached != null && cached.isNotEmpty) {
+      return cached.values.toList(growable: false);
+    }
+    return members(topic);
+  }
+
+  /// Whatever the directory already holds for [topic], without fetching.
+  ///
+  /// Used on the synchronous send path: a mention that cannot be resolved
+  /// because the room was never opened simply notifies nobody.
+  List<Map<String, dynamic>> memberDirectoryCached(String topic) =>
+      _members[topic]?.values.toList(growable: false) ?? const [];
+
   /// Online members of [topic], from chat presence.
   Map<String, dynamic> onlineStatus(String topic) {
     final uids = _online[topic] ?? const <String>{};

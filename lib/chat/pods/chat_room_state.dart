@@ -4,6 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/chat/backend/chat_backend.dart';
+import 'package:island/chat/backend/chat_models.dart';
 import 'package:island/chat/pods/chat_share_payload.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:island/chat/messages_notifier.dart';
@@ -18,6 +20,9 @@ import 'package:logging/logging.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
+
+/// Characters that may follow a mention handle without extending it.
+final RegExp _mentionBoundary = RegExp(r'[.,!?;:)\]}>，。！？；：）】》]');
 
 /// A deliberately unloaded range between two messages in the rendered list.
 class MessageLoadGap {
@@ -670,10 +675,50 @@ class ChatRoomStateNotifier extends Notifier<ChatRoomState> {
             editingTo: state.messageEditingTo,
             forwardingTo: state.messageForwardingTo,
             replyingTo: state.messageReplyingTo,
+            membersMentioned: _mentionedMemberIds(text),
           ),
     );
 
     clearInput();
+  }
+
+  /// Account ids of the members whose name was written as `@name` in [text].
+  ///
+  /// Matching is done against the member directory rather than re-parsing
+  /// tokens, because display names may contain spaces: the picker writes the
+  /// exact name, so a literal search finds it without tokenizing.
+  List<String> _mentionedMemberIds(String text) {
+    if (!text.contains('@')) return const [];
+    final members = ref.read(chatBackendProvider).memberDirectoryCached(roomId);
+    final mentioned = <String>{};
+    for (final member in members) {
+      final uid = '${member['account_id'] ?? ''}';
+      if (uid.isEmpty) continue;
+      final account = member['account'] is Map
+          ? Map<String, dynamic>.from(member['account'] as Map)
+          : const <String, dynamic>{};
+      final name = mentionDisplayName(member, account);
+      if (name.isEmpty) continue;
+      if (_containsMention(text, name)) mentioned.add(uid);
+    }
+    return mentioned.toList(growable: false);
+  }
+
+  /// True when [text] contains `@name` as a whole handle, not as a prefix of a
+  /// longer name — `@Ann` must not match a member called `Anna`.
+  static bool _containsMention(String text, String name) {
+    final handle = '@$name';
+    var from = 0;
+    while (true) {
+      final at = text.indexOf(handle, from);
+      if (at == -1) return false;
+      final end = at + handle.length;
+      final next = end < text.length ? text[end] : ' ';
+      if (next == ' ' || next == '\n' || _mentionBoundary.hasMatch(next)) {
+        return true;
+      }
+      from = end;
+    }
   }
 
   void applySharedPayload(ChatComposerSharePayload payload) {
