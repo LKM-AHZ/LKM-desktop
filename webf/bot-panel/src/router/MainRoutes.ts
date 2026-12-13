@@ -84,47 +84,26 @@ const MainRoutes = {
     {
       name: 'LifeMemory',
       path: '/life/memory',
-      component: () => import('@/views/life/LifeMemoryPage.vue')
+      component: () => import('@/views/life/LifeGroupPage.vue'),
+      props: { group: 'memory' }
     },
     {
-      name: 'LifePeople',
-      path: '/life/people',
-      component: () => import('@/views/life/LifePeoplePage.vue')
+      name: 'LifeStyle',
+      path: '/life/style',
+      component: () => import('@/views/life/LifeGroupPage.vue'),
+      props: { group: 'style' }
     },
     {
-      name: 'LifeExpressions',
-      path: '/life/expressions',
-      component: () => import('@/views/life/LifeExpressionsPage.vue')
+      name: 'LifeActivity',
+      path: '/life/activity',
+      component: () => import('@/views/life/LifeGroupPage.vue'),
+      props: { group: 'activity' }
     },
     {
-      name: 'LifeJargon',
-      path: '/life/jargon',
-      component: () => import('@/views/life/LifeJargonPage.vue')
-    },
-    {
-      name: 'LifeEmoji',
-      path: '/life/emojis',
-      component: () => import('@/views/life/LifeEmojiPage.vue')
-    },
-    {
-      name: 'LifeFocus',
-      path: '/life/focus',
-      component: () => import('@/views/life/LifeFocusPage.vue')
-    },
-    {
-      name: 'LifeMonitor',
-      path: '/life/monitor',
-      component: () => import('@/views/life/LifeMonitorPage.vue')
-    },
-    {
-      name: 'LifeRollout',
-      path: '/life/rollout',
-      component: () => import('@/views/life/LifeRolloutPage.vue')
-    },
-    {
-      name: 'LifeMigration',
-      path: '/life/migration',
-      component: () => import('@/views/life/LifeMigrationPage.vue')
+      name: 'LifeRuntime',
+      path: '/life/runtime',
+      component: () => import('@/views/life/LifeGroupPage.vue'),
+      props: { group: 'runtime' }
     },
     {
       name: 'PluginView',

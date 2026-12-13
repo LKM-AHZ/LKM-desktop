@@ -39,15 +39,6 @@
     "progress": "{count} / 3 已完成",
     "learnMore": "了解权限范围"
   },
-  "resources": {
-    "title": "相关资源",
-    "githubDesc": "给 LKMBot 点个 Star 吧！",
-    "docsTitle": "文档",
-    "docsDesc": "查阅 LKMBot 的官方文档。",
-    "afdianTitle": "爱发电",
-    "afdianDesc": "通过爱发电支持 LKMBot 团队。",
-    "subtitle": "文档、社区与生态资源，帮助你更好地使用 LKMBot。"
-  },
   "metrics": {
     "title": "今日运行情况",
     "tokens": "今日 Token 使用量",

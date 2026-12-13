@@ -194,10 +194,6 @@
     "memoryExport": "Export memories",
     "statusTitle": "Life layer status",
     "statusHint": "Current runtime status, useful to confirm the migration target.",
-    "configTitle": "Life configuration",
-    "configHint": "Edit and save; invalid fields are rejected.",
-    "save": "Save config",
-    "saved": "Config saved",
     "importTitle": "MaiBot history import",
     "importHint": "Preview is read-only. Run scripts/life/migrate.py import in the CLI for the real import, so a long request cannot block the panel.",
     "importCli": "Real import: scripts/life/migrate.py import",
@@ -227,5 +223,72 @@
       "errors": "Errors",
       "truncated": "Truncated"
     }
+  },
+  "persona": {
+    "title": "Persona Profiles",
+    "subtitle": "Extends the reply style per upstream persona_id; an empty id is the fallback profile every unconfigured session uses.",
+    "create": "New Profile",
+    "edit": "Edit Profile",
+    "empty": "No profiles yet",
+    "defaultId": "(default)",
+    "deleteTitle": "Delete profile",
+    "deleteHint": "The reply style settings of this profile will be removed. Continue?",
+    "deleted": "Profile deleted",
+    "save": "Save",
+    "saved": "Saved",
+    "idRequired": "Persona id is required",
+    "columns": {
+      "id": "Persona ID",
+      "name": "Name",
+      "quote": "Quote rate",
+      "segments": "Segment rate",
+      "typo": "Typo rate",
+      "maxChars": "Max chars",
+      "markdown": "Markdown",
+      "updated": "Updated"
+    },
+    "fields": {
+      "id": "Persona id (default for the fallback profile)",
+      "name": "Display name",
+      "basePrompt": "Base prompt",
+      "groupPrompt": "Group prompt",
+      "privatePrompt": "Private prompt",
+      "quoteRate": "Quote probability (0-1)",
+      "multiSegmentProb": "Segment probability (0-1)",
+      "typoRate": "Typo probability (0-1)",
+      "replyMaxChars": "Reply max chars",
+      "allowMarkdown": "Allow Markdown"
+    }
+  },
+  "messages": {
+    "title": "Message Archive",
+    "subtitle": "Recent archived messages and session activity; paused sessions are still archived but never answered.",
+    "sessions": "Active sessions",
+    "recent": "Recent messages",
+    "limit": "Limit",
+    "sinceMinutes": "Window (minutes)",
+    "paused": "Paused",
+    "notPaused": "Active",
+    "pauseRules": "Pause rules",
+    "emptySessions": "No active session in this window",
+    "emptyMessages": "No archived messages yet",
+    "columns": {
+      "id": "ID",
+      "time": "Time",
+      "session": "Session",
+      "sender": "Sender",
+      "text": "Content",
+      "messages": "Messages",
+      "state": "State",
+      "last": "Last active"
+    }
+  },
+  "config": {
+    "title": "Life Configuration",
+    "subtitle": "Edit the whole data/life/config.json document; the server validates on save and the bot applies it after a restart.",
+    "save": "Save config",
+    "saved": "Config saved; restart the bot to apply",
+    "savedNow": "Config saved",
+    "invalid": "Invalid JSON"
   }
 }

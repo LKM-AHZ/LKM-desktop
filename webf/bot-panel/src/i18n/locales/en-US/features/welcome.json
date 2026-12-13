@@ -39,15 +39,6 @@
     "progress": "{count} / 3 complete",
     "learnMore": "About these permissions"
   },
-  "resources": {
-    "title": "Resources",
-    "githubDesc": "Give us a Star!",
-    "docsTitle": "Documentation",
-    "docsDesc": "Read the official LKMBot documentation.",
-    "afdianTitle": "Afdian",
-    "afdianDesc": "Support the LKMBot team on Afdian.",
-    "subtitle": "Documentation, community, and resources for getting more from LKMBot."
-  },
   "metrics": {
     "title": "Today's activity",
     "tokens": "Tokens today",

@@ -100,8 +100,29 @@ export const lifeApi = {
   monitor(params: { session?: string; limit?: number }) {
     return get<Record<string, unknown>>('/api/v1/life/monitor', params);
   },
+  messages(limit = 50) {
+    return get<Record<string, unknown>[]>('/api/v1/life/messages', { limit });
+  },
+  sessions(params: { limit?: number; since_minutes?: number }) {
+    return get<Record<string, unknown>>('/api/v1/life/sessions', params);
+  },
   attention(umo?: string) {
     return get<Record<string, unknown>>('/api/v1/life/attention', { umo });
+  },
+  personaList(limit = 100) {
+    return get<Record<string, unknown>>('/api/v1/life/persona', { limit });
+  },
+  personaSave(id: string, payload: Record<string, unknown>) {
+    return send<Record<string, unknown>>(
+      'put',
+      `/api/v1/life/persona/${encodeURIComponent(id)}`,
+      payload,
+    );
+  },
+  personaDelete(id: string) {
+    return remove<{ deleted: number }>(
+      `/api/v1/life/persona/${encodeURIComponent(id)}`,
+    );
   },
   config() {
     return get<Record<string, unknown>>('/api/v1/life/config');

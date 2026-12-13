@@ -194,10 +194,6 @@
     "memoryExport": "导出记忆",
     "statusTitle": "生命层状态",
     "statusHint": "当前运行时状态，用于确认迁移目标。",
-    "configTitle": "生命层配置",
-    "configHint": "编辑后保存；字段校验失败会拒绝写入。",
-    "save": "保存配置",
-    "saved": "配置已保存",
     "importTitle": "MaiBot 历史导入",
     "importHint": "预览只读、不写库；实际导入请在 CLI 运行 scripts/life/migrate.py import，避免长请求阻塞面板。",
     "importCli": "写入请用 CLI：scripts/life/migrate.py import",
@@ -227,5 +223,72 @@
       "errors": "错误",
       "truncated": "截断"
     }
+  },
+  "persona": {
+    "title": "人格档案",
+    "subtitle": "按上游 persona_id 扩展回复风格；空 id 为默认档案，未配置的会话回退到它。",
+    "create": "新建档案",
+    "edit": "编辑档案",
+    "empty": "暂无档案",
+    "defaultId": "（默认）",
+    "deleteTitle": "删除档案",
+    "deleteHint": "该档案的回复风格设置将被删除，确定继续？",
+    "deleted": "档案已删除",
+    "save": "保存",
+    "saved": "已保存",
+    "idRequired": "请填写 Persona ID",
+    "columns": {
+      "id": "Persona ID",
+      "name": "名称",
+      "quote": "引用率",
+      "segments": "分段率",
+      "typo": "错字率",
+      "maxChars": "长度上限",
+      "markdown": "Markdown",
+      "updated": "更新时间"
+    },
+    "fields": {
+      "id": "Persona ID（填 default 表示默认档案）",
+      "name": "显示名称",
+      "basePrompt": "通用提示词",
+      "groupPrompt": "群聊提示词",
+      "privatePrompt": "私聊提示词",
+      "quoteRate": "引用概率（0-1）",
+      "multiSegmentProb": "分段概率（0-1）",
+      "typoRate": "错字概率（0-1）",
+      "replyMaxChars": "回复长度上限",
+      "allowMarkdown": "允许 Markdown"
+    }
+  },
+  "messages": {
+    "title": "消息归档",
+    "subtitle": "生命层归档的最近消息与会话活动；暂停的会话仍会归档但不回复。",
+    "sessions": "活跃会话",
+    "recent": "最近消息",
+    "limit": "条数",
+    "sinceMinutes": "时间窗口（分钟）",
+    "paused": "已暂停",
+    "notPaused": "正常",
+    "pauseRules": "暂停规则",
+    "emptySessions": "窗口内无活跃会话",
+    "emptyMessages": "暂无归档消息",
+    "columns": {
+      "id": "ID",
+      "time": "时间",
+      "session": "会话",
+      "sender": "发送者",
+      "text": "内容",
+      "messages": "消息数",
+      "state": "状态",
+      "last": "最后活跃"
+    }
+  },
+  "config": {
+    "title": "生命层配置",
+    "subtitle": "直接编辑 data/life/config.json 全文；保存时由服务端校验，重启 bot 后生效。",
+    "save": "保存配置",
+    "saved": "配置已保存，重启 bot 后生效",
+    "savedNow": "配置已保存",
+    "invalid": "JSON 格式不合法"
   }
 }

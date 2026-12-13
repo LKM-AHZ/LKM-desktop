@@ -76,6 +76,13 @@
     "focus": "心流时间线",
     "monitor": "计划器监控",
     "rollout": "灰度看板",
-    "migration": "数据迁移"
+    "migration": "数据迁移",
+    "persona": "人格档案",
+    "messages": "消息归档",
+    "config": "生命层配置",
+    "groupMemory": "记忆与人物",
+    "groupStyle": "人格与表达",
+    "groupActivity": "消息与监控",
+    "groupRuntime": "运行与配置"
   }
 }

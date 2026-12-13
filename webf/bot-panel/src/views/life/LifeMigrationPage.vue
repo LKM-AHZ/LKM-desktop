@@ -196,34 +196,6 @@
         </v-card>
       </v-col>
 
-      <v-col cols="12">
-        <v-card variant="tonal" class="pa-4">
-          <div class="d-flex align-center justify-space-between mb-2">
-            <div>
-              <div class="text-subtitle-1 font-weight-medium">
-                {{ tm('migration.configTitle') }}
-              </div>
-              <p class="text-body-2 mb-0">{{ tm('migration.configHint') }}</p>
-            </div>
-            <v-btn
-              variant="text"
-              prepend-icon="mdi-content-save-outline"
-              :loading="saving"
-              @click="saveConfig"
-            >
-              {{ tm('migration.save') }}
-            </v-btn>
-          </div>
-          <v-textarea
-            v-model="configText"
-            variant="outlined"
-            density="compact"
-            rows="18"
-            spellcheck="false"
-            :error-messages="configError ? [configError] : []"
-          />
-        </v-card>
-      </v-col>
     </v-row>
 
     <LifeConfirmDialog
@@ -247,13 +219,10 @@ import LifePageShell from './LifePageShell.vue';
 const { tm } = useModuleI18n('features/life');
 
 const loading = ref(false);
-const saving = ref(false);
 const previewing = ref(false);
 const rollingBack = ref(false);
 const error = ref('');
 const message = ref('');
-const configError = ref('');
-const configText = ref('');
 const exportUmo = ref('');
 const status = ref<Record<string, any> | null>(null);
 const source = ref('');
@@ -292,12 +261,10 @@ async function load() {
   loading.value = true;
   error.value = '';
   try {
-    const [config, statusPayload, runPayload] = await Promise.all([
-      lifeApi.config(),
+    const [statusPayload, runPayload] = await Promise.all([
       lifeApi.status(),
       lifeApi.migrationRuns(),
     ]);
-    configText.value = JSON.stringify(config, null, 2);
     status.value = statusPayload;
     runs.value = runPayload.runs || [];
   } catch (err) {
@@ -356,21 +323,6 @@ async function runRollback() {
     error.value = String(err);
   } finally {
     rollingBack.value = false;
-  }
-}
-
-async function saveConfig() {
-  saving.value = true;
-  configError.value = '';
-  try {
-    const parsed = JSON.parse(configText.value);
-    await lifeApi.saveConfig(parsed);
-    message.value = tm('migration.saved');
-    await load();
-  } catch (err) {
-    configError.value = String(err);
-  } finally {
-    saving.value = false;
   }
 }
 

@@ -76,6 +76,13 @@
     "focus": "Focus Timeline",
     "monitor": "Planner Monitor",
     "rollout": "Rollout",
-    "migration": "Data Migration"
+    "migration": "Data Migration",
+    "persona": "Personas",
+    "messages": "Messages",
+    "config": "Life Config",
+    "groupMemory": "Memory & People",
+    "groupStyle": "Persona & Style",
+    "groupActivity": "Messages & Monitoring",
+    "groupRuntime": "Runtime & Config"
   }
 }
