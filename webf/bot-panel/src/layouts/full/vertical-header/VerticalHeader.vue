@@ -23,7 +23,7 @@ import DesktopUpdateProgress from "@/components/shared/DesktopUpdateProgress.vue
 import { useLanguageSwitcher } from "@/i18n/composables";
 import type { Locale } from "@/i18n/types";
 import AboutPage from "@/views/AboutPage.vue";
-import { authApi, statsApi, updatesApi } from "@/api/v1";
+import { statsApi, updatesApi } from "@/api/v1";
 import { getDesktopRuntimeInfo } from "@/utils/desktopRuntime";
 
 enableKatex();
@@ -48,16 +48,9 @@ const LAST_BOT_ROUTE_KEY = "lkmbot:last_bot_route";
 const LAST_CHAT_ROUTE_KEY = "lkmbot:last_chat_route";
 const SHOW_PRE_RELEASES_KEY = "lkmbot:updateDialog:showPreReleases";
 let dialog = ref(false);
-let accountWarning = ref(false);
-let accountWarningMd5 = ref(false);
-let accountWarningUpgrade = ref(false);
 let updateStatusDialog = ref(false);
 let aboutDialog = ref(false);
 const username = localStorage.getItem("user");
-let password = ref("");
-let newPassword = ref("");
-let confirmPassword = ref("");
-let newUsername = ref("");
 let status = ref("");
 let updateStatus = ref("");
 let releaseMessage = ref("");
@@ -250,56 +243,6 @@ const updateProgressMessage = computed(() => {
     t("core.header.updateDialog.progress.preparing")
   );
 });
-// Form validation
-const formValid = ref(true);
-const passwordRules = computed(() => [
-  (v: string) =>
-    !!v || t("core.header.accountDialog.validation.passwordRequired"),
-  (v: string) =>
-    v.length >= 8 ||
-    t("core.header.accountDialog.validation.passwordMinLength"),
-  (v: string) =>
-    /[A-Z]/.test(v) ||
-    t("core.header.accountDialog.validation.passwordUppercase"),
-  (v: string) =>
-    /[a-z]/.test(v) ||
-    t("core.header.accountDialog.validation.passwordLowercase"),
-  (v: string) =>
-    /\d/.test(v) || t("core.header.accountDialog.validation.passwordDigit"),
-]);
-const confirmPasswordRules = computed(() => [
-  (v: string) =>
-    !newPassword.value ||
-    !!v ||
-    t("core.header.accountDialog.validation.passwordRequired"),
-  (v: string) =>
-    !newPassword.value ||
-    v === newPassword.value ||
-    t("core.header.accountDialog.validation.passwordMatch"),
-]);
-const usernameRules = computed(() => [
-  (v: string) =>
-    !v ||
-    v.length >= 3 ||
-    t("core.header.accountDialog.validation.usernameMinLength"),
-]);
-
-// 显示密码相关
-const showPassword = ref(false);
-const showNewPassword = ref(false);
-const showConfirmPassword = ref(false);
-const currentPasswordInput = ref();
-const newPasswordInput = ref();
-const confirmPasswordInput = ref();
-const newUsernameInput = ref();
-
-// 账户修改状态
-const accountEditStatus = ref({
-  loading: false,
-  success: false,
-  error: false,
-  message: "",
-});
 
 function cancelDesktopUpdate() {
   if (desktopUpdateInstalling.value) {
@@ -432,57 +375,6 @@ const isPreRelease = (version: string) => {
   return preReleaseKeywords.some((keyword) => lowerVersion.includes(keyword));
 };
 
-// 账户修改
-function accountEdit() {
-  accountEditStatus.value.loading = true;
-  accountEditStatus.value.error = false;
-  accountEditStatus.value.success = false;
-
-  const currentPasswordValue = password.value ? password.value : "";
-  const newPasswordValue = newPassword.value ? newPassword.value : "";
-  const confirmPasswordValue = confirmPassword.value
-    ? confirmPassword.value
-    : "";
-
-  authApi
-    .updateAccount({
-      password: currentPasswordValue,
-      new_password: newPasswordValue,
-      confirm_password: confirmPasswordValue,
-      new_username: newUsername.value || username || undefined,
-    })
-    .then((res) => {
-      if (res.data.status == "error") {
-        accountEditStatus.value.error = true;
-        accountEditStatus.value.message = res.data.message || "";
-        password.value = "";
-        newPassword.value = "";
-        confirmPassword.value = "";
-        return;
-      }
-      accountEditStatus.value.success = true;
-      accountEditStatus.value.message = res.data.message || "";
-      setTimeout(() => {
-        dialog.value = !dialog.value;
-        authStore.logout();
-      }, 2000);
-    })
-    .catch((err) => {
-      console.log(err);
-      accountEditStatus.value.error = true;
-      accountEditStatus.value.message =
-        typeof err === "string"
-          ? err
-          : t("core.header.accountDialog.messages.updateFailed");
-      password.value = "";
-      newPassword.value = "";
-      confirmPassword.value = "";
-    })
-    .finally(() => {
-      accountEditStatus.value.loading = false;
-    });
-}
-
 function getVersion() {
   statsApi
     .version()
@@ -493,60 +385,10 @@ function getVersion() {
         res.data.data.version || "",
         res.data.data?.dashboard_version || undefined,
       );
-      const change_pwd_hint = res.data.data?.change_pwd_hint;
-      const md5_pwd_hint = res.data.data?.md5_pwd_hint;
-      const password_upgrade_required =
-        res.data.data?.password_upgrade_required;
-      if (change_pwd_hint || md5_pwd_hint || password_upgrade_required) {
-        dialog.value = true;
-        accountWarning.value = true;
-        accountWarningUpgrade.value = !!password_upgrade_required;
-        accountWarningMd5.value =
-          !!md5_pwd_hint && !password_upgrade_required;
-        if (
-          change_pwd_hint ||
-          (md5_pwd_hint && !password_upgrade_required)
-        ) {
-          localStorage.setItem("change_pwd_hint", "true");
-        } else {
-          localStorage.removeItem("change_pwd_hint");
-        }
-        if (md5_pwd_hint && !password_upgrade_required) {
-          localStorage.setItem("md5_pwd_hint", "true");
-        } else {
-          localStorage.removeItem("md5_pwd_hint");
-        }
-        if (password_upgrade_required) {
-          localStorage.setItem("password_upgrade_required", "true");
-        } else {
-          localStorage.removeItem("password_upgrade_required");
-        }
-      } else {
-        accountWarningMd5.value = false;
-        accountWarningUpgrade.value = false;
-        localStorage.removeItem("change_pwd_hint");
-        localStorage.removeItem("md5_pwd_hint");
-        localStorage.removeItem("password_upgrade_required");
-      }
     })
     .catch((err) => {
       console.log(err);
     });
-}
-
-function initPasswordWarningFromStorage() {
-  const hasChangePwdHint = localStorage.getItem("change_pwd_hint") === "true";
-  const hasMd5PwdHint =
-    localStorage.getItem("md5_pwd_hint") === "true";
-  const hasPasswordUpgradeRequired =
-    localStorage.getItem("password_upgrade_required") === "true";
-  if (hasChangePwdHint || hasMd5PwdHint || hasPasswordUpgradeRequired) {
-    dialog.value = true;
-    accountWarning.value = true;
-    accountWarningUpgrade.value = hasPasswordUpgradeRequired;
-    accountWarningMd5.value =
-      hasMd5PwdHint && !hasPasswordUpgradeRequired;
-  }
 }
 
 function checkUpdate() {
@@ -930,7 +772,6 @@ function openReleaseNotesDialog(body: string, tag: string) {
 
 getVersion();
 checkUpdate();
-initPasswordWarningFromStorage();
 
 commonStore.getStartTime();
 
@@ -1878,10 +1719,9 @@ onMounted(async () => {
       </v-card>
     </v-dialog>
 
-    <!-- 账户对话框 -->
+    <!-- 账户对话框：身份由社区后台统一管理，这里只展示当前账号 -->
     <v-dialog
       v-model="dialog"
-      persistent
       :max-width="$vuetify.display.xs ? '90%' : '500'"
     >
       <v-card class="account-dialog">
@@ -1892,139 +1732,28 @@ onMounted(async () => {
               :subtitle="t('core.header.accountDialog.title')"
             ></logo>
           </div>
-          <v-alert
-            v-if="accountWarning"
-            type="warning"
-            variant="tonal"
-            border="start"
-            class="mb-4"
-          >
-            <strong>{{
-              t(
-                accountWarningUpgrade
-                  ? "core.header.accountDialog.securityWarningUpgrade"
-                  : accountWarningMd5
-                  ? "core.header.accountDialog.securityWarningMd5"
-                  : "core.header.accountDialog.securityWarning",
-              )
-            }}</strong>
-          </v-alert>
-
-          <v-alert
-            v-if="accountEditStatus.success"
-            type="success"
-            variant="tonal"
-            border="start"
-            class="mb-4"
-          >
-            {{ accountEditStatus.message }}
-          </v-alert>
-
-          <v-alert
-            v-if="accountEditStatus.error"
-            type="error"
-            variant="tonal"
-            border="start"
-            class="mb-4"
-          >
-            {{ accountEditStatus.message }}
-          </v-alert>
-
-          <v-form v-model="formValid" @submit.prevent="accountEdit">
-            <v-text-field
-              ref="currentPasswordInput"
-              v-model="password"
-              :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
-              :type="showPassword ? 'text' : 'password'"
-              :label="t('core.header.accountDialog.form.currentPassword')"
-              variant="outlined"
-              required
-              clearable
-              @click:append-inner="showPassword = !showPassword"
-              @keydown.tab.exact.prevent="newPasswordInput?.focus()"
-              prepend-inner-icon="mdi-lock-outline"
-              hide-details="auto"
-              class="mb-4"
-            ></v-text-field>
-
-            <v-text-field
-              ref="newPasswordInput"
-              v-model="newPassword"
-              :append-inner-icon="showNewPassword ? 'mdi-eye-off' : 'mdi-eye'"
-              :type="showNewPassword ? 'text' : 'password'"
-              :rules="passwordRules"
-              :label="t('core.header.accountDialog.form.newPassword')"
-              variant="outlined"
-              clearable
-              @click:append-inner="showNewPassword = !showNewPassword"
-              @keydown.tab.shift.prevent="currentPasswordInput?.focus()"
-              @keydown.tab.exact.prevent="confirmPasswordInput?.focus()"
-              prepend-inner-icon="mdi-lock-plus-outline"
-              :hint="t('core.header.accountDialog.form.passwordHint')"
-              persistent-hint
-              class="mb-4"
-            ></v-text-field>
-
-            <v-text-field
-              ref="confirmPasswordInput"
-              v-model="confirmPassword"
-              :append-inner-icon="
-                showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye'
-              "
-              :type="showConfirmPassword ? 'text' : 'password'"
-              :rules="confirmPasswordRules"
-              :label="t('core.header.accountDialog.form.confirmPassword')"
-              variant="outlined"
-              clearable
-              @click:append-inner="showConfirmPassword = !showConfirmPassword"
-              @keydown.tab.shift.prevent="newPasswordInput?.focus()"
-              @keydown.tab.exact.prevent="newUsernameInput?.focus()"
-              prepend-inner-icon="mdi-lock-check-outline"
-              :hint="t('core.header.accountDialog.form.confirmPasswordHint')"
-              persistent-hint
-              class="mb-4"
-            ></v-text-field>
-
-            <v-text-field
-              ref="newUsernameInput"
-              v-model="newUsername"
-              :rules="usernameRules"
-              :label="t('core.header.accountDialog.form.newUsername')"
-              variant="outlined"
-              clearable
-              @keydown.tab.shift.prevent="confirmPasswordInput?.focus()"
-              prepend-inner-icon="mdi-account-edit-outline"
-              :hint="t('core.header.accountDialog.form.usernameHint')"
-              persistent-hint
-              class="mb-3"
-            ></v-text-field>
-          </v-form>
-
+          <v-list-item
+            :title="username || ''"
+            prepend-icon="mdi-account-circle-outline"
+            class="px-0"
+          ></v-list-item>
           <div class="text-caption text-medium-emphasis mt-2">
-            {{ t("core.header.accountDialog.form.defaultCredentials") }}
+            {{ t("core.header.accountDialog.form.managedByConsole") }}
           </div>
         </v-card-text>
 
         <v-card-actions class="pa-4">
           <v-spacer></v-spacer>
-          <v-btn
-            v-if="!accountWarning"
-            variant="tonal"
-            color="secondary"
-            @click="dialog = false"
-            :disabled="accountEditStatus.loading"
-          >
+          <v-btn variant="tonal" color="secondary" @click="dialog = false">
             {{ t("core.header.accountDialog.actions.cancel") }}
           </v-btn>
           <v-btn
             color="primary"
             variant="tonal"
-            @click="accountEdit"
-            :loading="accountEditStatus.loading"
-            :disabled="!formValid"
-            prepend-icon="mdi-content-save"
+            @click="authStore.logout()"
+            prepend-icon="mdi-logout"
           >
-            {{ t("core.header.accountDialog.actions.save") }}
+            {{ t("core.header.buttons.logout") }}
           </v-btn>
         </v-card-actions>
       </v-card>

@@ -17,7 +17,6 @@ import enUSConsole from './features/console.json';
 import enUSTrace from './features/trace.json';
 import enUSAbout from './features/about.json';
 import enUSSettings from './features/settings.json';
-import enUSAuth from './features/auth.json';
 import enUSChart from './features/chart.json';
 import enUSDashboard from './features/dashboard.json';
 import enUSCron from './features/cron.json';
@@ -58,7 +57,6 @@ export default {
       trace: enUSTrace,
       about: enUSAbout,
       settings: enUSSettings,
-      auth: enUSAuth,
       chart: enUSChart,
       dashboard: enUSDashboard,
       cron: enUSCron,

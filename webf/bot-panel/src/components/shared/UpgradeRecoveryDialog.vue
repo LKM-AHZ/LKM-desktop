@@ -239,7 +239,7 @@ async function detectUpgradeMismatch() {
   detecting = true;
   try {
     const v1Response = await recoveryClient.get<ApiEnvelope<unknown>>(
-      '/api/v1/auth/setup-status',
+      '/api/v1/auth/session',
       recoveryRequestConfig(true),
     );
     if (!isMissingApiKeyResponse(v1Response)) {

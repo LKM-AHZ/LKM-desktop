@@ -48,7 +48,7 @@ export function useConversations(chatboxMode: boolean = false) {
             }
         } catch (err: any) {
             if (err.response?.status === 401) {
-                router.push('/auth/login?redirect=/chatbox');
+                router.push({ name: 'Unavailable' });
             }
             console.error(err);
         }

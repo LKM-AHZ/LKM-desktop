@@ -400,10 +400,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { ArrowDown } from '@lucide/vue';
-import { authApi, chatApi, configProfileApi, configRouteApi, type OpenConfig } from '@/api/v1';
+import { chatApi, configProfileApi, configRouteApi, type OpenConfig } from '@/api/v1';
 import { useModuleI18n } from '@/i18n/composables';
 import { useAuthStore } from '@/stores/auth';
 import { useCustomizerStore } from '@/stores/customizer';
@@ -566,40 +566,19 @@ function isChatRecordStreaming(record: ChatRecord): boolean {
   return isMessageStreaming(record, index);
 }
 
-let mounted = true;
-
 async function checkAccess() {
   ready.value = false;
-  const redirect = getPluginInstallReturnUrl(router, route.query.redirect);
+  // 面板身份完全由社区后台 SSO 接管：没有自有登录页，未登录即不可用。
   if (!authStore.has_token()) {
-    void router.replace({ path: '/auth/login', query: { redirect } });
+    void router.replace({ name: 'Unavailable' });
     return;
   }
-  try {
-    const setupStatus = await authApi.setupStatus();
-    if (!mounted) return;
-    if (setupStatus.data.status !== 'ok') {
-      throw new Error('Unable to check setup status');
-    }
-    if (setupStatus.data?.data?.setup_required) {
-      void router.replace({ path: '/auth/setup', query: { redirect } });
-      return;
-    }
-    ready.value = true;
-    startInitialTyping();
-  } catch {
-    if (mounted) {
-      void router.replace({ path: '/auth/login', query: { redirect } });
-    }
-  }
+  ready.value = true;
+  startInitialTyping();
 }
 
 onMounted(() => {
   void checkAccess();
-});
-
-onBeforeUnmount(() => {
-  mounted = false;
 });
 
 function confirmNotice() {

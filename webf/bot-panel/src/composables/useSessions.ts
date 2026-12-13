@@ -67,7 +67,7 @@ export function useSessions(chatboxMode: boolean = false) {
             if (requestId !== sessionsRequestId) return;
             sessionsPagination.error = true;
             if (err.response?.status === 401) {
-                router.push('/auth/login?redirect=/chatbox');
+                router.push({ name: 'Unavailable' });
             }
             console.error(err);
         } finally {

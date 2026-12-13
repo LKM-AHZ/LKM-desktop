@@ -704,7 +704,8 @@ class AdminApi {
   ///
   /// 面板运行在 WebF / 沙箱 iframe 里，读不到 bot 的 HttpOnly cookie，故不能复用
   /// 浏览器 302 流程；票据走服务端一次性兑换，令牌只交给当前面板进程。
-  /// 未登录后台或缺少 `admin.bot_panel` 时返回无令牌会话（面板落到自带登录页）。
+  /// 未登录后台或缺少 `admin.bot_panel` 时返回无令牌会话（宿主显示“无法打开面板”，
+  /// 面板没有自带登录页可回落）。
   Future<AdminBotSession> botPanelSession() async {
     final origin = Uri.parse(_client.baseUrl).origin;
     final apiBase = '$origin/bot';
@@ -739,7 +740,7 @@ class AdminApi {
         }
       }
     } on ApiException {
-      // 后台会话缺失/无权限（403）：保持无令牌，由面板自己的登录页兜底。
+      // 后台会话缺失/无权限（403）：保持无令牌，宿主显示“无法打开面板”。
     } catch (_) {
       // 网络或 bot 未接入：同样不阻塞面板加载。
     }

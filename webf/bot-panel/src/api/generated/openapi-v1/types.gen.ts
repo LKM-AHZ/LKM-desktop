@@ -389,16 +389,6 @@ export type KnowledgeRetrieveRequest = {
     score_threshold?: number;
 };
 
-export type LoginRequest = {
-    username: string;
-    password: string;
-    /**
-     * TOTP code or recovery code when two-factor authentication is required.
-     */
-    code?: string;
-    trust_device_flag?: boolean;
-};
-
 export type McpServerConfig = {
     name: string;
     enabled?: boolean;
@@ -695,12 +685,6 @@ export type SessionRuleRequest = {
     [key: string]: unknown | string | DynamicConfig;
 };
 
-export type SetupAuthRequest = {
-    username: string;
-    password: string;
-    confirm_password: string;
-};
-
 export type SkillPatchRequest = {
     enabled?: boolean;
     display_name?: string;
@@ -771,11 +755,6 @@ export type ToolPermissionPatch = {
 
 export type permission = 'admin' | 'member';
 
-export type TotpSetupRequest = {
-    code?: string;
-    secret?: string;
-};
-
 export type TraceSettingsRequest = {
     enabled?: boolean;
     level?: string;
@@ -794,13 +773,6 @@ export type UmoListRequest = {
 };
 
 export type scope = 'all' | 'group' | 'private' | 'custom_group';
-
-export type UpdateAccountRequest = {
-    password: string;
-    new_password?: string;
-    confirm_password?: string;
-    new_username?: string;
-};
 
 export type UpdateRequest = {
     version?: string;
@@ -829,49 +801,9 @@ export type ViewActionRequest = {
     data?: unknown;
 };
 
-export type LoginData = {
-    body: LoginRequest;
-};
-
-export type LoginResponse = (SuccessEnvelope);
-
-export type LoginError = (ErrorEnvelope);
-
 export type LogoutResponse = (SuccessEnvelope);
 
 export type LogoutError = unknown;
-
-export type GetAuthSetupStatusResponse = (SuccessEnvelope);
-
-export type GetAuthSetupStatusError = unknown;
-
-export type SetupAuthData = {
-    body: SetupAuthRequest;
-};
-
-export type SetupAuthResponse = (SuccessEnvelope);
-
-export type SetupAuthError = unknown;
-
-export type SetupTotpData = {
-    body?: TotpSetupRequest;
-};
-
-export type SetupTotpResponse = (SuccessEnvelope);
-
-export type SetupTotpError = unknown;
-
-export type RecoverTotpResponse = (SuccessEnvelope);
-
-export type RecoverTotpError = unknown;
-
-export type UpdateAuthAccountData = {
-    body: UpdateAccountRequest;
-};
-
-export type UpdateAuthAccountResponse = (SuccessEnvelope);
-
-export type UpdateAuthAccountError = unknown;
 
 export type ListApiKeysResponse = (SuccessEnvelope);
 

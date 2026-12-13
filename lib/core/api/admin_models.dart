@@ -69,7 +69,7 @@ class AdminReviewSummary {
 }
 
 /// 内嵌 bot 面板的启动会话：API 基址 + 由 SSO 票据换来的面板 JWT。
-/// `token == null` 表示当前没有可用的后台管理员会话，面板退回自带登录页。
+/// `token == null` 表示当前没有可用的后台管理员会话，宿主显示“无法打开面板”。
 class AdminBotSession {
   const AdminBotSession({
     required this.apiBase,

@@ -39,7 +39,6 @@ import {
   type GhproxyTestRequest,
   type KnowledgeBaseCreateRequest,
   type KnowledgeBaseRequest,
-  type LoginRequest,
   type ListConversationsData,
   type McpServerConfig,
   type ModelScopeSyncRequest,
@@ -50,14 +49,11 @@ import {
   type ProviderConfigRequest,
   type PypiIndexTestRequest,
   type RuntimeInfo,
-  type SetupAuthRequest,
   type SessionGroupRequest,
   type SessionRuleRequest,
   type UmoListRequest,
   type SuccessEnvelope,
-  type TotpSetupRequest,
   type TraceSettingsRequest,
-  type UpdateAccountRequest,
   type UpdateRequest,
 } from './generated/openapi-v1';
 import { apiV1Client, fetchWithAuth, httpClient } from './http';
@@ -560,26 +556,8 @@ export const providerApi = {
 };
 
 export const authApi = {
-  login(payload: LoginRequest) {
-    return typed<any>(openApiV1.login({ body: payload }));
-  },
   logout() {
     return typed<OpenConfig>(openApiV1.logout());
-  },
-  setupStatus() {
-    return typed<any>(openApiV1.getAuthSetupStatus());
-  },
-  setup(payload: SetupAuthRequest) {
-    return typed<OpenConfig>(openApiV1.setupAuth({ body: payload }));
-  },
-  setupTotp(payload?: TotpSetupRequest) {
-    return typed<any>(openApiV1.setupTotp({ body: payload }));
-  },
-  recoverTotp() {
-    return typed<any>(openApiV1.recoverTotp());
-  },
-  updateAccount(payload: UpdateAccountRequest) {
-    return typed<OpenConfig>(openApiV1.updateAuthAccount({ body: payload }));
   },
 };
 

@@ -48,7 +48,6 @@ export class I18nLoader {
       { name: 'features/trace', path: 'features/trace.json' },
       { name: 'features/about', path: 'features/about.json' },
       { name: 'features/settings', path: 'features/settings.json' },
-      { name: 'features/auth', path: 'features/auth.json' },
       { name: 'features/chart', path: 'features/chart.json' },
       { name: 'features/dashboard', path: 'features/dashboard.json' },
       { name: 'features/cron', path: 'features/cron.json' },

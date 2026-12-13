@@ -1,12 +1,7 @@
 import { defineStore } from 'pinia';
 import { useCustomizerStore } from '@/stores/customizer';
-import { chatPreferences } from '@/utils/chatPreferences';
 import { router } from '@/router';
-import {
-  authApi,
-  providerApi,
-  systemConfigApi,
-} from '@/api/v1';
+import { authApi } from '@/api/v1';
 import { httpClient } from '@/api/http';
 import { useProviderModelSelection } from '@/composables/useProviderModelSelection';
 
@@ -14,126 +9,8 @@ export const useAuthStore = defineStore("auth", {
   state: () => ({
     // @ts-ignore
     username: '',
-    returnUrl: null,
   }),
   actions: {
-    async finishAuthenticatedSession(data: any): Promise<void> {
-      this.username = data.username;
-      localStorage.setItem('user', this.username);
-      localStorage.setItem('token', data.token);
-      useProviderModelSelection();
-      useCustomizerStore().chatNavigationInSidebar = chatPreferences().global.navigationInSidebar === true;
-      const passwordUpgradeRequired = !!data?.password_upgrade_required;
-      const md5PwdHint = !!data?.md5_pwd_hint;
-      const passwordWarning =
-        !!data?.change_pwd_hint ||
-        (md5PwdHint && !passwordUpgradeRequired);
-      if (passwordWarning) {
-        localStorage.setItem('change_pwd_hint', 'true');
-        if (md5PwdHint && !passwordUpgradeRequired) {
-          localStorage.setItem('md5_pwd_hint', 'true');
-        } else {
-          localStorage.removeItem('md5_pwd_hint');
-        }
-      } else {
-        localStorage.removeItem('change_pwd_hint');
-        localStorage.removeItem('md5_pwd_hint');
-      }
-      if (passwordUpgradeRequired) {
-        localStorage.setItem('password_upgrade_required', 'true');
-      } else {
-        localStorage.removeItem('password_upgrade_required');
-      }
-
-      const onboardingCompleted = await this.checkOnboardingCompleted();
-      this.returnUrl = null;
-      if (passwordWarning) {
-        router.push('/auth/setup');
-        return;
-      }
-      if (onboardingCompleted) {
-        router.push('/dashboard/default');
-      } else {
-        router.push('/welcome');
-      }
-    },
-    async login(
-      username: string,
-      password: string,
-      code?: string,
-      trustDeviceToken = false,
-    ): Promise<'totp_required' | 'upgrade_recovery_required' | void> {
-      try {
-        const res = await authApi.login({
-          username,
-          password,
-          code,
-          trust_device_flag: trustDeviceToken,
-        });
-
-        if (res.data.status === 'error') {
-          return Promise.reject(res.data.message);
-        }
-
-        await this.finishAuthenticatedSession(res.data.data);
-      } catch (error: any) {
-        if (error?.response?.status === 401 && error.response?.data?.data?.totp_required) {
-          return 'totp_required';
-        }
-        return Promise.reject(error?.response?.data?.message || error);
-      }
-    },
-    async setup(
-      username: string,
-      password: string,
-      confirmPassword: string,
-    ): Promise<void> {
-      try {
-        const res = await authApi.setup({
-          username,
-          password,
-          confirm_password: confirmPassword,
-        });
-
-        if (res.data.status === 'error') {
-          return Promise.reject(res.data.message);
-        }
-
-        await this.finishAuthenticatedSession(res.data.data);
-      } catch (error) {
-        return Promise.reject(error);
-      }
-    },
-    async checkOnboardingCompleted(): Promise<boolean> {
-      try {
-        // 1. 检查平台配置
-        const platformRes = await systemConfigApi.get();
-        const systemConfig = (platformRes.data.data as any).config || {};
-        const hasPlatform = (systemConfig.platform || []).length > 0;
-        if (!hasPlatform) return false;
-
-        // 2. 检查提供者配置
-        const providerRes = await providerApi.schema();
-        const providers = providerRes.data.data?.providers || [];
-        const sources = providerRes.data.data?.provider_sources || [];
-        const sourceMap = new Map();
-        sources.forEach((s: any) => sourceMap.set(s.id, s.provider_type));
-        
-        const hasProvider = providers.some((provider: any) => {
-          if (provider.provider_type) return provider.provider_type === 'chat_completion';
-          if (provider.provider_source_id) {
-            const type = sourceMap.get(provider.provider_source_id);
-            if (type === 'chat_completion') return true;
-          }
-          return String(provider.type || '').includes('chat_completion');
-        });
-
-        return hasProvider;
-      } catch (e) {
-        console.error('Failed to check onboarding status:', e);
-        return false;
-      }
-    },
     /**
      * 会话水合：社区后台 SSO 免登只写 httpOnly cookie（见后端 `auth_sso`），而面板的路由守卫
      * 与 WebSocket/SSE 都依赖 `localStorage.token`，故首次进入内嵌面板时用既有 cookie 换 token。
@@ -171,7 +48,7 @@ export const useAuthStore = defineStore("auth", {
         // Storage availability must not prevent logout or the in-memory reset.
       }
       void authApi.logout().catch(() => undefined);
-      router.push('/auth/login');
+      router.push({ name: 'Unavailable' });
     },
     has_token(): boolean {
       return !!localStorage.getItem('token');

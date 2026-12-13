@@ -103,33 +103,16 @@ function normalizeAxiosError(error: AxiosError) {
       requestPath = '';
     }
 
-    const isAuthChallenge =
-      [
-        '/api/v1/auth/login',
-        '/api/v1/auth/setup',
-        '/api/v1/auth/setup-status',
-        // 会话水合：未登录时 401 是正常路径（守卫据此判定"未登录"），不该再触发跳转副作用。
-        '/api/v1/auth/session',
-      ].includes(requestPath) ||
-      Boolean(
-        (
-          error.response.data as
-            | { data?: { totp_required?: boolean } }
-            | undefined
-        )?.data?.totp_required,
-      );
+    // 会话水合：未登录时 401 是正常路径（守卫据此判定"未登录"），不该再触发跳转副作用。
+    const isAuthChallenge = requestPath === '/api/v1/auth/session';
 
     if (requestPath.startsWith('/api/') && !isAuthChallenge) {
-      [
-        'user',
-        'token',
-        'change_pwd_hint',
-        'md5_pwd_hint',
-        'password_upgrade_required',
-      ].forEach((key) => localStorage.removeItem(key));
+      ['user', 'token', 'change_pwd_hint', 'md5_pwd_hint', 'password_upgrade_required'].forEach(
+        (key) => localStorage.removeItem(key),
+      );
 
-      if (!window.location.hash.startsWith('#/auth/login')) {
-        window.location.hash = '/auth/login';
+      if (!window.location.hash.startsWith('#/unavailable')) {
+        window.location.hash = '/unavailable';
       }
     }
   }

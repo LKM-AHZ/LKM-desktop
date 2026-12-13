@@ -48,13 +48,6 @@
     <template v-else-if="itemMeta?._special === 'select_plugin_set'">
       <PluginSetSelector :model-value="modelValue" :selection-only="itemMeta?.selection_only" @update:model-value="emitUpdate" />
     </template>
-    <template v-else-if="itemMeta?._special === 'dashboard_totp_manager'">
-      <DashboardTotpManager
-        :model-value="Boolean(modelValue)"
-        :config-root="configRoot"
-        @update:model-value="emitUpdate"
-      />
-    </template>
     <template v-else-if="itemMeta?._special === 'local_permission_matrix'">
       <LocalPermissionMatrix
         :model-value="modelValue"
@@ -286,7 +279,6 @@ import ProviderSelector from './ProviderSelector.vue'
 import PersonaSelector from './PersonaSelector.vue'
 import KnowledgeBaseSelector from './KnowledgeBaseSelector.vue'
 import PluginSetSelector from './PluginSetSelector.vue'
-import DashboardTotpManager from './DashboardTotpManager.vue'
 import LocalPermissionMatrix from './LocalPermissionMatrix.vue'
 import { computed, ref, watch } from 'vue'
 import ConfigNumberInput from './ConfigNumberInput.vue'

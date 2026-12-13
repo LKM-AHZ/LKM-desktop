@@ -17,7 +17,6 @@ import zhCNConsole from './features/console.json';
 import zhCNTrace from './features/trace.json';
 import zhCNAbout from './features/about.json';
 import zhCNSettings from './features/settings.json';
-import zhCNAuth from './features/auth.json';
 import zhCNChart from './features/chart.json';
 import zhCNDashboard from './features/dashboard.json';
 import zhCNCron from './features/cron.json';
@@ -58,7 +57,6 @@ export default {
       trace: zhCNTrace,
       about: zhCNAbout,
       settings: zhCNSettings,
-      auth: zhCNAuth,
       chart: zhCNChart,
       dashboard: zhCNDashboard,
       cron: zhCNCron,
