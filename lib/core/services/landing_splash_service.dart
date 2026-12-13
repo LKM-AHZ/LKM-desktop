@@ -146,7 +146,7 @@ List<CloudLandingAsset> loadLandingManifest(SharedPreferences? prefs) {
 /// Resolves an active, already-downloaded cloud landing asset synchronously from
 /// local storage. Limited-time assets take priority over general assets when
 /// active. Returns `null` when no downloaded asset is ready, so the caller can
-/// fall back to bundled assets without any network loading.
+/// fall back to the LKM orbit artwork without any network loading.
 CloudLandingAsset? resolveLocalLandingAsset({
   required SharedPreferences? prefs,
   required bool isLandscape,

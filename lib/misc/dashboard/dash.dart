@@ -9,20 +9,17 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/accounts/event_calendar.dart';
 import 'package:island/chat/widgets/chat_room_list_tile.dart';
 import 'package:island/notifications/notification.dart';
-import 'package:island/posts/widgets/compose/post_featured.dart';
 import 'package:island/route.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/attention_modal.dart';
 import 'package:island/shared/widgets/confuse_spinner.dart';
 import 'package:island/notifications/notification_tile.dart';
-import 'package:island/accounts/check_in.dart';
 import 'package:island/auth/login_modal.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -114,19 +111,6 @@ class DashboardRenderer {
         return CommunityDashboardCard(kind: cardId);
       case 'leaderboard':
         return const DashboardLeaderboardCard();
-      case 'checkIn':
-        return CheckInWidget(margin: EdgeInsets.zero);
-      case 'fortuneGraph':
-        return const TodayOracleCard();
-      case 'fortuneCard':
-        return FortuneCard(unlimited: true);
-      case 'postFeatured':
-        return ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 400),
-          child: PostFeaturedList(),
-        );
-      case 'friendsOverview':
-        return FriendsOverviewWidget();
       case 'notifications':
         return NotificationsCard();
       case 'chatList':
@@ -539,6 +523,14 @@ class NotificationsCard extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(lkmMeProvider);
+    if (!ref.watch(lkmApiSessionProvider).isSignedIn) {
+      return const _SignedOutActivityCard(
+        icon: Symbols.notifications,
+        titleKey: 'notifications',
+        hintKey: 'home.signInForNotifications',
+      );
+    }
     final notifications = ref.watch(notificationListProvider);
     final notificationsUnreadCount = ref.watch(notificationUnreadCountProvider);
 
@@ -639,6 +631,14 @@ class ChatListCard extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(lkmMeProvider);
+    if (!ref.watch(lkmApiSessionProvider).isSignedIn) {
+      return const _SignedOutActivityCard(
+        icon: Symbols.chat,
+        titleKey: 'recentChats',
+        hintKey: 'home.signInForChats',
+      );
+    }
     final chatRooms = ref.watch(chatRoomJoinedProvider);
     final chatSummaries = ref.watch(chatSummaryProvider);
     final chatUnreadCount = ref.watch(chatUnreadCountProvider);
@@ -725,303 +725,57 @@ class ChatListCard extends HookConsumerWidget {
   }
 }
 
-class FortuneCard extends HookConsumerWidget {
-  final bool unlimited;
-  const FortuneCard({super.key, this.unlimited = false});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final fortuneAsync = ref.watch(randomFortuneSayingProvider);
-
-    final child = Card(
-      margin: EdgeInsets.zero,
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      elevation: 0,
-      shadowColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(borderRadius: SolRadius.cardRadius),
-      clipBehavior: Clip.antiAlias,
-      child: fortuneAsync.when(
-        loading: () => Center(
-          child: ConfuseSpinner(
-            size: 40,
-            speed: 6,
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurfaceVariant.withOpacity(0.65),
-          ),
-        ),
-        error: (error, stack) => Center(child: Text('Error: $error')),
-        data: (fortune) {
-          return Row(
-            spacing: 8,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  fortune.content,
-                  maxLines: unlimited ? null : 2,
-                  overflow: TextOverflow.fade,
-                ),
-              ),
-              Text('—— ${fortune.source}').bold(),
-            ],
-          ).padding(
-            horizontal: _kCardPadding,
-            vertical: unlimited ? _kCardHeaderPadding : 0,
-          );
-        },
-      ),
-    );
-
-    if (unlimited) return child;
-    return child.height(48);
-  }
-}
-
-class TodayOracleCard extends ConsumerWidget {
-  const TodayOracleCard({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final todayResult = ref.watch(checkInResultTodayProvider);
-    final theme = Theme.of(context);
-
-    return Card(
-      margin: EdgeInsets.zero,
-      color: theme.colorScheme.surfaceContainerLow,
-      elevation: 0,
-      shadowColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(borderRadius: SolRadius.cardRadius),
-      clipBehavior: Clip.antiAlias,
-      child: todayResult.when(
-        loading: () => Center(
-          child: ConfuseSpinner(
-            size: 36,
-            speed: 6,
-            color: theme.colorScheme.onSurfaceVariant.withOpacity(0.65),
-          ),
-        ).padding(vertical: 16),
-        error: (error, _) => Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            error.toString(),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        data: (result) {
-          final report = result?.fortuneReport;
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Symbols.temple_buddhist,
-                    size: 20,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'checkInTodayOracle'.tr(),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Symbols.calendar_month, size: 20),
-                    visualDensity: const VisualDensity(
-                      horizontal: -4,
-                      vertical: -4,
-                    ),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () {
-                      context.router.push(EventHubRoute(name: 'me'));
-                    },
-                  ),
-                ],
-              ).padding(
-                horizontal: _kCardPadding,
-                vertical: _kCardHeaderPadding,
-              ),
-              if (result == null)
-                Text(
-                  'checkInViewTemple'.tr(),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ).padding(horizontal: _kCardPadding, bottom: _kCardPadding)
-              else ...[
-                Text(
-                  'checkInResultLevel${result.level}'.tr(),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ).padding(horizontal: _kCardPadding),
-                if (report != null) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _OracleMetaChip(
-                        icon: Symbols.palette,
-                        text: report.luckyColor,
-                      ),
-                      _OracleMetaChip(
-                        icon: Symbols.schedule,
-                        text: report.luckyTime,
-                      ),
-                      _OracleMetaChip(
-                        icon: Symbols.explore,
-                        text: report.luckyDirection,
-                      ),
-                    ],
-                  ).padding(horizontal: 12),
-                  if (result.tips.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: _kCardPadding,
-                      ),
-                      child: Row(
-                        children: [
-                          if (result.tips.any((t) => t.isPositive)) ...[
-                            Icon(
-                              Symbols.thumb_up,
-                              size: 14,
-                              color: theme.colorScheme.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                result.tips
-                                    .where((t) => t.isPositive)
-                                    .map((t) => t.title)
-                                    .join(' · '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (result.tips.any((t) => !t.isPositive))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: _kCardPadding,
-                          vertical: 4,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Symbols.thumb_down,
-                              size: 14,
-                              color: theme.colorScheme.error,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                result.tips
-                                    .where((t) => !t.isPositive)
-                                    .map((t) => t.title)
-                                    .join(' · '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                  const SizedBox(height: 12),
-                  _OracleActionRow(
-                    icon: Symbols.task_alt,
-                    text: report.luckyAction,
-                    color: theme.colorScheme.primary,
-                  ).padding(horizontal: _kCardPadding),
-                  const SizedBox(height: 8),
-                  _OracleActionRow(
-                    icon: Symbols.block,
-                    text: report.avoidAction,
-                    color: theme.colorScheme.error,
-                  ).padding(horizontal: _kCardPadding),
-                ],
-                const SizedBox(height: 16),
-              ],
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _OracleMetaChip extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _OracleMetaChip({required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: theme.colorScheme.primary),
-          const SizedBox(width: 6),
-          Text(text, style: theme.textTheme.bodySmall),
-        ],
-      ),
-    );
-  }
-}
-
-class _OracleActionRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final Color color;
-
-  const _OracleActionRow({
+class _SignedOutActivityCard extends StatelessWidget {
+  const _SignedOutActivityCard({
     required this.icon,
-    required this.text,
-    required this.color,
+    required this.titleKey,
+    required this.hintKey,
   });
 
+  final IconData icon;
+  final String titleKey;
+  final String hintKey;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 16, color: color),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
-          ),
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(borderRadius: SolRadius.cardRadius),
+      child: Padding(
+        padding: const EdgeInsets.all(SolSpace.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 20, color: theme.colorScheme.primary),
+                const SizedBox(width: SolSpace.sm),
+                Expanded(
+                  child: Text(
+                    titleKey.tr(),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: SolSpace.sm),
+            TextButton(
+              onPressed: () => showModalBottomSheet(
+                context: context,
+                useRootNavigator: true,
+                isScrollControlled: true,
+                builder: (_) => const LoginModal(),
+              ),
+              child: Text(hintKey.tr()),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

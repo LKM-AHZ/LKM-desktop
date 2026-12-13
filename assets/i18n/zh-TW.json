@@ -1188,11 +1188,7 @@
   "dashboardCardChats": "聊天",
   "dashboardCardChatsColumn": "聊天欄",
   "dashboardCardChatsColumnDescription": "最近聊天",
-  "dashboardCardCheckIn": "簽到",
   "dashboardCardFeaturedPosts": "精選貼文",
-  "dashboardCardFortune": "吉言",
-  "dashboardCardFortuneGraph": "今日籤文",
-  "dashboardCardFriends": "好友",
   "dashboardCardNotifications": "通知",
   "dashboardCardPostsColumn": "貼文欄",
   "dashboardCardPostsColumnDescription": "精選貼文",
@@ -6029,7 +6025,9 @@
       "columns": "專欄",
       "projects": "專案",
       "competitions": "競賽"
-    }
+    },
+    "signInForChats": "登入後查看最近聊天",
+    "signInForNotifications": "登入後查看你的通知"
   },
   "legalDocument": {
     "language": "本文以簡體中文提供。"

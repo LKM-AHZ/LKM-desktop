@@ -266,8 +266,7 @@ class StartupSplashScreen extends HookConsumerWidget {
       if (!runBootstrap || !hasConnectivity || kIsWeb || prefs == null) {
         return null;
       }
-      // 启动页素材由 LKM 的 `/stargate/landing` 下发（未配置时返回空清单，
-      // 回退内置素材），不再请求老 Solian 主机。
+      // 启动页素材由 LKM 的 `/stargate/landing` 下发（未配置时返回空清单，回退 LKM 轨道图形）。
       final apiClient = ref.read(accountDioProvider);
       unawaited(
         syncLandingSplashAssets(

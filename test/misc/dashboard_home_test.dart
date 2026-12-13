@@ -13,9 +13,10 @@ import 'package:island/accounts/screens/progress.dart';
 import 'package:island/community/user_pod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/debug/home_preview_data.dart';
 import 'package:island/misc/dashboard/community_cards.dart';
 import 'package:island/misc/dashboard/dash.dart';
+import 'package:island/misc/dashboard/weather.dart';
+import 'package:island/debug/home_preview_data.dart';
 import 'package:island/route.gr.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -75,6 +76,7 @@ Future<(_Router, GlobalKey)> _pump(
   final container = ProviderContainer(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
+      weatherSnapshotProvider.overrideWith((ref) async => homePreviewWeather()),
       lkmMeProvider.overrideWith((ref) async => null),
       dashboardEntriesProvider.overrideWith((ref, kind) async {
         if (offline && kind == 'questions') throw StateError('Offline');
@@ -251,4 +253,23 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'weather, chats and notifications render without a guest session',
+    (tester) async {
+      await _pump(
+        tester,
+        const Size(1440, 1000),
+        layout: ['weather', 'chatList', 'notifications'],
+      );
+      expect(find.byType(WeatherCard), findsOneWidget);
+      expect(find.byType(ChatListCard), findsOneWidget);
+      expect(find.byType(NotificationsCard), findsOneWidget);
+      expect(find.text('18°'), findsOneWidget);
+      expect(find.text('登录后查看最近聊天'), findsOneWidget);
+      expect(find.text('登录后查看你的通知'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

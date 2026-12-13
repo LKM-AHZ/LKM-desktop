@@ -1220,11 +1220,7 @@
   "dashboardCardChats": "Chats",
   "dashboardCardChatsColumn": "Chats Column",
   "dashboardCardChatsColumnDescription": "Recent Chats",
-  "dashboardCardCheckIn": "Check In",
   "dashboardCardFeaturedPosts": "Featured Posts",
-  "dashboardCardFortune": "Fortune",
-  "dashboardCardFortuneGraph": "Fortune Graph",
-  "dashboardCardFriends": "Friends",
   "dashboardCardNotifications": "Notifications",
   "dashboardCardPostsColumn": "Posts Column",
   "dashboardCardPostsColumnDescription": "Featured Posts",
@@ -6245,7 +6241,9 @@
       "columns": "Articles",
       "projects": "Projects",
       "competitions": "Contests"
-    }
+    },
+    "signInForChats": "Sign in to see your conversations",
+    "signInForNotifications": "Sign in to see your notifications"
   },
   "legalDocument": {
     "language": "This document is provided in Simplified Chinese."

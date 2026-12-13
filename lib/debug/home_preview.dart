@@ -13,9 +13,10 @@ import 'package:island/core/desktop_multiview.dart';
 import 'package:island/core/lifecycle.dart';
 import 'package:island/core/multiview/multiview.dart' as mvd;
 import 'package:island/core/theme.dart';
-import 'package:island/debug/home_preview_data.dart';
 import 'package:island/misc/dashboard/community_cards.dart';
 import 'package:island/misc/dashboard/dash.dart';
+import 'package:island/misc/dashboard/weather.dart';
+import 'package:island/debug/home_preview_data.dart';
 import 'package:island/route.gr.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -39,6 +40,7 @@ Future<void> main() async {
   final container = ProviderContainer(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
+      weatherSnapshotProvider.overrideWith((ref) async => homePreviewWeather()),
       lkmMeProvider.overrideWith((ref) async => null),
       dashboardEntriesProvider.overrideWith((ref, kind) async {
         if (const String.fromEnvironment('HOME_PREVIEW_STATE') == 'offline' &&

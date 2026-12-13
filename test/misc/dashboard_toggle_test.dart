@@ -21,6 +21,8 @@ import 'package:island/core/navigation/pill_bottom_nav.dart';
 import 'package:island/discovery/explore.dart';
 import 'package:island/misc/about.dart';
 import 'package:island/misc/dashboard/dash.dart';
+import 'package:island/misc/dashboard/weather.dart';
+import 'package:island/debug/home_preview_data.dart';
 import 'package:island/misc/dashboard/community_cards.dart';
 import 'package:island/accounts/screens/progress.dart';
 import 'package:island/core/api/api_client.dart';
@@ -90,6 +92,7 @@ Future<void> _pumpApp(
   _container = ProviderContainer(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
+      weatherSnapshotProvider.overrideWith((ref) async => homePreviewWeather()),
       userInfoProvider.overrideWith(_SignedOutUserInfo.new),
       dashboardEntriesProvider.overrideWith((ref, kind) async => []),
       if (preview) ...[
@@ -455,42 +458,41 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets(
-    'the page body only gives way once the rail slide ends',
-    (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-      tester.view.physicalSize = const Size(1400, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+  testWidgets('the page body only gives way once the rail slide ends', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
 
-      await _pumpApp(tester, const {'app_dashboard_enabled': false});
+    await _pumpApp(tester, const {'app_dashboard_enabled': false});
 
-      final widthCollapsed = tester.getSize(find.byType(ExploreScreen)).width;
+    final widthCollapsed = tester.getSize(find.byType(ExploreScreen)).width;
 
-      await tester.tap(find.byIcon(Symbols.menu_rounded).first);
-      await tester.pump(const Duration(milliseconds: 100));
-      final widthMidExpand = tester.getSize(find.byType(ExploreScreen)).width;
+    await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+    await tester.pump(const Duration(milliseconds: 100));
+    final widthMidExpand = tester.getSize(find.byType(ExploreScreen)).width;
 
-      await tester.pumpAndSettle();
-      final widthExpanded = tester.getSize(find.byType(ExploreScreen)).width;
+    await tester.pumpAndSettle();
+    final widthExpanded = tester.getSize(find.byType(ExploreScreen)).width;
 
-      await tester.tap(find.byIcon(Symbols.menu_rounded).first);
-      await tester.pumpAndSettle();
-      final widthFoldedAgain = tester.getSize(find.byType(ExploreScreen)).width;
+    await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+    await tester.pumpAndSettle();
+    final widthFoldedAgain = tester.getSize(find.byType(ExploreScreen)).width;
 
-      // While the rail slides out it floats over the page, so the body keeps
-      // its collapsed inset. Once the slide ends the page takes the expanded
-      // inset in a single layout pass, which is what keeps long lists from
-      // reflowing on every frame.
-      expect(widthCollapsed, 1400 - collapsedRailWidth);
-      expect(widthMidExpand, widthCollapsed);
-      expect(widthExpanded, 1400 - expandedRailWidth);
-      expect(widthFoldedAgain, widthCollapsed);
+    // While the rail slides out it floats over the page, so the body keeps
+    // its collapsed inset. Once the slide ends the page takes the expanded
+    // inset in a single layout pass, which is what keeps long lists from
+    // reflowing on every frame.
+    expect(widthCollapsed, 1400 - collapsedRailWidth);
+    expect(widthMidExpand, widthCollapsed);
+    expect(widthExpanded, 1400 - expandedRailWidth);
+    expect(widthFoldedAgain, widthCollapsed);
 
-      await _teardown(tester);
-      debugDefaultTargetPlatformOverride = null;
-    },
-  );
+    await _teardown(tester);
+    debugDefaultTargetPlatformOverride = null;
+  });
 
   testWidgets(
     'the Explore header action opens its entrance sheet on the wide rail',

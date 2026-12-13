@@ -1,6 +1,7 @@
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/points_api.dart';
 import 'package:island/misc/dashboard/community_cards.dart';
+import 'package:island/misc/dashboard/weather.dart';
 import 'package:island/route.gr.dart';
 
 /// Local fixtures for the standalone home preview and its layout checks.
@@ -78,4 +79,24 @@ const homePreviewLeaderboard = ApiPage<LkmPointsLeaderboardEntry>(
       title: 'active',
     ),
   ],
+);
+
+WeatherSnapshot homePreviewWeather() => WeatherSnapshot(
+  latitude: 31.23,
+  longitude: 121.47,
+  locationLabel: '上海',
+  temperature: 18,
+  apparentTemperature: 17,
+  humidity: 62,
+  windSpeed: 8,
+  windDirection: 90,
+  windGusts: 12,
+  precipitation: 0,
+  pressure: 1018,
+  cloudCover: 45,
+  weatherCode: 2,
+  isDay: true,
+  hourly: const [],
+  daily: const [],
+  fetchedAt: DateTime(2026, 12, 13, 9),
 );

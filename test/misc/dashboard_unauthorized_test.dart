@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/misc/dashboard/dash.dart';
+import 'package:island/misc/dashboard/weather.dart';
+import 'package:island/debug/home_preview_data.dart';
 import 'package:island/misc/dashboard/community_cards.dart';
 import 'package:island/accounts/screens/progress.dart';
 import 'package:island/core/api/api_client.dart';
@@ -66,6 +68,9 @@ Future<void> _pump(
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWith((ref) => prefs),
+          weatherSnapshotProvider.overrideWith(
+            (ref) async => homePreviewWeather(),
+          ),
           userInfoProvider.overrideWith(_SignedOutUserInfo.new),
           dashboardEntriesProvider.overrideWith((ref, kind) async => []),
           pointsLeaderboardProvider.overrideWith(

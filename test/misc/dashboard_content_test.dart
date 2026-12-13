@@ -19,6 +19,8 @@ import 'package:island/core/config.dart';
 import 'package:island/exam/exam_pod.dart';
 import 'package:island/misc/dashboard/community_cards.dart';
 import 'package:island/misc/dashboard/dash.dart';
+import 'package:island/misc/dashboard/weather.dart';
+import 'package:island/debug/home_preview_data.dart';
 import 'package:island/misc/dashboard/dashboard_layout.dart';
 import 'package:island/misc/legal_document.dart';
 import 'package:island/accounts/screens/progress.dart';
@@ -133,6 +135,7 @@ Future<(ProviderContainer, ApiSession, _Adapter)> _container() async {
   final container = ProviderContainer(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
+      weatherSnapshotProvider.overrideWith((ref) async => homePreviewWeather()),
       lkmApiSessionProvider.overrideWithValue(session),
     ],
   );
@@ -199,10 +202,10 @@ void main() {
     await font.load();
     final symbols =
         FontLoader(
-      'packages/material_symbols_icons/MaterialSymbolsOutlined',
+          'packages/material_symbols_icons/MaterialSymbolsOutlined',
         )..addFont(
           rootBundle.load(
-        'packages/material_symbols_icons/lib/fonts/MaterialSymbolsOutlined.ttf',
+            'packages/material_symbols_icons/lib/fonts/MaterialSymbolsOutlined.ttf',
           ),
         );
     await symbols.load();
@@ -310,6 +313,49 @@ void main() {
           'accountUnactivated',
         ]),
         ['chatList', 'columns', 'weather'],
+      );
+    },
+  );
+
+  test(
+    'fortune cards are removed while activity cards remain configurable',
+    () {
+      expect(
+        DashboardLayout.resolveCardLayouts([
+          'fortuneCard',
+          'questions',
+          'fortuneGraph',
+          'weather',
+          'chatList',
+          'notifications',
+          'checkIn',
+          'projects',
+          'weather',
+        ]),
+        ['questions', 'weather', 'chatList', 'notifications', 'projects'],
+      );
+      expect(
+        DashboardLayout.resolveCardLayouts(['fortuneGraph', 'fortuneCard']),
+        DashboardLayout.defaultCardLayouts,
+      );
+      expect(
+        DashboardLayout.defaultCardLayouts,
+        containsAll(['weather', 'chatList', 'notifications']),
+      );
+      expect(
+        DashboardLayout.resolveCardLayouts([
+          'personal',
+          'questions',
+          'projects',
+          'columns',
+          'competitions',
+          'leaderboard',
+        ]),
+        DashboardLayout.defaultCardLayouts,
+      );
+      expect(
+        DashboardLayout.resolveCardLayouts(['socialColumn', 'chatsColumn']),
+        ['notifications', 'chatList'],
       );
     },
   );

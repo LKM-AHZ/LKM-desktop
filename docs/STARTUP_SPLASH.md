@@ -3,7 +3,7 @@
 启动流程在 `lib/shared/widgets/app_startup_splash.dart`，界面在
 `lib/shared/widgets/startup_splash_view.dart`。页面跟随应用主题，支持窄屏、
 大字体、深色模式和系统的减少动态效果设置。默认图形由 Canvas 绘制，
-不需要网络或额外的图片资源。
+不需要网络或额外的图片资源。上游旧加载页的内置插画已删除并移出资源清单。
 
 ## 独立预览
 

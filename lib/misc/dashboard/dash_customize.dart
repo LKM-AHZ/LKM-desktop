@@ -26,22 +26,6 @@ class DashboardCustomizationSheet extends HookConsumerWidget {
         ('leaderboard', Symbols.bar_chart),
       ])
         card.$1: {'name': 'home.${card.$1}'.tr(), 'icon': card.$2},
-      'checkIn': {
-        'name': 'dashboardCardCheckIn'.tr(),
-        'icon': Symbols.check_circle,
-      },
-      'fortuneGraph': {
-        'name': 'dashboardCardFortuneGraph'.tr(),
-        'icon': Symbols.show_chart,
-      },
-      'fortuneCard': {
-        'name': 'dashboardCardFortune'.tr(),
-        'icon': Symbols.lightbulb,
-      },
-      'friendsOverview': {
-        'name': 'dashboardCardFriends'.tr(),
-        'icon': Symbols.group,
-      },
       'notifications': {
         'name': 'dashboardCardNotifications'.tr(),
         'icon': Symbols.notifications,
