@@ -291,7 +291,7 @@ class _PinnedChatRoomTile extends HookConsumerWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(SolRadius.sm),
           child: SizedBox(
             width: 72,
             child: Column(
@@ -348,8 +348,10 @@ class _PinnedChatRoomTile extends HookConsumerWidget {
                         : FontWeight.w500,
                     color: isActive
                         ? colorScheme.primary
-                        : colorScheme.onSurface.withOpacity(
-                            hasUnread || presenceFriend != null ? 0.95 : 0.7,
+                        : colorScheme.onSurface.withValues(
+                            alpha: hasUnread || presenceFriend != null
+                                ? 0.95
+                                : 0.7,
                           ),
                     height: 1.1,
                   ),
@@ -703,60 +705,67 @@ class ChatListBodyWidget extends HookConsumerWidget {
                               ?.pushNotificationsMaySendForUnsubscribedRooms ==
                           false)
                         SliverToBoxAdapter(
-                          child: Material(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.errorContainer.withOpacity(0.35),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                14,
-                                10,
-                                14,
-                                10,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              SolSpace.md,
+                              SolSpace.sm,
+                              SolSpace.md,
+                              0,
+                            ),
+                            child: Material(
+                              color: Theme.of(context).colorScheme.errorContainer
+                                  .withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(
+                                SolRadius.sm,
                               ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    Symbols.notifications_off,
-                                    size: 18,
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Limited Notifications',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelLarge
-                                              ?.copyWith(
-                                                color: Theme.of(
-                                                  context,
-                                                ).colorScheme.error,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          'Push notifications are disabled for unsubscribed rooms',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color: Theme.of(
-                                                  context,
-                                                ).colorScheme.onSurfaceVariant,
-                                                height: 1.25,
-                                              ),
-                                        ),
-                                      ],
+                              child: Padding(
+                                padding: const EdgeInsets.all(SolSpace.md),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Symbols.notifications_off,
+                                      size: 18,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: SolSpace.sm),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'chatLimitedNotifications'.tr(),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelLarge
+                                                ?.copyWith(
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).colorScheme.error,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                          const SizedBox(height: SolSpace.xxs),
+                                          Text(
+                                            'chatLimitedNotificationsHint'.tr(),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                  height: 1.25,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -832,7 +841,7 @@ class ChatListBodyWidget extends HookConsumerWidget {
                             return Row(
                               children: [
                                 leading,
-                                const SizedBox(width: 12),
+                                const SizedBox(width: SolSpace.md),
                                 Expanded(
                                   child: Text(
                                     title,
@@ -847,12 +856,14 @@ class ChatListBodyWidget extends HookConsumerWidget {
                                 if (totalUnread > 0)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2,
+                                      horizontal: SolSpace.sm,
+                                      vertical: SolSpace.xxs,
                                     ),
                                     decoration: BoxDecoration(
                                       color: colorScheme.primary,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(
+                                        SolRadius.pill,
+                                      ),
                                     ),
                                     child: Text(
                                       totalUnread > 99
@@ -893,7 +904,7 @@ class ChatListBodyWidget extends HookConsumerWidget {
                                   child: ExpansionTile(
                                     backgroundColor: colorScheme
                                         .surfaceContainerHighest
-                                        .withOpacity(0.28),
+                                        .withValues(alpha: 0.28),
                                     collapsedBackgroundColor:
                                         Colors.transparent,
                                     collapsedShape:
@@ -908,17 +919,17 @@ class ChatListBodyWidget extends HookConsumerWidget {
                                       ),
                                     ),
                                     tilePadding: const EdgeInsets.fromLTRB(
-                                      28,
-                                      2,
-                                      20,
-                                      2,
+                                      SolSpace.xxl,
+                                      SolSpace.xxs,
+                                      SolSpace.xl,
+                                      SolSpace.xxs,
                                     ),
                                     childrenPadding: EdgeInsets.zero,
                                     title: buildSectionHeader(
                                       leading: CircleAvatar(
                                         radius: 15,
-                                        backgroundColor: groupColor.withOpacity(
-                                          0.14,
+                                        backgroundColor: groupColor.withValues(
+                                          alpha: 0.14,
                                         ),
                                         foregroundColor: groupColor,
                                         child: buildChatGroupIconWidget(
@@ -933,9 +944,9 @@ class ChatListBodyWidget extends HookConsumerWidget {
                                       for (final room in rooms)
                                         buildRoomTile(room),
                                       if (rooms.isEmpty)
-                                        const EmptyState(
+                                        EmptyState(
                                           icon: Symbols.inbox,
-                                          title: 'No rooms assigned yet',
+                                          title: 'chatNoRoomsInGroup'.tr(),
                                           compact: true,
                                         ),
                                     ],
@@ -1420,6 +1431,11 @@ class _ChatSplitBar extends ConsumerWidget implements PreferredSizeWidget {
 }
 
 /// Fixed desktop header keeps search and creation available while scrolling.
+///
+/// The pane is one continuous sheet of the app's paper surface, so the header
+/// adds no card of its own: the title, the search field and the section picker
+/// sit straight on the surface, separated from the list by a hairline rather
+/// than by a shadow or a second tone.
 class _DesktopChatListHeader extends ConsumerWidget {
   final TabController tabController;
   final TextEditingController searchController;
@@ -1441,19 +1457,31 @@ class _DesktopChatListHeader extends ConsumerWidget {
     return Material(
       color: colors.surface,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        padding: const EdgeInsets.fromLTRB(
+          SolSpace.lg,
+          SolSpace.lg,
+          SolSpace.lg,
+          SolSpace.md,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 if (SolDrawerButton.isShownIn(context)) const SolDrawerButton(),
                 Expanded(
-                  child: Text('chat'.tr(), style: theme.textTheme.titleLarge),
+                  child: Text(
+                    'chat'.tr(),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.25,
+                    ),
+                  ),
                 ),
                 if (isSyncing)
                   const Padding(
-                    padding: EdgeInsets.all(12),
+                    padding: EdgeInsets.all(SolSpace.md),
                     child: SizedBox.square(
                       dimension: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
@@ -1469,7 +1497,10 @@ class _DesktopChatListHeader extends ConsumerWidget {
                   ),
               ],
             ),
-            const Gap(12),
+            const Gap(SolSpace.md),
+            // The field takes the theme's own input decoration: the desktop
+            // theme already fills it tonally and rounds it at the platform
+            // radius, so restating a border here only invited drift.
             TextField(
               controller: searchController,
               textInputAction: TextInputAction.search,
@@ -1483,26 +1514,19 @@ class _DesktopChatListHeader extends ConsumerWidget {
                         icon: const Icon(Symbols.close, size: 18),
                         onPressed: searchController.clear,
                       ),
-                filled: true,
-                fillColor: colors.surfaceContainer,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
-                ),
+                isDense: true,
               ),
             ),
-            const Gap(8),
+            const Gap(SolSpace.sm),
             Align(
               alignment: Alignment.centerLeft,
               child: _ChatSectionButton(tabController: tabController),
+            ),
+            const Gap(SolSpace.sm),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: colors.outlineVariant.withValues(alpha: 0.6),
             ),
           ],
         ),

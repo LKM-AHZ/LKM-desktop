@@ -6421,5 +6421,18 @@
   "filePreviewOpenFile": "打开文件",
   "filePreviewDetailsTitle": "文件详情",
   "filePreviewOriginalUploader": "原始上传者",
-  "filePreviewLoadingUploader": "正在加载上传者…"
+  "filePreviewLoadingUploader": "正在加载上传者…",
+  "chatLimitedNotifications": "通知受限",
+  "chatLimitedNotificationsHint": "未订阅的房间已关闭推送通知",
+  "chatNoRoomsInGroup": "此分组还没有房间",
+  "chatOnlineNames": "{} 在线",
+  "chatOnlineNamesOverflow": "{} 等 {} 人在线",
+  "chatNoVisibleMessages": "没有可见的消息（事件／系统消息已隐藏）",
+  "chatNoMessagesYet": "还没有消息",
+  "chatE2eeReconnecting": "正在重新连接加密会话……",
+  "chatE2eeReconnectingHint": "请稍候",
+  "chatE2eeDecryptFailed": "无法解密消息，历史记录不可用。",
+  "chatNotificationsSuppressed": "此房间已暂停通知",
+  "chatPollLinked": "投票",
+  "speakingHint": { "one": "{} 正在发言……", "other": "{} 正在发言……" }
 }

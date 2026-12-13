@@ -319,7 +319,7 @@ class MessageItem extends HookConsumerWidget {
 
     final flashColor = Theme.of(
       context,
-    ).colorScheme.primaryContainer.withOpacity(0.34 * flashOpacity.value);
+    ).colorScheme.primaryContainer.withValues(alpha: 0.34 * flashOpacity.value);
 
     final isHovered = useState(false);
     final reacting = useState(false);
@@ -530,7 +530,7 @@ class MessageItem extends HookConsumerWidget {
                         Navigator.of(context).push(
                           PageRouteBuilder(
                             opaque: false,
-                            barrierColor: Colors.black54,
+                            barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.54),
                             transitionDuration: const Duration(
                               milliseconds: 260,
                             ),
@@ -684,7 +684,7 @@ class MessageItem extends HookConsumerWidget {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .onSurfaceVariant
-                                          .withOpacity(0.6),
+                                          .withValues(alpha: 0.6),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
@@ -696,7 +696,7 @@ class MessageItem extends HookConsumerWidget {
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .onSurfaceVariant
-                                                .withOpacity(0.6),
+                                                .withValues(alpha: 0.6),
                                           ),
                                     ),
                                   ],
@@ -883,7 +883,7 @@ class _MessageActionSheetState extends State<MessageActionSheet> {
     await Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
-        barrierColor: Colors.black54,
+        barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.54),
         transitionDuration: const Duration(milliseconds: 260),
         reverseTransitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (context, animation, secondaryAnimation) =>
@@ -1364,7 +1364,7 @@ class _MessageTextSelectionView extends HookConsumerWidget {
                             sentAt,
                             style: TextStyle(
                               fontSize: 11,
-                              color: colorScheme.onSurface.withOpacity(0.8),
+                              color: colorScheme.onSurface.withValues(alpha: 0.8),
                             ),
                           ),
                         ],
@@ -1497,7 +1497,11 @@ class MessageHoverActionMenu extends StatelessWidget {
         ),
       if (isCurrentUser)
         IconButton(
-          icon: Icon(Symbols.delete, size: 16, color: Colors.red),
+          icon: Icon(
+            Symbols.delete,
+            size: 16,
+            color: Theme.of(context).colorScheme.error,
+          ),
           onPressed: () => _handleDelete(context),
           tooltip: 'delete'.tr(),
           padding: const EdgeInsets.all(8),
@@ -1507,15 +1511,16 @@ class MessageHoverActionMenu extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(SolRadius.card),
+        // A hairline instead of a drop shadow: the floating toolbar sits on the
+        // same paper surface as the timeline, and a shadow under it read as a
+        // second material.
+        border: Border.all(
+          color: Theme.of(
+            context,
+          ).colorScheme.outlineVariant.withValues(alpha: 0.8),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1528,7 +1533,7 @@ class MessageHoverActionMenu extends StatelessWidget {
               width: 1,
               height: 24,
               color: Theme.of(context).colorScheme.outlineVariant,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
+              margin: const EdgeInsets.symmetric(horizontal: SolSpace.xs),
             ),
           // Author actions (right side)
           ...authorActions,
@@ -1611,23 +1616,22 @@ class MessageReactionChips extends HookConsumerWidget {
                                 kReactionTemplates[symbol]?.attitude ?? 1,
                               );
                             },
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(SolRadius.pill),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
+                          horizontal: SolSpace.sm,
+                          vertical: SolSpace.xs,
                         ),
                         decoration: BoxDecoration(
                           color: reactionsMade[symbol] == true
                               ? Theme.of(context).colorScheme.primaryContainer
                               : Theme.of(context).colorScheme.surface,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(SolRadius.pill),
                           border: Border.all(
                             color: reactionsMade[symbol] == true
                                 ? Theme.of(context).colorScheme.primary
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.outlineVariant.withOpacity(0.5),
+                                : Theme.of(context).colorScheme.outlineVariant
+                                      .withValues(alpha: 0.5),
                           ),
                         ),
                         child: Row(
@@ -2240,7 +2244,10 @@ class MessageItemDisplayIRC extends HookConsumerWidget {
         children: [
           Text(
             DateFormat('HH:mm').format(message.createdAt.toLocal()),
-            style: TextStyle(color: textColor.withOpacity(0.7), fontSize: 12),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: textColor.withValues(alpha: 0.7),
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ).padding(top: isMultiline ? 2 : 0),
           ChatRoomMemberRegion(
             roomId: message.roomId,
@@ -2734,13 +2741,13 @@ class _MentionHint extends StatelessWidget {
           Icon(
             Symbols.alternate_email,
             size: 14,
-            color: textColor.withOpacity(0.8),
+            color: textColor.withValues(alpha: 0.8),
           ),
           const Gap(4),
           Text(
             'chatMentionedYou'.tr(),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: textColor.withOpacity(0.85),
+              color: textColor.withValues(alpha: 0.85),
               fontStyle: FontStyle.italic,
             ),
           ),
@@ -2979,7 +2986,7 @@ class RedirectMessageCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: Theme.of(
               context,
-            ).colorScheme.primaryFixedDim.withOpacity(0.35),
+            ).colorScheme.primaryFixedDim.withValues(alpha: 0.35),
             borderRadius: const BorderRadius.all(Radius.circular(8)),
           ),
           child: Column(
@@ -3014,7 +3021,7 @@ class RedirectMessageCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
-                                  color: textColor.withOpacity(0.82),
+                                  color: textColor.withValues(alpha: 0.82),
                                   fontStyle: FontStyle.italic,
                                 ),
                           ),
@@ -3025,7 +3032,7 @@ class RedirectMessageCard extends StatelessWidget {
                   Icon(
                     Symbols.chevron_right,
                     size: 16,
-                    color: textColor.withOpacity(0.85),
+                    color: textColor.withValues(alpha: 0.85),
                   ),
                 ],
               ),
@@ -3046,7 +3053,7 @@ class RedirectMessageCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: textColor.withOpacity(0.65),
+                      color: textColor.withValues(alpha: 0.65),
                       fontStyle: FontStyle.italic,
                     ),
                   ),
@@ -3090,7 +3097,7 @@ class RedirectInlineContent extends StatelessWidget {
               Icon(
                 Symbols.subdirectory_arrow_right,
                 size: 14,
-                color: textColor.withOpacity(0.6),
+                color: textColor.withValues(alpha: 0.6),
               ),
               const Gap(4),
               ProfilePictureWidget(
@@ -3110,7 +3117,7 @@ class RedirectInlineContent extends StatelessWidget {
                         TextSpan(
                           text: sourceSenderName,
                           style: TextStyle(
-                            color: textColor.withOpacity(0.8),
+                            color: textColor.withValues(alpha: 0.8),
                             fontWeight: FontWeight.w600,
                             fontStyle: FontStyle.italic,
                             fontSize: 12,
@@ -3119,7 +3126,7 @@ class RedirectInlineContent extends StatelessWidget {
                         TextSpan(
                           text: ' · ',
                           style: TextStyle(
-                            color: textColor.withOpacity(0.5),
+                            color: textColor.withValues(alpha: 0.5),
                             fontSize: 12,
                           ),
                         ),
@@ -3129,7 +3136,7 @@ class RedirectInlineContent extends StatelessWidget {
                           args: [sourceRoomName],
                         ),
                         style: TextStyle(
-                          color: textColor.withOpacity(0.7),
+                          color: textColor.withValues(alpha: 0.7),
                           fontStyle: FontStyle.italic,
                           fontSize: 12,
                         ),
@@ -3375,7 +3382,7 @@ class FileUploadProgressWidget extends StatelessWidget {
                 ),
                 style: TextStyle(
                   fontSize: 12,
-                  color: textColor.withOpacity(0.8),
+                  color: textColor.withValues(alpha: 0.8),
                 ),
               ),
               const Gap(4),

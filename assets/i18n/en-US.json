@@ -6451,5 +6451,18 @@
   "filePreviewOpenFile": "Open file",
   "filePreviewDetailsTitle": "File Details",
   "filePreviewOriginalUploader": "Original uploader",
-  "filePreviewLoadingUploader": "Loading uploader…"
+  "filePreviewLoadingUploader": "Loading uploader…",
+  "chatLimitedNotifications": "Limited Notifications",
+  "chatLimitedNotificationsHint": "Push notifications are disabled for unsubscribed rooms",
+  "chatNoRoomsInGroup": "No rooms assigned yet",
+  "chatOnlineNames": "{} online",
+  "chatOnlineNamesOverflow": "{} and {} more online",
+  "chatNoVisibleMessages": "No visible messages (event/system hidden)",
+  "chatNoMessagesYet": "No messages yet",
+  "chatE2eeReconnecting": "Reconnecting to encrypted conversation...",
+  "chatE2eeReconnectingHint": "Please wait",
+  "chatE2eeDecryptFailed": "Unable to decrypt messages. History unavailable.",
+  "chatNotificationsSuppressed": "Notifications suspended for this room",
+  "chatPollLinked": "Poll",
+  "speakingHint": { "one": "{} is speaking...", "other": "{} are speaking..." }
 }

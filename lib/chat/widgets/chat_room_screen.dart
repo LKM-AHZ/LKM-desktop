@@ -172,12 +172,15 @@ class _DirectMessageConfirmationBanner extends HookConsumerWidget {
     return Container(
       key: ValueKey('dm-confirm-${chatRoom.id}'),
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.lg,
+        vertical: SolSpace.sm,
+      ),
       color: colorScheme.surfaceContainerHigh,
       child: Row(
         children: [
           Icon(Symbols.mark_chat_unread, size: 18, color: colorScheme.primary),
-          const SizedBox(width: 10),
+          const Gap(SolSpace.sm),
           Expanded(
             child: Text(
               messageLabel,
@@ -194,7 +197,7 @@ class _DirectMessageConfirmationBanner extends HookConsumerWidget {
             style: FilledButton.styleFrom(
               visualDensity: VisualDensity.compact,
               minimumSize: const Size(0, 36),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: SolSpace.sm),
             ),
             child: Text(isBlocked ? 'chatJoin'.tr() : 'confirm'.tr()),
           ),
@@ -204,7 +207,7 @@ class _DirectMessageConfirmationBanner extends HookConsumerWidget {
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: SolSpace.sm),
               ),
               child: Text('blockUser'.tr()),
             ),
@@ -334,7 +337,7 @@ class ChatRoomScreen extends HookConsumerWidget {
                   speed: 6,
                   color: Theme.of(
                     context,
-                  ).colorScheme.onSurfaceVariant.withOpacity(0.65),
+                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
                 ),
               ),
             ),
@@ -473,7 +476,7 @@ class ChatRoomScreen extends HookConsumerWidget {
                     speed: 6,
                     color: Theme.of(
                       context,
-                    ).colorScheme.onSurfaceVariant.withOpacity(0.65),
+                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
                   ),
                 ),
               ),
@@ -1257,11 +1260,14 @@ class ChatRoomScreen extends HookConsumerWidget {
                         data: (messageList) => messageList.isEmpty
                             ? Center(
                                 key: const ValueKey('empty-messages'),
-                                child: Text(
-                                  chatEventMessageMode ==
-                                          kChatEventMessageModeNone
-                                      ? 'No visible messages (event/system hidden)'
-                                      : 'No messages yet'.tr(),
+                                child: EmptyState(
+                                  icon: Icons.forum_outlined,
+                                  title:
+                                      (chatEventMessageMode ==
+                                              kChatEventMessageModeNone
+                                          ? 'chatNoVisibleMessages'
+                                          : 'chatNoMessagesYet')
+                                          .tr(),
                                 ),
                               )
                             : RoomMessageList(
@@ -1282,7 +1288,7 @@ class ChatRoomScreen extends HookConsumerWidget {
                             speed: 6,
                             color: Theme.of(
                               context,
-                            ).colorScheme.onSurfaceVariant.withOpacity(0.65),
+                            ).colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
                           ),
                         ),
                         error: (_, _) => const SizedBox.shrink(),
@@ -1392,20 +1398,20 @@ class ChatRoomScreen extends HookConsumerWidget {
                         child: Container(
                           color: Theme.of(
                             context,
-                          ).colorScheme.surface.withOpacity(0.9),
+                          ).colorScheme.surface.withValues(alpha: 0.9),
                           child: Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const ConfuseSpinner(size: 40, speed: 6),
-                                const SizedBox(height: 16),
+                                const Gap(SolSpace.lg),
                                 Text(
-                                  'Reconnecting to encrypted conversation...',
+                                  'chatE2eeReconnecting'.tr(),
                                   style: Theme.of(context).textTheme.bodyLarge,
                                 ),
-                                const SizedBox(height: 8),
+                                const Gap(SolSpace.sm),
                                 Text(
-                                  'Please wait',
+                                  'chatE2eeReconnectingHint'.tr(),
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
                                         color: Theme.of(
@@ -1424,37 +1430,45 @@ class ChatRoomScreen extends HookConsumerWidget {
                         top: topChromeHeight.value,
                         left: 0,
                         right: 0,
-                        child: Material(
-                          color: Theme.of(context).colorScheme.errorContainer,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.lock_outline,
-                                  size: 20,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onErrorContainer,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    'Unable to decrypt messages. History unavailable.',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onErrorContainer,
-                                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            SolSpace.md,
+                            SolSpace.sm,
+                            SolSpace.md,
+                            0,
+                          ),
+                          child: Material(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.errorContainer,
+                            borderRadius: BorderRadius.circular(SolRadius.sm),
+                            child: Padding(
+                              padding: const EdgeInsets.all(SolSpace.md),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.lock_outline,
+                                    size: 20,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onErrorContainer,
                                   ),
-                                ),
-                              ],
+                                  const Gap(SolSpace.md),
+                                  Expanded(
+                                    child: Text(
+                                      'chatE2eeDecryptFailed'.tr(),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onErrorContainer,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -1923,7 +1937,7 @@ class _RedirectRoomSelectorSheet extends HookConsumerWidget {
             speed: 6,
             color: Theme.of(
               context,
-            ).colorScheme.onSurfaceVariant.withOpacity(0.65),
+            ).colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
           ),
         ),
         error: (error, _) => ResponseErrorWidget(

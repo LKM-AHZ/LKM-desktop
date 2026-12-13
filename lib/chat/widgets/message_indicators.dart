@@ -41,14 +41,12 @@ class MessageIndicators extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final children = <Widget>[];
+    final mutedStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: textColor.withValues(alpha: 0.7),
+    );
 
     if (editedAt != null) {
-      children.add(
-        Text(
-          'edited'.tr().toLowerCase(),
-          style: TextStyle(fontSize: 11, color: textColor.withOpacity(0.7)),
-        ),
-      );
+      children.add(Text('edited'.tr().toLowerCase(), style: mutedStyle));
     }
 
     if (isCurrentUser && status != null && status != MessageStatus.sent) {
@@ -56,7 +54,7 @@ class MessageIndicators extends StatelessWidget {
         _buildStatusIcon(
           context,
           status!,
-          textColor.withOpacity(0.7),
+          textColor.withValues(alpha: 0.7),
         ).padding(bottom: 2),
       );
     }
@@ -108,7 +106,11 @@ class MessageIndicators extends StatelessWidget {
         return Consumer(
           builder: (context, ref, _) => GestureDetector(
             onTap: () {},
-            child: const Icon(Icons.error_outline, size: 12, color: Colors.red),
+            child: Icon(
+              Icons.error_outline,
+              size: 12,
+              color: Theme.of(context).colorScheme.error,
+            ),
           ),
         );
     }

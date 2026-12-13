@@ -12,6 +12,7 @@ import 'package:island/chat/widgets/online_avatar_badge.dart';
 import 'package:island/chat/widgets/message_item.dart';
 import 'package:island/chat/widgets/sticky_avatar_box.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/theme.dart';
 import 'package:island/data/message.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
@@ -250,7 +251,7 @@ class RoomMessageList extends HookConsumerWidget {
       // the bottom one, so each side pads by the height the page measured for
       // that chrome. Without it the newest message would rest under the
       // composer, and scrolled-to-the-top rows under the header.
-      padding: EdgeInsets.only(top: topInset, bottom: bottomInset + 8),
+      padding: EdgeInsets.only(top: topInset, bottom: bottomInset + SolSpace.sm),
       itemCount: displayMessages.length,
       findChildIndexCallback: (key) {
         if (displayMessages.isEmpty) return null;
@@ -497,22 +498,25 @@ class _MessageLoadGapMarkerState extends State<_MessageLoadGapMarker> {
       // the way to close the gap in the middle. The label stays on one line and
       // ellipsizes rather than overflowing on narrow screens or long
       // translations.
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.lg,
+        vertical: SolSpace.md,
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Expanded(
             child: Divider(height: 1, color: colorScheme.outlineVariant),
           ),
-          const Gap(8),
+          const Gap(SolSpace.sm),
           Flexible(
             child: TextButton.icon(
               onPressed: _isLoading ? null : _load,
               style: TextButton.styleFrom(
                 foregroundColor: muted,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+                  horizontal: SolSpace.md,
+                  vertical: SolSpace.xs,
                 ),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -537,7 +541,7 @@ class _MessageLoadGapMarkerState extends State<_MessageLoadGapMarker> {
               ),
             ),
           ),
-          const Gap(8),
+          const Gap(SolSpace.sm),
           Expanded(
             child: Divider(height: 1, color: colorScheme.outlineVariant),
           ),
@@ -558,7 +562,12 @@ class _LastReadMarker extends StatelessWidget {
     return Padding(
       // A rule rather than a banner: the reader needs the boundary, not a
       // second announcement of it.
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.lg,
+        SolSpace.md,
+        SolSpace.lg,
+        SolSpace.xs,
+      ),
       child: Row(
         children: [
           Icon(
@@ -566,7 +575,7 @@ class _LastReadMarker extends StatelessWidget {
             size: 16,
             color: colorScheme.primary,
           ),
-          const Gap(6),
+          const Gap(SolSpace.sm),
           Text(
             'newMessageBelow'.tr(),
             style: theme.textTheme.labelSmall?.copyWith(
@@ -575,7 +584,7 @@ class _LastReadMarker extends StatelessWidget {
               letterSpacing: 0.4,
             ),
           ),
-          const Gap(12),
+          const Gap(SolSpace.md),
           Expanded(
             child: Divider(
               height: 1,
@@ -591,7 +600,7 @@ class _LastReadMarker extends StatelessWidget {
 class _StickyBubbleMessageGroup extends StatelessWidget {
   /// Distance from the viewport top a pinned avatar rests at, before the
   /// floating header's own height is added.
-  static const double kRestGap = 12;
+  static const double kRestGap = SolSpace.md;
 
   final String roomId;
   final SnChatMember sender;

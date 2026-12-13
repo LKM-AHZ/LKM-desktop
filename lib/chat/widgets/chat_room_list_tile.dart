@@ -93,7 +93,7 @@ class ChatRoomListTile extends HookConsumerWidget {
         }
         titleText = memberNames.join(', ');
       } else {
-        titleText = 'Direct Message';
+        titleText = 'directMessage'.tr();
       }
     } else {
       titleText = room.name ?? '';
@@ -108,13 +108,13 @@ class ChatRoomListTile extends HookConsumerWidget {
     final timeStyle = theme.textTheme.labelSmall?.copyWith(
       color: hasUnread
           ? colorScheme.primary
-          : colorScheme.onSurfaceVariant.withOpacity(0.85),
+          : colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
       fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
       height: 1.2,
     );
 
     final backgroundColor = selected
-        ? colorScheme.secondaryContainer.withOpacity(0.55)
+        ? colorScheme.secondaryContainer.withValues(alpha: 0.55)
         : Colors.transparent;
 
     return GestureDetector(
@@ -163,7 +163,7 @@ class ChatRoomListTile extends HookConsumerWidget {
                       ),
                   ],
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: SolSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,7 +180,7 @@ class ChatRoomListTile extends HookConsumerWidget {
                             ),
                           ),
                           if (room.encryptionMode != 0) ...[
-                            const SizedBox(width: 4),
+                            const SizedBox(width: SolSpace.xs),
                             Icon(
                               Icons.lock_outline,
                               size: 13,
@@ -188,7 +188,7 @@ class ChatRoomListTile extends HookConsumerWidget {
                             ),
                           ],
                           if (showPublicBadge && room.isPublic) ...[
-                            const SizedBox(width: 4),
+                            const SizedBox(width: SolSpace.xs),
                             Tooltip(
                               message: 'publicRoomTooltip'.tr(),
                               child: Icon(
@@ -199,9 +199,9 @@ class ChatRoomListTile extends HookConsumerWidget {
                             ),
                           ],
                           if (pushNotificationsSuppressed) ...[
-                            const SizedBox(width: 4),
+                            const SizedBox(width: SolSpace.xs),
                             Tooltip(
-                              message: 'Notifications suspended for this room',
+                              message: 'chatNotificationsSuspressed'.tr(),
                               child: Icon(
                                 Icons.notifications_off_outlined,
                                 size: 13,
@@ -210,7 +210,7 @@ class ChatRoomListTile extends HookConsumerWidget {
                             ),
                           ],
                           if (lastMessageAt != null) ...[
-                            const SizedBox(width: 8),
+                            const SizedBox(width: SolSpace.sm),
                             Text(
                               RelativeTime(context).format(lastMessageAt),
                               style: timeStyle,
@@ -218,6 +218,9 @@ class ChatRoomListTile extends HookConsumerWidget {
                           ],
                         ],
                       ),
+                      // Optical hairline between the title and the preview:
+                      // the two text lines already read as one block, so this
+                      // stays below the spacing scale on purpose.
                       const SizedBox(height: 3),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
@@ -234,7 +237,7 @@ class ChatRoomListTile extends HookConsumerWidget {
                             ),
                           ),
                           if (trailing != null) ...[
-                            const SizedBox(width: 8),
+                            const SizedBox(width: SolSpace.sm),
                             trailing!,
                           ],
                         ],

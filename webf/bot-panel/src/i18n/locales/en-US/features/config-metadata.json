@@ -1395,10 +1395,6 @@
         "description": "Enable Trace Recording",
         "hint": "Trace each user command and AI call."
       },
-      "trace_db_path": {
-        "description": "Trace Database Path",
-        "hint": "Relative paths start from the data directory, for example logs/traces.db. Absolute paths are also supported."
-      },
       "trace_db_max_mb": {
         "description": "Trace Database Capacity Budget (MB)",
         "hint": "Default: 80 MB. Values below 32 MB use 32 MB. Old data is automatically cleared when this size is exceeded."
@@ -1981,7 +1977,10 @@
       "deepseek-tts-voice": {
         "description": "Voice",
         "hint": "DeepSeek TTS voice. The corresponding voice_id is sent to the API.",
-        "labels": ["Stella (female, default)", "Tide (male)"]
+        "labels": [
+          "Stella (female, default)",
+          "Tide (male)"
+        ]
       },
       "deepseek-tts-filter-markdown": {
         "description": "Filter Markdown",

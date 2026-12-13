@@ -17,7 +17,6 @@ import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/response.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:styled_widget/styled_widget.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 void _showOnlineMembers(BuildContext context, String roomId) {
@@ -205,7 +204,7 @@ class RoomAppBar extends ConsumerWidget {
         room.type != 1 && (onlineStatus?.onlineAccounts.isNotEmpty == true);
 
     return Row(
-      spacing: 12,
+      spacing: SolSpace.md,
       crossAxisAlignment: CrossAxisAlignment.center,
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
@@ -219,7 +218,10 @@ class RoomAppBar extends ConsumerWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              ).fontSize(15),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               // The count and the busy line are the same slot showing the
               // same kind of thing, so they cross-fade instead of swapping:
               // the row keeps its height and the change reads as a state
@@ -261,8 +263,7 @@ Widget? _buildSubtitle(
   bool weakInternetMode, {
   String? statusLine,
 }) {
-  final subtitleStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-    fontSize: 11,
+  final subtitleStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
     height: 1,
     color:
         Theme.of(context).appBarTheme.foregroundColor ??
@@ -348,13 +349,13 @@ Widget? _buildSubtitle(
     final preview = onlineNames.take(3).join(', ');
     final remaining = onlineNames.length - 3;
     subtitleText = remaining > 0
-        ? '$preview +$remaining online'
-        : '$preview online';
+        ? 'chatOnlineNamesOverflow'.tr(args: [preview, '$remaining'])
+        : 'chatOnlineNames'.tr(args: [preview]);
   } else {
     final count = onlineStatus?.onlineCount ?? 0;
     subtitleText = count > 0
-        ? '$count online'
-        : '${validMembers.length} members';
+        ? 'chatPeopleOnline'.plural(count)
+        : 'members'.plural(validMembers.length);
   }
 
   return Row(
@@ -368,8 +369,11 @@ Widget? _buildSubtitle(
           width: 6,
           height: 6,
           margin: const EdgeInsets.only(right: 6),
-          decoration: const BoxDecoration(
-            color: Colors.green,
+          decoration: BoxDecoration(
+            // The accent, not a fixed green: the room header sits on the app's
+            // own paper surface, and a hard-coded green dot reads as a second
+            // palette next to it.
+            color: Theme.of(context).colorScheme.primary,
             shape: BoxShape.circle,
           ),
         ),
@@ -385,6 +389,50 @@ Widget? _buildSubtitle(
   );
 }
 
+/// A small tonal tag in the room header's status line.
+///
+/// One shape for both tags: the pill radius, a fill one step off the surface
+/// and the tag's own ink. The weak-internet tag used to carry its own amber,
+/// which read as a second palette next to the app's paper surfaces.
+class _HeaderTag extends StatelessWidget {
+  final String label;
+  final Color fill;
+  final Color ink;
+  final Color? outline;
+  final TextStyle? style;
+
+  const _HeaderTag({
+    required this.label,
+    required this.fill,
+    required this.ink,
+    this.outline,
+    this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.sm,
+        vertical: SolSpace.xxs,
+      ),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(SolRadius.pill),
+        border: outline == null ? null : Border.all(color: outline!),
+      ),
+      child: Text(
+        label,
+        style: style?.copyWith(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: ink,
+        ),
+      ),
+    );
+  }
+}
+
 class _WeakInternetChip extends StatelessWidget {
   final TextStyle? style;
 
@@ -393,21 +441,12 @@ class _WeakInternetChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: Colors.amber.withOpacity(0.18),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.amber.withOpacity(0.45)),
-      ),
-      child: Text(
-        'weakInternetMode'.tr(),
-        style: style?.copyWith(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: colorScheme.onSurface,
-        ),
-      ),
+    return _HeaderTag(
+      label: 'weakInternetMode'.tr(),
+      fill: colorScheme.tertiaryContainer.withValues(alpha: 0.6),
+      ink: colorScheme.onTertiaryContainer,
+      outline: colorScheme.tertiary.withValues(alpha: 0.45),
+      style: style,
     );
   }
 }
@@ -427,20 +466,11 @@ class _BotChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: colorScheme.primary.withOpacity(0.18),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        'Bot',
-        style: style?.copyWith(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: colorScheme.primary,
-        ),
-      ),
+    return _HeaderTag(
+      label: 'Bot',
+      fill: colorScheme.primary.withValues(alpha: 0.14),
+      ink: colorScheme.primary,
+      style: style,
     );
   }
 }
@@ -479,7 +509,7 @@ class _RoomAvatar extends StatelessWidget {
           : CircleAvatar(
               child: Text(
                 avatarFallbackText(room.name) ?? '?',
-                style: const TextStyle(fontSize: 12),
+                style: Theme.of(context).textTheme.labelSmall,
               ),
             ),
     );

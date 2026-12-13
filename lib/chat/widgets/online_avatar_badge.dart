@@ -37,7 +37,11 @@ class OnlineAvatarBadge extends HookConsumerWidget {
               width: size,
               height: size,
               decoration: BoxDecoration(
-                color: Colors.green,
+                // Presence takes the theme's accent rather than a fixed green:
+                // the dot has to stay legible against the paper surface in
+                // both schemes, and a hard-coded colour drifts from the rest
+                // of the room's chrome.
+                color: Theme.of(context).colorScheme.primary,
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: Theme.of(context).colorScheme.surface,

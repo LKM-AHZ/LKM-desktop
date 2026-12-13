@@ -6147,5 +6147,18 @@
   "filePreviewOpenFile": "開啟檔案",
   "filePreviewDetailsTitle": "檔案詳情",
   "filePreviewOriginalUploader": "原始上傳者",
-  "filePreviewLoadingUploader": "正在載入上傳者…"
+  "filePreviewLoadingUploader": "正在載入上傳者…",
+  "chatLimitedNotifications": "通知受限",
+  "chatLimitedNotificationsHint": "未訂閱的房間已關閉推播通知",
+  "chatNoRoomsInGroup": "此分組還沒有房間",
+  "chatOnlineNames": "{} 線上",
+  "chatOnlineNamesOverflow": "{} 等 {} 人線上",
+  "chatNoVisibleMessages": "沒有可見的訊息（事件／系統訊息已隱藏）",
+  "chatNoMessagesYet": "還沒有訊息",
+  "chatE2eeReconnecting": "正在重新連線加密對話……",
+  "chatE2eeReconnectingHint": "請稍候",
+  "chatE2eeDecryptFailed": "無法解密訊息，歷史紀錄無法使用。",
+  "chatNotificationsSuppressed": "此房間已暫停通知",
+  "chatPollLinked": "投票",
+  "speakingHint": { "one": "{} 正在發言……", "other": "{} 正在發言……" }
 }

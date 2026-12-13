@@ -62,6 +62,13 @@ class MessageSenderInfo extends HookConsumerWidget {
         ? DateFormat('MM/dd HH:mm').format(createdAt.toLocal())
         : DateFormat('HH:mm').format(createdAt.toLocal());
 
+    // One style for every timestamp in a message header: the app's smallest
+    // label step, dimmed against whatever ink the row is painted in.
+    final timestampStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: textColor.withValues(alpha: 0.7),
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
     if (isCompact) {
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -96,10 +103,7 @@ class MessageSenderInfo extends HookConsumerWidget {
             ],
           ),
           const Gap(6),
-          Text(
-            timestamp,
-            style: TextStyle(fontSize: 10, color: textColor.withOpacity(0.7)),
-          ),
+          Text(timestamp, style: timestampStyle),
         ],
       );
     }
@@ -137,13 +141,7 @@ class MessageSenderInfo extends HookConsumerWidget {
                     ),
                   ],
                 ),
-                Text(
-                  timestamp,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: textColor.withOpacity(0.7),
-                  ),
-                ),
+                Text(timestamp, style: timestampStyle),
               ],
             ),
           ),
@@ -167,10 +165,7 @@ class MessageSenderInfo extends HookConsumerWidget {
                 ),
               ],
             ),
-            Text(
-              timestamp,
-              style: TextStyle(fontSize: 10, color: textColor.withOpacity(0.7)),
-            ),
+            Text(timestamp, style: timestampStyle),
           ],
         ),
       ],

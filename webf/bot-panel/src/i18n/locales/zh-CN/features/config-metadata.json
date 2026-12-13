@@ -1395,10 +1395,6 @@
         "description": "启用追踪记录",
         "hint": "追踪用户的每次指令和 AI 调用。"
       },
-      "trace_db_path": {
-        "description": "追踪数据库路径",
-        "hint": "相对路径以 data 目录为基准，例如 logs/traces.db；支持绝对路径。"
-      },
       "trace_db_max_mb": {
         "description": "追踪数据库容量预算 (MB)",
         "hint": "默认 80 MB，最小 32 MB，低于最小值时按 32 MB 生效。超出后自动清除旧数据。"
@@ -1981,7 +1977,10 @@
       "deepseek-tts-voice": {
         "description": "音色",
         "hint": "DeepSeek TTS 音色，实际请求使用对应的 voice_id。",
-        "labels": ["海星（女声，默认）", "暗潮（男声）"]
+        "labels": [
+          "海星（女声，默认）",
+          "暗潮（男声）"
+        ]
       },
       "deepseek-tts-filter-markdown": {
         "description": "过滤 Markdown",

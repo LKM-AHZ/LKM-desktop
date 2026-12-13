@@ -25,6 +25,7 @@ import "package:island/posts/widgets/compose/compose_survey.dart";
 import "package:island/stickers/widgets/stickers/sticker_picker.dart";
 import "package:island/stickers/models/sticker.dart";
 import "package:island/core/config.dart";
+import "package:island/core/theme.dart";
 import "package:island/discovery/discovery_service.dart";
 import "package:island/chat/pods/chat_room.dart";
 import "package:island/core/services/responsive.dart";
@@ -140,16 +141,24 @@ class _DirectMessageStatusBanner extends ConsumerWidget {
 
     return Container(
       key: ValueKey('dm-status-${dmMember.accountId}-${status.id}'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.md,
+        vertical: SolSpace.xs,
+      ),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(SolRadius.md),
         border: Border.all(
-          color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
           width: 1,
         ),
       ),
-      margin: const EdgeInsets.only(left: 8, right: 8, top: 6, bottom: 4),
+      margin: const EdgeInsets.only(
+        left: SolSpace.sm,
+        right: SolSpace.sm,
+        top: SolSpace.xs,
+        bottom: SolSpace.xs,
+      ),
       child: Row(
         children: [
           Icon(
@@ -158,7 +167,7 @@ class _DirectMessageStatusBanner extends ConsumerWidget {
             size: 18,
             color: getStatusIndicatorColor(status),
           ),
-          const Gap(8),
+          const Gap(SolSpace.sm),
           Flexible(
             child: Text(
               'chatDirectMessageStatusHint'.tr(
@@ -185,16 +194,24 @@ class _ChatTimeoutBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       key: ValueKey('chat-timeout-${timeoutUntil.toUtc().toIso8601String()}'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.md,
+        vertical: SolSpace.sm,
+      ),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.errorContainer.withOpacity(0.75),
-        borderRadius: BorderRadius.circular(16),
+        color: Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(SolRadius.md),
         border: Border.all(
-          color: Theme.of(context).colorScheme.error.withOpacity(0.2),
+          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.2),
           width: 1,
         ),
       ),
-      margin: const EdgeInsets.only(left: 8, right: 8, top: 6, bottom: 4),
+      margin: const EdgeInsets.only(
+        left: SolSpace.sm,
+        right: SolSpace.sm,
+        top: SolSpace.xs,
+        bottom: SolSpace.xs,
+      ),
       child: Row(
         children: [
           Icon(
@@ -202,7 +219,7 @@ class _ChatTimeoutBanner extends StatelessWidget {
             size: 18,
             color: Theme.of(context).colorScheme.onErrorContainer,
           ),
-          const Gap(8),
+          const Gap(SolSpace.sm),
           Expanded(
             child: Text(
               'You are timed out until ${DateFormat('yyyy-MM-dd HH:mm').format(timeoutUntil.toLocal())}. You cannot send messages right now.',
@@ -294,7 +311,7 @@ class _TypingIndicatorDotsState extends State<_TypingIndicatorDots>
                   height: size,
                   decoration: BoxDecoration(
                     color: Color.lerp(
-                      activeColor.withOpacity(widget.isUploading ? 0.24 : 0.32),
+                      activeColor.withValues(alpha: widget.isUploading ? 0.24 : 0.32),
                       activeColor,
                       progress,
                     ),
@@ -337,13 +354,16 @@ class _ChatActivityIndicator extends StatelessWidget {
     return Container(
       key: ValueKey('chat-activity-${entries.map((e) => e.key).join('-')}'),
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.md,
+        vertical: SolSpace.xs,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: entries
             .map(
               (entry) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 1),
+                padding: const EdgeInsets.symmetric(vertical: SolSpace.xxs),
                 child: _ChatActivityLine(
                   activityType: entry.key,
                   activities: entry.value,
@@ -367,14 +387,8 @@ class _ChatActivityLine extends StatelessWidget {
 
   String _buildText() {
     final names = activities.map((x) => x.senderName).join(', ');
-    final verb = activities.length > 1 ? 'are' : 'is';
-    switch (activityType) {
-      case 'speaking':
-        return '$names $verb speaking';
-      case 'typing':
-      default:
-        return '$names $verb typing';
-    }
+    final key = activityType == 'speaking' ? 'speakingHint' : 'typingHint';
+    return key.plural(activities.length, args: [names]);
   }
 
   @override
@@ -384,7 +398,7 @@ class _ChatActivityLine extends StatelessWidget {
     return Row(
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 2, right: 8),
+          padding: const EdgeInsets.only(left: SolSpace.xxs, right: SolSpace.sm),
           child: _TypingIndicatorDots(isUploading: false),
         ),
         Expanded(
@@ -465,7 +479,7 @@ class _VoiceRecordStatus extends StatelessWidget {
                 ),
               ),
             ),
-            const Gap(10),
+            const Gap(SolSpace.sm),
             Text(
               _formatVoiceDurationShort(duration),
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -476,21 +490,21 @@ class _VoiceRecordStatus extends StatelessWidget {
             ),
           ],
         ),
-        const Gap(5),
+        const Gap(SolSpace.xs),
         ClipRRect(
           borderRadius: BorderRadius.circular(3),
           child: LinearProgressIndicator(
             value: progress,
             minHeight: 4,
             backgroundColor: isRecording
-                ? foregroundColor.withOpacity(0.18)
+                ? foregroundColor.withValues(alpha: 0.18)
                 : colorScheme.surfaceContainerHighest,
             valueColor: AlwaysStoppedAnimation(
               isCancelArmed ? colorScheme.onError : foregroundColor,
             ),
           ),
         ),
-        const Gap(5),
+        const Gap(SolSpace.xs),
         SizedBox(
           height: 16,
           child: isRecording
@@ -513,7 +527,7 @@ class _VoiceRecordStatus extends StatelessWidget {
                           height: height.clamp(4.0, 14.0),
                           margin: const EdgeInsets.symmetric(horizontal: 0.75),
                           decoration: BoxDecoration(
-                            color: activeColor.withOpacity(0.9),
+                            color: activeColor.withValues(alpha: 0.9),
                             borderRadius: BorderRadius.circular(2),
                           ),
                         );
@@ -534,7 +548,7 @@ class _VoiceRecordStatus extends StatelessWidget {
                           color: colorScheme.primary,
                         ),
                       ),
-                      const Gap(8),
+                      const Gap(SolSpace.sm),
                       Expanded(
                         child: Text(
                           'Sending audio...',
@@ -652,18 +666,18 @@ class _ExpandedSectionState extends State<_ExpandedSection>
       key: const ValueKey('expanded'),
       decoration: BoxDecoration(
         border: Border.all(width: 1, color: Theme.of(context).dividerColor),
-        borderRadius: const BorderRadius.all(Radius.circular(32)),
+        borderRadius: const BorderRadius.all(Radius.circular(SolRadius.xxl)),
       ),
-      margin: const EdgeInsets.only(top: 8, bottom: 3),
+      margin: const EdgeInsets.only(top: SolSpace.sm, bottom: SolSpace.xxs),
       child: ClipRRect(
-        borderRadius: const BorderRadius.all(Radius.circular(32)),
+        borderRadius: const BorderRadius.all(Radius.circular(SolRadius.xxl)),
         child: Column(
           children: [
             PreferredSize(
               preferredSize: const Size.fromHeight(kExpandedSectionTabHeight),
               child: TabBar(
                 controller: _tabController,
-                splashBorderRadius: const BorderRadius.all(Radius.circular(40)),
+                splashBorderRadius: const BorderRadius.all(Radius.circular(SolRadius.pill)),
                 tabs: [
                   Tab(text: 'features'.tr(), height: kExpandedSectionTabHeight),
                   Tab(
@@ -673,15 +687,15 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                       children: [
                         Text('attachments'.tr()),
                         if (widget.attachments.isNotEmpty) ...[
-                          const Gap(6),
+                          const Gap(SolSpace.xs),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1,
+                              horizontal: SolSpace.xs,
+                              vertical: SolSpace.xxs,
                             ),
                             decoration: BoxDecoration(
                               color: Theme.of(context).colorScheme.primary,
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: BorderRadius.circular(SolRadius.pill),
                             ),
                             child: Text(
                               widget.attachments.length.toString(),
@@ -711,20 +725,20 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                     height: kInputDrawerExpandedHeight,
                     child: GridView(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
+                        horizontal: SolSpace.md,
+                        vertical: SolSpace.md,
                       ),
                       gridDelegate:
                           const SliverGridDelegateWithMaxCrossAxisExtent(
                             maxCrossAxisExtent: 120,
                             childAspectRatio: 1, // 1:1 aspect ratio
-                            mainAxisSpacing: 8,
-                            crossAxisSpacing: 8,
+                            mainAxisSpacing: SolSpace.sm,
+                            crossAxisSpacing: SolSpace.sm,
                           ),
                       children: [
                         InkWell(
                           borderRadius: const BorderRadius.all(
-                            Radius.circular(8),
+                            Radius.circular(SolRadius.xs),
                           ),
                           onTap: () async {
                             final survey = await showModalBottomSheet<SnSurvey>(
@@ -750,7 +764,7 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(Symbols.poll),
-                                const Gap(4),
+                                const Gap(SolSpace.xs),
                                 Text(
                                   'Survey',
                                   style: Theme.of(context).textTheme.bodySmall,
@@ -761,7 +775,7 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                         ),
                         InkWell(
                           borderRadius: const BorderRadius.all(
-                            Radius.circular(8),
+                            Radius.circular(SolRadius.xs),
                           ),
                           onTap: widget.onEnableVoiceMode,
                           child: Card(
@@ -773,7 +787,7 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(Symbols.mic),
-                                const Gap(4),
+                                const Gap(SolSpace.xs),
                                 Text(
                                   'Voice',
                                   style: Theme.of(context).textTheme.bodySmall,
@@ -785,7 +799,7 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                         if (!widget.isE2eeRoom)
                           InkWell(
                             borderRadius: const BorderRadius.all(
-                              Radius.circular(8),
+                              Radius.circular(SolRadius.xs),
                             ),
                             onTap: () async {
                               final location =
@@ -823,7 +837,7 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(Symbols.location_on),
-                                  const Gap(4),
+                                  const Gap(SolSpace.xs),
                                   Text(
                                     'location'.tr(),
                                     style: Theme.of(
@@ -836,7 +850,7 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                           ),
                         InkWell(
                           borderRadius: const BorderRadius.all(
-                            Radius.circular(8),
+                            Radius.circular(SolRadius.xs),
                           ),
                           onTap: () async {
                             final event =
@@ -864,7 +878,7 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(Symbols.calendar_month),
-                                const Gap(4),
+                                const Gap(SolSpace.xs),
                                 Text(
                                   'calendarEvent'.tr(),
                                   style: Theme.of(context).textTheme.bodySmall,
@@ -875,7 +889,7 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                         ),
                         InkWell(
                           borderRadius: const BorderRadius.all(
-                            Radius.circular(8),
+                            Radius.circular(SolRadius.xs),
                           ),
                           onTap: () async {
                             final workStatus =
@@ -905,7 +919,7 @@ class _ExpandedSectionState extends State<_ExpandedSection>
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(Symbols.checklist),
-                                const Gap(4),
+                                const Gap(SolSpace.xs),
                                 Text(
                                   'pulsarWorkStatuses'.tr(),
                                   style: Theme.of(context).textTheme.bodySmall,
@@ -1055,21 +1069,21 @@ class _AttachmentsExpandedTab extends StatelessWidget {
                 width: shouldShareWidth ? sharedWidth : minCardWidth,
                 height: actionCardHeight,
                 child: InkWell(
-                  borderRadius: const BorderRadius.all(Radius.circular(8)),
+                  borderRadius: const BorderRadius.all(Radius.circular(SolRadius.xs)),
                   onTap: action.onTap,
                   child: Card(
                     margin: EdgeInsets.zero,
                     color: Theme.of(context).colorScheme.surfaceContainer,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                        horizontal: SolSpace.md,
+                        vertical: SolSpace.sm,
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(action.icon, size: 20),
-                          const Gap(6),
+                          const Gap(SolSpace.xs),
                           Flexible(
                             child: Text(
                               action.label,
@@ -1088,9 +1102,9 @@ class _AttachmentsExpandedTab extends StatelessWidget {
               if (shouldShareWidth) {
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(
-                    12,
+                    SolSpace.md,
                     actionTopPadding,
-                    12,
+                    SolSpace.md,
                     actionBottomPadding,
                   ),
                   child: Row(
@@ -1106,9 +1120,9 @@ class _AttachmentsExpandedTab extends StatelessWidget {
 
               return ListView.separated(
                 padding: const EdgeInsets.fromLTRB(
-                  12,
+                  SolSpace.md,
                   actionTopPadding,
-                  12,
+                  SolSpace.md,
                   actionBottomPadding,
                 ),
                 scrollDirection: Axis.horizontal,
@@ -1121,7 +1135,7 @@ class _AttachmentsExpandedTab extends StatelessWidget {
         ),
         Expanded(
           child: CloudFileLinkPicker(
-            padding: const EdgeInsets.all(4),
+            padding: const EdgeInsets.all(SolSpace.xs),
             recentUploadsSliverHeaders: [
               if (attachments.isNotEmpty)
                 SliverToBoxAdapter(
@@ -1183,7 +1197,7 @@ class _AttachmentPreviewStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: SolSpace.md),
       scrollDirection: Axis.horizontal,
       itemCount: attachments.length,
       itemBuilder: (context, idx) {
@@ -1208,7 +1222,7 @@ class _AttachmentPreviewStrip extends StatelessWidget {
           ),
         );
       },
-      separatorBuilder: (_, _) => const Gap(8),
+      separatorBuilder: (_, _) => const Gap(SolSpace.sm),
     );
   }
 }
@@ -1577,13 +1591,19 @@ class ChatInput extends HookConsumerWidget {
     };
 
     final isWide = isWideScreen(context);
-    const double leftMargin = 16;
-    const double rightMargin = 16;
+    const double leftMargin = SolSpace.lg;
+    const double rightMargin = SolSpace.lg;
     // Keep clear of the home indicator / windowed safe area (iPad split view,
     // Stage Manager, iPhone landscape). When the keyboard is up, the system
-    // reports a zero bottom padding, so this stays at the resting 16 there.
-    final double bottomMargin = 16 + MediaQuery.paddingOf(context).bottom;
-    final inputBorderRadius = BorderRadius.circular(isWide ? 12 : 32);
+    // reports a zero bottom padding, so this stays at the resting gutter there.
+    final double bottomMargin =
+        SolSpace.lg + MediaQuery.paddingOf(context).bottom;
+    // Wide: the composer is a card on the paper surface, so it takes the
+    // control radius. Narrow: it is the page's pill, so it takes the pill
+    // radius and reads as the same capsule as the header above it.
+    final inputBorderRadius = BorderRadius.circular(
+      isWide ? SolRadius.sm : SolRadius.pill,
+    );
 
     List<SnChatMember> getValidMembers(List<SnChatMember> members) {
       return members.where((member) => member.accountId != selfChatId).toList();
@@ -1618,7 +1638,7 @@ class ChatInput extends HookConsumerWidget {
               )
             : null,
         margin: EdgeInsets.only(
-          top: 10,
+          top: SolSpace.sm,
           left: leftMargin,
           right: rightMargin,
           bottom: bottomMargin,
@@ -1628,8 +1648,8 @@ class ChatInput extends HookConsumerWidget {
           radius: inputBorderRadius,
           highlight: isDraggingOver.value,
           contentPadding: const EdgeInsets.symmetric(
-            vertical: 6,
-            horizontal: 8,
+            vertical: SolSpace.xs,
+            horizontal: SolSpace.sm,
           ),
           // `min`: the composer now floats in a band with loose height, so a
           // stretching Column would grow to the whole page and take the glass
@@ -1733,26 +1753,26 @@ class ChatInput extends HookConsumerWidget {
                     ? Container(
                         key: const ValueKey('selected-survey'),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
+                          horizontal: SolSpace.lg,
+                          vertical: SolSpace.sm,
                         ),
                         decoration: BoxDecoration(
                           color: Theme.of(
                             context,
                           ).colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(SolRadius.md),
                           border: Border.all(
                             color: Theme.of(
                               context,
-                            ).colorScheme.outline.withOpacity(0.2),
+                            ).colorScheme.outline.withValues(alpha: 0.2),
                             width: 1,
                           ),
                         ),
                         margin: const EdgeInsets.only(
-                          left: 8,
-                          right: 8,
-                          top: 8,
-                          bottom: 8,
+                          left: SolSpace.sm,
+                          right: SolSpace.sm,
+                          top: SolSpace.sm,
+                          bottom: SolSpace.sm,
                         ),
                         child: Row(
                           children: [
@@ -1761,10 +1781,10 @@ class ChatInput extends HookConsumerWidget {
                               size: 18,
                               color: Theme.of(context).colorScheme.primary,
                             ),
-                            const Gap(8),
+                            const Gap(SolSpace.sm),
                             Expanded(
                               child: Text(
-                                'Poll',
+                                'chatPollLinked'.tr(),
                                 style: Theme.of(context).textTheme.bodySmall!
                                     .copyWith(fontWeight: FontWeight.w500),
                                 maxLines: 1,
@@ -1816,26 +1836,26 @@ class ChatInput extends HookConsumerWidget {
                     ? Container(
                         key: const ValueKey('selected-location'),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
+                          horizontal: SolSpace.lg,
+                          vertical: SolSpace.sm,
                         ),
                         decoration: BoxDecoration(
                           color: Theme.of(
                             context,
                           ).colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(SolRadius.md),
                           border: Border.all(
                             color: Theme.of(
                               context,
-                            ).colorScheme.outline.withOpacity(0.2),
+                            ).colorScheme.outline.withValues(alpha: 0.2),
                             width: 1,
                           ),
                         ),
                         margin: const EdgeInsets.only(
-                          left: 8,
-                          right: 8,
-                          top: 8,
-                          bottom: 8,
+                          left: SolSpace.sm,
+                          right: SolSpace.sm,
+                          top: SolSpace.sm,
+                          bottom: SolSpace.sm,
                         ),
                         child: Row(
                           children: [
@@ -1844,7 +1864,7 @@ class ChatInput extends HookConsumerWidget {
                               size: 18,
                               color: Theme.of(context).colorScheme.primary,
                             ),
-                            const Gap(8),
+                            const Gap(SolSpace.sm),
                             Expanded(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
@@ -1937,26 +1957,26 @@ class ChatInput extends HookConsumerWidget {
                     ? Container(
                         key: const ValueKey('selected-calendar-event'),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
+                          horizontal: SolSpace.lg,
+                          vertical: SolSpace.sm,
                         ),
                         decoration: BoxDecoration(
                           color: Theme.of(
                             context,
                           ).colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(SolRadius.md),
                           border: Border.all(
                             color: Theme.of(
                               context,
-                            ).colorScheme.outline.withOpacity(0.2),
+                            ).colorScheme.outline.withValues(alpha: 0.2),
                             width: 1,
                           ),
                         ),
                         margin: const EdgeInsets.only(
-                          left: 8,
-                          right: 8,
-                          top: 8,
-                          bottom: 8,
+                          left: SolSpace.sm,
+                          right: SolSpace.sm,
+                          top: SolSpace.sm,
+                          bottom: SolSpace.sm,
                         ),
                         child: Row(
                           children: [
@@ -1965,7 +1985,7 @@ class ChatInput extends HookConsumerWidget {
                               size: 18,
                               color: Theme.of(context).colorScheme.primary,
                             ),
-                            const Gap(8),
+                            const Gap(SolSpace.sm),
                             Expanded(
                               child: Text(
                                 'calendarEventLinked'.tr(),
@@ -2030,27 +2050,27 @@ class ChatInput extends HookConsumerWidget {
                         return Container(
                           key: const ValueKey('selected-work-status'),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
+                          horizontal: SolSpace.lg,
+                          vertical: SolSpace.sm,
+                        ),
                           decoration: BoxDecoration(
                             color: Theme.of(
                               context,
                             ).colorScheme.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(SolRadius.md),
                             border: Border.all(
                               color: Theme.of(
                                 context,
-                              ).colorScheme.outline.withOpacity(0.2),
+                              ).colorScheme.outline.withValues(alpha: 0.2),
                               width: 1,
                             ),
                           ),
                           margin: const EdgeInsets.only(
-                            left: 8,
-                            right: 8,
-                            top: 8,
-                            bottom: 8,
-                          ),
+                          left: SolSpace.sm,
+                          right: SolSpace.sm,
+                          top: SolSpace.sm,
+                          bottom: SolSpace.sm,
+                        ),
                           child: Row(
                             children: [
                               Icon(
@@ -2058,7 +2078,7 @@ class ChatInput extends HookConsumerWidget {
                                 size: 18,
                                 color: Theme.of(context).colorScheme.primary,
                               ),
-                              const Gap(8),
+                              const Gap(SolSpace.sm),
                               Expanded(
                                 child: Text(
                                   status != null && status.isNotEmpty
@@ -2124,26 +2144,26 @@ class ChatInput extends HookConsumerWidget {
                               'action',
                         ),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
+                          horizontal: SolSpace.lg,
+                          vertical: SolSpace.sm,
                         ),
                         decoration: BoxDecoration(
                           color: Theme.of(
                             context,
                           ).colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(SolRadius.md),
                           border: Border.all(
                             color: Theme.of(
                               context,
-                            ).colorScheme.outline.withOpacity(0.2),
+                            ).colorScheme.outline.withValues(alpha: 0.2),
                             width: 1,
                           ),
                         ),
                         margin: const EdgeInsets.only(
-                          left: 8,
-                          right: 8,
-                          top: 8,
-                          bottom: 8,
+                          left: SolSpace.sm,
+                          right: SolSpace.sm,
+                          top: SolSpace.sm,
+                          bottom: SolSpace.sm,
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -2160,7 +2180,7 @@ class ChatInput extends HookConsumerWidget {
                                   size: 18,
                                   color: Theme.of(context).colorScheme.primary,
                                 ),
-                                const Gap(8),
+                                const Gap(SolSpace.sm),
                                 Expanded(
                                   child: Text(
                                     messageReplyingTo != null
@@ -2314,7 +2334,7 @@ class ChatInput extends HookConsumerWidget {
                                       isUploadingVoice.value
                                   ? 82
                                   : 70,
-                              margin: const EdgeInsets.only(top: 2),
+                              margin: const EdgeInsets.only(top: SolSpace.xxs),
                               decoration: BoxDecoration(
                                 color: isRecordingVoice.value
                                     ? (isVoiceCancelArmed.value
@@ -2325,12 +2345,12 @@ class ChatInput extends HookConsumerWidget {
                                     : Theme.of(
                                         context,
                                       ).colorScheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(24),
+                                borderRadius: BorderRadius.circular(SolRadius.xl),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 10,
+                                  horizontal: SolSpace.lg,
+                                  vertical: SolSpace.sm,
                                 ),
                                 child: _VoiceRecordStatus(
                                   isRecording: isRecordingVoice.value,
@@ -2395,8 +2415,8 @@ class ChatInput extends HookConsumerWidget {
                                     filled: false,
                                     isDense: true,
                                     contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 12,
+                                      horizontal: SolSpace.md,
+                                      vertical: SolSpace.md,
                                     ),
                                     counterText:
                                         messageController.text.length > 1024
@@ -2497,7 +2517,7 @@ class ChatInput extends HookConsumerWidget {
                                       ? sticker.name!
                                       : sticker.slug;
                                   leading = ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(SolRadius.xs),
                                     child: SizedBox(
                                       width: 28,
                                       height: 28,
