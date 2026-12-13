@@ -8,7 +8,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:island/core/services/analytics_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:island/core/desktop_window.dart';
 
 part 'config.freezed.dart';
 part 'config.g.dart';
@@ -170,8 +170,18 @@ const kAppIpOverrideMode = 'app_ip_override_mode';
 const kAppIpOverrideDomains = 'app_ip_override_domains';
 const kAppDesktopRpcServerEnabled = 'app_desktop_rpc_server_enabled';
 const kAppDesktopUseSeparateCallWindow = 'app_desktop_use_separate_call_window';
+const kAppDesktopCallOverlayAutoOpen = 'app_desktop_call_overlay_auto_open';
+const kAppDesktopCallOverlayOpacity = 'app_desktop_call_overlay_opacity';
+const kAppDesktopCallOverlayScale = 'app_desktop_call_overlay_scale';
+const kAppDesktopTaskOverlay = 'app_desktop_task_overlay';
+const kAppDesktopNotificationOverlay = 'app_desktop_notification_overlay';
+const kAppMacosCallSoftwareVoiceProcessing =
+    'app_macos_call_software_voice_processing';
 const kAppOutgoingCallKitEnabled = 'app_outgoing_callkit_enabled';
 const kAppDesktopNativeWindowFrame = 'app_desktop_native_window_frame';
+const kAppLightboxOpenMode = 'app_lightbox_open_mode';
+const kLightboxOpenModeInline = 'inline';
+const kLightboxOpenModeWindow = 'window';
 const kAppShakeDetectionEnabled = 'app_shake_detection_enabled';
 const kAppBottomNavMenuButtonVisible = 'app_bottom_nav_menu_button_visible';
 const kAppWeatherNoGeolocation = 'app_weather_no_geolocation';
@@ -187,6 +197,20 @@ const kDistributionProductId = String.fromEnvironment(
   defaultValue: '',
 );
 
+/// True when this process runs from a Windows MSIX package, i.e. a Microsoft
+/// Store install (or a sideloaded package).
+///
+/// Those builds are updated by Windows — the Store, or App Installer for a
+/// sideloaded package — so the Solsynth Express in-app updater must stay out of
+/// the way: it would download a plain installer that fights the packaged
+/// install. MSIX always deploys under a `WindowsApps` directory, while the
+/// `flutter build windows` output lives in the build tree.
+bool get isWindowsPackagedBuild {
+  if (kIsWeb || !Platform.isWindows) return false;
+  final exe = Platform.resolvedExecutable.replaceAll(r'\', '/').toLowerCase();
+  return exe.contains('/windowsapps/');
+}
+
 // Will be overrided by the ProviderScope
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError();
@@ -195,11 +219,15 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
 class UpdateChecksEnabledNotifier extends Notifier<bool> {
   @override
   bool build() {
+    // A packaged Windows build is updated by the Store, never in-app, so the
+    // toggle cannot be switched back on there.
+    if (isWindowsPackagedBuild) return false;
     final prefs = ref.watch(sharedPreferencesProvider);
     return prefs.getBool(kAppUpdateChecksEnabled) ?? true;
   }
 
   void setEnabled(bool value) {
+    if (isWindowsPackagedBuild) return;
     final prefs = ref.read(sharedPreferencesProvider);
     prefs.setBool(kAppUpdateChecksEnabled, value);
     state = value;
@@ -349,8 +377,8 @@ class DesktopUseSeparateCallWindowNotifier extends Notifier<bool> {
   @override
   bool build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    // Secondary Flutter engines on Windows have fragile window_manager/WebRTC
-    // lifecycle behavior; default to the in-window call view on Windows.
+    // Secondary windows now share the main engine; keep the Windows default
+    // for users who prefer the in-window call view.
     final defaultEnabled = kIsWeb || !Platform.isWindows;
     return prefs.getBool(kAppDesktopUseSeparateCallWindow) ?? defaultEnabled;
   }
@@ -367,6 +395,124 @@ final desktopUseSeparateCallWindowProvider =
       DesktopUseSeparateCallWindowNotifier.new,
     );
 
+class DesktopCallOverlayAutoOpenNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return prefs.getBool(kAppDesktopCallOverlayAutoOpen) ?? false;
+  }
+
+  void setEnabled(bool value) {
+    final prefs = ref.read(sharedPreferencesProvider);
+    prefs.setBool(kAppDesktopCallOverlayAutoOpen, value);
+    state = value;
+  }
+}
+
+final desktopCallOverlayAutoOpenProvider =
+    NotifierProvider<DesktopCallOverlayAutoOpenNotifier, bool>(
+      DesktopCallOverlayAutoOpenNotifier.new,
+    );
+
+class DesktopCallOverlayOpacityNotifier extends Notifier<double> {
+  @override
+  double build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final raw = prefs.getDouble(kAppDesktopCallOverlayOpacity) ?? 1.0;
+    return raw.clamp(0.2, 1.0).toDouble();
+  }
+
+  void setOpacity(double value) {
+    final clamped = value.clamp(0.2, 1.0).toDouble();
+    final prefs = ref.read(sharedPreferencesProvider);
+    prefs.setDouble(kAppDesktopCallOverlayOpacity, clamped);
+    state = clamped;
+  }
+}
+
+final desktopCallOverlayOpacityProvider =
+    NotifierProvider<DesktopCallOverlayOpacityNotifier, double>(
+      DesktopCallOverlayOpacityNotifier.new,
+    );
+
+class DesktopCallOverlayScaleNotifier extends Notifier<double> {
+  @override
+  double build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final raw = prefs.getDouble(kAppDesktopCallOverlayScale) ?? 1.0;
+    return raw.clamp(0.7, 1.6).toDouble();
+  }
+
+  void setScale(double value) {
+    final clamped = value.clamp(0.7, 1.6).toDouble();
+    final prefs = ref.read(sharedPreferencesProvider);
+    prefs.setDouble(kAppDesktopCallOverlayScale, clamped);
+    state = clamped;
+  }
+}
+
+final desktopCallOverlayScaleProvider =
+    NotifierProvider<DesktopCallOverlayScaleNotifier, double>(
+      DesktopCallOverlayScaleNotifier.new,
+    );
+
+class DesktopTaskOverlayNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return prefs.getBool(kAppDesktopTaskOverlay) ?? false;
+  }
+
+  void setEnabled(bool value) {
+    final prefs = ref.read(sharedPreferencesProvider);
+    prefs.setBool(kAppDesktopTaskOverlay, value);
+    state = value;
+  }
+}
+
+final desktopTaskOverlayProvider =
+    NotifierProvider<DesktopTaskOverlayNotifier, bool>(
+      DesktopTaskOverlayNotifier.new,
+    );
+
+class DesktopNotificationOverlayNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return prefs.getBool(kAppDesktopNotificationOverlay) ?? false;
+  }
+
+  void setEnabled(bool value) {
+    final prefs = ref.read(sharedPreferencesProvider);
+    prefs.setBool(kAppDesktopNotificationOverlay, value);
+    state = value;
+  }
+}
+
+final desktopNotificationOverlayProvider =
+    NotifierProvider<DesktopNotificationOverlayNotifier, bool>(
+      DesktopNotificationOverlayNotifier.new,
+    );
+
+class MacosCallSoftwareVoiceProcessingNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return prefs.getBool(kAppMacosCallSoftwareVoiceProcessing) ?? true;
+  }
+
+  void setEnabled(bool value) {
+    final prefs = ref.read(sharedPreferencesProvider);
+    prefs.setBool(kAppMacosCallSoftwareVoiceProcessing, value);
+    state = value;
+  }
+}
+
+final macosCallSoftwareVoiceProcessingProvider =
+    NotifierProvider<MacosCallSoftwareVoiceProcessingNotifier, bool>(
+      MacosCallSoftwareVoiceProcessingNotifier.new,
+    );
+
 class DesktopNativeWindowFrameNotifier extends Notifier<bool> {
   @override
   bool build() {
@@ -380,12 +526,7 @@ class DesktopNativeWindowFrameNotifier extends Notifier<bool> {
     state = value;
     if (!kIsWeb &&
         (Platform.isMacOS || Platform.isWindows || Platform.isLinux)) {
-      Future(
-        () => windowManager.setTitleBarStyle(
-          value ? TitleBarStyle.normal : TitleBarStyle.hidden,
-          windowButtonVisibility: true,
-        ),
-      );
+      Future(() => desktopSetMainWindowTitleBarStyle(value));
     }
   }
 }
@@ -393,6 +534,34 @@ class DesktopNativeWindowFrameNotifier extends Notifier<bool> {
 final desktopNativeWindowFrameProvider =
     NotifierProvider<DesktopNativeWindowFrameNotifier, bool>(
       DesktopNativeWindowFrameNotifier.new,
+    );
+
+class LightboxOpenModeNotifier extends Notifier<String> {
+  @override
+  String build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final mode = prefs.getString(kAppLightboxOpenMode);
+    return mode == kLightboxOpenModeWindow
+        ? kLightboxOpenModeWindow
+        : kLightboxOpenModeInline;
+  }
+
+  void setMode(String value) {
+    final normalized = value == kLightboxOpenModeWindow
+        ? kLightboxOpenModeWindow
+        : kLightboxOpenModeInline;
+    final prefs = ref.read(sharedPreferencesProvider);
+    prefs.setString(kAppLightboxOpenMode, normalized);
+    state = normalized;
+  }
+}
+
+/// Where tapping a photo or video opens the media viewer: in the app window
+/// ([kLightboxOpenModeInline]) or in its own native window
+/// ([kLightboxOpenModeWindow], desktop only).
+final lightboxOpenModeProvider =
+    NotifierProvider<LightboxOpenModeNotifier, String>(
+      LightboxOpenModeNotifier.new,
     );
 
 class DesktopRpcServerEnabledNotifier extends Notifier<bool> {
@@ -502,6 +671,9 @@ sealed class ExploreSettings with _$ExploreSettings {
     String? filter,
     @Default(<String>[]) List<String> selectedCategoryIds,
     @Default(<String>[]) List<String> selectedTagIds,
+    // Timeline event types excluded from the explore feed query (e.g.
+    // 'work.reviewed', 'work.status_updated', 'realm.joined', 'presence.friend').
+    @Default(<String>[]) List<String> excludedEventTypes,
   }) = _ExploreSettings;
 
   factory ExploreSettings.fromJson(Map<String, dynamic> json) =>
@@ -838,10 +1010,7 @@ class AppSettingsNotifier extends _$AppSettingsNotifier {
     final prefs = ref.read(sharedPreferencesProvider);
     prefs.setDouble(kAppWindowOpacity, value);
     state = state.copyWith(windowOpacity: value);
-    if (!kIsWeb &&
-        (Platform.isMacOS || Platform.isWindows || Platform.isLinux)) {
-      Future(() => windowManager.setOpacity(value));
-    }
+    Future(() => desktopSetMainWindowOpacity(value));
   }
 
   void setThemeMode(String value) {

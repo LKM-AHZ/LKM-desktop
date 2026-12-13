@@ -2,14 +2,15 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/services/time.dart';
+import 'package:island/core/theme.dart';
 import 'package:island/shared/widgets/content/video.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:styled_widget/styled_widget.dart';
 
 enum MediaPlaybackKind { audio, video }
 
@@ -21,11 +22,17 @@ class MediaPlaybackState {
     this.aspectRatio = 16 / 9,
     this.docked = false,
     this.playing = false,
+    this.buffering = false,
     this.completed = false,
     this.position = Duration.zero,
     this.duration = Duration.zero,
     this.buffered = Duration.zero,
+    this.volume = 100.0,
+    this.muted = false,
+    this.rate = 1.0,
+    this.looping = false,
     this.source,
+    this.fileId,
   });
 
   final String? uri;
@@ -34,14 +41,22 @@ class MediaPlaybackState {
   final double aspectRatio;
   final bool docked;
   final bool playing;
+  final bool buffering;
   final bool completed;
   final Duration position;
   final Duration duration;
   final Duration buffered;
+  final double volume;
+  final bool muted;
+  final double rate;
+  final bool looping;
 
   /// Optional tag identifying who opened the media (e.g. `chat:<roomId>`
   /// for chat voice messages), used to tear playback down with its owner.
   final String? source;
+
+  /// Optional cloud file identifier associated with the active media.
+  final String? fileId;
 
   bool get hasMedia => uri != null;
 
@@ -52,11 +67,17 @@ class MediaPlaybackState {
     double? aspectRatio,
     bool? docked,
     bool? playing,
+    bool? buffering,
     bool? completed,
     Duration? position,
     Duration? duration,
     Duration? buffered,
+    double? volume,
+    bool? muted,
+    double? rate,
+    bool? looping,
     String? source,
+    String? fileId,
   }) => MediaPlaybackState(
     uri: uri ?? this.uri,
     title: title ?? this.title,
@@ -64,11 +85,17 @@ class MediaPlaybackState {
     aspectRatio: aspectRatio ?? this.aspectRatio,
     docked: docked ?? this.docked,
     playing: playing ?? this.playing,
+    buffering: buffering ?? this.buffering,
     completed: completed ?? this.completed,
     position: position ?? this.position,
     duration: duration ?? this.duration,
     buffered: buffered ?? this.buffered,
+    volume: volume ?? this.volume,
+    muted: muted ?? this.muted,
+    rate: rate ?? this.rate,
+    looping: looping ?? this.looping,
     source: source ?? this.source,
+    fileId: fileId ?? this.fileId,
   );
 }
 
@@ -79,9 +106,24 @@ final mediaPlaybackProvider =
 
 class MediaPlaybackController extends Notifier<MediaPlaybackState> {
   static const Duration _dockPauseGrace = Duration(milliseconds: 350);
+  static const Duration _firstPlaybackKickDelay = Duration(milliseconds: 1200);
+  static const Duration _firstPlaybackKickSeek = Duration(milliseconds: 100);
+  static const List<double> playbackRates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 
   Player? _player;
+  VideoController? _videoController;
+  Player? _firstPlaybackKickedPlayer;
+  Timer? _firstPlaybackKickTimer;
   DateTime? _dockedAt;
+  String? _activeInlineUri;
+  int _sessionId = 0;
+
+  /// URI of the video whose full viewer registered [_viewerRestore].
+  String? _viewerRestoreUri;
+
+  /// Reopens the full viewer (the lightbox) that produced the docked video.
+  VoidCallback? _viewerRestore;
+  double _lastNonZeroVolume = 100.0;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
   bool _isWithinDockGracePeriod() {
@@ -95,12 +137,70 @@ class MediaPlaybackController extends Notifier<MediaPlaybackState> {
   /// is being played.
   Player get player => _ensurePlayer();
 
+  /// Lazily creates the single [VideoController] bound to the shared [player].
+  ///
+  /// libmpv forbids attaching multiple render contexts to the same mpv handle,
+  /// so inline viewers and the floating dock must reuse this controller instead
+  /// of constructing `VideoController(player)` per widget mount.
+  VideoController get videoController =>
+      _videoController ??= VideoController(player);
+
+  /// True when [candidate] is this controller's shared [Player] instance.
+  bool isSharedPlayer(Player candidate) => identical(_player, candidate);
+
+  /// URI of the media currently loaded in the shared player, if any.
+  ///
+  /// Widgets holding an inline player can compare this against their own URI to
+  /// detect that playback was taken over (or torn down) by another owner.
+  String? get activeUri => state.uri;
+
+  /// Snapshot of the current playback state for code that holds the notifier
+  /// rather than a `WidgetRef` (for example the mini-player window controller).
+  MediaPlaybackState get currentState => state;
+
+  /// The very first playback on a freshly created libmpv instance can stall
+  /// before the decoder/render loop produces anything (the shared player
+  /// reports `playing` but position stays at zero and no audio is heard).
+  /// Seeking unblocks it, so nudge the player once per instance if the first
+  /// media has not started after a short grace period.
+  void _scheduleFirstPlaybackKick(Player player) {
+    if (identical(_firstPlaybackKickedPlayer, player)) return;
+    _firstPlaybackKickedPlayer = player;
+    _firstPlaybackKickTimer?.cancel();
+    _firstPlaybackKickTimer = Timer(_firstPlaybackKickDelay, () async {
+      if (!identical(_player, player)) return;
+      if (player.state.position > Duration.zero) return;
+      if (!player.state.playing) {
+        // Paused before it could stall; let the next play arm a fresh kick.
+        if (identical(_firstPlaybackKickedPlayer, player)) {
+          _firstPlaybackKickedPlayer = null;
+        }
+        return;
+      }
+      debugPrint('[media] First playback stalled; seeking to kick the decoder');
+      try {
+        await player.seek(_firstPlaybackKickSeek);
+      } catch (error) {
+        // The player may have been disposed while we were waiting.
+        debugPrint('[media] Stalled playback kick failed: $error');
+      }
+    });
+  }
+
   @visibleForTesting
   Player createPlayer() {
     ensureMediaKitInitialized();
     return Player(
       configuration: const PlayerConfiguration(bufferSize: 8 * 1024 * 1024),
     );
+  }
+
+  void _tryListen<T>(Stream<T> Function() getter, void Function(T) onData) {
+    try {
+      _subscriptions.add(getter().listen(onData));
+    } catch (_) {
+      // Test fakes may only implement core playback streams.
+    }
   }
 
   Player _ensurePlayer() {
@@ -119,9 +219,11 @@ class MediaPlaybackController extends Notifier<MediaPlaybackState> {
           playing: value,
           completed: value ? false : state.completed,
         );
+        // Also covers the first manual play (media opened paused).
+        if (value) _scheduleFirstPlaybackKick(created);
       }),
       created.stream.completed.listen((value) {
-        if (value && state.docked) {
+        if (value && state.docked && !state.looping) {
           unawaited(close());
           return;
         }
@@ -140,6 +242,18 @@ class MediaPlaybackController extends Notifier<MediaPlaybackState> {
         (value) => state = state.copyWith(buffered: value),
       ),
     ]);
+    _tryListen(
+      () => created.stream.buffering,
+      (value) => state = state.copyWith(buffering: value),
+    );
+    _tryListen(() => created.stream.volume, (value) {
+      if (value > 0) _lastNonZeroVolume = value;
+      state = state.copyWith(volume: value, muted: value <= 0);
+    });
+    _tryListen(
+      () => created.stream.rate,
+      (value) => state = state.copyWith(rate: value),
+    );
     return created;
   }
 
@@ -151,6 +265,10 @@ class MediaPlaybackController extends Notifier<MediaPlaybackState> {
     }
     final existing = _player;
     _player = null;
+    _videoController = null;
+    _firstPlaybackKickedPlayer = null;
+    _firstPlaybackKickTimer?.cancel();
+    _firstPlaybackKickTimer = null;
     if (existing != null) {
       await existing.dispose();
     }
@@ -174,15 +292,22 @@ class MediaPlaybackController extends Notifier<MediaPlaybackState> {
     required bool autoplay,
     double aspectRatio = 16 / 9,
     String? source,
+    String? fileId,
   }) async {
+    _sessionId++;
     _dockedAt = null;
     final activePlayer = _ensurePlayer();
     if (state.uri == uri) {
       state = state.copyWith(
+        title: title.isNotEmpty ? title : state.title,
         docked: false,
         completed: autoplay ? false : state.completed,
+        fileId: fileId ?? state.fileId,
       );
-      if (autoplay) await activePlayer.play();
+      if (autoplay) {
+        await activePlayer.play();
+        _scheduleFirstPlaybackKick(activePlayer);
+      }
       return;
     }
 
@@ -191,15 +316,101 @@ class MediaPlaybackController extends Notifier<MediaPlaybackState> {
       title: title,
       kind: kind,
       aspectRatio: aspectRatio,
+      volume: state.volume,
+      muted: state.muted,
+      rate: 1.0,
+      looping: false,
       source: source,
+      fileId: fileId,
     );
     await activePlayer.open(Media(uri), play: autoplay);
+    if (autoplay) _scheduleFirstPlaybackKick(activePlayer);
   }
 
-  /// Only continue playback in the dock/PiP while the parent player is
-  /// actively playing; a paused or finished media closes instead of docking.
+  Future<void> setVolume(double volume) async {
+    final clamped = volume.clamp(0.0, 100.0).toDouble();
+    if (clamped > 0) _lastNonZeroVolume = clamped;
+    state = state.copyWith(volume: clamped, muted: clamped <= 0);
+    await _player?.setVolume(clamped);
+  }
+
+  Future<void> toggleMute() async {
+    if (state.muted || state.volume <= 0) {
+      final restored = _lastNonZeroVolume > 0 ? _lastNonZeroVolume : 100.0;
+      await setVolume(restored);
+    } else {
+      _lastNonZeroVolume = state.volume;
+      await setVolume(0.0);
+    }
+  }
+
+  Future<void> setRate(double rate) async {
+    final clamped = rate.clamp(0.25, 4.0).toDouble();
+    state = state.copyWith(rate: clamped);
+    await _player?.setRate(clamped);
+  }
+
+  Future<void> cycleRate() async {
+    final currentIndex = playbackRates.indexWhere(
+      (r) => (r - state.rate).abs() < 0.05,
+    );
+    final nextRate = currentIndex == -1
+        ? 1.0
+        : playbackRates[(currentIndex + 1) % playbackRates.length];
+    await setRate(nextRate);
+  }
+
+  Future<void> toggleLoop() async {
+    final next = !state.looping;
+    state = state.copyWith(looping: next);
+    await _player?.setPlaylistMode(
+      next ? PlaylistMode.single : PlaylistMode.none,
+    );
+  }
+
+  Future<void> seekRelative(Duration delta) async {
+    final activePlayer = _player;
+    if (activePlayer == null) return;
+    final totalMs = state.duration.inMilliseconds;
+    final targetMs = (state.position + delta).inMilliseconds;
+    final clampedMs = totalMs > 0
+        ? targetMs.clamp(0, totalMs)
+        : math.max(0, targetMs);
+    await activePlayer.seek(Duration(milliseconds: clampedMs));
+  }
+
+  /// Explicitly docks the active playback into the mini-player / PiP dock.
+  ///
+  /// Pass [uri] to dock only the media the caller is showing. Returns true
+  /// when the dock now owns the playback.
+  bool dockNow({String? uri}) {
+    if (!state.hasMedia) return false;
+    if (uri != null && state.uri != uri) return false;
+    _dockedAt = null;
+    state = state.copyWith(docked: true);
+    return true;
+  }
+
+  /// Synchronously claims the shared player for an inline viewer so a pending
+  /// [dockWhenReleased] microtask from a previous viewer cannot dispose the
+  /// player underneath the newly mounted one.
+  void claimInline(String uri) {
+    _activeInlineUri = uri;
+    _sessionId++;
+  }
+
+  /// Called when an inline viewer releases the shared player.
+  ///
+  /// Video never enters the dock on its own: closing the viewer stops the
+  /// video unless the viewer explicitly asked for picture-in-picture with
+  /// [dockNow]. Audio keeps its hands-off behavior and continues in the dock.
   void dockWhenReleased(String uri) {
+    // Another inline viewer has already claimed the shared player.
+    if (_activeInlineUri != null && _activeInlineUri != uri) return;
+    if (_activeInlineUri == uri) _activeInlineUri = null;
     if (state.uri != uri) return;
+    // The viewer already handed playback to the dock; keep it there.
+    if (state.docked) return;
     final activePlayer = _player;
     final isActivelyPlaying =
         activePlayer != null &&
@@ -207,7 +418,7 @@ class MediaPlaybackController extends Notifier<MediaPlaybackState> {
         activePlayer.state.playing &&
         !state.completed &&
         !activePlayer.state.completed;
-    if (isActivelyPlaying) {
+    if (state.kind == MediaPlaybackKind.audio && isActivelyPlaying) {
       _dockedAt = DateTime.now();
       state = state.copyWith(docked: true);
     } else {
@@ -216,18 +427,64 @@ class MediaPlaybackController extends Notifier<MediaPlaybackState> {
   }
 
   void restoreInline(String uri) {
+    _activeInlineUri = uri;
     if (state.uri == uri) {
       _dockedAt = null;
       state = state.copyWith(docked: false);
     }
   }
 
+  /// Registers how to return [uri]'s docked video to its full viewer.
+  ///
+  /// The lightbox owns the gallery the video came from, so it is the only
+  /// place that can rebuild that route at the right page. The floating dock
+  /// calls [restoreViewer] when the PiP is tapped instead of leaving the user
+  /// with a mini player that can only be closed.
+  void setViewerRestore(String uri, VoidCallback restore) {
+    _viewerRestoreUri = uri;
+    _viewerRestore = restore;
+  }
+
+  /// True when the docked video can go back to the viewer that opened it.
+  bool get canRestoreViewer =>
+      _viewerRestore != null && _viewerRestoreUri == state.uri;
+
+  /// Reopens the full viewer for the docked video.
+  void restoreViewer() {
+    if (!canRestoreViewer) return;
+    _viewerRestore!();
+  }
+
   Future<void> close() async {
+    final closingSession = ++_sessionId;
     _dockedAt = null;
+    _activeInlineUri = null;
+    _viewerRestore = null;
+    _viewerRestoreUri = null;
     state = const MediaPlaybackState();
+    // Wait briefly so any mounted `Video` widget (e.g. FloatingVideoDock)
+    // unmounts before `Player.dispose()` disposes `PlatformVideoController.id`.
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (_sessionId != closingSession) return;
     await _disposePlayer();
   }
 }
+
+/// Formats playback speed cleanly (`1×`, `1.25×`, `1.5×`, `2×`).
+String formatPlaybackRate(double rate) {
+  if ((rate - rate.roundToDouble()).abs() < 0.01) {
+    return '${rate.round()}×';
+  }
+  final twoDecimals = rate.toStringAsFixed(2);
+  final trimmed = twoDecimals.endsWith('0')
+      ? twoDecimals.substring(0, twoDecimals.length - 1)
+      : twoDecimals;
+  return '$trimmed×';
+}
+
+/// Height of the compact audio transport used by the in-app dock and the
+/// separate desktop mini-player window.
+const double kMediaPlaybackBarHeight = 72;
 
 class MediaPlaybackDock extends ConsumerStatefulWidget {
   const MediaPlaybackDock({super.key});
@@ -238,9 +495,9 @@ class MediaPlaybackDock extends ConsumerStatefulWidget {
 
 class _MediaPlaybackDockState extends ConsumerState<MediaPlaybackDock>
     with SingleTickerProviderStateMixin {
-  static const double _dockHeight = 68;
+  static const double _dockHeight = kMediaPlaybackBarHeight;
   static const double _verticalInset = 20; // top 8 + bottom 12 padding
-  static const Duration _animationDuration = Duration(milliseconds: 320);
+  static const Duration _animationDuration = Duration(milliseconds: 300);
 
   late final AnimationController _slide = AnimationController(
     vsync: this,
@@ -282,8 +539,6 @@ class _MediaPlaybackDockState extends ConsumerState<MediaPlaybackDock>
       reverseCurve: Curves.easeInCubic,
     );
 
-    // Same exit as [TaskOverlay]: the bar slides down while its slot
-    // collapses to zero height, clipped so it never squeezes its layout.
     final surfaceColor = Theme.of(context).colorScheme.surface;
     return AnimatedBuilder(
       animation: curved,
@@ -312,15 +567,15 @@ class _MediaPlaybackDockState extends ConsumerState<MediaPlaybackDock>
         ignoring: !visible,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: _AudioDockBar(playback: playback),
+          child: MediaPlaybackBar(playback: playback),
         ),
       ),
     );
   }
 }
 
-class _AudioDockBar extends ConsumerWidget {
-  const _AudioDockBar({required this.playback});
+class MediaPlaybackBar extends ConsumerWidget {
+  const MediaPlaybackBar({super.key, required this.playback});
 
   final MediaPlaybackState playback;
 
@@ -328,35 +583,60 @@ class _AudioDockBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(mediaPlaybackProvider.notifier);
     final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
+    final scheme = theme.colorScheme;
+    final primary = scheme.primary;
     final maxMs = playback.duration.inMilliseconds.toDouble();
     final value = playback.position.inMilliseconds
         .toDouble()
-        .clamp(0.0, maxMs)
+        .clamp(0.0, maxMs <= 0 ? 1.0 : maxMs)
         .toDouble();
     final buffered = playback.buffered.inMilliseconds
         .toDouble()
-        .clamp(0.0, maxMs)
+        .clamp(0.0, maxMs <= 0 ? 1.0 : maxMs)
         .toDouble();
+    final isWide = MediaQuery.sizeOf(context).width >= 520;
 
-    return Material(
-      elevation: 4,
-      shadowColor: Colors.black26,
-      borderRadius: BorderRadius.circular(16),
-      color: theme.colorScheme.surfaceContainerLow,
-      child: SizedBox(
-        height: _MediaPlaybackDockState._dockHeight,
+    return Container(
+      height: kMediaPlaybackBarHeight,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: SolRadius.cardRadius,
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
-            IconButton.filled(
-              onPressed: playback.hasMedia
-                  ? () => controller.player.playOrPause()
-                  : null,
-              icon: Icon(
-                playback.playing ? Symbols.pause : Symbols.play_arrow,
-                fill: 1,
+            SizedBox(
+              width: 42,
+              height: 42,
+              child: FilledButton(
+                onPressed: playback.hasMedia
+                    ? () => controller.player.playOrPause()
+                    : null,
+                style: FilledButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  shape: const CircleBorder(),
+                ),
+                child: playback.buffering
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: scheme.onPrimary,
+                        ),
+                      )
+                    : Icon(
+                        playback.playing ? Symbols.pause : Symbols.play_arrow,
+                        fill: 1,
+                        size: 22,
+                      ),
               ),
             ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -364,32 +644,38 @@ class _AudioDockBar extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      const SizedBox(width: 16),
                       Expanded(
                         child: Text(
                           playback.title.isEmpty ? 'Audio' : playback.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
-                        '${playback.position.formatShortDuration()} / ${playback.duration.formatShortDuration()}',
+                        '${playback.position.formatCompactDuration()} / ${playback.duration.formatCompactDuration()}',
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: scheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
-                      ).padding(horizontal: 8),
+                      ),
                     ],
                   ),
+                  const SizedBox(height: 2),
                   SliderTheme(
                     data: SliderTheme.of(context).copyWith(
                       trackHeight: 3,
                       activeTrackColor: primary,
-                      inactiveTrackColor: primary.withValues(alpha: 0.22),
-                      secondaryActiveTrackColor: primary.withValues(alpha: 0.4),
+                      inactiveTrackColor: primary.withValues(alpha: 0.18),
+                      secondaryActiveTrackColor: primary.withValues(
+                        alpha: 0.36,
+                      ),
                       thumbColor: primary,
                       thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 6,
+                        enabledThumbRadius: 5.5,
                       ),
                       overlayShape: const RoundSliderOverlayShape(
                         overlayRadius: 12,
@@ -407,24 +693,65 @@ class _AudioDockBar extends ConsumerWidget {
                       padding: EdgeInsets.zero,
                       year2023: true,
                     ),
-                  ).padding(left: 16, right: 8),
+                  ),
                 ],
               ),
             ),
             const SizedBox(width: 4),
+            if (isWide)
+              Tooltip(
+                message: 'Playback speed',
+                child: InkWell(
+                  onTap: controller.cycleRate,
+                  borderRadius: BorderRadius.circular(SolRadius.xs),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    child: Text(
+                      formatPlaybackRate(playback.rate),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: (playback.rate - 1.0).abs() > 0.01
+                            ? primary
+                            : scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             IconButton(
+              tooltip: playback.muted ? 'Unmute' : 'Mute',
+              onPressed: controller.toggleMute,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                playback.muted ? Symbols.volume_off : Symbols.volume_up,
+                size: 20,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Close player',
               onPressed: controller.close,
-              icon: const Icon(Symbols.close, fill: 1),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Symbols.close,
+                size: 20,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ],
-        ).padding(horizontal: 12, vertical: 8),
+        ),
       ),
     );
   }
 }
 
-/// Floating picture-in-picture video shown while a released video keeps
-/// playing in the shared player. Draggable from its top bar.
+/// Floating picture-in-picture video shown while a manually docked video
+/// keeps playing in the shared player. Draggable from its top bar and
+/// resizable from its bottom/right edges.
 class FloatingVideoDock extends ConsumerStatefulWidget {
   const FloatingVideoDock({super.key});
 
@@ -434,18 +761,18 @@ class FloatingVideoDock extends ConsumerStatefulWidget {
 
 class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
     with SingleTickerProviderStateMixin {
-  static const double _initialWidth = 320;
-  static const double _initialMinHeight = 180;
-  static const double _initialMaxHeight = 240;
-  static const double _minWidth = 200;
-  static const double _minHeight = 120;
-  static const double _maxWidth = 560;
+  static const double _initialWidth = 336;
+  static const double _initialMinHeight = 188;
+  static const double _initialMaxHeight = 252;
+  static const double _minWidth = 220;
+  static const double _minHeight = 132;
+  static const double _maxWidth = 580;
   static const double _maxHeight = 480;
   static const double _margin = 16;
-  static const double _dragBarHeight = 36;
+  static const double _dragBarHeight = 40;
   static const double _edgeHandleSize = 12;
   static const double _cornerHandleSize = 24;
-  static const Duration _hideDelay = Duration(seconds: 1);
+  static const Duration _hideDelay = Duration(milliseconds: 1800);
   static const Duration _appearDuration = Duration(milliseconds: 240);
 
   late final AnimationController _appear = AnimationController(
@@ -481,14 +808,11 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
   void _showControls() {
     _hideTimer?.cancel();
     if (!_controlsVisible) setState(() => _controlsVisible = true);
-    // Restart the hide countdown on every mouse move.
     _scheduleHide();
   }
 
-  /// Toggle control visibility from a tap on the video surface.
   void _toggleControls() {
     if (_controlsVisible) {
-      // While paused the controls stay put by design; hiding is a no-op.
       if (!ref.read(mediaPlaybackProvider).playing) return;
       _hideTimer?.cancel();
       setState(() => _controlsVisible = false);
@@ -536,7 +860,6 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
     if (visible) {
       if (!_appear.isCompleted) _appear.forward();
     } else {
-      // Reset the auto-hide state for the next appearance.
       _hideTimer?.cancel();
       _controlsVisible = true;
       _mouseOver = false;
@@ -569,14 +892,19 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
     final top = position.dy.clamp(0.0, maxY).toDouble();
 
     final controller = ref.read(mediaPlaybackProvider.notifier);
+    // A video that docked out of the lightbox can be sent back; a video that
+    // came from somewhere without a full viewer just keeps its mini controls.
+    final canRestoreViewer = controller.canRestoreViewer;
+    final primary = Theme.of(context).colorScheme.primary;
 
     final maxMs = playback.duration.inMilliseconds.toDouble();
     final progress = maxMs <= 0
         ? 0.0
         : (playback.position.inMilliseconds / maxMs).clamp(0.0, 1.0).toDouble();
+    final buffered = maxMs <= 0
+        ? 0.0
+        : (playback.buffered.inMilliseconds / maxMs).clamp(0.0, 1.0).toDouble();
 
-    // Paused always keeps the controls visible; only auto-hide while
-    // playing with no mouse activity.
     final controlsVisible = _controlsVisible || !playback.playing;
     if (visible && playback.playing && _controlsVisible && !_mouseOver) {
       if (!(_hideTimer?.isActive ?? false)) _scheduleHide();
@@ -611,27 +939,35 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
                 _mouseOver = false;
                 _scheduleHide();
               },
-              child: Material(
-                elevation: 12,
-                borderRadius: BorderRadius.circular(16),
+              child: Container(
+                width: cardWidth,
+                height: cardHeight,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF09090B),
+                  borderRadius: BorderRadius.circular(SolRadius.lg),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 24,
+                      offset: Offset(0, 10),
+                    ),
+                  ],
+                ),
                 clipBehavior: Clip.antiAlias,
-                color: Colors.black,
-                child: SizedBox(
-                  width: cardWidth,
-                  height: cardHeight,
+                child: Material(
+                  color: Colors.transparent,
                   child: Stack(
                     children: [
                       Positioned.fill(
-                        // Tap anywhere on the surface toggles the controls;
-                        // mouse hover alone left touch users with no way in.
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: _toggleControls,
-                          // [MediaPlaybackController.close] resets the shared
-                          // state while the exit animation is still running, so
-                          // `uri` can be null here; a black surface keeps the
-                          // exit animation intact instead of crashing the build
-                          // on the null-check below.
+                          // Tapping the picture is the PiP's primary action: go
+                          // back to the lightbox the video came from. Only a
+                          // dock without a viewer falls back to revealing the
+                          // transport controls.
+                          onTap: canRestoreViewer
+                              ? controller.restoreViewer
+                              : _toggleControls,
                           child: visible && playback.hasMedia
                               ? UniversalVideo(
                                   uri: playback.uri!,
@@ -640,84 +976,180 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
                                   persistent: false,
                                   controls: NoVideoControls,
                                 )
-                              : const ColoredBox(color: Colors.black),
+                              : const ColoredBox(color: Color(0xFF09090B)),
                         ),
                       ),
-                      // Thin draggable progress bar; no timestamps. Sits above the
-                      // bottom resize edge.
+                      // Bottom scrim + scrubber + time
                       Positioned(
                         left: 0,
                         right: 0,
-                        bottom: _edgeHandleSize + 2,
+                        bottom: 0,
                         child: IgnorePointer(
                           ignoring: !controlsVisible,
                           child: AnimatedOpacity(
                             opacity: controlsVisible ? 1 : 0,
-                            duration: const Duration(milliseconds: 300),
+                            duration: const Duration(milliseconds: 220),
                             curve: Curves.easeOut,
-                            child: SizedBox(
-                              // Generous invisible hit target around the 3px bar.
-                              height: 20,
-                              child: LayoutBuilder(
-                                builder: (context, constraints) =>
-                                    GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTapDown: (details) => _seekTo(
-                                        details.localPosition.dx,
-                                        constraints.maxWidth,
-                                      ),
-                                      onHorizontalDragUpdate: (details) =>
-                                          _seekTo(
-                                            details.localPosition.dx,
-                                            constraints.maxWidth,
-                                          ),
-                                      child: Align(
-                                        alignment: Alignment.bottomCenter,
-                                        child: LinearProgressIndicator(
-                                          value: progress,
-                                          minHeight: 3,
-                                          borderRadius: BorderRadius.circular(
-                                            2,
-                                          ),
-                                          backgroundColor: Colors.white24,
-                                          valueColor:
-                                              const AlwaysStoppedAnimation(
-                                                Colors.white,
-                                              ),
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(
+                                10,
+                                18,
+                                10,
+                                10,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.bottomCenter,
+                                  end: Alignment.topCenter,
+                                  colors: [
+                                    Colors.black.withValues(alpha: 0.72),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        '${playback.position.formatCompactDuration()} / ${playback.duration.formatCompactDuration()}',
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                         ),
                                       ),
+                                      const Spacer(),
+                                      if ((playback.rate - 1.0).abs() > 0.01)
+                                        Text(
+                                          formatPlaybackRate(playback.rate),
+                                          style: TextStyle(
+                                            color: primary,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  SizedBox(
+                                    height: 14,
+                                    child: LayoutBuilder(
+                                      builder: (context, constraints) =>
+                                          GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            onTapDown: (details) => _seekTo(
+                                              details.localPosition.dx,
+                                              constraints.maxWidth,
+                                            ),
+                                            onHorizontalDragUpdate: (details) =>
+                                                _seekTo(
+                                                  details.localPosition.dx,
+                                                  constraints.maxWidth,
+                                                ),
+                                            child: Center(
+                                              child: ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                                child: Stack(
+                                                  children: [
+                                                    Container(
+                                                      height: 3.5,
+                                                      color: Colors.white24,
+                                                    ),
+                                                    FractionallySizedBox(
+                                                      widthFactor: buffered,
+                                                      child: Container(
+                                                        height: 3.5,
+                                                        color: Colors.white38,
+                                                      ),
+                                                    ),
+                                                    FractionallySizedBox(
+                                                      widthFactor: progress,
+                                                      child: Container(
+                                                        height: 3.5,
+                                                        color: primary,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
                                     ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                         ),
                       ),
-                      // Centered play/pause. Ignored while hidden so taps fall
-                      // through to the surface toggle below.
+                      // Center transport cluster
                       Center(
                         child: IgnorePointer(
                           ignoring: !controlsVisible,
                           child: AnimatedOpacity(
                             opacity: controlsVisible ? 1 : 0,
-                            duration: const Duration(milliseconds: 300),
+                            duration: const Duration(milliseconds: 220),
                             curve: Curves.easeOut,
-                            child: IconButton.filled(
-                              onPressed: playback.hasMedia
-                                  ? () => controller.player.playOrPause()
-                                  : null,
-                              icon: Icon(
-                                playback.playing
-                                    ? Symbols.pause
-                                    : Symbols.play_arrow,
-                                size: 28,
-                                fill: 1,
-                                color: Colors.white,
-                              ),
-                              style: IconButton.styleFrom(
-                                backgroundColor: Colors.black.withValues(
-                                  alpha: 0.45,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  onPressed: () => controller.seekRelative(
+                                    const Duration(seconds: -10),
+                                  ),
+                                  icon: const Icon(
+                                    Symbols.replay_10,
+                                    size: 22,
+                                    color: Colors.white,
+                                  ),
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: Colors.black.withValues(
+                                      alpha: 0.48,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                IconButton.filled(
+                                  onPressed: playback.hasMedia
+                                      ? () => controller.player.playOrPause()
+                                      : null,
+                                  icon: Icon(
+                                    playback.playing
+                                        ? Symbols.pause
+                                        : Symbols.play_arrow,
+                                    size: 28,
+                                    fill: 1,
+                                    color: Colors.white,
+                                  ),
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: Colors.black.withValues(
+                                      alpha: 0.6,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  onPressed: () => controller.seekRelative(
+                                    const Duration(seconds: 10),
+                                  ),
+                                  icon: const Icon(
+                                    Symbols.forward_10,
+                                    size: 22,
+                                    color: Colors.white,
+                                  ),
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: Colors.black.withValues(
+                                      alpha: 0.48,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -729,7 +1161,7 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
                         top: 0,
                         child: AnimatedOpacity(
                           opacity: controlsVisible ? 1 : 0,
-                          duration: const Duration(milliseconds: 300),
+                          duration: const Duration(milliseconds: 220),
                           curve: Curves.easeOut,
                           child: MouseRegion(
                             cursor: SystemMouseCursors.move,
@@ -743,7 +1175,7 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
                               child: Container(
                                 height: _dragBarHeight,
                                 padding: const EdgeInsets.only(
-                                  left: 8,
+                                  left: 10,
                                   right: 4,
                                 ),
                                 decoration: BoxDecoration(
@@ -751,14 +1183,14 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
                                     begin: Alignment.topCenter,
                                     end: Alignment.bottomCenter,
                                     colors: [
-                                      Colors.black.withValues(alpha: 0.55),
+                                      Colors.black.withValues(alpha: 0.68),
                                       Colors.transparent,
                                     ],
                                   ),
                                 ),
                                 child: Row(
                                   children: [
-                                    Icon(
+                                    const Icon(
                                       Symbols.drag_indicator,
                                       size: 16,
                                       fill: 1,
@@ -773,11 +1205,39 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          color: Colors.white70,
+                                          color: Colors.white,
                                           fontSize: 12,
+                                          fontWeight: FontWeight.w500,
                                         ),
                                       ),
                                     ),
+                                    IconButton(
+                                      onPressed: controller.toggleMute,
+                                      icon: Icon(
+                                        playback.muted
+                                            ? Symbols.volume_off
+                                            : Symbols.volume_up,
+                                        size: 16,
+                                        fill: 1,
+                                        color: Colors.white70,
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      tooltip: playback.muted
+                                          ? 'Unmute'
+                                          : 'Mute',
+                                    ),
+                                    if (canRestoreViewer)
+                                      IconButton(
+                                        onPressed: controller.restoreViewer,
+                                        icon: const Icon(
+                                          Symbols.open_in_full,
+                                          size: 16,
+                                          fill: 1,
+                                          color: Colors.white70,
+                                        ),
+                                        visualDensity: VisualDensity.compact,
+                                        tooltip: 'openInFullscreenViewer'.tr(),
+                                      ),
                                     IconButton(
                                       onPressed: controller.close,
                                       icon: const Icon(
@@ -787,6 +1247,7 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
                                         color: Colors.white70,
                                       ),
                                       visualDensity: VisualDensity.compact,
+                                      tooltip: 'Close',
                                     ),
                                   ],
                                 ),

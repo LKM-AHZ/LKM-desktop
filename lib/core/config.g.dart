@@ -103,6 +103,11 @@ _ExploreSettings _$ExploreSettingsFromJson(Map<String, dynamic> json) =>
               ?.map((e) => e as String)
               .toList() ??
           const <String>[],
+      excludedEventTypes:
+          (json['excluded_event_types'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
     );
 
 Map<String, dynamic> _$ExploreSettingsToJson(_ExploreSettings instance) =>
@@ -112,6 +117,7 @@ Map<String, dynamic> _$ExploreSettingsToJson(_ExploreSettings instance) =>
       'filter': instance.filter,
       'selected_category_ids': instance.selectedCategoryIds,
       'selected_tag_ids': instance.selectedTagIds,
+      'excluded_event_types': instance.excludedEventTypes,
     };
 
 // **************************************************************************
@@ -154,7 +160,7 @@ final class AppSettingsNotifierProvider
 }
 
 String _$appSettingsNotifierHash() =>
-    r'28b5261abad63d1774d84f599ae48ad337b1ec15';
+    r'2ebbd04d0df63c5f75c18f3b3c6ec470f212a955';
 
 abstract class _$AppSettingsNotifier extends $Notifier<AppSettings> {
   AppSettings build();

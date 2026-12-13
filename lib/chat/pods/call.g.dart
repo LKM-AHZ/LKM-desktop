@@ -47,7 +47,7 @@ final class CallNotifierProvider
   }
 }
 
-String _$callNotifierHash() => r'71666ccd4c0372461200ba4997b355573892e182';
+String _$callNotifierHash() => r'ba9cb5fda479ba96d708b409f8b217e9f98c3d8b';
 
 /// Riverpod wrapper that delegates all call logic to [CallController].
 /// The controller is created lazily on first [joinRoom] call.

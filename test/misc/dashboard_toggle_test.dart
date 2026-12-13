@@ -17,14 +17,16 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/navigation/pill_bottom_nav.dart';
 import 'package:island/discovery/explore.dart';
+import 'package:island/misc/about.dart';
 import 'package:island/misc/dashboard/dash.dart';
 import 'package:island/misc/dashboard/community_cards.dart';
 import 'package:island/accounts/screens/progress.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/route.dart';
 import 'package:island/route.gr.dart';
-import 'package:native_glass_navbar/native_glass_navbar.dart';
+import 'package:island/accounts/account_screen.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -163,6 +165,10 @@ Future<void> _teardown(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
   await tester.pump(const Duration(seconds: 1));
 }
+
+/// The workbench rail's two widths, mirroring `lib/misc/tabs_screen.dart`.
+const collapsedRailWidth = 80.0;
+const expandedRailWidth = 224.0;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -322,7 +328,7 @@ void main() {
 
     await _pumpApp(tester, const {'app_dashboard_enabled': false});
 
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(PillNavigationBar), findsOneWidget);
     // Long-pressing the Explore destination no longer opens the entrance sheet;
     // the entrances live behind the More action button in Explore's header.
     await tester.longPress(find.byIcon(Symbols.explore_rounded));
@@ -449,36 +455,42 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('folding and unfolding the rail keeps the page body width fixed', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    tester.view.physicalSize = const Size(1400, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'the page body only gives way once the rail slide ends',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    await _pumpApp(tester, const {'app_dashboard_enabled': false});
+      await _pumpApp(tester, const {'app_dashboard_enabled': false});
 
-    final widthCollapsed = tester.getSize(find.byType(ExploreScreen)).width;
+      final widthCollapsed = tester.getSize(find.byType(ExploreScreen)).width;
 
-    await tester.tap(find.byIcon(Symbols.menu_rounded).first);
-    await tester.pump(const Duration(milliseconds: 100));
-    final widthMidExpand = tester.getSize(find.byType(ExploreScreen)).width;
+      await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+      await tester.pump(const Duration(milliseconds: 100));
+      final widthMidExpand = tester.getSize(find.byType(ExploreScreen)).width;
 
-    await tester.pumpAndSettle();
-    final widthExpanded = tester.getSize(find.byType(ExploreScreen)).width;
+      await tester.pumpAndSettle();
+      final widthExpanded = tester.getSize(find.byType(ExploreScreen)).width;
 
-    await tester.tap(find.byIcon(Symbols.menu_rounded).first);
-    await tester.pumpAndSettle();
-    final widthFoldedAgain = tester.getSize(find.byType(ExploreScreen)).width;
+      await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+      await tester.pumpAndSettle();
+      final widthFoldedAgain = tester.getSize(find.byType(ExploreScreen)).width;
 
-    expect(widthMidExpand, widthCollapsed);
-    expect(widthExpanded, widthCollapsed);
-    expect(widthFoldedAgain, widthCollapsed);
+      // While the rail slides out it floats over the page, so the body keeps
+      // its collapsed inset. Once the slide ends the page takes the expanded
+      // inset in a single layout pass, which is what keeps long lists from
+      // reflowing on every frame.
+      expect(widthCollapsed, 1400 - collapsedRailWidth);
+      expect(widthMidExpand, widthCollapsed);
+      expect(widthExpanded, 1400 - expandedRailWidth);
+      expect(widthFoldedAgain, widthCollapsed);
 
-    await _teardown(tester);
-    debugDefaultTargetPlatformOverride = null;
-  });
+      await _teardown(tester);
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
 
   testWidgets(
     'the Explore header action opens its entrance sheet on the wide rail',
@@ -586,9 +598,47 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('the iOS glass bar is never handed a tab it does not carry', (
-    tester,
-  ) async {
+  testWidgets('the about page opens inside the account tab', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await _pumpApp(tester, const {});
+    await tester.tap(find.byIcon(Symbols.account_circle_rounded).first);
+    await tester.pumpAndSettle();
+    expect(_router.currentPath, '/account');
+
+    await tester.tap(find.byTooltip('About'));
+    // The about page shows a spinner while it reads package/device info, so
+    // this screen never settles; advance past the push transition instead.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(tester.takeException(), isNull);
+    // About is a child of the account tab, not a standalone page above the
+    // shell, so the tab keeps its shell and the route stays under /account.
+    expect(_router.currentPath, '/account/about');
+    expect(find.byType(AboutScreen), findsOneWidget);
+    expect(
+      find.byType(AccountScreen, skipOffstage: false),
+      findsOneWidget,
+      reason: 'the account shell stays mounted under the nested page',
+    );
+
+    // A nested page has to offer a way back to the page beneath it.
+    final back = find.byTooltip('Back');
+    expect(back, findsOneWidget);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(_router.currentPath, '/account');
+    expect(find.byType(AboutScreen), findsNothing);
+
+    await _teardown(tester);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('iOS uses the pill bar', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;
@@ -597,26 +647,20 @@ void main() {
     await _pumpApp(tester, const {});
     final tabs = _router.innerRouterOf<TabsRouter>(TabsRoute.name)!;
 
-    // Carried by the default bottom bar: the glass bar paints it.
+    // Carried by the default bottom bar: the pill bar selects it.
     tabs.setActiveIndex(3);
     await tester.pumpAndSettle();
-    final chatBar = tester.widget<NativeGlassNavBar>(
-      find.byType(NativeGlassNavBar),
+    final chatBar = tester.widget<PillNavigationBar>(
+      find.byType(PillNavigationBar),
     );
-    expect(chatBar.currentIndex, 2);
+    expect(chatBar.selectedIndex, 2);
 
-    // Creator Hub is opt-in for the bottom bar. The native bar is a real
-    // `UITabBarController` that echoes the index it is given back through
-    // `onTap`, so handing it a fallback index 0 does not mean "nothing
-    // selected" — it means Dashboard, and the echo sent the shell there.
+    // Creator Hub is opt-in for the bottom bar. The shell collapses the bar's
+    // slot on an uncarried tab instead of painting a false selection.
     tabs.setActiveIndex(5);
     await tester.pumpAndSettle();
     expect(_router.currentPath, '/creators');
-    expect(
-      find.byType(NativeGlassNavBar),
-      findsNothing,
-      reason: 'an uncarried tab must not build a native bar',
-    );
+    expect(find.byType(PillNavigationBar), findsOneWidget);
 
     await _teardown(tester);
     debugDefaultTargetPlatformOverride = null;

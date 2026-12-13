@@ -466,9 +466,35 @@ class AudioManager {
     }
   }
 
+  /// Allows or forbids the platform's own voice processing (iOS/macOS).
+  ///
+  /// When platform processing is forbidden, WebRTC's software echo
+  /// cancellation takes over. Apple's implementation is tuned per device and
+  /// usually performs better on the built-in speaker and microphone, so
+  /// prefer leaving platform processing allowed unless media playback
+  /// loudness during capture matters more.
+  ///
+  /// The audio device module exists once WebRTC has initialized: through
+  /// `LiveKitClient.initialize()`, or lazily on the first WebRTC call. Calling
+  /// this before that fails on the native side, so an app setting this at
+  /// startup should await `LiveKitClient.initialize()` first.
+  ///
+  /// Errors propagate: a caller that forbade the platform path must not be
+  /// left believing software processing is in effect when it is not.
+  ///
+  /// Experimental: this API may change in a future release.
+  @experimental
+  Future<void> setPlatformVoiceProcessingAllowed(bool allowed) async {
+    if (!lkPlatformIsApple()) return;
+    try {
+      await Native.setPlatformVoiceProcessingAllowed(allowed);
+    } on PlatformException catch (error) {
+      throw audioEngineExceptionFrom(error) ?? error;
+    }
+  }
+
   /// Diagnostic snapshot of the resolved audio processing state.
   ///
-  /// The audio processing module is owned by the native peer connection factory
   /// and shared engine-wide, so this reflects what is actually applied across
   /// the engine rather than any single track. Use it to verify native state
   /// after a `LocalAudioTrack.setAudioProcessingOptions` request. Returns

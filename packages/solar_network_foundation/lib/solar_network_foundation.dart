@@ -18,6 +18,11 @@ export 'src/media_kit_init.dart';
 // Local media (libmpv-backed metadata probing and thumbnails).
 export 'src/media/video_probe.dart';
 
+// File preview engine (.docx, .doc, .pptx, .ppt, .xlsx, .xls, .md, archives, code).
+export 'src/file_preview/file_preview_parsers.dart';
+export 'src/file_preview/file_preview_types.dart';
+export 'src/file_preview/file_preview_widget.dart';
+
 // Authentication.
 export 'src/auth/auth_factor_widgets.dart';
 export 'src/auth/auth_form_widgets.dart';

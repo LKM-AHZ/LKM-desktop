@@ -109,6 +109,11 @@ void main() {
     await tester.tap(entry);
     await tester.pumpAndSettle();
 
+    // The debug panel floats above the navigator, so it still covers the
+    // sheet's draw button. Fold it away before touching the sheet.
+    hideDebugOverlay();
+    await tester.pumpAndSettle();
+
     // The sheet opened on the simulated past draw, today still undrawn.
     expect(tester.takeException(), isNull);
     expect(find.byType(FortuneCard), findsOneWidget);

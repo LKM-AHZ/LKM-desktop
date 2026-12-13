@@ -504,7 +504,9 @@ class _CollectionEditorSheet extends HookConsumerWidget {
     final kind = useState(
       collection != null && PulsarCollectionKind.all.contains(collection!.kind)
           ? collection!.kind
-          : PulsarCollectionKind.playlist,
+          : PulsarCollectionKind.defaultForDomain(
+              collection?.domain ?? PulsarDomain.music,
+            ),
     );
     final isPublic = useState(collection?.isPublic ?? true);
     final isSubmitting = useState(false);
@@ -594,7 +596,16 @@ class _CollectionEditorSheet extends HookConsumerWidget {
                     ),
                 ],
                 onChanged: (value) {
-                  if (value != null) domain.value = value;
+                  if (value == null) return;
+                  final previousDefault = PulsarCollectionKind.defaultForDomain(
+                    domain.value,
+                  );
+                  domain.value = value;
+                  // Follow the domain's default until the reader picks a kind
+                  // by hand; a literature shelf should start as a reading list.
+                  if (kind.value == previousDefault) {
+                    kind.value = PulsarCollectionKind.defaultForDomain(value);
+                  }
                 },
               ),
               DropdownButtonFormField<String>(
@@ -1227,12 +1238,18 @@ class _WorkStatusesManageCard extends HookConsumerWidget {
     final collectionsAsync = ref.watch(pulsarMyWorkCollectionsProvider);
     final statusFilter = useState<String?>(null);
 
-    Future<void> openAddWorkSheet(List<PulsarCollection> collections) async {
+    Future<void> openAddWorkSheet(
+      List<PulsarCollection> collections, {
+      PulsarCollection? targetCollection,
+    }) async {
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         useRootNavigator: true,
-        builder: (_) => _AddWorkStatusSheet(collections: collections),
+        builder: (_) => _AddWorkStatusSheet(
+          collections: collections,
+          targetCollection: targetCollection,
+        ),
       );
     }
 
@@ -1249,22 +1266,27 @@ class _WorkStatusesManageCard extends HookConsumerWidget {
       );
     }
 
-    void openFullWorkStatuses() {
+    void openFullWorkStatuses({PulsarCollection? collection}) {
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         useRootNavigator: true,
         builder: (_) => SheetScaffold(
-          titleText: 'pulsarWorkStatuses'.tr(),
+          titleText: collection?.name ?? 'pulsarWorkStatuses'.tr(),
           actions: [
             IconButton(
               icon: const Icon(Symbols.add),
               tooltip: 'pulsarTrackWork'.tr(),
-              onPressed: () =>
-                  openAddWorkSheet(collectionsAsync.asData?.value ?? const []),
+              onPressed: () => openAddWorkSheet(
+                collectionsAsync.asData?.value ?? const [],
+                targetCollection: collection,
+              ),
             ),
           ],
-          child: _FullWorkStatusesSheetBody(initialStatus: statusFilter.value),
+          child: _FullWorkStatusesSheetBody(
+            initialStatus: statusFilter.value,
+            collectionId: collection?.id,
+          ),
         ),
       );
     }
@@ -1335,7 +1357,8 @@ class _WorkStatusesManageCard extends HookConsumerWidget {
                       tileWidth: shelf.col.domain == PulsarDomain.music
                           ? 132
                           : 112,
-                      onSeeAll: openFullWorkStatuses,
+                      onSeeAll: () =>
+                          openFullWorkStatuses(collection: shelf.col),
                       entries: [
                         for (final item in shelf.items)
                           PulsarShelfEntry(
@@ -1749,10 +1772,19 @@ class _AddWorkStatusSheet extends HookConsumerWidget {
         final client = ref.read(pulsarClientProvider);
         var collectionId = target?.id ?? selectedCollectionId.value;
         if (collectionId == null) {
-          final created = await client.createCollection(
-            name: '${PulsarDomain.label(domain.value)} Watchlist',
+          final defaults = await client.getDefaultCollections(
             domain: domain.value,
-            kind: PulsarCollectionKind.watchlist,
+          );
+          collectionId = defaults.firstOrNull?.id;
+        }
+        if (collectionId == null) {
+          final kind = PulsarCollectionKind.trackingForDomain(domain.value);
+          final created = await client.createCollection(
+            name: kind == PulsarCollectionKind.reading
+                ? 'Reading List'
+                : '${PulsarDomain.label(domain.value)} Watchlist',
+            domain: domain.value,
+            kind: kind,
           );
           collectionId = created.id;
         }
@@ -1921,7 +1953,7 @@ class _AddWorkStatusSheet extends HookConsumerWidget {
               ],
               onChanged: (v) => rating.value = v,
             ),
-            if (domain.value == PulsarDomain.book)
+            if (PulsarDomain.tracksReadingProgress(domain.value))
               Row(
                 spacing: SolSpace.md,
                 children: [
@@ -2121,8 +2153,12 @@ class _FullFavoritesSheetBody extends HookConsumerWidget {
 
 class _FullWorkStatusesSheetBody extends HookConsumerWidget {
   final String? initialStatus;
+  final String? collectionId;
 
-  const _FullWorkStatusesSheetBody({required this.initialStatus});
+  const _FullWorkStatusesSheetBody({
+    required this.initialStatus,
+    this.collectionId,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -2176,9 +2212,12 @@ class _FullWorkStatusesSheetBody extends HookConsumerWidget {
         Expanded(
           child: collectionsAsync.when(
             data: (collections) {
+              final scoped = collectionId == null
+                  ? collections
+                  : collections.where((c) => c.id == collectionId).toList();
               final entries =
                   <({PulsarCollection col, PulsarCollectionItem item})>[];
-              for (final col in collections) {
+              for (final col in scoped) {
                 for (final item in col.items) {
                   if (statusFilter.value != null &&
                       item.status != statusFilter.value) {
@@ -2197,7 +2236,10 @@ class _FullWorkStatusesSheetBody extends HookConsumerWidget {
               if (entries.isEmpty) {
                 return Center(
                   child: Text(
-                    'pulsarWorkStatusesEmpty'.tr(),
+                    (collectionId == null
+                            ? 'pulsarWorkStatusesEmpty'
+                            : 'pulsarCollectionEmpty')
+                        .tr(),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -2769,7 +2811,7 @@ class _WorkStatusEditorSheet extends HookConsumerWidget {
               ],
               onChanged: (v) => rating.value = v,
             ),
-            if (collection.domain == PulsarDomain.book)
+            if (PulsarDomain.tracksReadingProgress(collection.domain))
               Row(
                 spacing: SolSpace.md,
                 children: [

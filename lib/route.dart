@@ -192,6 +192,10 @@ class AppRouter extends RootStackRouter {
             AutoRoute(page: AccountBoardEditRoute.page, path: 'me/board'),
             AutoRoute(page: LevelingRoute.page, path: 'me/leveling'),
             AutoRoute(page: AccountSettingsRoute.page, path: 'me/settings'),
+            // About lives inside the account tab so it opens in the tab's
+            // nested router (and in its wide split pane) instead of replacing
+            // the whole shell.
+            AutoRoute(page: AboutRoute.page, path: 'about'),
             AutoRoute(page: PulsarManageRoute.page, path: 'me/pulsar'),
             AutoRoute(page: AccountQrRoute.page, path: 'me/qr'),
             AutoRoute(page: ActionLogsRoute.page, path: 'me/action-logs'),

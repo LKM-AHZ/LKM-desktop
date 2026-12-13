@@ -4,7 +4,6 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
-  desktop_multi_window
   disk_space_2
   file_saver
   file_selector_linux
@@ -15,6 +14,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   island_desktop_presence
   livekit_client
   media_kit_libs_linux
+  multiview_desktop
   open_file_linux
   pasteboard
   record_linux

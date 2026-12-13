@@ -80,3 +80,6 @@ packages/flutter_webrtc/third_party/libwebrtc/
 /packages/*/ohos/oh-package-lock.json5
 /packages/*/ohos/BuildProfile.ets
 /packages/*/ohos/libs/
+
+# Golden test failure diffs written by flutter_test
+test/**/failures/

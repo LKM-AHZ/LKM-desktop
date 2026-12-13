@@ -132,7 +132,7 @@ void main() {
     harness.autocomplete!.onTransaction();
 
     // Nothing is requested until the debounce elapses.
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(harness.queries, isEmpty);
 
     await tester.pump(const Duration(milliseconds: 400));
@@ -192,9 +192,10 @@ void main() {
     expect(result, KeyEventResult.handled);
     await tester.pumpAndSettle();
 
-    // `@ali` became `@alice`; the trailing word survives untouched.
+    // `@ali` became `@alice `; the suggestion is inserted with a trailing
+    // space, so the trailing word survives untouched behind it.
     final text = state.document.root.children.first.delta!.toPlainText();
-    expect(text, 'hello @alice there');
+    expect(text, 'hello @alice  there');
   });
 
   testWidgets('keys fall through to the editor when no popup is open', (

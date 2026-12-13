@@ -46,6 +46,7 @@ class _FakePlayer implements Player {
   final _FakePlayerStream fakeStream = _FakePlayerStream();
   PlayerState _state = const PlayerState();
   bool disposed = false;
+  final List<Duration> seekCalls = [];
 
   @override
   PlayerStream get stream => fakeStream;
@@ -82,6 +83,11 @@ class _FakePlayer implements Player {
   }
 
   @override
+  Future<void> seek(Duration position) async {
+    seekCalls.add(position);
+  }
+
+  @override
   Future<void> playOrPause() async {
     if (_state.playing) {
       await pause();
@@ -108,6 +114,11 @@ class _TestMediaPlaybackController extends MediaPlaybackController {
   @override
   Player createPlayer() => onCreatePlayer();
 }
+
+/// `close()` defers player disposal briefly so mounted dock widgets can
+/// unmount first; tests must wait past that window before asserting disposal.
+Future<void> _settleClose() =>
+    Future<void>.delayed(const Duration(milliseconds: 100));
 
 void main() {
   group('MediaPlaybackController', () {
@@ -136,7 +147,7 @@ void main() {
       expect(container.read(mediaPlaybackProvider).docked, isTrue);
 
       fakePlayer.emitCompleted(true);
-      await Future<void>.delayed(Duration.zero);
+      await _settleClose();
 
       final state = container.read(mediaPlaybackProvider);
       expect(state.hasMedia, isFalse);
@@ -169,7 +180,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       controller.dockWhenReleased('https://example.com/clip.mp4');
-      await Future<void>.delayed(Duration.zero);
+      await _settleClose();
 
       final state = container.read(mediaPlaybackProvider);
       expect(state.hasMedia, isFalse);
@@ -178,7 +189,7 @@ void main() {
     });
 
     test(
-      'closes if an in-flight pause arrives right after dockWhenReleased',
+      'closing a playing video viewer stops playback instead of docking',
       () async {
         late _FakePlayer fakePlayer;
         final container = ProviderContainer(
@@ -200,14 +211,77 @@ void main() {
           autoplay: true,
         );
         await Future<void>.delayed(Duration.zero);
+        expect(container.read(mediaPlaybackProvider).playing, isTrue);
+
+        // Video must not enter the dock just because its viewer closed.
+        controller.dockWhenReleased('https://example.com/clip.mp4');
+        await _settleClose();
+
+        final state = container.read(mediaPlaybackProvider);
+        expect(state.hasMedia, isFalse);
+        expect(state.docked, isFalse);
+        expect(fakePlayer.disposed, isTrue);
+      },
+    );
+
+    test('dockNow only docks the media it was asked for', () async {
+      final container = ProviderContainer(
+        overrides: [
+          mediaPlaybackProvider.overrideWith(
+            () => _TestMediaPlaybackController(_FakePlayer.new),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      const uri = 'https://example.com/clip.mp4';
+      final controller = container.read(mediaPlaybackProvider.notifier);
+      await controller.open(
+        uri: uri,
+        title: 'clip.mp4',
+        kind: MediaPlaybackKind.video,
+        autoplay: true,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.dockNow(uri: 'https://example.com/other.mp4'), isFalse);
+      expect(controller.currentState.docked, isFalse);
+
+      expect(controller.dockNow(uri: uri), isTrue);
+      expect(controller.currentState.docked, isTrue);
+    });
+
+    test(
+      'closes if an in-flight pause arrives right after dockWhenReleased',
+      () async {
+        late _FakePlayer fakePlayer;
+        final container = ProviderContainer(
+          overrides: [
+            mediaPlaybackProvider.overrideWith(
+              () => _TestMediaPlaybackController(
+                () => fakePlayer = _FakePlayer(),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final controller = container.read(mediaPlaybackProvider.notifier);
+        await controller.open(
+          uri: 'https://example.com/song.mp3',
+          title: 'song.mp3',
+          kind: MediaPlaybackKind.audio,
+          autoplay: true,
+        );
+        await Future<void>.delayed(Duration.zero);
 
         // Release happens before the async pause event arrives.
-        controller.dockWhenReleased('https://example.com/clip.mp4');
+        controller.dockWhenReleased('https://example.com/song.mp3');
         expect(container.read(mediaPlaybackProvider).docked, isTrue);
 
         // Late pause event from before leaving arrives within the grace window.
         fakePlayer.emitPlaying(false);
-        await Future<void>.delayed(Duration.zero);
+        await _settleClose();
 
         final state = container.read(mediaPlaybackProvider);
         expect(state.hasMedia, isFalse);
@@ -249,6 +323,88 @@ void main() {
       expect(state.docked, isTrue);
       expect(state.playing, isFalse);
       expect(fakePlayer.disposed, isFalse);
+    });
+
+    test('returns a docked video to its registered viewer', () async {
+      final container = ProviderContainer(
+        overrides: [
+          mediaPlaybackProvider.overrideWith(
+            () => _TestMediaPlaybackController(_FakePlayer.new),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      const uri = 'https://example.com/clip.mp4';
+      final controller = container.read(mediaPlaybackProvider.notifier);
+      await controller.open(
+        uri: uri,
+        title: 'clip.mp4',
+        kind: MediaPlaybackKind.video,
+        autoplay: true,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      var restores = 0;
+      controller.setViewerRestore(uri, () => restores++);
+
+      expect(controller.dockNow(uri: uri), isTrue);
+      expect(container.read(mediaPlaybackProvider).docked, isTrue);
+      expect(controller.canRestoreViewer, isTrue);
+      controller.restoreViewer();
+      expect(restores, 1);
+
+      // A handler belonging to a different video must not capture this one.
+      controller.setViewerRestore(
+        'https://example.com/other.mp4',
+        () => restores++,
+      );
+      expect(controller.canRestoreViewer, isFalse);
+      controller.restoreViewer();
+      expect(restores, 1);
+    });
+
+    testWidgets('nudges the first playback once when it stalls at zero', (
+      tester,
+    ) async {
+      late _FakePlayer fakePlayer;
+      final container = ProviderContainer(
+        overrides: [
+          mediaPlaybackProvider.overrideWith(
+            () =>
+                _TestMediaPlaybackController(() => fakePlayer = _FakePlayer()),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(mediaPlaybackProvider.notifier);
+      unawaited(
+        controller.open(
+          uri: 'https://example.com/first.mp4',
+          title: 'first.mp4',
+          kind: MediaPlaybackKind.video,
+          autoplay: true,
+        ),
+      );
+      await tester.pump();
+
+      // Playback is reported as running but position never advances.
+      await tester.pump(const Duration(milliseconds: 1300));
+      expect(fakePlayer.seekCalls, [const Duration(milliseconds: 100)]);
+
+      // Further media on the same player must not be nudged again.
+      unawaited(
+        controller.open(
+          uri: 'https://example.com/second.mp4',
+          title: 'second.mp4',
+          kind: MediaPlaybackKind.video,
+          autoplay: true,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1300));
+      expect(fakePlayer.seekCalls, [const Duration(milliseconds: 100)]);
     });
   });
 

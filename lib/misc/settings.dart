@@ -94,6 +94,7 @@ class SettingsScreen extends HookConsumerWidget {
     }, [settings.customFonts]);
     final isDesktop =
         !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
+    final isMacos = !kIsWeb && Platform.isMacOS;
     final isIos = !kIsWeb && Platform.isIOS;
     final isWide = isWideScreen(context);
     // Shared tone for the whole top area (app bar + category tab strip) so the
@@ -120,7 +121,9 @@ class SettingsScreen extends HookConsumerWidget {
     );
     final remoteChannels = useFuture(
       useMemoized(
-        () => UpdateService(productId: kDistributionProductId).fetchChannels(),
+        () => isWindowsPackagedBuild
+            ? Future.value(const <DistributionChannel>[])
+            : UpdateService(productId: kDistributionProductId).fetchChannels(),
         const [],
       ),
     );
@@ -938,6 +941,11 @@ class SettingsScreen extends HookConsumerWidget {
           'separate window',
           'desktop call window',
           'voice call',
+          'voice processing',
+          'software voice processing',
+          'microphone',
+          'obs',
+          'screen capture',
           'settingsMessageDisplayStyle',
           'settingsAttachmentsListStyle',
           'settingsAttachmentsStyle',
@@ -945,6 +953,7 @@ class SettingsScreen extends HookConsumerWidget {
           'settingsGroupedChatList',
           'settingsShowChatEventMessages',
           'settingsDesktopUseSeparateCallWindow',
+          'settingsMacosCallSoftwareVoiceProcessing',
           'settingsOutgoingCallKit',
           'settingsCalls',
         ],
@@ -1154,7 +1163,7 @@ class SettingsScreen extends HookConsumerWidget {
           if (isDesktop || isIos) ...[
             const Divider(height: 24),
             const _SettingsSubheader('settingsCalls'),
-            if (isDesktop)
+            if (isDesktop) ...[
               ListTile(
                 minLeadingWidth: 48,
                 title: Text('settingsDesktopUseSeparateCallWindow').tr(),
@@ -1168,6 +1177,130 @@ class SettingsScreen extends HookConsumerWidget {
                   onChanged: (value) {
                     ref
                         .read(desktopUseSeparateCallWindowProvider.notifier)
+                        .setEnabled(value);
+                    showSnackBar('settingsApplied'.tr());
+                  },
+                ),
+              ),
+              ListTile(
+                minLeadingWidth: 48,
+                title: Text('settingsDesktopCallOverlayAutoOpen').tr(),
+                subtitle: Text('settingsDesktopCallOverlayAutoOpenHelper'.tr()),
+                contentPadding: _kSettingsTilePadding,
+                leading: const Icon(Symbols.picture_in_picture_alt),
+                trailing: Switch(
+                  value: ref.watch(desktopCallOverlayAutoOpenProvider),
+                  onChanged: (value) {
+                    ref
+                        .read(desktopCallOverlayAutoOpenProvider.notifier)
+                        .setEnabled(value);
+                    showSnackBar('settingsApplied'.tr());
+                  },
+                ),
+              ),
+              Builder(
+                builder: (context) {
+                  final overlayOpacity = ref.watch(
+                    desktopCallOverlayOpacityProvider,
+                  );
+                  return ListTile(
+                    minLeadingWidth: 48,
+                    title: Text('settingsDesktopCallOverlayOpacity').tr(),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: SliderTheme(
+                        data: SliderThemeData(
+                          trackHeight: 2,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 8,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 24,
+                          ),
+                          trackShape: RoundedRectSliderTrackShape(),
+                        ),
+                        child: Slider(
+                          value: overlayOpacity,
+                          min: 0.2,
+                          max: 1.0,
+                          divisions: 16,
+                          year2023: true,
+                          padding: const EdgeInsets.only(right: 24),
+                          label: '${(overlayOpacity * 100).round()}%',
+                          onChanged: (value) {
+                            ref
+                                .read(
+                                  desktopCallOverlayOpacityProvider.notifier,
+                                )
+                                .setOpacity(value);
+                          },
+                        ),
+                      ),
+                    ),
+                    trailing: Text('${(overlayOpacity * 100).round()}%'),
+                    contentPadding: _kSettingsTilePadding,
+                    leading: const Icon(Symbols.opacity),
+                  );
+                },
+              ),
+              Builder(
+                builder: (context) {
+                  final overlayScale = ref.watch(
+                    desktopCallOverlayScaleProvider,
+                  );
+                  return ListTile(
+                    minLeadingWidth: 48,
+                    title: Text('settingsDesktopCallOverlayScale').tr(),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: SliderTheme(
+                        data: SliderThemeData(
+                          trackHeight: 2,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 8,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 24,
+                          ),
+                          trackShape: RoundedRectSliderTrackShape(),
+                        ),
+                        child: Slider(
+                          value: overlayScale,
+                          min: 0.7,
+                          max: 1.6,
+                          divisions: 18,
+                          year2023: true,
+                          padding: const EdgeInsets.only(right: 24),
+                          label: '${(overlayScale * 100).round()}%',
+                          onChanged: (value) {
+                            ref
+                                .read(desktopCallOverlayScaleProvider.notifier)
+                                .setScale(value);
+                          },
+                        ),
+                      ),
+                    ),
+                    trailing: Text('${(overlayScale * 100).round()}%'),
+                    contentPadding: _kSettingsTilePadding,
+                    leading: const Icon(Symbols.photo_size_select_large),
+                  );
+                },
+              ),
+            ],
+            if (isMacos)
+              ListTile(
+                minLeadingWidth: 48,
+                title: Text('settingsMacosCallSoftwareVoiceProcessing').tr(),
+                subtitle: Text(
+                  'settingsMacosCallSoftwareVoiceProcessingHelper'.tr(),
+                ),
+                contentPadding: _kSettingsTilePadding,
+                leading: const Icon(Symbols.mic),
+                trailing: Switch(
+                  value: ref.watch(macosCallSoftwareVoiceProcessingProvider),
+                  onChanged: (value) {
+                    ref
+                        .read(macosCallSoftwareVoiceProcessingProvider.notifier)
                         .setEnabled(value);
                     showSnackBar('settingsApplied'.tr());
                   },
@@ -1296,6 +1429,27 @@ class SettingsScreen extends HookConsumerWidget {
             'settingsWindowFrame',
             'settingsDesktopNativeWindowFrame',
             'settingsDesktopNativeWindowFrameHelper',
+            'media viewer',
+            'lightbox',
+            'photo viewer',
+            'video viewer',
+            'separate window',
+            'media window',
+            'settingsMediaViewer',
+            'settingsLightboxOpenMode',
+            'settingsLightboxOpenModeInline',
+            'settingsLightboxOpenModeWindow',
+            'overlay',
+            'floating',
+            'task overlay',
+            'notification overlay',
+            'friend status overlay',
+            'achievement overlay',
+            'settingsOverlays',
+            'settingsDesktopTaskOverlay',
+            'settingsDesktopTaskOverlayHelper',
+            'settingsDesktopNotificationOverlay',
+            'settingsDesktopNotificationOverlayHelper',
           ],
           children: [
             const _SettingsSubheader('settingsWindowFrame'),
@@ -1313,6 +1467,82 @@ class SettingsScreen extends HookConsumerWidget {
                       .setEnabled(value);
                   showSnackBar('settingsApplied'.tr());
                 },
+              ),
+            ),
+            const Divider(height: 24),
+            const _SettingsSubheader('settingsOverlays'),
+            ListTile(
+              minLeadingWidth: 48,
+              title: Text('settingsDesktopTaskOverlay').tr(),
+              subtitle: Text('settingsDesktopTaskOverlayHelper').tr(),
+              contentPadding: _kSettingsTilePadding,
+              leading: const Icon(Symbols.progress_activity),
+              trailing: Switch(
+                value: ref.watch(desktopTaskOverlayProvider),
+                onChanged: (value) {
+                  ref
+                      .read(desktopTaskOverlayProvider.notifier)
+                      .setEnabled(value);
+                  showSnackBar('settingsApplied'.tr());
+                },
+              ),
+            ),
+            ListTile(
+              minLeadingWidth: 48,
+              title: Text('settingsDesktopNotificationOverlay').tr(),
+              subtitle: Text('settingsDesktopNotificationOverlayHelper').tr(),
+              contentPadding: _kSettingsTilePadding,
+              leading: const Icon(Symbols.notifications_active),
+              trailing: Switch(
+                value: ref.watch(desktopNotificationOverlayProvider),
+                onChanged: (value) {
+                  ref
+                      .read(desktopNotificationOverlayProvider.notifier)
+                      .setEnabled(value);
+                  showSnackBar('settingsApplied'.tr());
+                },
+              ),
+            ),
+            const Divider(height: 24),
+            const _SettingsSubheader('settingsMediaViewer'),
+            ListTile(
+              minLeadingWidth: 48,
+              title: Text('settingsLightboxOpenMode').tr(),
+              subtitle: Text('settingsLightboxOpenModeHelper').tr(),
+              contentPadding: _kSettingsTilePadding,
+              leading: const Icon(Symbols.photo_library),
+              trailing: DropdownButtonHideUnderline(
+                child: DropdownButton2<String>(
+                  underline: const SizedBox.shrink(),
+                  isExpanded: true,
+                  items: [
+                    DropdownItem<String>(
+                      value: kLightboxOpenModeInline,
+                      child: Text(
+                        'settingsLightboxOpenModeInline',
+                      ).tr().fontSize(14),
+                    ),
+                    DropdownItem<String>(
+                      value: kLightboxOpenModeWindow,
+                      child: Text(
+                        'settingsLightboxOpenModeWindow',
+                      ).tr().fontSize(14),
+                    ),
+                  ],
+                  valueListenable: ValueNotifier<String>(
+                    ref.watch(lightboxOpenModeProvider),
+                  ),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    ref.read(lightboxOpenModeProvider.notifier).setMode(value);
+                    showSnackBar('settingsApplied'.tr());
+                  },
+                  buttonStyleData: const ButtonStyleData(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+                    height: 40,
+                    width: 160,
+                  ),
+                ),
               ),
             ),
             const Divider(height: 24),
@@ -2131,124 +2361,139 @@ class SettingsScreen extends HookConsumerWidget {
           'settingsCleanPreviousUpdates',
         ],
         children: [
-          const _SettingsSubheader('settingsCheckForUpdatesSection'),
-          ListTile(
-            minLeadingWidth: 48,
-            title: Text('settingsCheckForUpdates').tr(),
-            subtitle: Text('settingsCheckForUpdatesHelper').tr(),
-            contentPadding: _kSettingsTilePadding,
-            leading: const Icon(Symbols.update),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Switch(
-                  value: updateChecksEnabled,
-                  onChanged: (value) {
-                    ref
-                        .read(updateChecksEnabledProvider.notifier)
-                        .setEnabled(value);
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Symbols.refresh),
-                  tooltip: 'refresh'.tr(),
-                  onPressed: () {
-                    latestReleaseRefreshNonce.value++;
-                  },
-                ),
-              ],
+          if (isWindowsPackagedBuild)
+            ListTile(
+              minLeadingWidth: 48,
+              title: Text('settingsStoreManagedUpdates').tr(),
+              subtitle: Text('settingsStoreManagedUpdatesHelper').tr(),
+              contentPadding: _kSettingsTilePadding,
+              leading: const Icon(Symbols.storefront),
+            )
+          else ...[
+            const _SettingsSubheader('settingsCheckForUpdatesSection'),
+            ListTile(
+              minLeadingWidth: 48,
+              title: Text('settingsCheckForUpdates').tr(),
+              subtitle: Text('settingsCheckForUpdatesHelper').tr(),
+              contentPadding: _kSettingsTilePadding,
+              leading: const Icon(Symbols.update),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Switch(
+                    value: updateChecksEnabled,
+                    onChanged: (value) {
+                      ref
+                          .read(updateChecksEnabledProvider.notifier)
+                          .setEnabled(value);
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Symbols.refresh),
+                    tooltip: 'refresh'.tr(),
+                    onPressed: () {
+                      latestReleaseRefreshNonce.value++;
+                    },
+                  ),
+                ],
+              ),
+              onTap: () async {
+                await UpdateService(
+                  channel: updateChannel,
+                  productId: kDistributionProductId,
+                  enabled: true,
+                ).checkForUpdates(context);
+              },
             ),
-            onTap: () async {
-              await UpdateService(
-                channel: updateChannel,
-                productId: kDistributionProductId,
-                enabled: true,
-              ).checkForUpdates(context);
-            },
-          ),
-          ListTile(
-            minLeadingWidth: 48,
-            title: Text('settingsReleaseChannel').tr(),
-            subtitle: remoteChannels.connectionState == ConnectionState.waiting
-                ? Text('settingsReleaseChannelFetching'.tr())
-                : remoteChannels.hasError
-                ? Text('settingsReleaseChannelFetchFailed'.tr())
-                : null,
-            contentPadding: _kSettingsTilePadding,
-            leading: const Icon(Symbols.tune),
-            trailing: DropdownButtonHideUnderline(
-              child: DropdownButton2<String>(
-                underline: const SizedBox.shrink(),
-                isExpanded: true,
-                items: updateChannelNames
-                    .map(
-                      (name) => DropdownItem<String>(
-                        value: name,
-                        child: Text(
-                          availableChannels
-                                  .firstWhereOrNull(
-                                    (channel) => channel.name == name,
-                                  )
-                                  ?.label() ??
-                              name,
-                        ).fontSize(14),
-                      ),
-                    )
-                    .toList(),
-                valueListenable: ValueNotifier<String>(updateChannel),
-                onChanged: (value) {
-                  if (value != null) {
-                    ref.read(updateChannelProvider.notifier).setChannel(value);
-                  }
-                },
-                buttonStyleData: const ButtonStyleData(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-                  height: 40,
-                  width: 140,
+            ListTile(
+              minLeadingWidth: 48,
+              title: Text('settingsReleaseChannel').tr(),
+              subtitle:
+                  remoteChannels.connectionState == ConnectionState.waiting
+                  ? Text('settingsReleaseChannelFetching'.tr())
+                  : remoteChannels.hasError
+                  ? Text('settingsReleaseChannelFetchFailed'.tr())
+                  : null,
+              contentPadding: _kSettingsTilePadding,
+              leading: const Icon(Symbols.tune),
+              trailing: DropdownButtonHideUnderline(
+                child: DropdownButton2<String>(
+                  underline: const SizedBox.shrink(),
+                  isExpanded: true,
+                  items: updateChannelNames
+                      .map(
+                        (name) => DropdownItem<String>(
+                          value: name,
+                          child: Text(
+                            availableChannels
+                                    .firstWhereOrNull(
+                                      (channel) => channel.name == name,
+                                    )
+                                    ?.label() ??
+                                name,
+                          ).fontSize(14),
+                        ),
+                      )
+                      .toList(),
+                  valueListenable: ValueNotifier<String>(updateChannel),
+                  onChanged: (value) {
+                    if (value != null) {
+                      ref
+                          .read(updateChannelProvider.notifier)
+                          .setChannel(value);
+                    }
+                  },
+                  buttonStyleData: const ButtonStyleData(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+                    height: 40,
+                    width: 140,
+                  ),
                 ),
               ),
             ),
-          ),
-          ListTile(
-            minLeadingWidth: 48,
-            title: Text('settingsGithubLatestVersion').tr(),
-            subtitle: latestRelease.connectionState == ConnectionState.waiting
-                ? Text('settingsGithubLatestVersionLoading').tr()
-                : latestRelease.hasError
-                ? Text('settingsGithubLatestVersionUnavailable').tr()
-                : Text(
-                    '${'settingsGithubLatestVersionValue'.tr()}: ${latestRelease.data?.tagName ?? '-'}',
-                  ),
-            contentPadding: _kSettingsTilePadding,
-            leading: const Icon(Symbols.cloud_download),
-            trailing: const Icon(Symbols.chevron_right),
-            onTap: latestRelease.data == null
-                ? null
-                : () async {
-                    await updateService.showUpdateSheet(
-                      context,
-                      latestRelease.data!,
-                    );
-                  },
-          ),
-          ListTile(
-            minLeadingWidth: 48,
-            title: Text('settingsCleanPreviousUpdates').tr(),
-            subtitle: Text('settingsCleanPreviousUpdatesHelper').tr(),
-            contentPadding: _kSettingsTilePadding,
-            leading: const Icon(Symbols.cleaning_services),
-            trailing: const Icon(Symbols.chevron_right),
-            onTap: () async {
-              final cleaned = await UpdateService()
-                  .cleanupPreviousUpdateArtifacts();
-              if (!context.mounted) return;
-              showSnackBar(
-                cleaned == 0
-                    ? 'settingsCleanPreviousUpdatesNone'.tr()
-                    : 'settingsCleanPreviousUpdatesDone'.tr(args: ['$cleaned']),
-              );
-            },
-          ),
+            ListTile(
+              minLeadingWidth: 48,
+              title: Text('settingsGithubLatestVersion').tr(),
+              subtitle: latestRelease.connectionState == ConnectionState.waiting
+                  ? Text('settingsGithubLatestVersionLoading').tr()
+                  : latestRelease.hasError
+                  ? Text('settingsGithubLatestVersionUnavailable').tr()
+                  : Text(
+                      '${'settingsGithubLatestVersionValue'.tr()}: ${latestRelease.data?.tagName ?? '-'}',
+                    ),
+              contentPadding: _kSettingsTilePadding,
+              leading: const Icon(Symbols.cloud_download),
+              trailing: const Icon(Symbols.chevron_right),
+              onTap: latestRelease.data == null
+                  ? null
+                  : () async {
+                      await updateService.showUpdateSheet(
+                        context,
+                        latestRelease.data!,
+                      );
+                    },
+            ),
+            ListTile(
+              minLeadingWidth: 48,
+              title: Text('settingsCleanPreviousUpdates').tr(),
+              subtitle: Text('settingsCleanPreviousUpdatesHelper').tr(),
+              contentPadding: _kSettingsTilePadding,
+              leading: const Icon(Symbols.cleaning_services),
+              trailing: const Icon(Symbols.chevron_right),
+              onTap: () async {
+                final cleaned = await UpdateService()
+                    .cleanupPreviousUpdateArtifacts();
+                if (!context.mounted) return;
+                showSnackBar(
+                  cleaned == 0
+                      ? 'settingsCleanPreviousUpdatesNone'.tr()
+                      : 'settingsCleanPreviousUpdatesDone'.tr(
+                          args: ['$cleaned'],
+                        ),
+                );
+              },
+            ),
+          ],
         ],
       ),
     );

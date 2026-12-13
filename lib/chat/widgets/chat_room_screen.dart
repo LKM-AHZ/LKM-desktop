@@ -37,6 +37,9 @@ import 'package:island/chat/widgets/room_selection_mode.dart';
 import 'package:island/chat/messages_notifier.dart';
 import 'package:gap/gap.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/desktop_multiview.dart';
+import 'package:island/core/desktop_window.dart';
+import 'package:island/core/desktop_window_scope.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/core/lifecycle.dart';
 import 'package:island/core/api/api_providers.dart';
@@ -57,8 +60,32 @@ import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/measure_height.dart';
 import 'package:island/shared/widgets/response.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
+import 'package:island/core/multiview/multiview.dart' as mvd;
 import 'package:styled_widget/styled_widget.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+
+bool _isMainChatWindow(BuildContext context) {
+  if (!multiViewDesktopEnabled) return true;
+  try {
+    return mvd.MultiViewDesktop.getIdByContext(context) ==
+        mvd.MultiViewDesktop.main.id;
+  } catch (_) {
+    return true;
+  }
+}
+
+class _ChatRoomFocusListener extends DesktopWindowListenerAdapter {
+  final String roomId;
+  final FocusedChatRoomIdsNotifier notifier;
+
+  const _ChatRoomFocusListener({required this.roomId, required this.notifier});
+
+  @override
+  void onWindowFocus() => Future.microtask(() => notifier.add(roomId));
+
+  @override
+  void onWindowBlur() => Future.microtask(() => notifier.remove(roomId));
+}
 
 class _DirectMessageConfirmationBanner extends HookConsumerWidget {
   final SnChatRoom chatRoom;
@@ -715,19 +742,51 @@ class ChatRoomScreen extends HookConsumerWidget {
 
     useEffect(() {
       var disposed = false;
+      final isMainWindow = _isMainChatWindow(context);
       Future.microtask(() {
         if (disposed) return;
-        currentSubscribedChatIdNotifier.set(id);
+        if (isMainWindow) currentSubscribedChatIdNotifier.set(id);
         foregroundChatRoomIdsNotifier.add(id);
       });
 
       return () {
         disposed = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (currentSubscribedChatIdRef.value == id) {
+          if (isMainWindow && currentSubscribedChatIdRef.value == id) {
             currentSubscribedChatIdNotifier.set(null);
           }
           foregroundChatRoomIdsNotifier.remove(id);
+        });
+      };
+    }, [id]);
+
+    // Track native-window focus so the message sound-effect policy can tell
+    // which rooms the user is actually reading in a multi-window layout.
+    useEffect(() {
+      if (!multiViewDesktopEnabled) return null;
+      final focusedNotifier = ref.read(focusedChatRoomIdsProvider.notifier);
+      int? viewId;
+      DesktopWindowListenerAdapter? listener;
+      var disposed = false;
+      try {
+        viewId = mvd.MultiViewDesktop.getIdByContext(context);
+        listener = _ChatRoomFocusListener(roomId: id, notifier: focusedNotifier);
+        mvd.MultiViewDesktop.addListenerForView(viewId, listener);
+        if (mvd.MultiViewDesktop.fromId(viewId).isFocused()) {
+          // Provider writes must leave the build phase, matching the room's
+          // foreground/active-chat tracking above.
+          Future.microtask(() {
+            if (!disposed) focusedNotifier.add(id);
+          });
+        }
+      } catch (_) {}
+      return () {
+        disposed = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (viewId != null && listener != null) {
+            mvd.MultiViewDesktop.removeListenerForView(viewId, listener);
+          }
+          focusedNotifier.remove(id);
         });
       };
     }, [id]);
@@ -1914,20 +1973,32 @@ class _RedirectRoomGroup extends StatelessWidget {
 /// AppBar leading for this room: the router's own [AutoLeadingButton] when it
 /// can pop (or has a drawer), falling back to a home button when there is
 /// nothing to pop — e.g. the room was opened directly from a deep link.
+///
+/// A chat window opens straight at the room, so its stack is a single page.
+/// There the fallback closes the window instead of navigating: sending the
+/// reader to the chat list would leave the conversation the window exists for,
+/// and from there the shell's drawer reaches the main window's tabs.
 class _ChatRoomLeading extends StatelessWidget {
   const _ChatRoomLeading();
 
   @override
   Widget build(BuildContext context) {
+    final isWindow = SecondaryWindowScope.isSecondary(context);
     return AutoLeadingButton.builder(
       builder: (context, leading) =>
           leading ??
-          IconButton(
-            onPressed: () {
-              context.router.navigate(const ChatListRoute());
-            },
-            icon: const Icon(Symbols.home),
-          ),
+          (isWindow
+              ? IconButton(
+                  tooltip: 'close'.tr(),
+                  onPressed: () => closeSecondaryWindow(context),
+                  icon: const Icon(Symbols.close),
+                )
+              : IconButton(
+                  onPressed: () {
+                    context.router.navigate(const ChatListRoute());
+                  },
+                  icon: const Icon(Symbols.home),
+                )),
     );
   }
 }

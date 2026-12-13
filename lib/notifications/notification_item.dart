@@ -6,6 +6,8 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/friend_status_toast.dart';
+import 'package:island/core/desktop_multiview.dart';
+import 'package:island/core/desktop_window_scope.dart';
 import 'package:island/core/notification.dart';
 import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/route.dart';
@@ -14,7 +16,19 @@ import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/unfold_reveal.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:island/core/multiview/multiview.dart' as mvd;
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+
+void _focusMainWindowIfSecondary(BuildContext context) {
+  if (!SecondaryWindowScope.isSecondary(context) || !multiViewDesktopEnabled) {
+    return;
+  }
+  try {
+    final main = mvd.MultiViewDesktop.main;
+    main.show();
+    main.focus();
+  } catch (_) {}
+}
 
 class NotificationItemWidget extends HookConsumerWidget {
   final NotificationItem item;
@@ -71,13 +85,17 @@ class NotificationItemWidget extends HookConsumerWidget {
           isDesktop: isDesktop,
           dismissed: item.dismissed,
           onOpen: () {
-            unawaited(
-              context.router.push(
-                ProgressRoute(
-                  initialTab: event.isAchievement ? 0 : 1,
+            _focusMainWindowIfSecondary(context);
+            final router =
+                StackRouterScope.of(context)?.controller ??
+                ref.read(routerProvider);
+            if (router != null) {
+              unawaited(
+                router.push(
+                  ProgressRoute(initialTab: event.isAchievement ? 0 : 1),
                 ),
-              ),
-            );
+              );
+            }
             onDismiss();
           },
           onDismiss: onDismiss,
@@ -107,6 +125,7 @@ class NotificationItemWidget extends HookConsumerWidget {
         dismissed: item.dismissed,
         onTap: hasAction
             ? () {
+                _focusMainWindowIfSecondary(context);
                 unawaited(handleActionUri(ref.read(routerProvider), rawUri));
                 onDismiss();
               }
@@ -238,8 +257,7 @@ class _SystemNotificationCapsule extends HookWidget {
       if (bodyText.isNotEmpty) bodyText,
       if (subtitleText.isNotEmpty && subtitleText != bodyText) subtitleText,
     ];
-    final tooltipMessage =
-        detailParts.length > 1 || (secondaryLine.length > 48)
+    final tooltipMessage = detailParts.length > 1 || (secondaryLine.length > 48)
         ? detailParts.join(' · ')
         : null;
 
@@ -455,30 +473,31 @@ class ProgressionCompletionCapsule extends HookWidget {
       return null;
     }, [dismissed, unfold]);
 
+    final eyebrow = isAchievement
+        ? 'achievementUnlocked'.tr()
+        : 'questCompleted'.tr();
     final title = event.localizedTitle();
     final reward = event.reward;
     final hasRewards =
         reward != null &&
-        (reward.experience > 0 || reward.sourcePoints > 0 || reward.badge != null);
+        (reward.experience > 0 ||
+            reward.sourcePoints > 0 ||
+            reward.badge != null);
 
     final textMaxWidth = math.max(
       140.0,
       math.min(
-        isDesktop ? 320.0 : 250.0,
+        isDesktop ? 340.0 : 250.0,
         MediaQuery.sizeOf(context).width - 148,
       ),
     );
 
     final semanticLabel = [
-      isAchievement
-          ? 'achievementUnlocked'.tr()
-          : 'questCompleted'.tr(),
+      eyebrow,
       title,
       if (reward != null) ...[
-        if (reward.experience > 0)
-          'experience ${reward.experience}',
-        if (reward.sourcePoints > 0)
-          'sourcePoints ${reward.sourcePoints}',
+        if (reward.experience > 0) 'experience ${reward.experience}',
+        if (reward.sourcePoints > 0) 'sourcePoints ${reward.sourcePoints}',
       ],
     ].join('. ');
 
@@ -520,21 +539,7 @@ class ProgressionCompletionCapsule extends HookWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isAchievement
-                                  ? 'achievementUnlocked'.tr()
-                                  : 'questCompleted'.tr(),
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: tone,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.1,
-                                height: 1.2,
-                              ),
-                            ),
-                            Text(
-                              title,
+                              title.isNotEmpty ? title : eyebrow,
                               maxLines: 1,
                               softWrap: false,
                               overflow: TextOverflow.ellipsis,
@@ -545,9 +550,50 @@ class ProgressionCompletionCapsule extends HookWidget {
                                 height: 1.2,
                               ),
                             ),
-                            if (hasRewards) ...[
-                              const SizedBox(height: 2),
-                              _RewardChipRow(reward: reward),
+                            if (title.isNotEmpty || hasRewards) ...[
+                              const SizedBox(height: 1),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  if (title.isNotEmpty)
+                                    Flexible(
+                                      child: Text(
+                                        eyebrow,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: tone,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 0.1,
+                                              height: 1.2,
+                                            ),
+                                      ),
+                                    ),
+                                  if (title.isNotEmpty && hasRewards)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                      ),
+                                      child: Text(
+                                        '·',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                              fontWeight: FontWeight.w700,
+                                              height: 1.2,
+                                            ),
+                                      ),
+                                    ),
+                                  if (hasRewards)
+                                    Flexible(
+                                      child: _RewardChipRow(reward: reward),
+                                    ),
+                                ],
+                              ),
                             ],
                           ],
                         ),
@@ -587,10 +633,7 @@ class ProgressionCompletionCapsule extends HookWidget {
       child: ExcludeSemantics(child: capsule),
     );
 
-    return Align(
-      alignment: Alignment.topCenter,
-      child: labelled,
-    );
+    return Align(alignment: Alignment.topCenter, child: labelled);
   }
 }
 
@@ -665,37 +708,30 @@ class _RewardChipRow extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final badge = reward.badge;
 
+    final rewardTextStyle = theme.textTheme.labelSmall?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (reward.experience > 0) ...[
           Icon(Symbols.star, size: 13, color: colorScheme.primary),
           const SizedBox(width: 2),
-          Text(
-            '+${reward.experience}',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
+          Text('+${reward.experience}', style: rewardTextStyle),
         ],
         if (reward.sourcePoints > 0) ...[
-          if (reward.experience > 0) const SizedBox(width: 8),
+          if (reward.experience > 0) const SizedBox(width: 6),
           Icon(Symbols.toll, size: 13, color: colorScheme.secondary),
           const SizedBox(width: 2),
-          Text(
-            '+${reward.sourcePoints}',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
+          Text('+${reward.sourcePoints}', style: rewardTextStyle),
         ],
         if (badge != null) ...[
           if (reward.experience > 0 || reward.sourcePoints > 0)
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
           Icon(Symbols.military_tech, size: 13, color: Colors.amber.shade700),
           const SizedBox(width: 2),
           Flexible(
@@ -704,10 +740,7 @@ class _RewardChipRow extends StatelessWidget {
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
+              style: rewardTextStyle,
             ),
           ),
         ],

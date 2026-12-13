@@ -23,7 +23,9 @@ import 'package:island/chat/pods/native_call_bridge.dart';
 import 'package:island/chat/pods/call.dart';
 import 'package:island/chat/widgets/incoming_call_invite_sheet.dart';
 import 'package:island/chat/widgets/call_overlay.dart';
+import 'package:island/chat/widgets/call_overlay_window.dart';
 import 'package:island/chat/widgets/call_window.dart';
+import 'package:island/core/desktop_multiview.dart';
 import 'package:island/chat/widgets/pending_join_sheet.dart';
 import 'package:island/notifications/notification.dart';
 import 'package:island/posts/screens/compose_post.dart';
@@ -58,7 +60,7 @@ import 'package:island/core/services/event_bus.dart';
 import 'package:snow_fall_animation/snow_fall_animation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:url_launcher/url_launcher_string.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:island/core/desktop_window.dart';
 
 const kForceShowStartupSplashForTesting = false;
 const kOnboardingCompletedKey = 'app_onboarding_completed';
@@ -92,9 +94,15 @@ class AppWrapper extends HookConsumerWidget {
   final Widget child;
   const AppWrapper({super.key, required this.child});
 
+  static int _buildCount = 0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(huaweiPushRegistrationProvider);
+    _buildCount += 1;
+    if (_buildCount < 5 || _buildCount % 100 == 0) {
+      debugPrint('[AppWrapper] build #$_buildCount');
+    }
     final networkStateShowing = useState(false);
     final websocketState = ref.watch(websocketStateProvider);
     final apiState = ref.watch(networkStatusProvider);
@@ -163,11 +171,17 @@ class AppWrapper extends HookConsumerWidget {
       }
 
       final listener = _DesktopWindowFocusListener(ref);
-      windowManager.addListener(listener);
-      windowManager.isFocused().then(
-        (focused) =>
-            ref.read(desktopWindowFocusedProvider.notifier).set(focused),
-      );
+      addDesktopWindowListener(listener);
+      // `useEffect` runs inside the build phase, and on initial launch the
+      // main window is still hidden (`showOnInit: false`) until
+      // `desktopCompleteShowMainWindow()` runs. Only sync focus once the
+      // window is actually visible so we don't latch a stale `false`.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted || !desktopIsMainWindowVisible()) return;
+        ref
+            .read(desktopWindowFocusedProvider.notifier)
+            .set(desktopIsMainWindowFocused());
+      });
 
       // Keep the window geometry persisted during the session and flush it
       // once more right before a real exit (the tray "Exit App" action tears
@@ -177,7 +191,8 @@ class AppWrapper extends HookConsumerWidget {
       WindowStateCloseHook(ref).install();
 
       return () {
-        windowManager.removeListener(listener);
+        removeDesktopWindowListener(listener);
+        windowStateListener.stop();
         WindowStateCloseHook.remove();
       };
     }, []);
@@ -187,11 +202,6 @@ class AppWrapper extends HookConsumerWidget {
         unawaited(
           ref.read(nativeCallBridgeProvider.notifier).ensureInitialized(),
         );
-      }
-      // ponytail: setup inter-window call channel on desktop
-      if (!kIsWeb &&
-          (Platform.isMacOS || Platform.isLinux || Platform.isWindows)) {
-        setupCallChannelHandler();
       }
       return null;
     }, []);
@@ -358,11 +368,23 @@ class AppWrapper extends HookConsumerWidget {
     }, []);
 
     // Active calls are now rendered by [CallDock] in [WindowScaffold].
-    // Dismiss any lingering pre-join overlay prompt once a call becomes active.
+    // Dismiss any lingering pre-join overlay prompt once a call becomes active,
+    // and keep the native desktop call overlay window in sync with call state.
     useEffect(() {
       final subscription = ref.listenManual(callProvider, (previous, current) {
         if (current.isConnected || current.isReconnecting) {
           hideCallOverlay();
+        }
+        if (multiViewDesktopEnabled) {
+          final justConnected =
+              current.isConnected && !(previous?.isConnected ?? false);
+          if (justConnected && ref.read(desktopCallOverlayAutoOpenProvider)) {
+            unawaited(CallOverlayWindowController.instance.open());
+          } else if (!current.isConnected &&
+              !current.isReconnecting &&
+              CallOverlayWindowController.instance.isOpen) {
+            unawaited(CallOverlayWindowController.instance.close());
+          }
         }
       });
       return subscription.close;
@@ -599,7 +621,7 @@ class AppWrapper extends HookConsumerWidget {
       final trayService = TrayService.instance;
       trayService.initialize(
         _TrayListenerImpl(
-          onTrayIconMouseDown: () => windowManager.show(),
+          onTrayIconMouseDown: desktopShowMainWindow,
           onTrayIconRightMouseUp: () => trayManager.popUpContextMenu(),
           onTrayMenuItemClick: (menuItem) => trayService.handleAction(menuItem),
         ),
@@ -782,6 +804,11 @@ class AppWrapper extends HookConsumerWidget {
         startupTasksChecked.value = true;
 
         Future<void> checkForUpdatesWhenReady([int retry = 0]) async {
+          // Store/MSIX installs are updated by Windows, so there is nothing to
+          // check and nothing to offer: the updater would only try to install a
+          // plain build next to the packaged one.
+          if (isWindowsPackagedBuild) return;
+
           final ctx = ref.read(routerProvider).navigatorKey.currentContext;
           if (ctx != null && ctx.mounted) {
             final updateService = UpdateService(
@@ -825,63 +852,56 @@ class AppWrapper extends HookConsumerWidget {
       return null;
     }, [shouldShowStartupSplash, signedIn]);
 
-    final isDesktop =
-        !kIsWeb && (Platform.isMacOS || Platform.isLinux || Platform.isWindows);
-    final tickersEnabled = !isDesktop || ref.watch(desktopWindowFocusedProvider);
-
-    return TickerMode(
-      enabled: tickersEnabled,
-      child: Container(
-        key: appWrapperKey,
-        child: TourTriggerWidget(
-          key: const Key("app_tour_trigger"),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 500),
-            reverseDuration: const Duration(milliseconds: 500),
-            switchInCurve: Curves.easeOut,
-            switchOutCurve: Curves.easeOut,
-            transitionBuilder: (widget, animation) {
-              return FadeTransition(opacity: animation, child: widget);
-            },
-            child: shouldShowStartupSplash
-                ? KeyedSubtree(
-                    key: ValueKey('bootstrap_splash'),
-                    child: StartupSplashScreen(
-                      runBootstrap: shouldRunBootstrap,
-                      showCompleted: ref
+    return Container(
+      key: appWrapperKey,
+      child: TourTriggerWidget(
+        key: const Key("app_tour_trigger"),
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 500),
+          reverseDuration: const Duration(milliseconds: 500),
+          switchInCurve: Curves.easeOut,
+          switchOutCurve: Curves.easeOut,
+          transitionBuilder: (widget, animation) {
+            return FadeTransition(opacity: animation, child: widget);
+          },
+          child: shouldShowStartupSplash
+              ? KeyedSubtree(
+                  key: ValueKey('bootstrap_splash'),
+                  child: StartupSplashScreen(
+                    runBootstrap: shouldRunBootstrap,
+                    showCompleted: ref
+                        .read(forcedStartupSplashProvider.notifier)
+                        .showAfterDone,
+                    onCompleted: () {
+                      ref
                           .read(forcedStartupSplashProvider.notifier)
-                          .showAfterDone,
-                      onCompleted: () {
-                        ref
-                            .read(forcedStartupSplashProvider.notifier)
-                            .setVisible(false);
-                        bootstrapCompleted.value = true;
-                      },
-                    ),
-                  )
-                : KeyedSubtree(
-                    key: const ValueKey('main_content'),
-                    child: Stack(
-                      children: [
-                        _AppWrapperBackdrop(child: child),
-                        if (doesShowSnow && !isSnowGone.value)
-                          IgnorePointer(
-                            child: AnimatedOpacity(
-                              opacity: isShowSnow.value ? 1 : 00,
-                              duration: const Duration(seconds: 3),
-                              child: SnowFallAnimation(
-                                key: const Key("app_snow_animation"),
-                                config: SnowfallConfig(
-                                  numberOfSnowflakes: 50,
-                                  speed: 1.0,
-                                ),
+                          .setVisible(false);
+                      bootstrapCompleted.value = true;
+                    },
+                  ),
+                )
+              : KeyedSubtree(
+                  key: const ValueKey('main_content'),
+                  child: Stack(
+                    children: [
+                      _AppWrapperBackdrop(child: child),
+                      if (doesShowSnow && !isSnowGone.value)
+                        IgnorePointer(
+                          child: AnimatedOpacity(
+                            opacity: isShowSnow.value ? 1 : 00,
+                            duration: const Duration(seconds: 3),
+                            child: SnowFallAnimation(
+                              key: const Key("app_snow_animation"),
+                              config: SnowfallConfig(
+                                numberOfSnowflakes: 50,
+                                speed: 1.0,
                               ),
                             ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
-          ),
+                ),
         ),
       ),
     );
@@ -944,7 +964,7 @@ class AppWrapper extends HookConsumerWidget {
       );
       if (!kIsWeb &&
           (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-        windowManager.show();
+        desktopShowMainWindow();
       }
       return;
     }
@@ -971,7 +991,7 @@ class AppWrapper extends HookConsumerWidget {
 
       if (!kIsWeb &&
           (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-        windowManager.show();
+        desktopShowMainWindow();
       }
       return;
     }
@@ -979,7 +999,7 @@ class AppWrapper extends HookConsumerWidget {
     if (path == '/share') {
       if (!kIsWeb &&
           (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-        windowManager.show();
+        desktopShowMainWindow();
       }
       return;
     }
@@ -1024,7 +1044,7 @@ class AppWrapper extends HookConsumerWidget {
 
       if (!kIsWeb &&
           (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-        windowManager.show();
+        desktopShowMainWindow();
       }
       return;
     }
@@ -1034,7 +1054,7 @@ class AppWrapper extends HookConsumerWidget {
       context.router.navigatePath(path);
       if (!kIsWeb &&
           (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-        windowManager.show();
+        desktopShowMainWindow();
       }
       return;
     }
@@ -1052,7 +1072,7 @@ class AppWrapper extends HookConsumerWidget {
     }
     if (!kIsWeb &&
         (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-      windowManager.show();
+      desktopShowMainWindow();
     }
   }
 
@@ -1413,75 +1433,14 @@ class _AppWrapperBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: Theme.of(context).colorScheme.surface),
-        const Positioned(
-          top: -120,
-          left: -80,
-          child: _BackdropOrb(size: 280, alignment: Alignment.topLeft),
-        ),
-        const Positioned(
-          right: -110,
-          top: 90,
-          child: _BackdropOrb(size: 240, alignment: Alignment.topRight),
-        ),
-        const Positioned(
-          left: 24,
-          bottom: -140,
-          child: _BackdropOrb(size: 320, alignment: Alignment.bottomLeft),
-        ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.surface.withOpacity(isDark ? 0.18 : 0.08),
-              ),
-            ),
-          ),
-        ),
-        child,
-      ],
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: child,
     );
   }
 }
 
-class _BackdropOrb extends StatelessWidget {
-  final double size;
-  final Alignment alignment;
-
-  const _BackdropOrb({required this.size, required this.alignment});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final primary = scheme.primary.withOpacity(0.14);
-    final tertiary = scheme.tertiary.withOpacity(0.08);
-
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            center: alignment,
-            radius: 1,
-            colors: [primary, tertiary, Colors.transparent],
-            stops: const [0, 0.45, 1],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DesktopWindowFocusListener with WindowListener {
+class _DesktopWindowFocusListener extends DesktopWindowListenerAdapter {
   _DesktopWindowFocusListener(this.ref);
 
   final WidgetRef ref;

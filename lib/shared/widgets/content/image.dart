@@ -81,6 +81,10 @@ class UniversalImage extends HookConsumerWidget {
   final Widget Function(BuildContext context, double? progress)?
   loadingIndicatorBuilder;
 
+  /// Optional callback invoked once the decoded image's natural aspect ratio
+  /// (`width / height`) is known.
+  final ValueChanged<double>? onAspectRatioResolved;
+
   const UniversalImage({
     super.key,
     required this.uri,
@@ -94,6 +98,7 @@ class UniversalImage extends HookConsumerWidget {
     this.httpHeaders,
     this.errorBuilder,
     this.loadingIndicatorBuilder,
+    this.onAspectRatioResolved,
   });
 
   bool _isValidBlurHash(String hash) {
@@ -109,6 +114,7 @@ class UniversalImage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loaded = useState(false);
     final loadingCompletionScheduled = useRef(false);
+    final ratioReported = useRef(false);
     final isCached = useState<bool?>(
       _knownCachedImageUris.contains(uri) ? true : null,
     );
@@ -147,6 +153,11 @@ class UniversalImage extends HookConsumerWidget {
       if (!hasHost || isSvgImage) return null;
       loaded.value = false;
       loadingCompletionScheduled.value = false;
+      ratioReported.value = false;
+      if (_knownCachedImageUris.contains(uri)) {
+        isCached.value = true;
+        return null;
+      }
       isCached.value = null;
       var active = true;
       DefaultCacheManager()
@@ -191,6 +202,30 @@ class UniversalImage extends HookConsumerWidget {
             loadingIndicatorBuilder?.call(context, null) ??
             const Center(child: CircularProgressIndicator()),
       );
+    }
+
+    void reportNaturalRatio(ImageProvider imageProvider) {
+      if (onAspectRatioResolved == null || ratioReported.value) return;
+      ratioReported.value = true;
+      final stream = imageProvider.resolve(ImageConfiguration.empty);
+      late final ImageStreamListener listener;
+      listener = ImageStreamListener(
+        (ImageInfo info, bool _) {
+          stream.removeListener(listener);
+          final w = info.image.width;
+          final h = info.image.height;
+          if (w > 0 && h > 0) {
+            final ratio = w / h;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) onAspectRatioResolved?.call(ratio);
+            });
+          }
+        },
+        onError: (_, _) {
+          stream.removeListener(listener);
+        },
+      );
+      stream.addListener(listener);
     }
 
     Widget buildImage({int? cacheWidth, int? cacheHeight}) {
@@ -244,6 +279,7 @@ class UniversalImage extends HookConsumerWidget {
               fadeInDuration: Duration.zero,
               fadeOutDuration: Duration.zero,
               imageBuilder: (context, imageProvider) {
+                reportNaturalRatio(imageProvider);
                 if (!loaded.value && !loadingCompletionScheduled.value) {
                   loadingCompletionScheduled.value = true;
                   WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -297,6 +333,7 @@ class UniversalImage extends HookConsumerWidget {
               },
               imageBuilder: (context, imageProvider) {
                 _rememberCachedImageUri(uri);
+                reportNaturalRatio(imageProvider);
                 if (!loaded.value && !loadingCompletionScheduled.value) {
                   loadingCompletionScheduled.value = true;
                   if (loadingIndicatorBuilder != null) {

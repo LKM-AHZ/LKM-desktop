@@ -1,4 +1,3 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -12,7 +11,10 @@ import 'package:island/shared/widgets/alert.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:url_launcher/url_launcher_string.dart';
-import 'package:island/route.gr.dart';
+import 'package:island/core/desktop_multiview.dart';
+import 'package:island/core/desktop_window_scope.dart';
+import 'package:island/core/widgets/content/cloud_file_lightbox_window.dart';
+import 'package:island/core/widgets/content/file_detail_window.dart';
 import 'package:share_plus/share_plus.dart';
 
 class CloudFileActionsSheet extends ConsumerWidget {
@@ -22,6 +24,10 @@ class CloudFileActionsSheet extends ConsumerWidget {
   final SnPost? sourcePost;
   final VoidCallback? onRevealParentFolder;
 
+  /// Whether this sheet may spawn a native media window. A viewer that is
+  /// already hosted by a window passes false so it cannot open a duplicate.
+  final bool allowWindowAction;
+
   const CloudFileActionsSheet({
     super.key,
     required this.item,
@@ -29,6 +35,7 @@ class CloudFileActionsSheet extends ConsumerWidget {
     this.onRenamed,
     this.onRevealParentFolder,
     this.sourcePost,
+    this.allowWindowAction = true,
   });
 
   static Future<T?> show<T>({
@@ -37,6 +44,7 @@ class CloudFileActionsSheet extends ConsumerWidget {
     ValueChanged<SnCloudFile>? onRenamed,
     VoidCallback? onRevealParentFolder,
     SnPost? sourcePost,
+    bool allowWindowAction = true,
   }) {
     return showModalBottomSheet<T>(
       useRootNavigator: true,
@@ -47,6 +55,7 @@ class CloudFileActionsSheet extends ConsumerWidget {
         onRenamed: onRenamed,
         onRevealParentFolder: onRevealParentFolder,
         sourcePost: sourcePost,
+        allowWindowAction: allowWindowAction,
       ),
     );
   }
@@ -104,21 +113,22 @@ class CloudFileActionsSheet extends ConsumerWidget {
                     ),
               ),
             ),
-          _ActionTile(
-            icon: Symbols.share,
-            title: 'share'.tr(),
-            onTap: () => closeAndRun(() async {
-              final box = rootContext.findRenderObject() as RenderBox?;
-              await SharePlus.instance.share(
-                ShareParams(
-                  uri: Uri.parse(absoluteUrl(item.storageUrl)),
-                  sharePositionOrigin: box == null
-                      ? null
-                      : box.localToGlobal(Offset.zero) & box.size,
-                ),
-              );
-            }),
-          ),
+          if (!item.isFolder)
+            _ActionTile(
+              icon: Symbols.share,
+              title: 'share'.tr(),
+              onTap: () => closeAndRun(() async {
+                final box = rootContext.findRenderObject() as RenderBox?;
+                await SharePlus.instance.share(
+                  ShareParams(
+                    uri: Uri.parse(absoluteUrl(item.storageUrl)),
+                    sharePositionOrigin: box == null
+                        ? null
+                        : box.localToGlobal(Offset.zero) & box.size,
+                  ),
+                );
+              }),
+            ),
           _ActionTile(
             icon: Symbols.info,
             title: 'fileInfoTitle'.tr(),
@@ -164,14 +174,27 @@ class CloudFileActionsSheet extends ConsumerWidget {
               Navigator.pop(context);
             },
           ),
+          if (isMedia &&
+              isMultiViewDesktopSupported &&
+              allowWindowAction &&
+              !SecondaryWindowScope.isSecondary(context))
+            _ActionTile(
+              icon: Symbols.open_in_new,
+              title: 'openInNewWindow'.tr(),
+              onTap: () {
+                Navigator.pop(context);
+                openCloudFileLightboxWindow(
+                  items: [item],
+                  sourcePost: sourcePost,
+                );
+              },
+            ),
           _ActionTile(
             icon: Symbols.visibility,
             title: 'openInViewer'.tr(),
-            onTap: () => closeAndRun(
-              () => rootContext.router.push(
-                FileDetailRoute(id: item.id, sourcePost: sourcePost),
-              ),
-            ),
+            onTap: () => closeAndRun(() async {
+              openFileDetail(rootContext, id: item.id, sourcePost: sourcePost);
+            }),
           ),
           const Gap(16),
         ],

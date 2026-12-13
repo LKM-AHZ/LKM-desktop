@@ -38,7 +38,7 @@ class AboutScreen extends HookConsumerWidget {
         statusTop: statusTop,
         child: Row(
           children: [
-            const SolDrawerButton(),
+            const PageLeadingButton(),
             const Gap(SolSpace.sm),
             Expanded(
               child: Align(

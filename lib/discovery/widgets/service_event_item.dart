@@ -15,6 +15,7 @@ import 'package:island/core/services/time.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/discovery/widgets/friend_presence_widgets.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
+import 'package:island/shared/widgets/hover_horizontal_scroll_list.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -125,9 +126,250 @@ Widget? buildServiceEventDetailCard(
   return null;
 }
 
+/// Coalesced display row for the explore activity feed.
+///
+/// Non-`service.event` items keep their original [dataIndex] untouched.
+/// Consecutive runs of `service.event` items from the same `(account_id,
+/// event_group)` fold into the first row's [dataOverride] regardless of
+/// timestamp so back-to-back activity (e.g. interleaved work reviews and
+/// status updates, even hours apart or across page boundaries) never floods
+/// the timeline.
+class CoalescedTimelineEntry {
+  final int dataIndex;
+  final Map<String, dynamic>? dataOverride;
+
+  const CoalescedTimelineEntry({
+    required this.dataIndex,
+    this.dataOverride,
+  });
+}
+
+const int _kMaxClientBundledEvents = 20;
+
+/// Returns whether [item] should be hidden given [excludedEventTypes].
+bool isTimelineEventExcluded(
+  SnTimelineEvent item,
+  Set<String> excludedEventTypes,
+) {
+  if (excludedEventTypes.isEmpty) return false;
+  if (excludedEventTypes.contains(item.type)) return true;
+  if (item.type == 'discovery.v2' && excludedEventTypes.contains('discovery')) {
+    return true;
+  }
+  if (item.type == 'service.event' && item.data != null) {
+    final rawData = asStringKeyedMap(item.data);
+    final eventType = (rawData['event_type'] as String?)?.trim() ?? '';
+    if (eventType.isNotEmpty && excludedEventTypes.contains(eventType)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Folds contiguous runs of `service.event` items in [data] (newest-first) by
+/// `(account_id, event_group)` without using time windows, deduplicating
+/// repeated updates to the same work (`catalog_id`) or realm (`slug`) and
+/// skipping any types in [excludedEventTypes].
+List<CoalescedTimelineEntry> coalesceExploreTimelineEvents(
+  List<SnTimelineEvent> data, {
+  Set<String> excludedEventTypes = const <String>{},
+}) {
+  final entries = <CoalescedTimelineEntry>[];
+  final activeRun = <String, _ClientServiceEventGroup>{};
+
+  for (var i = 0; i < data.length; i++) {
+    final item = data[i];
+    if (isTimelineEventExcluded(item, excludedEventTypes)) {
+      continue;
+    }
+    if (item.type != 'service.event' || item.data == null) {
+      activeRun.clear();
+      entries.add(CoalescedTimelineEntry(dataIndex: i));
+      continue;
+    }
+
+    final rawData = asStringKeyedMap(item.data);
+    final accountId = (rawData['account_id'] as String?)?.trim() ?? '';
+    final eventType = (rawData['event_type'] as String?)?.trim() ?? '';
+    if (accountId.isEmpty || eventType.isEmpty) {
+      entries.add(CoalescedTimelineEntry(dataIndex: i));
+      continue;
+    }
+
+    final groupKey = '$accountId:${_serviceEventGroupKey(eventType)}';
+    final match = activeRun[groupKey];
+
+    if (match != null) {
+      match.absorb(item, rawData, excludedEventTypes);
+      entries[match.entryIndex] = CoalescedTimelineEntry(
+        dataIndex: match.leadDataIndex,
+        dataOverride: match.toDataMap(),
+      );
+      continue;
+    }
+
+    final group = _ClientServiceEventGroup(
+      entryIndex: entries.length,
+      leadDataIndex: i,
+      accountId: accountId,
+      eventType: eventType,
+      baseData: Map<String, dynamic>.from(rawData),
+    );
+    group.absorb(item, rawData, excludedEventTypes);
+    activeRun[groupKey] = group;
+    entries.add(
+      CoalescedTimelineEntry(
+        dataIndex: i,
+        dataOverride: group.hasMerged ? group.toDataMap() : null,
+      ),
+    );
+  }
+
+  return entries;
+}
+
+String _serviceEventGroupKey(String eventType) {
+  switch (eventType) {
+    case 'work.reviewed':
+    case 'work.review_deleted':
+    case 'work.status_updated':
+      return 'work';
+    case 'realm.created':
+    case 'realm.joined':
+      return 'realm';
+    default:
+      return eventType;
+  }
+}
+
+class _ClientServiceEventGroup {
+  final int entryIndex;
+  final int leadDataIndex;
+  final String accountId;
+  String eventType;
+  Map<String, dynamic> baseData;
+
+  final List<Map<String, dynamic>> bundled = <Map<String, dynamic>>[];
+  final Set<String> seenIds = <String>{};
+  final Map<String, int> seenTargets = <String, int>{};
+  int overflowCount = 0;
+  int absorbCalls = 0;
+
+  _ClientServiceEventGroup({
+    required this.entryIndex,
+    required this.leadDataIndex,
+    required this.accountId,
+    required this.eventType,
+    required this.baseData,
+  });
+
+  bool get hasMerged => absorbCalls > 1;
+
+  void absorb(
+    SnTimelineEvent item,
+    Map<String, dynamic> rawData,
+    Set<String> excludedEventTypes,
+  ) {
+    absorbCalls++;
+    final itemEventType =
+        (rawData['event_type'] as String?)?.trim() ?? eventType;
+    final rawBundled = (rawData['bundled_events'] as List?)
+        ?.whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+
+    final subEvents = (rawBundled != null && rawBundled.isNotEmpty)
+        ? rawBundled
+        : <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': item.id,
+              'source': rawData['source'],
+              'event_type': itemEventType,
+              'occurred_at': item.createdAt.toUtc().toIso8601String(),
+              'payload': asStringKeyedMap(rawData['payload']),
+            },
+          ];
+
+    final declaredCount = _asInt(rawData['bundled_count']) ?? subEvents.length;
+    if (declaredCount > subEvents.length) {
+      overflowCount += declaredCount - subEvents.length;
+    }
+
+    for (final sub in subEvents) {
+      final subType =
+          (sub['event_type'] as String?)?.trim() ?? itemEventType;
+      if (excludedEventTypes.contains(subType)) {
+        continue;
+      }
+      final subId = (sub['id'] as String?)?.trim() ?? '';
+      if (subId.isNotEmpty && !seenIds.add(subId)) {
+        continue;
+      }
+      final subPayload = asStringKeyedMap(sub['payload']);
+      final targetKey = _serviceEventTargetKey(subType, subPayload);
+      if (targetKey.isNotEmpty && seenTargets.containsKey(targetKey)) {
+        final existingIdx = seenTargets[targetKey]!;
+        if (existingIdx >= 0 &&
+            existingIdx < bundled.length &&
+            bundled[existingIdx]['event_type'] == 'work.status_updated' &&
+            subType == 'work.reviewed') {
+          bundled[existingIdx] = sub;
+          if (existingIdx == 0) {
+            eventType = subType;
+            baseData = <String, dynamic>{
+              ...baseData,
+              'event_type': subType,
+              'payload': subPayload,
+            };
+          }
+        }
+        continue;
+      }
+      if (bundled.length < _kMaxClientBundledEvents) {
+        final idx = bundled.length;
+        bundled.add(sub);
+        if (targetKey.isNotEmpty) {
+          seenTargets[targetKey] = idx;
+        }
+      } else {
+        if (targetKey.isNotEmpty) {
+          seenTargets[targetKey] = -1;
+        }
+        overflowCount++;
+      }
+    }
+  }
+
+  Map<String, dynamic> toDataMap() {
+    final totalCount = bundled.length + overflowCount;
+    if (totalCount <= 1) return baseData;
+    return <String, dynamic>{
+      ...baseData,
+      'bundled_count': totalCount,
+      'bundled_events': bundled,
+    };
+  }
+}
+
+String _serviceEventTargetKey(String eventType, Map<String, dynamic> payload) {
+  switch (eventType) {
+    case 'work.reviewed':
+    case 'work.review_deleted':
+    case 'work.status_updated':
+      return (payload['catalog_id'] as String?)?.trim() ?? '';
+    case 'realm.created':
+    case 'realm.joined':
+      return (payload['slug'] as String?)?.trim() ?? '';
+    default:
+      return '';
+  }
+}
+
 /// One excerpt from the fleet timeline event log, interleaved into the
 /// explorable feed by Sphere (`type: "service.event"`). [data] carries
-/// `{source, event_type, account_id, payload}`.
+/// `{source, event_type, account_id, payload}` and, when multiple events of
+/// the same type by the same user occurred in a short window, optional
+/// `{bundled_count, bundled_events}`.
 class ServiceEventItem extends ConsumerWidget {
   final Map<String, dynamic> data;
   final DateTime createdAt;
@@ -142,9 +384,31 @@ class ServiceEventItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+
     final eventType = data['event_type'] as String? ?? '';
     final payload = asStringKeyedMap(data['payload']);
     final accountId = data['account_id'] as String? ?? '';
+
+    final rawBundled = (data['bundled_events'] as List?)
+        ?.whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList() ??
+        const <Map<String, dynamic>>[];
+    final bundledCount = _asInt(data['bundled_count']) ??
+        (rawBundled.isNotEmpty ? rawBundled.length : 1);
+    final extraCount = bundledCount > 1 ? bundledCount - 1 : 0;
+
+    final extraCards = <Widget>[];
+    if (rawBundled.length > 1) {
+      for (final sub in rawBundled.skip(1)) {
+        final subType = (sub['event_type'] as String?) ?? eventType;
+        final subPayload = asStringKeyedMap(sub['payload']);
+        final card = buildServiceEventDetailCard(subType, subPayload);
+        if (card != null) {
+          extraCards.add(card);
+        }
+      }
+    }
 
     final currentUser = ref.watch(userInfoProvider).value;
     final friendMap = ref.watch(friendAccountMapProvider);
@@ -166,6 +430,7 @@ class ServiceEventItem extends ConsumerWidget {
     );
     final icon = serviceEventIcon(eventType, workStatus: workStatus);
     final detailCard = buildServiceEventDetailCard(eventType, payload);
+    final detailCards = <Widget>[?detailCard, ...extraCards];
 
     final actorHeader = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,6 +501,24 @@ class ServiceEventItem extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (extraCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(SolRadius.chip),
+                      ),
+                      child: Text(
+                        '+$extraCount',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: accentColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   if (detailCard == null && statusLabel != null)
                     _WorkStatusPill(
                       status: workStatus,
@@ -250,23 +533,45 @@ class ServiceEventItem extends ConsumerWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        SolSpace.lg,
-        SolSpace.md,
-        SolSpace.lg,
-        SolSpace.md,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: SolSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (account != null)
-            AccountPfcRegion(uname: account.name, child: actorHeader)
-          else
-            actorHeader,
-          if (detailCard != null) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: SolSpace.lg),
+            child: account != null
+                ? AccountPfcRegion(uname: account.name, child: actorHeader)
+                : actorHeader,
+          ),
+          if (detailCards.length == 1) ...[
             const Gap(10),
-            detailCard,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: SolSpace.lg),
+              child: detailCards.single,
+            ),
+          ] else if (detailCards.length > 1) ...[
+            const Gap(10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cardWidth =
+                    (constraints.maxWidth - SolSpace.lg * 2 - 28).clamp(
+                  220.0,
+                  300.0,
+                );
+                return HoverHorizontalScrollList(
+                  intrinsicHeight: true,
+                  padding: const EdgeInsets.symmetric(horizontal: SolSpace.lg),
+                  separatorWidth: SolSpace.sm,
+                  snapExtent: cardWidth + SolSpace.sm,
+                  itemCount: detailCards.length,
+                  itemBuilder: (context, index) => SizedBox(
+                    width: cardWidth,
+                    child: detailCards[index],
+                  ),
+                );
+              },
+            ),
           ],
         ],
       ),
@@ -561,11 +866,15 @@ class _WorkStatusPill extends StatelessWidget {
             fill: 1,
             color: statusColor,
           ),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: statusColor,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: statusColor,
+                fontWeight: FontWeight.w600,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],

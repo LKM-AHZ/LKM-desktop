@@ -27,6 +27,7 @@ import 'package:island/shared/services/location_search_service.dart';
 import 'package:island/shared/widgets/app_wrapper.dart';
 import 'package:island/firebase_options.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/lifecycle.dart';
 import 'package:island/core/auth_wiring.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/accounts/account_pod.dart';
@@ -44,10 +45,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:island/core/desktop_window.dart';
 import 'package:protocol_handler/protocol_handler.dart';
-import 'package:desktop_multi_window/desktop_multi_window.dart';
-import 'package:island/chat/widgets/call_window.dart';
+import 'package:island/core/multiview/multiview.dart' as mvd;
+import 'package:island/core/desktop_multiview.dart';
+import 'package:island/core/desktop_window_observer.dart';
 
 final List<LogRecord> _earlyLogs = [];
 var _firebaseIsReady = false;
@@ -96,89 +98,11 @@ void main(List<String> args) async {
     _earlyLogs.add(record);
   });
 
-  final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  final widgetsBinding = SolianWidgetsFlutterBinding();
   // Cap Flutter's decoded RGBA image cache (off-heap/GPU memory) so feeds and
   // kept-alive tabs don't balloon native RSS.
   PaintingBinding.instance.imageCache.maximumSize = 200;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 50 << 20;
-
-  // ponytail: detect sub-window on desktop before heavy init
-  if (!kIsWeb && (Platform.isMacOS || Platform.isLinux || Platform.isWindows)) {
-    try {
-      final windowController = await WindowController.fromCurrentEngine();
-      final rawArgs = windowController.arguments;
-      if (rawArgs.isNotEmpty) {
-        final callArgs = parseCallWindowArgs(rawArgs);
-        if (callArgs != null) {
-          // Minimal init for call window — skip Firebase, plugins, full router
-          await windowManager.ensureInitialized();
-          final callPrefs = await SharedPreferences.getInstance();
-          HttpOverrides.global = createAppHttpOverridesFromPrefs(callPrefs);
-          final savedSize = callPrefs.getString('callWindowSize');
-          Size initialSize = const Size(1100, 760);
-          if (savedSize != null) {
-            try {
-              final parts = savedSize.split(',');
-              if (parts.length == 2) {
-                initialSize = Size(
-                  double.parse(parts[0]),
-                  double.parse(parts[1]),
-                );
-              }
-            } catch (_) {}
-          }
-          final callTitle = 'Call - ${callArgs.roomName ?? callArgs.roomId}';
-          final usesCustomFrame = Platform.isMacOS;
-          final windowOptions = WindowOptions(
-            size: initialSize,
-            minimumSize: const Size(720, 520),
-            maximumSize: const Size(1200, 900),
-            alwaysOnTop: true,
-            center: true,
-            // Transparent, frameless windows are only reliable on macOS.
-            // Linux/Windows need an opaque surface and their native frame;
-            // otherwise the secondary engine can remain a gray, undecorated
-            // window before the Flutter surface is ready.
-            backgroundColor: usesCustomFrame
-                ? Colors.transparent
-                : const Color(0xFF111318),
-            skipTaskbar: false,
-            title: callTitle,
-            titleBarStyle: usesCustomFrame
-                ? TitleBarStyle.hidden
-                : TitleBarStyle.normal,
-            windowButtonVisibility: true,
-          );
-          try {
-            await windowManager.waitUntilReadyToShow(windowOptions, () async {
-              await windowManager.show();
-              await windowManager.focus();
-              await windowManager.setAlwaysOnTop(true);
-              await windowManager.setResizable(true);
-              // ponytail: prevent maximize — call window should stay compact
-              await windowManager.setMaximizable(false);
-            });
-          } catch (e) {
-            Logger.root.warning('[CallWindow] windowManager init failed: $e');
-          }
-          await EasyLocalization.ensureInitialized();
-          EasyLocalization.logger.enableBuildModes = [];
-          runApp(
-            ProviderScope(
-              overrides: [
-                sharedPreferencesProvider.overrideWithValue(callPrefs),
-                ...authHostOverrides(),
-              ],
-              child: CallWindowApp(args: callArgs),
-            ),
-          );
-          return;
-        }
-      }
-    } catch (_) {
-      // Not a sub-window or parse failed — continue with normal init
-    }
-  }
 
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
     Logger.root.info(
@@ -292,10 +216,31 @@ void main(List<String> args) async {
     // name resolves — is the first thing in the log.
     unawaited(logRelayConfig(prefs));
 
+    // The upstream multi-view runner owns the provider container: secondary
+    // windows get the same instance as the main window instead of a fresh
+    // scope, so app state stays consistent across OS windows.
+    final appProviderContainer = ProviderContainer(
+      retry: (retryCount, error) {
+        if (retryCount > 3) return null;
+        if (error is DioException) {
+          if (error.response?.statusCode == 401) return null;
+          if (error.response?.statusCode == 403) return null;
+          if (error.response?.statusCode == 404) return null;
+          if (error.response?.statusCode == 500) return null;
+        }
+        return const Duration(milliseconds: 300);
+      },
+      observers: [ProviderLogger()],
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        ...authHostOverrides(),
+      ],
+    );
+
+    mvd.WindowOptions? mainWindowOptions;
+
     if (!kIsWeb &&
         (Platform.isMacOS || Platform.isLinux || Platform.isWindows)) {
-      await windowManager.ensureInitialized();
-
       const defaultSize = Size(360, 640);
       // Restore the user-adjusted window geometry. A window that was closed
       // while maximized is re-maximized after creation at its last normal
@@ -304,53 +249,24 @@ void main(List<String> args) async {
       final restoredBounds = _getWindowBoundsFromPrefs(prefs);
       final restoredMaximized = prefs.getBool(kAppWindowMaximized) ?? false;
       Size initialSize = restoredBounds?.size ?? defaultSize;
-      final restorePosition =
-          restoredBounds != null &&
-          (restoredBounds.left != 0 || restoredBounds.top != 0);
-
       final useNativeWindowFrame =
           prefs.getBool(kAppDesktopNativeWindowFrame) ?? false;
-      WindowOptions windowOptions = WindowOptions(
+      mainWindowOptions = mvd.WindowOptions(
         size: initialSize,
-        center: !restorePosition,
+        minimumSize: defaultSize,
+        alignment: Alignment.center,
         backgroundColor: Colors.transparent,
-        skipTaskbar: false,
         titleBarStyle: useNativeWindowFrame
-            ? TitleBarStyle.normal
-            : TitleBarStyle.hidden,
+            ? mvd.TitleBarStyle.normal
+            : mvd.TitleBarStyle.hidden,
         windowButtonVisibility: true,
+        title: 'Solar Network',
+        maximize: restoredMaximized,
+        showOnInit: false,
       );
-      windowManager.waitUntilReadyToShow(windowOptions, () async {
-        final env = Platform.environment;
-        final isWayland = env.containsKey('WAYLAND_DISPLAY');
-
-        // The frameless fix would strip the native decorations we want when
-        // the OS default frame is enabled.
-        if (isWayland && !useNativeWindowFrame) {
-          try {
-            await windowManager.setAsFrameless();
-          } catch (e) {
-            debugPrint('[Wayland] setAsFrameless failed: $e');
-          }
-        }
-        // Apply the restored bounds after the window exists: the frameless fix
-        // above can reposition the window, so set the full frame last.
-        if (restorePosition) {
-          await windowManager.setBounds(restoredBounds);
-        }
-        await windowManager.setMinimumSize(defaultSize);
-        if (restoredMaximized) {
-          await windowManager.maximize();
-        }
-        await windowManager.show();
-        await windowManager.focus();
-        final opacity = prefs.getDouble(kAppWindowOpacity) ?? 1.0;
-        await windowManager.setOpacity(opacity);
-        Logger.root.info(
-          "[SplashScreen] Desktop window is ready with size: ${initialSize.width}x${initialSize.height}"
-          "${isWayland ? " (Wayland frameless fix applied)" : ""}",
-        );
-      });
+      Logger.root.info(
+        "[SplashScreen] Desktop window prepared with size: ${initialSize.width}x${initialSize.height}",
+      );
     }
 
     if (!kIsWeb && Platform.isAndroid) {
@@ -386,39 +302,69 @@ void main(List<String> args) async {
     }
     _earlyLogs.clear();
 
-    runApp(
-      ProviderScope(
-        retry: (retryCount, error) {
-          if (retryCount > 3) return null;
-          if (error is DioException) {
-            if (error.response?.statusCode == 401) return null;
-            if (error.response?.statusCode == 403) return null;
-            if (error.response?.statusCode == 404) return null;
-            if (error.response?.statusCode == 500) return null;
-          }
-          return const Duration(milliseconds: 300);
-        },
-        observers: [ProviderLogger()],
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          ...authHostOverrides(),
-        ],
+    Widget buildScopedApp(Widget child) {
+      return UncontrolledProviderScope(
+        container: appProviderContainer,
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: EasyLocalization(
-            supportedLocales: [
+            supportedLocales: const [
               Locale('en', 'US'),
               Locale('zh', 'CN'),
               Locale('zh', 'TW'),
             ],
             path: 'assets/i18n',
-            fallbackLocale: Locale('en', 'US'),
+            fallbackLocale: const Locale('en', 'US'),
             useFallbackTranslations: true,
-            child: IslandApp(),
+            child: child,
           ),
         ),
-      ),
-    );
+      );
+    }
+
+    final isDesktop =
+        !kIsWeb && (Platform.isMacOS || Platform.isLinux || Platform.isWindows);
+    if (isDesktop) {
+      multiViewDesktopEnabled = true;
+      mvd.runMultiApp(
+        home: (context, id) => const IslandApp(),
+        globalScope: (child) => buildScopedApp(child),
+        config: mvd.MultiAppConfig(
+          mainWindowOptions: mainWindowOptions,
+          globalWindowOptions: const mvd.WindowOptions(
+            backgroundColor: Colors.transparent,
+            titleBarStyle: mvd.TitleBarStyle.normal,
+            windowButtonVisibility: true,
+          ),
+          generalParams: mvd.MultiPlatformParams(
+            // The main window hides to the tray; secondary windows should not
+            // force the process to quit.
+            closeAppAfterLastWindowClosed: false,
+            // Fade windows in and out instead of popping them on screen, which
+            // also hides the first composited frame of frameless windows.
+            // Driving the fade from a timer (fps) rather than display frames
+            // avoids the alpha=0 stall seen on macOS: a fully transparent
+            // window drives no frames, so a display-frame fade never advances.
+            animation: mvd.ViewAnimationConfig.openClose(
+              fps: 60,
+              curve: Curves.easeOutCubic,
+              windowOpenDuration: const Duration(milliseconds: 160),
+              windowCloseDuration: const Duration(milliseconds: 120),
+              modelessFadeInOnOpen: false,
+              modelessFadeOutOnClose: false,
+              popupFadeInOnOpen: false,
+              popupFadeOutOnClose: false,
+            ),
+          ),
+          macosParams: const mvd.MacosPlatformParams(
+            saveLastWindowToReopen: true,
+          ),
+          observers: appWindowObservers,
+        ),
+      );
+    } else {
+      runApp(buildScopedApp(const IslandApp()));
+    }
   }
 
   await appRunner();
@@ -437,6 +383,41 @@ class IslandApp extends HookConsumerWidget {
     // Always initialize the recorder. Production persists only explicitly
     // marked chat sender diagnostics; developer mode keeps the full viewer.
     ref.read(logsProvider);
+
+    useEffect(() {
+      if (!multiViewDesktopEnabled) return null;
+      var cancelled = false;
+      WidgetsBinding.instance.endOfFrame.then((_) async {
+        if (cancelled) return;
+        final prefs = ref.read(sharedPreferencesProvider);
+        final bounds = _getWindowBoundsFromPrefs(prefs);
+        final opacity = prefs.getDouble(kAppWindowOpacity) ?? 1.0;
+        try {
+          if (bounds != null && (bounds.left != 0 || bounds.top != 0)) {
+            await mvd.MultiViewDesktop.main.setPosition(bounds.topLeft);
+          }
+          Logger.root.info('[SplashScreen] Desktop window is ready');
+        } catch (error) {
+          Logger.root.warning(
+            '[SplashScreen] Desktop window bootstrap failed: $error',
+          );
+        } finally {
+          if (!cancelled) {
+            desktopCompleteShowMainWindow();
+            if (opacity < 1.0) {
+              // `completeShow` resets opacity to 1.0 when showing the window,
+              // so re-apply a custom translucent preference on the next frame.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!cancelled) desktopSetMainWindowOpacity(opacity);
+              });
+            }
+          }
+        }
+      });
+      return () {
+        cancelled = true;
+      };
+    }, []);
 
     final theme = ref.watch(themeProvider);
     final settings = ref.watch(appSettingsProvider);

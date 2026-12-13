@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:island/core/desktop_window_scope.dart';
 import 'package:island/core/navigation/navigation_rail_scope.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
@@ -44,6 +45,17 @@ class SolDrawerButton extends StatelessWidget {
         color ??
         Theme.of(context).appBarTheme.foregroundColor ??
         Theme.of(context).colorScheme.onSurface;
+    // A secondary window hosts one slice of the app, not the tab shell: it has
+    // no drawer or rail to toggle, so this slot closes the window instead of
+    // reaching for the main window's navigation.
+    if (SecondaryWindowScope.isSecondary(context)) {
+      return IconButton(
+        icon: const Icon(Symbols.close),
+        color: foreground,
+        tooltip: 'close'.tr(),
+        onPressed: () => closeSecondaryWindow(context),
+      );
+    }
     final rail = NavigationRailScope.maybeOf(context);
     if (rail != null && rail.available) {
       if (!pinnedToRail &&
@@ -154,7 +166,7 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
       foregroundColor: foreground,
       actionsPadding: const EdgeInsets.only(right: SolSpace.sm),
       leading: automaticallyImplyLeading
-          ? _PageLeadingButton(foreground: foreground)
+          ? PageLeadingButton(foreground: foreground)
           : null,
       title:
           title ??
@@ -172,26 +184,33 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
 /// The page below the tab shell builds inside its own [Scaffold] (from
 /// [AppScaffold]), so `Scaffold.maybeOf` cannot see the shell's drawer. The
 /// drawer availability therefore comes from the shell's global scaffold key.
-class _PageLeadingButton extends StatelessWidget {
-  final Color foreground;
+///
+/// Shared by [PageAppBar] and pages that build a custom pill header, so a
+/// nested page always offers a way back to the page beneath it.
+class PageLeadingButton extends StatelessWidget {
+  final Color? foreground;
 
-  const _PageLeadingButton({required this.foreground});
+  const PageLeadingButton({super.key, this.foreground});
 
   @override
   Widget build(BuildContext context) {
+    final color =
+        foreground ??
+        Theme.of(context).appBarTheme.foregroundColor ??
+        Theme.of(context).colorScheme.onSurface;
     if (context.router.canPop()) {
       final useIosArrow = defaultTargetPlatform == TargetPlatform.iOS;
       return IconButton(
         icon: Icon(
           useIosArrow ? Symbols.arrow_back_ios_new : Symbols.arrow_back,
         ),
-        color: foreground,
+        color: color,
         tooltip: MaterialLocalizations.of(context).backButtonTooltip,
         onPressed: () => context.router.maybePop(),
       );
     }
     if (rootScaffoldKey.currentState?.hasDrawer == true) {
-      return const SolDrawerButton();
+      return SolDrawerButton(color: color);
     }
     return const SizedBox.shrink();
   }

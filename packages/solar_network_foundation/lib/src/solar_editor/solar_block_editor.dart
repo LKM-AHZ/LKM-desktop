@@ -326,6 +326,7 @@ class SolarBlockEditor extends StatefulWidget {
     this.shrinkWrap = false,
     this.focusNode,
     this.onKeyEvent,
+    this.textStyle,
   });
 
   final SolarEditorController controller;
@@ -342,6 +343,10 @@ class SolarBlockEditor extends StatefulWidget {
   /// Return the result to short-circuit (e.g. a host autocomplete popup
   /// consuming arrows/enter), or null to let the editor handle it.
   final KeyEventResult? Function(KeyEvent event)? onKeyEvent;
+
+  /// Optional base text style for editor paragraphs and placeholder.
+  /// Defaults to `Theme.of(context).textTheme.bodyMedium`.
+  final TextStyle? textStyle;
 
   @override
   State<SolarBlockEditor> createState() => _SolarBlockEditorState();
@@ -545,11 +550,15 @@ class _SolarBlockEditorState extends State<SolarBlockEditor> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final baseTextStyle =
+        widget.textStyle ??
+        theme.textTheme.bodyMedium ??
+        const TextStyle(fontSize: 14);
     final style = EditorStyle.desktop(
       cursorColor: theme.colorScheme.primary,
       selectionColor: theme.colorScheme.primary.withValues(alpha: 0.2),
       textStyleConfiguration: TextStyleConfiguration(
-        text: theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14),
+        text: baseTextStyle,
         code: TextStyle(
           fontFamily: 'monospace',
           fontSize: 14,
@@ -670,8 +679,7 @@ class _SolarBlockEditorState extends State<SolarBlockEditor> {
                     alignment: Alignment.topLeft,
                     child: Text(
                       widget.controller.config.placeholder,
-                      style: (theme.textTheme.bodyMedium ?? const TextStyle())
-                          .copyWith(
+                      style: baseTextStyle.copyWith(
                         color: theme.colorScheme.onSurfaceVariant
                             .withValues(alpha: 0.6),
                       ),

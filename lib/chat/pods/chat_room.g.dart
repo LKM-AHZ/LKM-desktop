@@ -37,7 +37,7 @@ final class ChatGlobalSyncNotifierProvider
 }
 
 String _$chatGlobalSyncNotifierHash() =>
-    r'e3fa953e2b04f175a589649cf5f3be9bb25dc926';
+    r'862a93351388d1bf1ad6aca8d62dcff730485d7d';
 
 /// Global chat sync notifier that syncs messages from all chat rooms
 

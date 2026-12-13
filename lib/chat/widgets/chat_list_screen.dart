@@ -25,8 +25,10 @@ import 'package:island/chat/widgets/chat_invites_sheet.dart';
 import 'package:island/chat/widgets/chat_room_form.dart';
 import 'package:island/chat/widgets/chat_room_list_tile.dart';
 import 'package:island/chat/widgets/chat_room_widgets.dart';
+import 'package:island/chat/widgets/chat_window.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/database.dart';
+import 'package:island/core/desktop_multiview.dart';
 import 'package:island/core/lifecycle.dart';
 import 'package:island/core/services/event_bus.dart';
 import 'package:island/core/theme.dart';
@@ -595,6 +597,9 @@ class ChatListBodyWidget extends HookConsumerWidget {
                         ?.isPushNotificationsSuppressed(room.id) ??
                     false,
                 onTap: () => _navigateToChatRoom(context, room.id),
+                onDoubleTap: isMultiViewDesktopSupported
+                    ? () => createChatWindow(room)
+                    : null,
               ).padding(
                 horizontal: isWideScreen(context) ? 8 : 0,
                 vertical: isWideScreen(context) ? 2 : 0,

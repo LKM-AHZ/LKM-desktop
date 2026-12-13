@@ -1,14 +1,14 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:island/core/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/widgets/content/file_action_button.dart';
+import 'package:island/core/widgets/content/file_detail_window.dart';
 import 'package:island/core/widgets/content/file_viewer_contents.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/services/time.dart';
-import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/content/audio.dart';
 import 'package:island/shared/widgets/content/image.dart';
 import 'package:island/core/widgets/content/profile_decoration.dart';
@@ -85,8 +85,18 @@ class CloudFileWidget extends HookConsumerWidget {
   final String? heroTag;
   final bool noBlurhash;
   final bool useInternalGate;
+  final bool handleVideoTap;
   final SnPost? sourcePost;
   final String? workspaceId;
+
+  /// When true, renders flush inside a chat message bubble without its own
+  /// outer card border or conflicting corner radius.
+  final bool embeddedInBubble;
+
+  /// When true, skips inline text/markdown document previews and renders the
+  /// compact file tile instead (useful in small thumbnails or tight spaces).
+  final bool disableInlinePreview;
+
   const CloudFileWidget({
     super.key,
     required this.item,
@@ -94,8 +104,11 @@ class CloudFileWidget extends HookConsumerWidget {
     this.heroTag,
     this.noBlurhash = false,
     this.useInternalGate = true,
+    this.handleVideoTap = true,
     this.sourcePost,
     this.workspaceId,
+    this.embeddedInBubble = false,
+    this.disableInlinePreview = false,
   });
 
   @override
@@ -127,9 +140,22 @@ class CloudFileWidget extends HookConsumerWidget {
       item: item,
       sourcePost: sourcePost,
       workspaceId: workspaceId,
+      handleTap: handleVideoTap,
     );
 
-    Widget cloudAudio() => UniversalAudio(uri: uri, filename: item.name);
+    Widget cloudAudio() {
+      final ext = fileExtensionLabel(item.name, item.mimeType);
+      final metaParts = <String>[
+        ext,
+        if (item.size > 0) formatFileSize(item.size),
+      ];
+      return UniversalAudio(
+        uri: uri,
+        filename: item.name,
+        subtitle: metaParts.join(' · '),
+        fileId: item.id,
+      );
+    }
 
     Widget dataPlaceHolder(IconData icon) => _DataSavingPlaceholder(
       icon: icon,
@@ -194,97 +220,149 @@ class CloudFileWidget extends HookConsumerWidget {
       );
     }
 
-    if (item.mimeType.startsWith('text/') == true) {
+    final previewKind = detectFilePreviewKind(
+      filename: item.name,
+      mimeType: item.mimeType,
+    );
+    final isInlineTextPreview =
+        !disableInlinePreview &&
+        (item.mimeType.startsWith('text/') ||
+            previewKind == FilePreviewKind.markdown);
+
+    if (isInlineTextPreview) {
+      final theme = Theme.of(context);
+      final scheme = theme.colorScheme;
+      final ext = fileExtensionLabel(item.name, item.mimeType);
+      final bodySurface = scheme.surfaceContainerLow;
       return Container(
-        height: 400,
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outline,
-            width: 1,
-          ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 68, 20, 20),
-              child: TextFileContent(uri: uri),
-            ),
-            Positioned(
-              top: 8,
-              left: 8,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(8),
+        height: 260,
+        decoration: embeddedInBubble
+            ? BoxDecoration(color: bodySurface)
+            : BoxDecoration(
+                color: bodySurface,
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.35),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 7,
-                  children: [
-                    Icon(
-                      Symbols.file_present,
-                      size: 16,
-                      color: Colors.white,
-                    ).padding(top: 2),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          formatFileSize(item.size),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                          ),
-                        ),
-                      ],
+                borderRadius: SolRadius.cardRadius,
+              ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                border: Border(
+                  bottom: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.28),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(SolRadius.xs),
+                    ),
+                    child: Text(
+                      ext,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const Gap(8),
+                  Expanded(
+                    child: Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  if (item.size > 0) ...[
+                    const Gap(8),
+                    Text(
+                      formatFileSize(item.size),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ],
-                ).padding(vertical: 4, horizontal: 8),
+                  const Gap(4),
+                  IconButton(
+                    tooltip: 'filePreviewOpenFile'.tr(),
+                    icon: Icon(
+                      Symbols.open_in_full,
+                      color: scheme.onSurfaceVariant,
+                      size: 16,
+                    ),
+                    onPressed: () {
+                      openFileDetail(
+                        context,
+                        id: item.id,
+                        sourcePost: sourcePost,
+                      );
+                    },
+                    padding: const EdgeInsets.all(4),
+                    constraints: const BoxConstraints(),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
               ),
             ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  children: [
-                    IconButton(
-                      icon: const Icon(
-                        Symbols.more_horiz,
-                        color: Colors.white,
-                        size: 16,
-                      ),
-                      onPressed: () {
-                        if (item is SnCloudFile) {
-                          context.router.push(FileDetailRoute(id: item.id));
-                        }
-                      },
-                      padding: EdgeInsets.all(4),
-                      constraints: const BoxConstraints(),
-                      visualDensity: VisualDensity.compact,
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: SolarRemoteFilePreview(
+                      dio: ref.watch(lkmApiSessionProvider).client.dio,
+                      uri: uri,
+                      filename: item.name,
+                      mimeType: item.mimeType,
+                      fileSize: item.size > 0 ? item.size : null,
+                      compact: true,
+                      markdownBuilder: (ctx, source) =>
+                          solianFilePreviewMarkdownBuilder(
+                            ctx,
+                            source,
+                            compact: true,
+                          ),
+                      codeTextStyle: solianFilePreviewCodeStyle(context),
                     ),
-                  ],
-                ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 28,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              bodySurface.withValues(alpha: 0),
+                              bodySurface,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -320,62 +398,89 @@ class CloudFileWidget extends HookConsumerWidget {
           );
         }
 
-        final icon = isFolderItem ? Symbols.folder : Symbols.insert_drive_file;
-        final subtitle = isFolderItem
-            ? Text('folder'.tr(), style: Theme.of(context).textTheme.bodySmall)
-            : Text(
-                formatFileSize(item.size),
-                style: Theme.of(context).textTheme.bodySmall,
-              );
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final info = describeFileCategory(item.name, item.mimeType);
+        final ext = fileExtensionLabel(item.name, item.mimeType);
+        final icon = isFolderItem ? Symbols.folder : info.icon;
+        final metaLabel = isFolderItem
+            ? 'folder'.tr()
+            : <String>[
+                ext,
+                if (item.size > 0) formatFileSize(item.size),
+              ].join(' · ');
 
-        Widget card = Card(
-          color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        return Container(
+          decoration: embeddedInBubble
+              ? null
+              : BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: SolRadius.cardRadius,
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.32),
+                  ),
+                ),
+          padding: EdgeInsets.symmetric(
+            horizontal: embeddedInBubble ? 12 : 14,
+            vertical: embeddedInBubble ? 10 : 12,
+          ),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
+                  color: isFolderItem
+                      ? scheme.tertiaryContainer
+                      : scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(SolRadius.sm),
                 ),
                 child: Icon(
                   icon,
-                  size: 28,
+                  size: 22,
+                  fill: 1,
                   color: isFolderItem
-                      ? Theme.of(context).colorScheme.tertiary
-                      : Theme.of(context).colorScheme.primary,
+                      ? scheme.onTertiaryContainer
+                      : scheme.onPrimaryContainer,
                 ),
-              ).center(),
-              const Gap(16),
-              Expanded(
+              ),
+              const Gap(12),
+              Flexible(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.name,
+                      item.name.isEmpty ? 'untitled'.tr() : item.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    subtitle,
+                    const Gap(2),
+                    Text(
+                      metaLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
                   ],
                 ),
               ),
-              IconButton(
-                icon: const Icon(Symbols.info),
-                onPressed: () {
-                  if (item is SnCloudFile) {
-                    context.router.push(FileDetailRoute(id: item.id));
-                  }
-                },
+              const Gap(8),
+              Icon(
+                Symbols.chevron_right,
+                size: 20,
+                color: scheme.onSurfaceVariant,
               ),
             ],
-          ).padding(horizontal: 16, vertical: 12),
+          ),
         );
-
-        return card;
       }(),
     };
 
@@ -470,11 +575,13 @@ class CloudVideoWidget extends HookConsumerWidget {
   final IDisplayableCloudFile item;
   final SnPost? sourcePost;
   final String? workspaceId;
+  final bool handleTap;
   const CloudVideoWidget({
     super.key,
     required this.item,
     this.sourcePost,
     this.workspaceId,
+    this.handleTap = true,
   });
 
   /// Below this min side: hide all text overlays (play icon only).
@@ -483,8 +590,8 @@ class CloudVideoWidget extends HookConsumerWidget {
   /// Below this height: hide filename & secondary meta; keep duration.
   static const double _mediumMaxHeight = 180;
 
-  /// Below this width: drop bitrate / resolution even in medium+.
-  static const double _narrowMaxWidth = 200;
+  /// Below this width: drop resolution even in full density.
+  static const double _narrowMaxWidth = 220;
 
   Duration? _parseDuration(Map<String, dynamic> formatMeta) {
     final rawDuration = formatMeta['duration'];
@@ -495,31 +602,18 @@ class CloudVideoWidget extends HookConsumerWidget {
     return Duration(milliseconds: (seconds * 1000).round());
   }
 
-  String? _formatBitrate(Map<String, dynamic> formatMeta) {
-    final rawBitrate = formatMeta['bit_rate'];
-    final bitrate = rawBitrate is num
-        ? rawBitrate.toInt()
-        : int.tryParse(rawBitrate?.toString() ?? '');
-    if (bitrate == null || bitrate <= 0) return null;
-    return '${(bitrate / 1000).round()} Kbps';
-  }
-
-  String? _formatResolution(Map<String, dynamic> rootMeta) {
+  String? _formatResolutionTag(Map<String, dynamic> rootMeta) {
     final width = rootMeta['width'];
     final height = rootMeta['height'];
-    final parsedWidth = width is num
-        ? width.toInt()
-        : int.tryParse(width?.toString() ?? '');
-    final parsedHeight = height is num
-        ? height.toInt()
-        : int.tryParse(height?.toString() ?? '');
-    if (parsedWidth == null ||
-        parsedHeight == null ||
-        parsedWidth <= 0 ||
-        parsedHeight <= 0) {
-      return null;
-    }
-    return '$parsedWidth×$parsedHeight';
+    final w = width is num ? width.toInt() : int.tryParse(width?.toString() ?? '');
+    final h = height is num ? height.toInt() : int.tryParse(height?.toString() ?? '');
+    if (w == null || h == null || w <= 0 || h <= 0) return null;
+    final shortSide = math.min(w, h);
+    if (shortSide >= 2160) return '4K';
+    if (shortSide >= 1440) return '1440p';
+    if (shortSide >= 1080) return '1080p';
+    if (shortSide >= 720) return '720p';
+    return '${shortSide}p';
   }
 
   _VideoOverlayDensity _densityFor(BoxConstraints constraints) {
@@ -539,19 +633,6 @@ class CloudVideoWidget extends HookConsumerWidget {
     return _VideoOverlayDensity.full;
   }
 
-  TextStyle _videoMetaStyle({double fontSize = 14}) => TextStyle(
-    color: Colors.white,
-    fontSize: fontSize,
-    shadows: const [
-      BoxShadow(
-        color: Colors.black54,
-        offset: Offset(1, 1),
-        spreadRadius: 8,
-        blurRadius: 8,
-      ),
-    ],
-  );
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final serverUrl = ref.watch(serverUrlProvider);
@@ -569,154 +650,146 @@ class CloudVideoWidget extends HookConsumerWidget {
         ? Map<String, dynamic>.from(mediaMeta['format'] as Map)
         : <String, dynamic>{};
     final duration = _parseDuration(formatMeta);
-    final bitrate = _formatBitrate(formatMeta);
-    final resolution = _formatResolution(rootMeta);
+    final resolutionTag = _formatResolutionTag(rootMeta);
 
-    return GestureDetector(
-      onTap: () {
-        context.router.push(
-          FileDetailRoute(id: item.id, sourcePost: sourcePost),
-        );
-      },
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final density = _densityFor(constraints);
-          final isNarrow =
-              !constraints.maxWidth.isFinite ||
-              constraints.maxWidth <= _narrowMaxWidth;
-          final playSize = switch (density) {
-            _VideoOverlayDensity.compact => 22.0,
-            _VideoOverlayDensity.medium => 28.0,
-            _VideoOverlayDensity.full => 32.0,
-          };
-          final showGradient = density != _VideoOverlayDensity.compact;
-          final showDuration =
-              duration != null && density != _VideoOverlayDensity.compact;
-          final showResolution =
-              resolution != null &&
-              density == _VideoOverlayDensity.full &&
-              !isNarrow;
-          final showBitrate =
-              bitrate != null &&
-              density == _VideoOverlayDensity.full &&
-              !isNarrow;
-          final showFilename = density == _VideoOverlayDensity.full;
-          final gradientHeight = switch (density) {
-            _VideoOverlayDensity.compact => 0.0,
-            _VideoOverlayDensity.medium => 48.0,
-            _VideoOverlayDensity.full => 100.0,
-          };
-          final hPad = density == _VideoOverlayDensity.full ? 16.0 : 8.0;
-          final bPad = density == _VideoOverlayDensity.full ? 12.0 : 6.0;
-          final metaFontSize = density == _VideoOverlayDensity.medium
-              ? 11.0
-              : 14.0;
+    final body = LayoutBuilder(
+      builder: (context, constraints) {
+        final density = _densityFor(constraints);
+        final isNarrow =
+            !constraints.maxWidth.isFinite ||
+            constraints.maxWidth <= _narrowMaxWidth;
+        final playButtonSize = switch (density) {
+          _VideoOverlayDensity.compact => 36.0,
+          _VideoOverlayDensity.medium => 44.0,
+          _VideoOverlayDensity.full => 54.0,
+        };
+        final playIconSize = switch (density) {
+          _VideoOverlayDensity.compact => 20.0,
+          _VideoOverlayDensity.medium => 26.0,
+          _VideoOverlayDensity.full => 32.0,
+        };
+        final showGradient = density != _VideoOverlayDensity.compact;
+        final showDuration =
+            duration != null && density != _VideoOverlayDensity.compact;
+        final showResolution =
+            resolutionTag != null &&
+            density == _VideoOverlayDensity.full &&
+            !isNarrow;
+        final showFilename =
+            density == _VideoOverlayDensity.full && item.name.isNotEmpty;
+        final pad = density == _VideoOverlayDensity.full ? 12.0 : 8.0;
 
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              UniversalImage(
-                uri: '$uri?thumbnail=true',
-                loadingIndicatorBuilder: _buildCloudImageLoadingIndicator,
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            UniversalImage(
+              uri: '$uri?thumbnail=true',
+              fit: BoxFit.cover,
+              loadingIndicatorBuilder: _buildCloudImageLoadingIndicator,
+            ),
+            if (showGradient)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: density == _VideoOverlayDensity.full ? 84 : 48,
+                child: const MediaScrimGradient(fromTop: false, opacity: 0.72),
               ),
-              Positioned.fill(
-                child: Center(
-                  child: Icon(
-                    Symbols.play_arrow,
-                    fill: 1,
-                    size: playSize,
-                    color: Colors.white,
-                    shadows: const [
-                      BoxShadow(
-                        color: Colors.black54,
-                        offset: Offset(1, 1),
-                        spreadRadius: 8,
-                        blurRadius: 8,
-                      ),
-                    ],
-                  ),
+            // Centered tonal play badge
+            Center(
+              child: Container(
+                width: playButtonSize,
+                height: playButtonSize,
+                decoration: const BoxDecoration(
+                  color: MediaChromeTokens.surfaceFill,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Symbols.play_arrow,
+                  fill: 1,
+                  size: playIconSize,
+                  color: Colors.white,
                 ),
               ),
-              if (showGradient)
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: Container(
-                      height: gradientHeight,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: [
-                            Theme.of(
-                              context,
-                            ).colorScheme.surface.withOpacity(0.85),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (showDuration || showResolution || showBitrate || showFilename)
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (showDuration || showResolution || showBitrate)
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 2,
-                          children: [
-                            if (showResolution)
-                              Text(
-                                resolution,
-                                style: _videoMetaStyle(fontSize: metaFontSize),
-                              ),
-                            if (showDuration)
-                              Text(
-                                duration.formatDuration(),
-                                style: _videoMetaStyle(fontSize: metaFontSize),
-                              ),
-                            if (showBitrate)
-                              Text(
-                                bitrate,
-                                style: _videoMetaStyle(fontSize: metaFontSize),
-                              ),
-                          ],
-                        ),
-                      if (showFilename)
-                        Text(
+            ),
+            // Bottom overlay bar: filename left, badges right
+            if (showDuration || showResolution || showFilename)
+              Positioned(
+                bottom: pad,
+                left: pad,
+                right: pad,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (showFilename)
+                      Expanded(
+                        child: Text(
                           item.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: metaFontSize,
-                            shadows: const [
-                              BoxShadow(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            shadows: [
+                              Shadow(
                                 color: Colors.black54,
-                                offset: Offset(1, 1),
-                                spreadRadius: 8,
-                                blurRadius: 8,
+                                blurRadius: 6,
+                                offset: Offset(0, 1),
                               ),
                             ],
                           ),
                         ),
+                      )
+                    else
+                      const Spacer(),
+                    if (showResolution) ...[
+                      const Gap(6),
+                      _VideoBadgePill(label: resolutionTag),
                     ],
-                  ).padding(horizontal: hPad, bottom: bPad),
+                    if (showDuration) ...[
+                      const Gap(6),
+                      _VideoBadgePill(label: duration.formatCompactDuration()),
+                    ],
+                  ],
                 ),
-            ],
-          );
-        },
+              ),
+          ],
+        );
+      },
+    );
+
+    if (!handleTap) return body;
+
+    return GestureDetector(
+      onTap: () =>
+          openFileDetail(context, id: item.id, sourcePost: sourcePost),
+      child: body,
+    );
+  }
+}
+
+class _VideoBadgePill extends StatelessWidget {
+  final String label;
+
+  const _VideoBadgePill({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: MediaChromeTokens.surfaceFill,
+        borderRadius: SolRadius.pillRadius,
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
       ),
     );
   }
@@ -735,6 +808,11 @@ class CloudImageWidget extends ConsumerWidget {
   /// provided. Prevents non-image files (video, audio, text, ...) from being
   /// rendered as their own widget instead of a picture.
   final bool imageOnly;
+
+  /// Optional callback invoked once [UniversalImage] decodes the image's
+  /// natural aspect ratio (`width / height`).
+  final ValueChanged<double>? onAspectRatioResolved;
+
   const CloudImageWidget({
     super.key,
     this.fileId,
@@ -745,6 +823,7 @@ class CloudImageWidget extends ConsumerWidget {
     this.noBlurhash = false,
     this.workspaceId,
     this.imageOnly = false,
+    this.onAspectRatioResolved,
   });
 
   @override
@@ -771,6 +850,7 @@ class CloudImageWidget extends ConsumerWidget {
               blurHash: noBlurhash ? null : (file?.blurhash ?? blurHash),
               fit: fit,
               loadingIndicatorBuilder: _buildCloudImageLoadingIndicator,
+              onAspectRatioResolved: onAspectRatioResolved,
             ),
     );
   }

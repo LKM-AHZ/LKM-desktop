@@ -36,6 +36,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/core/widgets/content/cloud_file_collection.dart';
+import 'package:island/core/widgets/content/cloud_file_lightbox.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:island/shared/widgets/content/image.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
@@ -45,13 +46,9 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:super_context_menu/super_context_menu.dart';
+import 'package:solar_network_foundation/solar_network_foundation.dart'
+    show FilePreviewKind, detectFilePreviewKind;
 import 'package:solar_network_sdk/solar_network_sdk.dart';
-
-final kTextSelectable =
-    !kIsWeb &&
-    (Platform.isAndroid ||
-        Platform.isIOS ||
-        Platform.operatingSystem == 'ohos');
 
 /// Body type for a message in every display style.
 ///
@@ -105,6 +102,25 @@ double _messageAccessoryLeftPadding(String displayStyle) {
     'column' => 44,
     _ => 12 + MessageItemDisplayBubble.contentOffset,
   };
+}
+
+/// Caps the horizontal width of non-media attachments (documents, inline text
+/// previews, archives, audio) so they stay comfortable to scan on wide desktop
+/// windows instead of stretching across the entire chat viewport.
+double _chatAttachmentMaxWidth(
+  List<IDisplayableCloudFile> attachments, {
+  double availableWidth = double.infinity,
+}) {
+  if (attachments.isEmpty) return availableWidth;
+  if (attachments.every(isLightboxMedia)) return availableWidth;
+  final hasInlineText = attachments.any(
+    (f) =>
+        f.mimeType.startsWith('text/') ||
+        detectFilePreviewKind(filename: f.name, mimeType: f.mimeType) ==
+            FilePreviewKind.markdown,
+  );
+  final cap = hasInlineText ? 460.0 : 380.0;
+  return availableWidth.isFinite ? math.min(availableWidth, cap) : cap;
 }
 
 class MessageItem extends HookConsumerWidget {
@@ -1847,18 +1863,37 @@ class MessageItemDisplayBubble extends HookConsumerWidget {
                 ),
               ),
             if (!isRedirect && remoteMessage.attachments.isNotEmpty)
-              ClipRRect(
-                borderRadius: (showsReply || showsForward || hasBodyContent)
-                    ? BorderRadius.zero
-                    : bubbleShape.borderRadius,
-                child: CloudFileList(
+              if (remoteMessage.attachments.length > 1)
+                CloudFileList(
                   files: remoteMessage.attachments,
                   maxHeight: attachmentMaxH,
                   maxWidth: double.infinity,
-                  padding: EdgeInsets.zero,
-                  borderRadius: attachmentItemBorderRadius,
+                  padding: EdgeInsets.fromLTRB(
+                    8,
+                    8,
+                    8,
+                    (hasBodyContent || hasProgress) ? 4 : 8,
+                  ),
+                  borderRadius: 12,
+                  embeddedInBubble: true,
+                  useStackedLayout: true,
+                )
+              else
+                ClipRRect(
+                  borderRadius: (showsReply || showsForward || hasBodyContent)
+                      ? BorderRadius.zero
+                      : bubbleShape.borderRadius,
+                  child: CloudFileList(
+                    files: remoteMessage.attachments,
+                    maxHeight: attachmentMaxH,
+                    maxWidth: _chatAttachmentMaxWidth(
+                      remoteMessage.attachments,
+                    ),
+                    padding: EdgeInsets.zero,
+                    borderRadius: attachmentItemBorderRadius,
+                    embeddedInBubble: true,
+                  ),
                 ),
-              ),
             if (hasBodyContent || hasProgress)
               Padding(
                 padding: _bodyPadding.copyWith(
@@ -2290,8 +2325,16 @@ class MessageItemDisplayIRC extends HookConsumerWidget {
                                 return CloudFileList(
                                   files: remoteMessage.attachments,
                                   maxHeight: amaxH,
-                                  maxWidth: constraints.maxWidth,
-                                  padding: EdgeInsets.symmetric(vertical: 4),
+                                  maxWidth: remoteMessage.attachments.length > 1
+                                      ? constraints.maxWidth
+                                      : _chatAttachmentMaxWidth(
+                                          remoteMessage.attachments,
+                                          availableWidth: constraints.maxWidth,
+                                        ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  useStackedLayout: true,
                                 );
                               },
                             ),
@@ -2484,9 +2527,16 @@ class MessageItemDisplayDiscord extends HookConsumerWidget {
                                 return CloudFileList(
                                   files: remoteMessage.attachments,
                                   maxHeight: amaxH,
-                                  maxWidth: constraints.maxWidth,
-                                  padding: EdgeInsets.symmetric(vertical: 4),
-                                  isColumn: true,
+                                  maxWidth: remoteMessage.attachments.length > 1
+                                      ? constraints.maxWidth
+                                      : _chatAttachmentMaxWidth(
+                                          remoteMessage.attachments,
+                                          availableWidth: constraints.maxWidth,
+                                        ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  useStackedLayout: true,
                                 );
                               },
                             ),
@@ -2600,9 +2650,18 @@ class MessageItemDisplayDiscord extends HookConsumerWidget {
                                   return CloudFileList(
                                     files: remoteMessage.attachments,
                                     maxHeight: amaxH,
-                                    maxWidth: constraints.maxWidth,
-                                    padding: EdgeInsets.symmetric(vertical: 4),
-                                    isColumn: true,
+                                    maxWidth:
+                                        remoteMessage.attachments.length > 1
+                                        ? constraints.maxWidth
+                                        : _chatAttachmentMaxWidth(
+                                            remoteMessage.attachments,
+                                            availableWidth:
+                                                constraints.maxWidth,
+                                          ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 4,
+                                    ),
+                                    useStackedLayout: true,
                                   );
                                 },
                               ),
@@ -2779,6 +2838,7 @@ class MessageQuoteWidget extends HookConsumerWidget {
               initiallyCollapsed: false,
               heroTagPrefix: 'cloud-file-quote-${message.id}',
               padding: const EdgeInsets.only(top: 6),
+              useStackedLayout: true,
             ),
           ),
       ],
@@ -2849,6 +2909,60 @@ class RedirectMessageCard extends StatelessWidget {
 
     final cardLabel = 'chatRedirectedHistoryFrom'.tr(args: [sourceRoomName]);
 
+    // The card is the only thing a history-segment redirect shows inline.
+    // Preview the first two entries so the receiving room has context before
+    // opening the full sheet; the remaining count stays on the card and the
+    // whole card is still the tap target for the transcript.
+    final previewCount = math.min(2, redirect.historyMessages.length);
+    final previews = <Widget>[];
+    for (var index = 0; index < previewCount; index++) {
+      final preview = redirect.historyMessagePreviewText(index);
+      if (preview == null || preview.isEmpty) continue;
+      final senderName = redirect.historyMessageSenderName(index);
+      previews.add(
+        Padding(
+          padding: EdgeInsets.only(top: previews.isEmpty ? 0 : 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Symbols.subdirectory_arrow_right,
+                size: 12,
+                color: textColor.withValues(alpha: 0.45),
+              ),
+              const Gap(4),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      if (senderName != null && senderName.trim().isNotEmpty)
+                        TextSpan(
+                          text: '${senderName.trim()}: ',
+                          style: TextStyle(
+                            color: textColor.withValues(alpha: 0.9),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      TextSpan(
+                        text: preview,
+                        style: TextStyle(
+                          color: textColor.withValues(alpha: 0.78),
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final moreCount = math.max(0, historyCount - previewCount);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -2868,46 +2982,75 @@ class RedirectMessageCard extends StatelessWidget {
             ).colorScheme.primaryFixedDim.withOpacity(0.35),
             borderRadius: const BorderRadius.all(Radius.circular(8)),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Symbols.history, size: 16, color: textColor),
-              const Gap(6),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      cardLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: textColor,
-                        fontWeight: FontWeight.w700,
-                      ),
+              Row(
+                children: [
+                  Icon(Symbols.history, size: 16, color: textColor),
+                  const Gap(6),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          cardLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: textColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (historyCount > 0)
+                          Text(
+                            'chatRedirectMessagesCount'.plural(
+                              historyCount,
+                              args: [historyCount.toString()],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: textColor.withOpacity(0.82),
+                                  fontStyle: FontStyle.italic,
+                                ),
+                          ),
+                      ],
                     ),
-                    if (historyCount > 0)
-                      Text(
-                        'chatRedirectMessagesCount'.plural(
-                          historyCount,
-                          args: [historyCount.toString()],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: textColor.withOpacity(0.82),
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                  ],
+                  ),
+                  const Gap(6),
+                  Icon(
+                    Symbols.chevron_right,
+                    size: 16,
+                    color: textColor.withOpacity(0.85),
+                  ),
+                ],
+              ),
+              if (previews.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, left: 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: previews,
+                  ),
                 ),
-              ),
-              const Gap(6),
-              Icon(
-                Symbols.chevron_right,
-                size: 16,
-                color: textColor.withOpacity(0.85),
-              ),
+              if (moreCount > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, left: 22),
+                  child: Text(
+                    'chatRedirectMore'.tr(args: [moreCount.toString()]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: textColor.withOpacity(0.65),
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -2935,90 +3078,95 @@ class RedirectInlineContent extends StatelessWidget {
     final sourceSenderProfilePicture = redirect.sourceSenderProfilePicture;
     final sourceSenderPictureId = redirect.sourceSenderPictureId;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              Symbols.subdirectory_arrow_right,
-              size: 14,
-              color: textColor.withOpacity(0.6),
-            ),
-            const Gap(4),
-            ProfilePictureWidget(
-              file: sourceSenderProfilePicture,
-              fileId: sourceSenderPictureId,
-              radius: 8,
-            ),
-            if (sourceSenderProfilePicture != null ||
-                sourceSenderPictureId != null)
+    return SelectionArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Icon(
+                Symbols.subdirectory_arrow_right,
+                size: 14,
+                color: textColor.withOpacity(0.6),
+              ),
               const Gap(4),
-            Flexible(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    if (sourceSenderName != null &&
-                        sourceSenderName.trim().isNotEmpty) ...[
+              ProfilePictureWidget(
+                file: sourceSenderProfilePicture,
+                fileId: sourceSenderPictureId,
+                radius: 8,
+              ),
+              if (sourceSenderProfilePicture != null ||
+                  sourceSenderPictureId != null)
+                const Gap(4),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      if (sourceSenderName != null &&
+                          sourceSenderName.trim().isNotEmpty) ...[
+                        TextSpan(
+                          text: sourceSenderName,
+                          style: TextStyle(
+                            color: textColor.withOpacity(0.8),
+                            fontWeight: FontWeight.w600,
+                            fontStyle: FontStyle.italic,
+                            fontSize: 12,
+                          ),
+                        ),
+                        TextSpan(
+                          text: ' · ',
+                          style: TextStyle(
+                            color: textColor.withOpacity(0.5),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                       TextSpan(
-                        text: sourceSenderName,
+                        text: 'chatRedirectedFromRoom'.tr(
+                          args: [sourceRoomName],
+                        ),
                         style: TextStyle(
-                          color: textColor.withOpacity(0.8),
-                          fontWeight: FontWeight.w600,
+                          color: textColor.withOpacity(0.7),
                           fontStyle: FontStyle.italic,
                           fontSize: 12,
                         ),
                       ),
-                      TextSpan(
-                        text: ' · ',
-                        style: TextStyle(
-                          color: textColor.withOpacity(0.5),
-                          fontSize: 12,
-                        ),
-                      ),
                     ],
-                    TextSpan(
-                      text: 'chatRedirectedFromRoom'.tr(args: [sourceRoomName]),
-                      style: TextStyle(
-                        color: textColor.withOpacity(0.7),
-                        fontStyle: FontStyle.italic,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+          if (content.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: MarkdownTextContent(
+                content: content,
+                isSelectable: true,
+                linesMargin: EdgeInsets.zero,
               ),
             ),
-          ],
-        ),
-        if (content.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: MarkdownTextContent(
-              content: content,
-              isSelectable: kTextSelectable,
-              linesMargin: EdgeInsets.zero,
+          if (parsedAttachments.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: CloudFileList(
+                files: parsedAttachments,
+                maxWidth: 240,
+                maxHeight: 120,
+                minWidth: 120,
+                initiallyCollapsed: false,
+                heroTagPrefix: 'redirect-att',
+                padding: EdgeInsets.zero,
+                useStackedLayout: true,
+              ),
             ),
-          ),
-        if (parsedAttachments.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: CloudFileList(
-              files: parsedAttachments,
-              maxWidth: 240,
-              maxHeight: 120,
-              minWidth: 120,
-              initiallyCollapsed: false,
-              heroTagPrefix: 'redirect-att',
-              padding: EdgeInsets.zero,
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -3037,135 +3185,156 @@ class _RedirectHistorySheet extends StatelessWidget {
 
     return SheetScaffold(
       titleText: 'chatRedirectHistoryTitle'.tr(args: [redirect.sourceRoomName]),
-      child: transcriptMessages.isNotEmpty
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (redirect.messageCount > 0)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: Text(
-                      'chatRedirectMessagesCount'.plural(
-                        redirect.messageCount,
-                        args: [redirect.messageCount.toString()],
-                      ),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontStyle: FontStyle.italic,
+      child: SelectionArea(
+        child: transcriptMessages.isNotEmpty
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (redirect.messageCount > 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Text(
+                        'chatRedirectMessagesCount'.plural(
+                          redirect.messageCount,
+                          args: [redirect.messageCount.toString()],
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontStyle: FontStyle.italic,
+                        ),
                       ),
                     ),
-                  ),
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: transcriptMessages.length,
-                    separatorBuilder: (_, _) => Divider(
-                      height: 1,
-                      thickness: 1 / MediaQuery.devicePixelRatioOf(context),
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: transcriptMessages.length,
+                      separatorBuilder: (_, _) => Divider(
+                        height: 1,
+                        thickness: 1 / MediaQuery.devicePixelRatioOf(context),
+                      ),
+                      itemBuilder: (context, index) {
+                        final senderUname = redirect
+                            .historyMessageSenderAccountName(index);
+                        final pictureId = redirect
+                            .historyMessageSenderPictureId(index);
+                        final senderAccount = redirect
+                            .historyMessageSenderAccount(index);
+
+                        // A redirect snapshot can contain a chat member whose
+                        // nick is an empty string while the account still has a
+                        // usable nick or username. Treat blank candidates as
+                        // missing so the sheet never renders an empty name row.
+                        String? firstNonEmpty(Iterable<String?> values) {
+                          for (final value in values) {
+                            final trimmed = value?.trim();
+                            if (trimmed != null && trimmed.isNotEmpty) {
+                              return trimmed;
+                            }
+                          }
+                          return null;
+                        }
+
+                        final senderName =
+                            firstNonEmpty([
+                              redirect.historyMessageSenderName(index),
+                              senderAccount?.nick,
+                              senderAccount?.name,
+                            ]) ??
+                            'unknown'.tr();
+
+                        final content =
+                            redirect.historyMessageContent(index) ?? '';
+                        final attachments = redirect
+                            .historyMessageResolvedAttachments(index);
+
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AccountPfcRegion(
+                                uname: senderUname,
+                                child: ProfilePictureWidget(
+                                  fileId: pictureId,
+                                  radius: 12,
+                                ),
+                              ),
+                              const Gap(10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (senderAccount != null)
+                                      AccountName(
+                                        account: senderAccount,
+                                        textOverride: senderName,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      )
+                                    else
+                                      Text(
+                                        senderName,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    if (content.trim().isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: MarkdownTextContent(
+                                          content: content.trim(),
+                                          isSelectable: true,
+                                          linesMargin: EdgeInsets.zero,
+                                        ),
+                                      ),
+                                    if (attachments.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: CloudFileList(
+                                          files: attachments,
+                                          maxWidth: double.infinity,
+                                          maxHeight: 200,
+                                          minWidth: 120,
+                                          initiallyCollapsed: false,
+                                          heroTagPrefix: 'hist-att',
+                                          padding: EdgeInsets.zero,
+                                          useStackedLayout: true,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                    itemBuilder: (context, index) {
-                      final senderName =
-                          redirect.historyMessageSenderName(index) ??
-                          'unknown'.tr();
-                      final senderUname = redirect
-                          .historyMessageSenderAccountName(index);
-                      final pictureId = redirect.historyMessageSenderPictureId(
-                        index,
-                      );
-                      final senderAccount = redirect
-                          .historyMessageSenderAccount(index);
-
-                      final content =
-                          redirect.historyMessageContent(index) ?? '';
-                      final attachments = redirect
-                          .historyMessageResolvedAttachments(index);
-
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AccountPfcRegion(
-                              uname: senderUname,
-                              child: ProfilePictureWidget(
-                                fileId: pictureId,
-                                radius: 12,
-                              ),
-                            ),
-                            const Gap(10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (senderAccount != null)
-                                    AccountName(
-                                      account: senderAccount,
-                                      textOverride: senderName,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    )
-                                  else
-                                    Text(
-                                      senderName,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  if (content.trim().isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: MarkdownTextContent(
-                                        content: content.trim(),
-                                        isSelectable: kTextSelectable,
-                                        linesMargin: EdgeInsets.zero,
-                                      ),
-                                    ),
-                                  if (attachments.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: CloudFileList(
-                                        files: attachments,
-                                        maxWidth: double.infinity,
-                                        maxHeight: 200,
-                                        minWidth: 120,
-                                        initiallyCollapsed: false,
-                                        heroTagPrefix: 'hist-att',
-                                        padding: EdgeInsets.zero,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
                   ),
-                ),
-              ],
-            )
-          : Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  redirect.resolvedSourceContent?.trim().isNotEmpty == true
-                      ? redirect.resolvedSourceContent!
-                      : 'chatNoContent'.tr(),
-                  style: Theme.of(context).textTheme.bodyMedium,
-                  textAlign: TextAlign.center,
+                ],
+              )
+            : Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    redirect.resolvedSourceContent?.trim().isNotEmpty == true
+                        ? redirect.resolvedSourceContent!
+                        : 'chatNoContent'.tr(),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

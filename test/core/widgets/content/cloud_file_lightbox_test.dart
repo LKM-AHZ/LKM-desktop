@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/multiview/multiview.dart' as mvd;
 import 'package:island/core/widgets/content/cloud_file_lightbox.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -114,6 +115,66 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.byTooltip('Compressed quality (SD)'), findsNothing);
+    });
+
+    testWidgets('window chrome makes the top bar drag the window', (
+      tester,
+    ) async {
+      final items = <IDisplayableCloudFile>[
+        SnCloudFileReference(
+          id: 'file-1',
+          name: 'clip.mp4',
+          mimeType: 'application/octet-stream',
+        ),
+      ];
+
+      final prefs = await _testPrefs();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            serverUrlProvider.overrideWithValue('https://example.com'),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: MaterialApp(
+            home: CloudFileLightbox(items: items, windowChrome: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final dragArea = find.byType(mvd.DragToMoveArea);
+      expect(dragArea, findsOneWidget);
+      expect(
+        find.descendant(of: dragArea, matching: find.text('clip.mp4')),
+        findsOneWidget,
+        reason: 'the title should be the window drag handle',
+      );
+      // The window buttons are the gallery chrome, never a title bar band.
+      expect(find.byTooltip('Close'), findsOneWidget);
+    });
+
+    testWidgets('no drag area outside a frameless window', (tester) async {
+      final items = <IDisplayableCloudFile>[
+        SnCloudFileReference(
+          id: 'file-1',
+          name: 'clip.mp4',
+          mimeType: 'application/octet-stream',
+        ),
+      ];
+
+      final prefs = await _testPrefs();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            serverUrlProvider.overrideWithValue('https://example.com'),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: MaterialApp(home: CloudFileLightbox(items: items)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(mvd.DragToMoveArea), findsNothing);
     });
   });
 

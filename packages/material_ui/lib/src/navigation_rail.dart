@@ -832,13 +832,21 @@ class _RailDestinationState extends State<_RailDestination> {
                         child: FadeTransition(
                           alwaysIncludeSemantics: true,
                           opacity: labelFadeAnimation,
-                          child: styledLabel,
+                          child: Padding(
+                            // The trailing gap belongs to the label: keeping
+                            // it as a sibling of the flexible label made it
+                            // an inflexible part of the row, so the row
+                            // overflowed whenever the rail was still
+                            // narrower than the label it was fading out.
+                            padding: EdgeInsetsDirectional.only(
+                              end:
+                                  _horizontalDestinationPadding *
+                                  widget.extendedTransitionAnimation.value,
+                            ),
+                            child: styledLabel,
+                          ),
                         ),
                       ),
-                    ),
-                    SizedBox(
-                      width:
-                          _horizontalDestinationPadding * widget.extendedTransitionAnimation.value,
                     ),
                   ],
                 ),

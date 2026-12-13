@@ -254,6 +254,18 @@ class Native {
     );
   }
 
+  /// Allows or forbids the platform's own voice processing (iOS/macOS).
+  ///
+  /// Errors propagate: a caller that forbade the platform path must not be
+  /// left believing software processing is in effect when it is not.
+  @internal
+  static Future<void> setPlatformVoiceProcessingAllowed(bool allowed) async {
+    await channel.invokeMethod<void>(
+      'setPlatformVoiceProcessingAllowed',
+      <String, dynamic>{'allowed': allowed},
+    );
+  }
+
   /// Reads the audio device module's microphone mute mode (iOS/macOS).
   /// Returns null when the native side cannot provide it.
   @internal

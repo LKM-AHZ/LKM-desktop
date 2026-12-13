@@ -1,13 +1,25 @@
 import Cocoa
 import FlutterMacOS
-import desktop_multi_window
+import multiview_desktop
 
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
-    let flutterViewController = FlutterViewController()
+    let engine = FlutterEngine(
+      name: "main_flutter_engine",
+      project: nil,
+      allowHeadlessExecution: true
+    )
+    MultiviewDesktopPlugin.prepareEngine(engine, window: self)
+
+    let flutterViewController = FlutterViewController(
+      engine: engine,
+      nibName: nil,
+      bundle: nil
+    )
+    flutterViewController.backgroundColor = .clear
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
-    self.setFrame(windowFrame, display: true)
+    self.setFrame(windowFrame, display: false)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     if let appDelegate = NSApp.delegate as? AppDelegate {
@@ -17,10 +29,6 @@ class MainFlutterWindow: NSWindow {
       appDelegate.setupAppIconChannel(
         binaryMessenger: flutterViewController.engine.binaryMessenger
       )
-    }
-
-    FlutterMultiWindowPlugin.setOnWindowCreatedCallback { controller in
-      RegisterGeneratedPlugins(registry: controller)
     }
 
     super.awakeFromNib()
