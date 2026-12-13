@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -17,7 +15,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/landing_splash_service.dart';
 import 'package:island/core/services/notify.dart';
-import 'package:island/shared/widgets/app_startup_progress.dart';
+import 'package:island/shared/widgets/startup_splash_view.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,47 +28,6 @@ const kDefaultBootstrapRetryTimeouts = <Duration>[
   Duration(milliseconds: 1000),
   Duration(seconds: 2),
   Duration(seconds: 3),
-];
-
-/// Vertical space reserved at the bottom of the splash for the progress
-/// cluster. The portrait ends above it so the artwork and the cluster never
-/// overlap; kept in sync with the bottom scrim height.
-const kSplashBottomReserve = 280.0;
-
-/// Top margin of the portrait: slides the artwork down from the safe-area
-/// edge, so it reads as a poster rather than a full-bleed header.
-const kSplashImageTopInset = 32.0;
-
-/// Bottom clearance of the portrait, deliberately smaller than
-/// [kSplashBottomReserve] so the 9:16 poster grows to its widest possible
-/// size. The artwork is capped by its aspect ratio, so this only has to keep
-/// it clear of the progress cluster; the bottom scrim fades its lower edge.
-const kSplashImageBottomInset = 200.0;
-
-const _kLandscapeLandingAssets = <_LandingAsset>[
-  _LandingAsset(
-    path: 'assets/images/landing/landscape-01.webp',
-    backgroundColor: Color(0xFFF7EBCF),
-  ),
-  _LandingAsset(
-    path: 'assets/images/landing/landscape-02.webp',
-    backgroundColor: Color(0xFFF6E9CB),
-  ),
-  _LandingAsset(
-    path: 'assets/images/landing/landscape-03.webp',
-    backgroundColor: Color(0xFFF6EACC),
-  ),
-];
-
-const _kVerticalLandingAssets = <_LandingAsset>[
-  _LandingAsset(
-    path: 'assets/images/landing/vertical-01.webp',
-    backgroundColor: Color(0xFFF6E8CA),
-  ),
-  _LandingAsset(
-    path: 'assets/images/landing/vertical-02.webp',
-    backgroundColor: Color(0xFFF6E9CA),
-  ),
 ];
 
 class StartupSplashScreen extends HookConsumerWidget {
@@ -92,12 +49,14 @@ class StartupSplashScreen extends HookConsumerWidget {
     final packageVersion = useState<String?>(null);
 
     useEffect(() {
-      PackageInfo.fromPlatform().then((info) {
-        final versionStr = info.buildNumber.isNotEmpty
-            ? '${info.version}+${info.buildNumber}'
-            : info.version;
-        packageVersion.value = versionStr;
-      }).catchError((_) {});
+      PackageInfo.fromPlatform()
+          .then((info) {
+            final versionStr = info.buildNumber.isNotEmpty
+                ? '${info.version}+${info.buildNumber}'
+                : info.version;
+            packageVersion.value = versionStr;
+          })
+          .catchError((_) {});
       return null;
     }, const []);
 
@@ -167,9 +126,6 @@ class StartupSplashScreen extends HookConsumerWidget {
     final skipCompleterRef = useRef<Completer<void>?>(null);
     final warnings = useState<List<String>>([]);
 
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
     Future<void> runStages() async {
       final phase = ++phaseNonce.value;
       isBusy.value = true;
@@ -221,8 +177,7 @@ class StartupSplashScreen extends HookConsumerWidget {
         } catch (error) {
           failedStages.add(stage.label);
           final String warning;
-          if (error is DioException &&
-              error.response?.statusCode == 401) {
+          if (error is DioException && error.response?.statusCode == 401) {
             // Session logged out or expired: show a specific, dismissable
             // message instead of the generic retry-failure notice. No retries,
             // no automatic logout.
@@ -256,8 +211,9 @@ class StartupSplashScreen extends HookConsumerWidget {
           subtitle.value =
               '${'startupStagesSkipped'.tr(args: ['${failedStages.length}'])} (${failedStages.join(', ')})';
         } else {
-          subtitle.value =
-              'startupStagesSkipped'.tr(args: ['${warnings.value.length}']);
+          subtitle.value = 'startupStagesSkipped'.tr(
+            args: ['${warnings.value.length}'],
+          );
         }
       }
     }
@@ -289,10 +245,12 @@ class StartupSplashScreen extends HookConsumerWidget {
       };
     }, [runBootstrap, hasConnectivity, showCompleted]);
 
-    final progress = stages.isEmpty
+    final completed = showCompleted || (!isBusy.value && !isErrored.value);
+    final progress = completed
+        ? 1.0
+        : stages.isEmpty
         ? 0.0
-        : (periodCursor.value + (isBusy.value ? 0.5 : 1.0)) / stages.length;
-    final percentage = (progress * 100).round();
+        : (periodCursor.value + (isBusy.value ? 0.5 : 0.0)) / stages.length;
     final screenSize = MediaQuery.sizeOf(context);
     final isLandscape = screenSize.width > screenSize.height;
 
@@ -320,340 +278,70 @@ class StartupSplashScreen extends HookConsumerWidget {
       return null;
     }, [runBootstrap, hasConnectivity, prefs]);
 
-    final fallbackAsset = useMemoized(
-      () {
-        final candidates = isLandscape
-            ? _kLandscapeLandingAssets
-            : _kVerticalLandingAssets;
-        return candidates[math.Random().nextInt(candidates.length)];
-      },
-      [isLandscape],
-    );
     final landingAsset = useMemoized(
-      () {
-        final cloudAsset = resolveLocalLandingAsset(
-          prefs: prefs,
-          isLandscape: isLandscape,
-        );
-        if (cloudAsset != null && cloudAsset.localPath != null) {
-          return _LandingAsset(
-            path: cloudAsset.localPath!,
-            backgroundColor:
-                cloudAsset.backgroundColor ?? fallbackAsset.backgroundColor,
-            isLocalFile: true,
-          );
-        }
-        return fallbackAsset;
-      },
-      [isLandscape, prefs, fallbackAsset],
+      () => resolveLocalLandingAsset(prefs: prefs, isLandscape: isLandscape),
+      [isLandscape, prefs],
     );
 
-    return Material(
-      color: colorScheme.surface,
-      child: GestureDetector(
-        onTap: () {
-          if (isBusy.value) return;
-          if (isDismissable.value) {
-            onCompleted();
-          } else {
-            Future(() => runStages());
-          }
-        },
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Top section: landing artwork
-            Expanded(
-              child: ColoredBox(
-                color: landingAsset.backgroundColor,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (landingAsset.isLocalFile && !kIsWeb)
-                      Image.file(
-                        File(landingAsset.path),
-                        key: const Key('startup-portrait-image'),
-                        fit: BoxFit.contain,
-                        width: double.infinity,
-                        height: double.infinity,
-                        alignment: Alignment.center,
-                        errorBuilder: (_, _, _) => Image.asset(
-                          fallbackAsset.path,
-                          fit: BoxFit.contain,
-                          width: double.infinity,
-                          height: double.infinity,
-                          alignment: Alignment.center,
-                        ),
-                      )
-                    else
-                      Image.asset(
-                        landingAsset.path,
-                        key: const Key('startup-portrait-image'),
-                        fit: BoxFit.contain,
-                        width: double.infinity,
-                        height: double.infinity,
-                        alignment: Alignment.center,
-                      ),
-                  // Progress indicator label (bottom-right above the divider)
-                  Positioned(
-                    right: 16,
-                    bottom: 8,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      child: isBusy.value
-                          ? Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color:
-                                    colorScheme.surface.withValues(alpha: 0.75),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                '$percentage%',
-                                key: ValueKey(percentage),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: colorScheme.primary,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-            // Progress divider line separating artwork from the bottom panel
-            Container(
-              height: 3.0,
-              color: colorScheme.outlineVariant.withValues(alpha: 0.25),
-              child: StartupProgressBar(
-                progress: progress,
-                isErrored: isErrored.value,
-                colorScheme: colorScheme,
-              ),
-            ),
-            // Bottom section: app icon, wordmark + version, current stage
-            SafeArea(
-              top: false,
-              child: SizedBox(
-                key: const Key('startup-bottom-bar'),
-                height: 80,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                    SvgPicture.asset(
-                      'assets/icons/icon-outline.svg',
-                      key: const Key('startup-app-icon'),
-                      width: 40,
-                      height: 40,
-                      colorFilter: ColorFilter.mode(
-                        colorScheme.onSurface,
-                        BlendMode.srcIn,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Solar Network',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.2,
-                                    color: colorScheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                              if (packageVersion.value != null &&
-                                  packageVersion.value!.isNotEmpty) ...[
-                                const SizedBox(width: 8),
-                                Text(
-                                  'v${packageVersion.value}',
-                                  style: textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSurface
-                                        .withValues(alpha: 0.5),
-                                    fontWeight: FontWeight.w500,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          _StageInfo(
-                            stages: stages,
-                            currentIndex: periodCursor.value,
-                            subtitle: subtitle.value,
-                            isBusy: isBusy.value,
-                            isErrored: isErrored.value,
-                            isDismissable: isDismissable.value,
-                            textTheme: textTheme,
-                            colorScheme: colorScheme,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isBusy.value &&
-                        isCurrentStageSkippable.value &&
-                        showSkip.value) ...[
-                      const SizedBox(width: 8),
-                      TextButton(
-                        onPressed: () {
-                          if (skipCompleterRef.value?.isCompleted == false) {
-                            skipCompleterRef.value?.complete();
-                          }
-                        },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Text(
-                          'startupSkipOptional'.tr(),
-                          style: TextStyle(
-                            color: colorScheme.primary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+    void continueOrRetry() {
+      if (isBusy.value) return;
+      if (isDismissable.value) {
+        onCompleted();
+      } else {
+        Future(() => runStages());
+      }
+    }
+
+    final canSkip =
+        isBusy.value && isCurrentStageSkippable.value && showSkip.value;
+    final status =
+        subtitle.value ??
+        (isBusy.value && stages.isNotEmpty
+            ? stages[periodCursor.value].label
+            : isErrored.value
+            ? 'startupIncomplete'.tr()
+            : 'startupReady'.tr());
+
+    return GestureDetector(
+      onTap: continueOrRetry,
+      behavior: HitTestBehavior.opaque,
+      child: StartupSplashView(
+        progress: progress,
+        status: status,
+        isBusy: isBusy.value,
+        isErrored: isErrored.value,
+        version: packageVersion.value,
+        artwork: landingAsset?.localPath != null && !kIsWeb
+            ? ColoredBox(
+                color:
+                    landingAsset!.backgroundColor ??
+                    Theme.of(context).colorScheme.surfaceContainerLow,
+                child: Image.file(
+                  File(landingAsset.localPath!),
+                  key: const Key('startup-portrait-image'),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) =>
+                      StartupOrbitArtwork(animate: isBusy.value),
                 ),
-              ),
-            ),
-          ),
-          ],
-        ),
+              )
+            : null,
+        actionLabel: canSkip
+            ? 'startupSkipOptional'.tr()
+            : isErrored.value
+            ? (isDismissable.value ? 'startupContinue'.tr() : 'retry'.tr())
+            : null,
+        onAction: canSkip
+            ? () {
+                if (skipCompleterRef.value?.isCompleted == false) {
+                  skipCompleterRef.value?.complete();
+                }
+              }
+            : isErrored.value
+            ? continueOrRetry
+            : null,
       ),
     );
   }
-}
-
-class _StageInfo extends StatelessWidget {
-  final List<_BootstrapStage> stages;
-  final int currentIndex;
-  final String? subtitle;
-  final bool isBusy;
-  final bool isErrored;
-  final bool isDismissable;
-  final TextTheme textTheme;
-  final ColorScheme colorScheme;
-
-  const _StageInfo({
-    required this.stages,
-    required this.currentIndex,
-    required this.subtitle,
-    required this.isBusy,
-    required this.isErrored,
-    required this.isDismissable,
-    required this.textTheme,
-    required this.colorScheme,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final mutedColor = colorScheme.onSurface.withValues(alpha: 0.5);
-
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        layoutBuilder: (currentChild, previousChildren) {
-          return Stack(
-            alignment: Alignment.centerLeft,
-            children: <Widget>[
-              ...previousChildren,
-              ?currentChild,
-            ],
-          );
-        },
-        transitionBuilder: (child, animation) {
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.2),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
-        );
-      },
-      child: subtitle != null
-          ? Text(
-              key: ValueKey('subtitle-$subtitle'),
-              subtitle!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.bodySmall?.copyWith(
-                color: isErrored ? colorScheme.error : mutedColor,
-                fontSize: 13,
-              ),
-            )
-          : isBusy && stages.isNotEmpty && currentIndex < stages.length
-          ? Text(
-              key: ValueKey('busy-$currentIndex'),
-              stages[currentIndex].label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.bodySmall?.copyWith(
-                color: mutedColor,
-                fontSize: 13,
-              ),
-            )
-          : isErrored && isDismissable
-          ? Text(
-              key: const ValueKey('incomplete'),
-              '${'startupIncomplete'.tr()} — ${'startupTapToContinue'.tr()}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.error,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            )
-          : const SizedBox.shrink(key: ValueKey('empty')),
-      ),
-    );
-  }
-}
-
-class _LandingAsset {
-  final String path;
-  final Color backgroundColor;
-  final bool isLocalFile;
-
-  const _LandingAsset({
-    required this.path,
-    required this.backgroundColor,
-    this.isLocalFile = false,
-  });
 }
 
 class _BootstrapStage {

@@ -1,149 +1,200 @@
-import 'package:connectivity_plus/connectivity_plus.dart';
+import 'dart:convert';
+
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/core/network.dart';
+import 'package:island/core/config.dart';
+import 'package:island/core/theme.dart';
 import 'package:island/shared/widgets/app_startup_progress.dart';
-import 'package:island/shared/widgets/app_startup_splash.dart';
-import 'package:material_ui/material_ui.dart' as mui;
-import 'package:package_info_plus/package_info_plus.dart';
+import 'package:island/shared/widgets/startup_splash_view.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> _pump(WidgetTester tester, Size size) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1.0;
-  addTearDown(tester.view.reset);
+late ThemeSet _themes;
+late Map<String, Map<String, dynamic>> _translations;
 
-  await tester.runAsync(() async {
-    await tester.pumpWidget(
-      EasyLocalization(
-        supportedLocales: const [Locale('en', 'US')],
-        path: 'assets/i18n',
-        saveLocale: false,
-        child: ProviderScope(
-          overrides: [
-            connectivityStatusProvider.overrideWith(
-              (ref) => Stream.value([ConnectivityResult.wifi]),
-            ),
+class _LoadedTranslations extends AssetLoader {
+  const _LoadedTranslations();
+
+  @override
+  Future<Map<String, dynamic>> load(String path, Locale locale) async =>
+      _translations[locale.toString()]!;
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  Size size, {
+  bool dark = false,
+  bool reducedMotion = true,
+  double textScale = 1,
+  String status = 'Preparing local notifications',
+  bool isErrored = false,
+  Locale locale = const Locale('en', 'US'),
+  String? actionLabel,
+  VoidCallback? onAction,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    EasyLocalization(
+      supportedLocales: const [Locale('en', 'US'), Locale('zh', 'CN')],
+      startLocale: locale,
+      path: 'assets/i18n',
+      assetLoader: const _LoadedTranslations(),
+      saveLocale: false,
+      child: Builder(
+        builder: (context) => MaterialApp(
+          locale: context.locale,
+          supportedLocales: context.supportedLocales,
+          localizationsDelegates: [
+            ...context.localizationDelegates,
+            ...GlobalMaterialLocalizations.delegates,
           ],
-          child: Builder(
-            builder: (context) => mui.MaterialApp(
-              locale: const Locale('en', 'US'),
-              supportedLocales: const [Locale('en', 'US')],
-              localizationsDelegates: context.localizationDelegates,
-              theme: mui.ThemeData(
-                colorScheme: mui.ColorScheme.fromSeed(seedColor: Colors.indigo),
-              ),
-              home: StartupSplashScreen(
-                runBootstrap: false,
-                showCompleted: true,
-                onCompleted: () {},
-              ),
+          theme: dark ? _themes.dark : _themes.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              disableAnimations: reducedMotion,
+              textScaler: TextScaler.linear(textScale),
             ),
+            child: child!,
+          ),
+          home: StartupSplashView(
+            progress: 0.625,
+            status: status,
+            isBusy: !isErrored,
+            isErrored: isErrored,
+            version: '0.1.1+1',
+            actionLabel: actionLabel,
+            onAction: onAction,
           ),
         ),
       ),
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-  });
+    ),
+  );
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 100)),
+  );
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 500));
+  if (reducedMotion || isErrored) await tester.pumpAndSettle();
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
-    PackageInfo.setMockInitialValues(
-      appName: 'Solar Network',
-      packageName: 'dev.solsynth.solian',
-      version: '3.15.0',
-      buildNumber: '306',
-      buildSignature: '',
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
     );
+    final previousPlatform = debugDefaultTargetPlatformOverride;
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    _themes = createAppThemeSet(container.read(appSettingsProvider));
+    debugDefaultTargetPlatformOverride = previousPlatform;
+    container.dispose();
     await EasyLocalization.ensureInitialized();
+    _translations = {};
+    for (final locale in ['en-US', 'zh-CN']) {
+      _translations[locale.replaceAll('-', '_')] =
+          jsonDecode(await rootBundle.loadString('assets/i18n/$locale.json'))
+              as Map<String, dynamic>;
+    }
+    for (final (family, asset) in [
+      ('Nunito', 'assets/fonts/Nunito-Regular.ttf'),
+      ('NotoSansSC', 'assets/fonts/NotoSansSC-Regular.otf'),
+    ]) {
+      await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
+    }
   });
 
-  testWidgets('phone: artwork top, progress divider, bottom bar with icon and wordmark', (
-    tester,
-  ) async {
-    await _pump(tester, const Size(390, 844));
-
-    expect(tester.takeException(), isNull);
-    expect(find.byType(StartupSplashScreen), findsOneWidget);
-    expect(find.byType(StartupProgressBar), findsOneWidget);
-    expect(find.byKey(const Key('startup-app-icon')), findsOneWidget);
-
-    final portrait = tester.getCenter(
-      find.byKey(const Key('startup-portrait-image')),
+  for (final (name, size) in [
+    ('phone', const Size(390, 844)),
+    ('small phone', const Size(320, 568)),
+    ('desktop', const Size(1440, 900)),
+    ('short landscape', const Size(844, 390)),
+  ]) {
+    testWidgets(
+      '$name: readable LKM branding, status and single progress bar',
+      (tester) async {
+        await _pump(tester, size);
+        expect(tester.takeException(), isNull);
+        expect(find.text('LKM'), findsOneWidget);
+        expect(find.text('Phientist'), findsOneWidget);
+        expect(find.text('Solar Network'), findsNothing);
+        expect(find.text('v0.1.1+1'), findsOneWidget);
+        expect(find.text('63%'), findsOneWidget);
+        expect(find.byType(StartupProgressBar), findsOneWidget);
+        expect(
+          tester
+              .widget<LinearProgressIndicator>(
+                find.byType(LinearProgressIndicator),
+              )
+              .value,
+          0.625,
+        );
+        expect(find.byKey(const Key('startup-orbit-artwork')), findsOneWidget);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+      },
     );
-    final barBox = tester.getRect(find.byType(StartupProgressBar));
-    final iconBox = tester.getRect(find.byKey(const Key('startup-app-icon')));
-    final wordmark = find.text('Solar Network');
-    expect(wordmark, findsOneWidget);
-    final wordmarkBox = tester.getRect(wordmark);
+  }
 
-    // Artwork is in top section above progress bar.
-    expect(portrait.dy, lessThan(barBox.top));
+  testWidgets(
+    'Chinese locale renders with the Material localization delegates',
+    (tester) async {
+      await _pump(
+        tester,
+        const Size(390, 844),
+        locale: const Locale('zh', 'CN'),
+      );
+      expect(find.text('理科迷'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-    // Progress bar sits above the fixed 80px bottom panel.
-    final bottomBarBox = tester.getRect(find.byKey(const Key('startup-bottom-bar')));
-    expect(bottomBarBox.height, closeTo(80, 0.1));
-    expect(barBox.bottom, closeTo(bottomBarBox.top, 0.1));
-    expect(bottomBarBox.top, lessThanOrEqualTo(iconBox.top));
+  testWidgets(
+    'dark mode, large text and long offline message remain scrollable; retry works',
+    (tester) async {
+      var retried = false;
+      const message =
+          'No internet connection. Waiting to resume startup. Please check your network and try again.';
+      await _pump(
+        tester,
+        const Size(320, 568),
+        dark: true,
+        textScale: 2,
+        status: message,
+        isErrored: true,
+        actionLabel: 'Retry',
+        onAction: () => retried = true,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('63%'), findsNothing);
+      await tester.ensureVisible(find.text('Retry'));
+      await tester.tap(find.text('Retry'));
+      expect(retried, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-    // App icon sits on the left of the wordmark.
-    expect(iconBox.right, lessThan(wordmarkBox.left));
-
-    // Bottom cluster is located near the bottom of the screen.
-    expect(iconBox.bottom, greaterThan(844 * 0.8));
-    expect(wordmarkBox.bottom, greaterThan(844 * 0.8));
-
-    // Version label is present next to wordmark (including build number).
-    expect(find.text('v3.15.0+306'), findsOneWidget);
-
-    // Portrait screen picks a vertical landing image.
-    final image = tester.widget<Image>(
-      find.byKey(const Key('startup-portrait-image')),
-    );
-    final assetImage = image.image as AssetImage;
-    expect(
-      assetImage.assetName,
-      startsWith('assets/images/landing/vertical-'),
-    );
-  });
-
-  testWidgets('desktop: artwork fills landscape area and picks landscape image', (
-    tester,
-  ) async {
-    await _pump(tester, const Size(1440, 900));
-
-    expect(tester.takeException(), isNull);
-    expect(find.byType(StartupProgressBar), findsOneWidget);
-    expect(find.byKey(const Key('startup-app-icon')), findsOneWidget);
-
-    final portrait = tester.getCenter(
-      find.byKey(const Key('startup-portrait-image')),
-    );
-    final imageSize = tester.getSize(
-      find.byKey(const Key('startup-portrait-image')),
-    );
-    expect(imageSize.width, closeTo(1440, 1));
-    // Centered horizontally.
-    expect(portrait.dx, closeTo(1440 / 2, 1));
-
-    final barBox = tester.getRect(find.byType(StartupProgressBar));
-    expect(portrait.dy, lessThan(barBox.top));
-
-    // Landscape screen picks a landscape landing image.
-    final image = tester.widget<Image>(
-      find.byKey(const Key('startup-portrait-image')),
-    );
-    final assetImage = image.image as AssetImage;
-    expect(
-      assetImage.assetName,
-      startsWith('assets/images/landing/landscape-'),
-    );
-  });
+  testWidgets(
+    'orbit animation stops for reduced motion and when startup stops',
+    (tester) async {
+      await _pump(tester, const Size(390, 844), reducedMotion: false);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await _pump(tester, const Size(390, 844), reducedMotion: true);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await _pump(
+        tester,
+        const Size(390, 844),
+        reducedMotion: false,
+        isErrored: true,
+      );
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    },
+  );
 }
