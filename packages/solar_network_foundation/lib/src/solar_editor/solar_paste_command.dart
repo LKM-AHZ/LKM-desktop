@@ -4,6 +4,7 @@ import 'package:island_editor/island_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'blocks/solar_code_block.dart';
 import 'solar_markdown_codec.dart';
 
 /// Paste that understands markdown.
@@ -59,6 +60,20 @@ KeyEventResult _solarPasteHandler(
 
 /// Parses [markdown] into editor nodes and inserts them at the caret.
 Future<void> _pasteMarkdown(EditorState editorState, String markdown) async {
+  // Inside a code block the clipboard is code, not markdown: keep it verbatim
+  // instead of turning `# comment` or `- item` lines into blocks.
+  final selection = editorState.selection?.normalized;
+  final current = selection == null
+      ? null
+      : editorState.getNodeAtPath(selection.end.path);
+  if (current != null && current.type == SolarCodeBlockKeys.type) {
+    if (!selection!.isCollapsed) {
+      await editorState.deleteSelection(selection);
+    }
+    await editorState.insertTextAtCurrentSelection(markdown);
+    return;
+  }
+
   final nodes = _trimEmptyEdges(solarMarkdownToDocument(markdown).root.children);
   if (nodes.isEmpty) return;
   await _insertNodes(editorState, nodes);

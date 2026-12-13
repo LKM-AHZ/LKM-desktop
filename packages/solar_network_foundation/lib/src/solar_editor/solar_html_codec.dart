@@ -26,14 +26,43 @@ import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:island_editor/island_editor.dart';
 
+import 'blocks/solar_code_block.dart';
+
 /// Decodes mail HTML into an editor [Document].
 ///
 /// Accepts the wrappers senders emit (`<html>`, `<body>`, a bare `<div>`
-/// around one inline run), keeps `<br>` as a line break, and turns `<pre>`
-/// content into paragraphs — the editor has no code block.
+/// around one inline run), keeps `<br>` as a line break, and decodes `<pre>`
+/// into a code block.
 Document solarHTMLToDocument(String html) {
   if (html.trim().isEmpty) return Document.blank(withInitialText: true);
-  return _liftedImages(IslandEditorHTMLCodec().decode(_normalizeIncoming(html)));
+  return _liftedImages(
+    IslandEditorHTMLCodec(
+      customDecoders: {'pre': _decodeCodeBlock},
+    ).decode(_normalizeIncoming(html)),
+  );
+}
+
+/// `<pre>` (with or without a nested `<code>`) becomes a code block. The
+/// stock decoder has no branch for it and drops the element outright.
+Iterable<Node> _decodeCodeBlock(
+  dom.Element element,
+  (Delta, Iterable<Node>) Function(
+    dom.Element element, {
+    String? type,
+  }) parseDeltaElement,
+) {
+  final code = element.querySelector('code');
+  final className = code?.attributes['class'] ?? '';
+  final language = className.startsWith('language-')
+      ? className.substring('language-'.length)
+      : '';
+  final text = (code ?? element).text;
+  return [
+    solarCodeBlockNode(
+      language: language,
+      delta: text.isEmpty ? Delta() : (Delta()..insert(text)),
+    ),
+  ];
 }
 
 /// Makes every image a root child.
@@ -97,7 +126,6 @@ String _normalizeIncoming(String html) {
 
   _unwrapSingleChildWrappers(body);
   _liftParagraphsInsideLists(body);
-  _renamePreToParagraphs(body);
   // The decoder ignores `<br>`; a text node's newline survives inside a run,
   // so the break is carried as the text it stands for.
   for (final br in body.querySelectorAll('br')) {
@@ -138,27 +166,6 @@ void _liftParagraphsInsideLists(dom.Element body) {
   }
 }
 
-/// The editor has no code block: `<pre>` content is kept as a paragraph of
-/// inline code (its newlines become soft breaks) rather than decoding to
-/// nothing.
-void _renamePreToParagraphs(dom.Element body) {
-  for (final pre in body.querySelectorAll('pre')) {
-    final parent = pre.parent;
-    if (parent == null) continue;
-    final replacement = dom.Element.tag('div');
-    for (final node in pre.nodes.toList(growable: false)) {
-      if (node is dom.Element && node.localName == 'code') {
-        replacement.append(node);
-      } else if (node is dom.Text) {
-        replacement.append(node);
-      }
-    }
-    if (replacement.nodes.isEmpty) replacement.text = pre.text;
-    parent.nodes.insert(parent.nodes.indexOf(pre), replacement);
-    pre.remove();
-  }
-}
-
 /// Drops leading and trailing blank paragraphs the decoder emits around
 /// content so a saved message does not grow empty lines on every save.
 List<Node> _trimEmptyEdges(Iterable<Node> children) {
@@ -182,6 +189,7 @@ List<Node> _trimEmptyEdges(Iterable<Node> children) {
 
 const List<HTMLNodeParser> _mailHTMLNodeParsers = [
   _MailTextNodeParser(),
+  _MailCodeNodeParser(),
   _MailBulletedListNodeParser(),
   _MailNumberedListNodeParser(),
   _MailTodoListNodeParser(),
@@ -227,6 +235,43 @@ class _MailTextNodeParser extends HTMLNodeParser {
     }
     return [
       wrapChildrenNodesWithTagName(HTMLTags.paragraph, childNodes: domNodes),
+    ];
+  }
+}
+
+/// Code blocks keep their fence info in `<pre><code class="language-x">`.
+/// Without this parser [solarDocumentToHTML] skips unknown node types, so a
+/// code block would vanish from the outgoing message.
+class _MailCodeNodeParser extends HTMLNodeParser {
+  const _MailCodeNodeParser();
+
+  @override
+  String get id => SolarCodeBlockKeys.type;
+
+  @override
+  String transformNodeToHTMLString(
+    Node node, {
+    required List<HTMLNodeParser> encodeParsers,
+  }) {
+    return toHTMLString(
+      transformNodeToDomNodes(node, encodeParsers: encodeParsers),
+    );
+  }
+
+  @override
+  List<dom.Node> transformNodeToDomNodes(
+    Node node, {
+    required List<HTMLNodeParser> encodeParsers,
+  }) {
+    final language =
+        (node.attributes[SolarCodeBlockKeys.language] as String? ?? '').trim();
+    final code = dom.Element.tag(HTMLTags.code);
+    if (language.isNotEmpty) {
+      code.attributes['class'] = 'language-$language';
+    }
+    code.append(dom.Text((node.delta ?? Delta()).toPlainText()));
+    return [
+      dom.Element.tag('pre')..append(code),
     ];
   }
 }

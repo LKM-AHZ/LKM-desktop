@@ -2273,7 +2273,6 @@
   "notificationSubscriptions": "推送訂閱",
   "notificationSubscriptionsDescription": "管理各裝置的推送通知訂閱",
   "notificationSubscriptionsEmpty": "暫無裝置訂閱",
-  "notifications": "通知",
   "notificationsDescription": "檢視最近與您相關的事情。",
   "notificationsDisabled": "通知已關閉",
   "notificationsEnabled": "通知已開啟",
@@ -5356,18 +5355,54 @@
   },
   "contributionData": {
     "achievements": {
-      "a1": { "name": "初來乍到", "description": "完成新手引導" },
-      "a2": { "name": "首帖", "description": "發佈第一篇帖子" },
-      "a3": { "name": "十帖", "description": "累計發佈 10 篇帖子" },
-      "a4": { "name": "精華作者", "description": "帖子被加精" },
-      "a5": { "name": "百帖達人", "description": "累計發佈 100 篇帖子" },
-      "a6": { "name": "助人為樂", "description": "回答被採納 5 次" },
-      "a7": { "name": "硬核答主", "description": "回答被採納 20 次" },
-      "a8": { "name": "文件達人", "description": "上傳文件通過審核 10 個" },
-      "a9": { "name": "連續打卡 7 天", "description": "連續簽到 7 天" },
-      "a10": { "name": "連續打卡 30 天", "description": "連續簽到 30 天" },
-      "a11": { "name": "項目先鋒", "description": "參與項目 3 個" },
-      "a12": { "name": "專欄作者", "description": "發佈專欄文章 5 篇" }
+      "a1": {
+        "name": "初來乍到",
+        "description": "完成新手引導"
+      },
+      "a2": {
+        "name": "首帖",
+        "description": "發佈第一篇帖子"
+      },
+      "a3": {
+        "name": "十帖",
+        "description": "累計發佈 10 篇帖子"
+      },
+      "a4": {
+        "name": "精華作者",
+        "description": "帖子被加精"
+      },
+      "a5": {
+        "name": "百帖達人",
+        "description": "累計發佈 100 篇帖子"
+      },
+      "a6": {
+        "name": "助人為樂",
+        "description": "回答被採納 5 次"
+      },
+      "a7": {
+        "name": "硬核答主",
+        "description": "回答被採納 20 次"
+      },
+      "a8": {
+        "name": "文件達人",
+        "description": "上傳文件通過審核 10 個"
+      },
+      "a9": {
+        "name": "連續打卡 7 天",
+        "description": "連續簽到 7 天"
+      },
+      "a10": {
+        "name": "連續打卡 30 天",
+        "description": "連續簽到 30 天"
+      },
+      "a11": {
+        "name": "項目先鋒",
+        "description": "參與項目 3 個"
+      },
+      "a12": {
+        "name": "專欄作者",
+        "description": "發佈專欄文章 5 篇"
+      }
     },
     "pointLogs": {
       "checkin": "每日打卡",
@@ -5391,25 +5426,52 @@
       }
     },
     "tasks": {
-      "t1": { "title": "每日打卡", "description": "今天來簽到吧" },
-      "t2": { "title": "發表 1 篇帖子", "description": "分享你的知識與見解" },
-      "t3": { "title": "回答 3 個問題", "description": "幫助他人解決問題" },
-      "t4": { "title": "點讚 10 次", "description": "為優質內容點讚" },
-      "t5": { "title": "上傳 1 個文件", "description": "充實社區資源庫" }
+      "t1": {
+        "title": "每日打卡",
+        "description": "今天來簽到吧"
+      },
+      "t2": {
+        "title": "發表 1 篇帖子",
+        "description": "分享你的知識與見解"
+      },
+      "t3": {
+        "title": "回答 3 個問題",
+        "description": "幫助他人解決問題"
+      },
+      "t4": {
+        "title": "點讚 10 次",
+        "description": "為優質內容點讚"
+      },
+      "t5": {
+        "title": "上傳 1 個文件",
+        "description": "充實社區資源庫"
+      }
     },
     "exchangeItems": {
       "e1": {
         "name": "理科迷定製徽章（虛擬）",
         "description": "個人主頁專屬展示徽章"
       },
-      "e2": { "name": "專屬稱號顏色", "description": "解鎖金色稱號顯示" },
+      "e2": {
+        "name": "專屬稱號顏色",
+        "description": "解鎖金色稱號顯示"
+      },
       "e3": {
         "name": "專欄文章推廣位",
         "description": "在首頁推薦區展示你的專欄文章 7 天"
       },
-      "e4": { "name": "理科迷定製筆記本", "description": "限量版理科迷主題筆記本" },
-      "e5": { "name": "理科迷徽章實物", "description": "理科迷金屬徽章" },
-      "e6": { "name": "T恤兌換券", "description": "理科迷主題T恤" }
+      "e4": {
+        "name": "理科迷定製筆記本",
+        "description": "限量版理科迷主題筆記本"
+      },
+      "e5": {
+        "name": "理科迷徽章實物",
+        "description": "理科迷金屬徽章"
+      },
+      "e6": {
+        "name": "T恤兌換券",
+        "description": "理科迷主題T恤"
+      }
     }
   },
   "hub": {
@@ -6032,7 +6094,15 @@
   "legalDocument": {
     "language": "本文以簡體中文提供。"
   },
-  "miniApps": {"title": "小程式", "empty": "暫無小程式", "notFound": "此小程式不存在", "signIn": "登入後使用小程式", "noPermission": "目前帳號無權存取此小程式", "loadFailed": "小程式清單載入失敗", "retry": "重試"},
+  "miniApps": {
+    "title": "小程式",
+    "empty": "暫無小程式",
+    "notFound": "此小程式不存在",
+    "signIn": "登入後使用小程式",
+    "noPermission": "目前帳號無權存取此小程式",
+    "loadFailed": "小程式清單載入失敗",
+    "retry": "重試"
+  },
   "workbench": {
     "all": "全部",
     "brand": "理科迷",
@@ -6160,5 +6230,19 @@
   "chatE2eeDecryptFailed": "無法解密訊息，歷史紀錄無法使用。",
   "chatNotificationsSuppressed": "此房間已暫停通知",
   "chatPollLinked": "投票",
-  "speakingHint": { "one": "{} 正在發言……", "other": "{} 正在發言……" }
+  "speakingHint": {
+    "one": "{} 正在發言……",
+    "other": "{} 正在發言……"
+  },
+  "chatRoleAdmin": "管理員",
+  "chatSetAdmin": "設為管理員",
+  "chatSetAdminHint": "管理員可以邀請、移除成員，禁言普通成員，以及管理置頂訊息。",
+  "chatRevokeAdmin": "撤銷管理員",
+  "chatRevokeAdminHint": "撤銷後該成員將降為普通成員。",
+  "chatTransferOwnership": "轉讓群主",
+  "chatTransferOwnershipHint": "轉讓後你將降為管理員，且無法撤銷。確定要轉讓給 {} 嗎？",
+  "chatTransferOwnershipDone": "群主已轉讓給 {}。",
+  "chatRoleUpdated": "成員角色已更新。",
+  "chatRoleUpdateFailed": "無法更新成員角色。",
+  "chatOwnerBadge": "群主"
 }

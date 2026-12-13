@@ -264,10 +264,54 @@ void main() {
     );
   });
 
+  group('code blocks', () {
+    testWidgets('a fenced code block renders as an editable code node', (
+      tester,
+    ) async {
+      final controller = SolarEditorController(
+        initialMarkdown: '```dart\nfinal x = 1;\n```',
+      );
+      addTearDown(controller.dispose);
+      await _pumpEditor(tester, controller);
+
+      expect(_documentText(controller), 'final x = 1;');
+      expect(_paintedText(tester), contains('final x = 1;'));
+      expect(
+        controller.editorState.service.rendererService
+            .blockComponentBuilder('code'),
+        isNotNull,
+      );
+      expect(
+        solarDocumentToMarkdown(controller.editorState.document),
+        '```dart\nfinal x = 1;\n```',
+      );
+    });
+
+    testWidgets('Enter inside a code block inserts a soft break', (
+      tester,
+    ) async {
+      final controller = SolarEditorController(
+        initialMarkdown: '```\nab\n```',
+      );
+      addTearDown(controller.dispose);
+      await _pumpEditor(tester, controller);
+      final state = controller.editorState;
+      final node = state.document.root.children.single;
+      state.updateSelectionWithReason(
+        Selection.collapsed(Position(path: node.path, offset: 2)),
+        reason: SelectionUpdateReason.transaction,
+      );
+
+      expect(await solarCodeBlockNewLine.handler(state), isTrue);
+      await _frames(tester);
+      expect(state.document.root.children, hasLength(1));
+      expect(state.document.root.children.single.type, 'code');
+      expect(node.delta!.toPlainText(), 'ab\n');
+    });
+  });
+
   group('decoder never drops content', () {
     test('a fenced code block survives the round-trip', () {
-      // The decoder has no code-block parser; before the fallback this
-      // returned an empty document and the code was lost on the next save.
       const src = '```ts\nconst a = 1;\n```';
       final document = solarMarkdownToDocument(src);
       expect(document.root.children, isNotEmpty);

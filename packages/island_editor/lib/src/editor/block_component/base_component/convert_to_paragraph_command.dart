@@ -7,6 +7,9 @@ final convertibleBlockTypes = [
   TodoListBlockKeys.type,
   QuoteBlockKeys.type,
   HeadingBlockKeys.type,
+  // A code block cannot be exited with Enter (that inserts a soft break);
+  // backspace at its start turns it back into a paragraph.
+  'code',
 ];
 
 /// Convert to paragraph command.

@@ -6464,5 +6464,19 @@
   "chatE2eeDecryptFailed": "Unable to decrypt messages. History unavailable.",
   "chatNotificationsSuppressed": "Notifications suspended for this room",
   "chatPollLinked": "Poll",
-  "speakingHint": { "one": "{} is speaking...", "other": "{} are speaking..." }
+  "speakingHint": {
+    "one": "{} is speaking...",
+    "other": "{} are speaking..."
+  },
+  "chatRoleAdmin": "Admin",
+  "chatSetAdmin": "Make admin",
+  "chatSetAdminHint": "Admins can invite and remove members, mute regular members, and manage pinned messages.",
+  "chatRevokeAdmin": "Revoke admin",
+  "chatRevokeAdminHint": "This member will be demoted to a regular member.",
+  "chatTransferOwnership": "Transfer ownership",
+  "chatTransferOwnershipHint": "You will be demoted to admin and this cannot be undone. Transfer to {}?",
+  "chatTransferOwnershipDone": "Ownership transferred to {}.",
+  "chatRoleUpdated": "Member role updated.",
+  "chatRoleUpdateFailed": "Could not update the member role.",
+  "chatOwnerBadge": "Owner"
 }

@@ -147,6 +147,33 @@ sealed class SnChatMessagePin with _$SnChatMessagePin {
       _$SnChatMessagePinFromJson(json);
 }
 
+/// A member's standing in a chat room: `owner` > `admin` > `member`.
+///
+/// [canManage] is strict: admins cannot act on each other and nobody can act
+/// on the owner, which is what keeps the three tiers from collapsing into two.
+enum SnChatRole {
+  @JsonValue('owner')
+  owner,
+  @JsonValue('admin')
+  admin,
+  @JsonValue('member')
+  member;
+
+  /// Whether this role may run management actions on other members at all.
+  bool get isManager => this != SnChatRole.member;
+
+  /// Whether this role may manage [target]: strictly higher rank only, so
+  /// admins cannot act on each other and nobody can act on the owner.
+  bool canManage(SnChatRole target) => index < target.index;
+
+  /// i18n key for the role's display name.
+  String get labelKey => switch (this) {
+    SnChatRole.owner => 'chatRoleOwner',
+    SnChatRole.admin => 'chatRoleAdmin',
+    SnChatRole.member => 'chatRoleMember',
+  };
+}
+
 @freezed
 sealed class SnChatMember with _$SnChatMember {
   const factory SnChatMember({
@@ -169,6 +196,11 @@ sealed class SnChatMember with _$SnChatMember {
     @JsonKey(name: 'chat_group') SnChatGroup? chatGroup,
     required DateTime? lastReadAt,
     required SnAccountStatus? status,
+    /// Room role; absent on legacy payloads, and an unknown server-side value
+    /// degrades to member so a new role cannot accidentally grant privileges.
+    @JsonKey(unknownEnumValue: SnChatRole.member)
+    @Default(SnChatRole.member)
+    SnChatRole role,
     // Realm related-content
     required String? realmNick,
     required String? realmBio,

@@ -124,6 +124,7 @@ Map<String, dynamic> chatMemberJson(
     ),
     'nick': name.isEmpty ? null : name,
     'notify': _int(sub['notify'], 3),
+    'role': '${sub['role'] ?? 'member'}',
     'joined_at': _timeOrNull(sub['created_at'] ?? sub['updated_at']),
     'leave_at': null,
     'confirmed_at': null,

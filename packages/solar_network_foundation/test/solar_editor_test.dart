@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:solar_network_foundation/src/solar_editor/blocks/solar_code_block.dart';
 import 'package:solar_network_foundation/src/solar_editor/blocks/solar_highlight_spoiler_syntaxes.dart';
 import 'package:solar_network_foundation/src/solar_editor/solar_markdown_codec.dart';
 
@@ -163,6 +164,39 @@ void main() {
       const src = '> quoted\n\n![alt](solian://files/1)';
       final out = solarDocumentToMarkdown(solarMarkdownToDocument(src));
       expect(out, contains('> quoted\n\n![]'));
+    });
+
+    test('fenced code decodes to a code node and round-trips', () {
+      const src = '```dart\nvoid main() {\n  print("hi");\n}\n```';
+      final document = solarMarkdownToDocument(src);
+      final node = document.root.children.single;
+
+      expect(node.type, SolarCodeBlockKeys.type);
+      expect(node.attributes[SolarCodeBlockKeys.language], 'dart');
+      expect(node.delta!.toPlainText(), 'void main() {\n  print("hi");\n}');
+      expect(solarDocumentToMarkdown(document), src);
+    });
+
+    test('a language-less fence round-trips', () {
+      const src = '```\nplain text\n```';
+      final document = solarMarkdownToDocument(src);
+      final node = document.root.children.single;
+
+      expect(node.type, SolarCodeBlockKeys.type);
+      expect(node.attributes[SolarCodeBlockKeys.language], '');
+      expect(solarDocumentToMarkdown(document), src);
+    });
+
+    test('solar inline syntaxes stay literal inside a code block', () {
+      const src = '```\nx ==hi== @alice :fire+red:\n```';
+      final document = solarMarkdownToDocument(src);
+      final node = document.root.children.single;
+
+      // Code blocks are skipped by the inline pass, so the markers survive
+      // verbatim instead of becoming highlight/mention/sticker runs.
+      expect(node.delta!.toList().every((op) => op.attributes == null), isTrue);
+      expect(node.delta!.toPlainText(), 'x ==hi== @alice :fire+red:');
+      expect(solarDocumentToMarkdown(document), src);
     });
   });
 }

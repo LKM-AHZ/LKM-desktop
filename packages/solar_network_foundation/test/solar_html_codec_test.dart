@@ -41,6 +41,21 @@ void main() {
       expect(text, contains('final y = 2;'));
     });
 
+    test('<pre><code> decodes to a code block and round-trips', () {
+      final document = solarHTMLToDocument(
+        '<pre><code class="language-dart">final x = 1;</code></pre>',
+      );
+      expect(_types(document), ['code']);
+      expect(
+        document.root.children.single.attributes['language'],
+        'dart',
+      );
+      expect(
+        solarDocumentToHTML(document),
+        '<pre><code class="language-dart">final x = 1;</code></pre>',
+      );
+    });
+
     test('mail-style lists keep their items', () {
       // Mail clients wrap each item in a <p>; the decoder wants the text on
       // the <li> or it emits a paragraph beside a text-less item.
@@ -105,6 +120,15 @@ void main() {
         solarDocumentToHTML(document),
         contains('src="https://example.com/pic.png"'),
       );
+    });
+
+    test('a code block encodes as <pre><code> instead of vanishing', () {
+      final document = solarMarkdownToDocument(
+        '```dart\nfinal x = 1;\n```',
+      );
+      final html = solarDocumentToHTML(document);
+      expect(html, contains('<pre><code class="language-dart">'));
+      expect(html, contains('final x = 1;'));
     });
   });
 }

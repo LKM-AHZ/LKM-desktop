@@ -326,18 +326,38 @@ class ChatApiInterceptor extends Interceptor {
       return const _ApiResult(null);
     }
     final memberMatch = RegExp(
-      r'^members/([^/]+)(?:/timeout)?$',
+      r'^members/([^/]+)(?:/(timeout|role|transfer))?$',
     ).firstMatch(rest);
-    if (memberMatch != null && rest.endsWith('/timeout')) {
+    if (memberMatch != null && memberMatch.group(2) != null) {
       final uid = memberMatch.group(1)!;
       final support = _ref.read(chatSupportApiProvider);
-      if (method == 'POST') {
-        await support.setTimeout(topic, uid, '${body['timeout_until']}');
-        return const _ApiResult(null);
-      }
-      if (method == 'DELETE') {
-        await support.clearTimeout(topic, uid);
-        return const _ApiResult(null);
+      switch (memberMatch.group(2)) {
+        case 'timeout':
+          if (method == 'POST') {
+            await support.setTimeout(topic, uid, '${body['timeout_until']}');
+            return const _ApiResult(null);
+          }
+          if (method == 'DELETE') {
+            await support.clearTimeout(topic, uid);
+            return const _ApiResult(null);
+          }
+        case 'role':
+          if (method == 'PATCH') {
+            await support.setMemberRole(
+              topic,
+              uid,
+              SnChatRole.values.firstWhere(
+                (role) => role.name == '${body['role']}',
+                orElse: () => SnChatRole.member,
+              ),
+            );
+            return const _ApiResult(null);
+          }
+        case 'transfer':
+          if (method == 'POST') {
+            await support.transferOwnership(topic, uid);
+            return const _ApiResult(null);
+          }
       }
     }
     if (memberMatch != null && method == 'DELETE') {

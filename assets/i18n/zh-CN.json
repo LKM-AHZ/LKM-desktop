@@ -6434,5 +6434,19 @@
   "chatE2eeDecryptFailed": "无法解密消息，历史记录不可用。",
   "chatNotificationsSuppressed": "此房间已暂停通知",
   "chatPollLinked": "投票",
-  "speakingHint": { "one": "{} 正在发言……", "other": "{} 正在发言……" }
+  "speakingHint": {
+    "one": "{} 正在发言……",
+    "other": "{} 正在发言……"
+  },
+  "chatRoleAdmin": "管理员",
+  "chatSetAdmin": "设为管理员",
+  "chatSetAdminHint": "管理员可以邀请、移除成员，禁言普通成员，以及管理置顶消息。",
+  "chatRevokeAdmin": "撤销管理员",
+  "chatRevokeAdminHint": "撤销后该成员将降为普通成员。",
+  "chatTransferOwnership": "转让群主",
+  "chatTransferOwnershipHint": "转让后你将降为管理员，且无法撤销。确定要转让给 {} 吗？",
+  "chatTransferOwnershipDone": "群主已转让给 {}。",
+  "chatRoleUpdated": "成员角色已更新。",
+  "chatRoleUpdateFailed": "无法更新成员角色。",
+  "chatOwnerBadge": "群主"
 }

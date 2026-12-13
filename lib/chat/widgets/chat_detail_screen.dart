@@ -783,9 +783,12 @@ class _ChatRoomActionMenu extends HookConsumerWidget {
     final chatIdentity = ref.watch(chatRoomIdentityProvider(id));
     final chatRoom = ref.watch(chatRoomProvider(id));
 
-    final isManagable =
-        chatIdentity.value?.accountId == chatRoom.value?.accountId ||
-        chatRoom.value?.type == 1;
+    // 改房间信息群主和管理员都能做；删房间只有群主可以（服务端 hard delete 要求 owner）。
+    final selfRole = chatIdentity.value?.role;
+    final isManagable = selfRole?.isManager ?? false;
+    final isRoomOwner =
+        selfRole == SnChatRole.owner ||
+        chatIdentity.value?.accountId == chatRoom.value?.accountId;
     final canEnableMls =
         isManagable && (chatRoom.value?.encryptionMode ?? 0) == 0;
     final hasMls = !canEnableMls;
@@ -949,7 +952,7 @@ class _ChatRoomActionMenu extends HookConsumerWidget {
               ],
             ),
           ),
-        if (isManagable)
+        if (isRoomOwner)
           PopupMenuItem(
             value: _ChatRoomAction.delete,
             child: Row(
@@ -1318,12 +1321,6 @@ class _MemberListTile extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final roomIdentity = ref.watch(chatRoomIdentityProvider(roomId));
-    final chatRoom = ref.watch(chatRoomProvider(roomId));
-
-    final isManagable =
-        chatRoom.value?.accountId == roomIdentity.value?.accountId ||
-        chatRoom.value?.type == 1;
     final memberNotifier = ref.read(chatMemberListProvider(roomId).notifier);
 
     return ChatMemberListTile(
@@ -1336,7 +1333,6 @@ class _MemberListTile extends HookConsumerWidget {
             context,
             roomId: roomId,
             member: member,
-            canModerate: isManagable,
             onUpdated: () async {
               await memberNotifier.refresh();
             },
@@ -1348,7 +1344,6 @@ class _MemberListTile extends HookConsumerWidget {
           context,
           roomId: roomId,
           member: member,
-          canModerate: isManagable,
           onUpdated: () async {
             await memberNotifier.refresh();
           },

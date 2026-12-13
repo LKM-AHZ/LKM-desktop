@@ -16,6 +16,7 @@ import 'package:island_editor/island_editor.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 
+import 'blocks/solar_code_block.dart';
 import 'blocks/solar_highlight_spoiler_syntaxes.dart';
 import 'solar_context_menu.dart';
 import 'solar_html_codec.dart';
@@ -428,6 +429,9 @@ class _SolarBlockEditorState extends State<SolarBlockEditor> {
     final config = _configuration();
     return {
       ...standardBlockComponentBuilderMap,
+      SolarCodeBlockKeys.type: SolarCodeBlockComponentBuilder(
+        configuration: config,
+      ),
       ...widget.controller.config.blockComponentBuilders,
       // Solar styling on the text-bearing blocks.
       ParagraphBlockKeys.type: ParagraphBlockComponentBuilder(
@@ -502,6 +506,22 @@ class _SolarBlockEditorState extends State<SolarBlockEditor> {
         items.add(hostImageItem);
       }
     }
+    items.add(
+      SelectionMenuItem(
+        getName: () => 'Code Block',
+        icon: (editorState, isSelected, style) => Icon(
+          Icons.code,
+          size: 18.0,
+          color: isSelected
+              ? style.selectionMenuItemSelectedIconColor
+              : style.selectionMenuItemIconColor,
+        ),
+        keywords: ['code', 'code block', 'fence', 'snippet'],
+        handler: (editorState, menuService, context) {
+          insertSolarCodeBlockAfterSelection(editorState);
+        },
+      ),
+    );
     items.addAll(config.slashMenuItems);
     return items;
   }
@@ -579,6 +599,9 @@ class _SolarBlockEditorState extends State<SolarBlockEditor> {
       editorStyle: style,
       blockComponentBuilders: _buildBuilders(),
       characterShortcutEvents: [
+        // Runs before the standard insertNewLine so Enter inside a code block
+        // adds a soft break instead of splitting the block.
+        solarCodeBlockNewLine,
         _buildSlashTrigger(),
         ...standardCharacterShortcutEvents.where(
           (event) => event.character != '/' || event.key == 'slash',

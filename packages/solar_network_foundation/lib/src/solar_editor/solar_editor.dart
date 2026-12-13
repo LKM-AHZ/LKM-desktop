@@ -34,3 +34,4 @@ export 'solar_html_codec.dart';
 export 'solar_markdown_codec.dart';
 export 'blocks/solar_highlight_spoiler_syntaxes.dart';
 export 'blocks/solar_code_highlighter.dart';
+export 'blocks/solar_code_block.dart';

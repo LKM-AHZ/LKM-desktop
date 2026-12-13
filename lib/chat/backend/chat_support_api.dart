@@ -330,6 +330,23 @@ class ChatSupportApi {
     );
   }
 
+  /// Promotes [uid] to admin or demotes them back to member. Owner-only.
+  Future<void> setMemberRole(String roomId, String uid, SnChatRole role) async {
+    await _client.patch(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/members/'
+      '${Uri.encodeComponent(uid)}/role',
+      body: {'role': role.name},
+    );
+  }
+
+  /// Hands the room to [uid]; the previous owner stays on as an admin.
+  Future<void> transferOwnership(String roomId, String uid) async {
+    await _client.post(
+      '/chat/rooms/${Uri.encodeComponent(roomId)}/members/'
+      '${Uri.encodeComponent(uid)}/transfer',
+    );
+  }
+
   Future<Map<String, dynamic>> roomMls(String roomId) async {
     final data = await _client.get(
       '/chat/rooms/${Uri.encodeComponent(roomId)}/mls',

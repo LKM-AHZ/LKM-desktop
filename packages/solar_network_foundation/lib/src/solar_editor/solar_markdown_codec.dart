@@ -17,13 +17,17 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:island_editor/island_editor.dart';
 
+import 'blocks/solar_code_block.dart';
 import 'blocks/solar_highlight_spoiler_syntaxes.dart';
 
 const _deepEquality = DeepCollectionEquality();
 
 /// Decodes Solar markdown into an editor [Document].
 Document solarMarkdownToDocument(String markdown) {
-  final document = markdownToDocument(markdown);
+  final document = markdownToDocument(
+    markdown,
+    markdownParsers: const [SolarCodeBlockParser()],
+  );
   _applySolarInlineSyntaxToDocument(document);
   return document;
 }

@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:island/accounts/widgets/account/account_pfc.dart';
 import 'package:island/accounts/widgets/account/status.dart';
@@ -39,6 +40,26 @@ class ChatMemberListTile extends StatelessWidget {
         spacing: 6,
         children: [
           Flexible(child: Text(member.account.nick)),
+          // Only the two elevated tiers get a marker; a plain member needs none.
+          if (member.role != SnChatRole.member)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: member.role == SnChatRole.owner
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.tertiary,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                member.role.labelKey.tr(),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: member.role == SnChatRole.owner
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Theme.of(context).colorScheme.onTertiary,
+                ),
+              ),
+            ),
           if (member.status != null)
             Flexible(
               child: AccountStatusLabel(

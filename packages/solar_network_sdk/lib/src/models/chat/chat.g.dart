@@ -305,6 +305,13 @@ _SnChatMember _$SnChatMemberFromJson(Map<String, dynamic> json) =>
       status: json['status'] == null
           ? null
           : SnAccountStatus.fromJson(json['status'] as Map<String, dynamic>),
+      role:
+          $enumDecodeNullable(
+            _$SnChatRoleEnumMap,
+            json['role'],
+            unknownValue: SnChatRole.member,
+          ) ??
+          SnChatRole.member,
       realmNick: json['realm_nick'] as String?,
       realmBio: json['realm_bio'] as String?,
       realmExperience: (json['realm_experience'] as num?)?.toInt(),
@@ -340,6 +347,7 @@ Map<String, dynamic> _$SnChatMemberToJson(_SnChatMember instance) =>
       'chat_group': instance.chatGroup?.toJson(),
       'last_read_at': instance.lastReadAt?.toIso8601String(),
       'status': instance.status?.toJson(),
+      'role': _$SnChatRoleEnumMap[instance.role]!,
       'realm_nick': instance.realmNick,
       'realm_bio': instance.realmBio,
       'realm_experience': instance.realmExperience,
@@ -348,6 +356,12 @@ Map<String, dynamic> _$SnChatMemberToJson(_SnChatMember instance) =>
       'realm_label': instance.realmLabel?.toJson(),
       'last_typed': instance.lastTyped?.toIso8601String(),
     };
+
+const _$SnChatRoleEnumMap = {
+  SnChatRole.owner: 'owner',
+  SnChatRole.admin: 'admin',
+  SnChatRole.member: 'member',
+};
 
 _SnChatSummary _$SnChatSummaryFromJson(Map<String, dynamic> json) =>
     _SnChatSummary(

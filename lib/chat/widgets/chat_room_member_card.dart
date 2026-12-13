@@ -57,14 +57,12 @@ final chatRoomMemberDetailsProvider = FutureProvider.autoDispose
 class ChatRoomMemberCard extends HookConsumerWidget {
   final String roomId;
   final SnChatMember member;
-  final bool canModerate;
   final Future<void> Function()? onUpdated;
 
   const ChatRoomMemberCard({
     super.key,
     required this.roomId,
     required this.member,
-    required this.canModerate,
     this.onUpdated,
   });
 
@@ -95,7 +93,6 @@ class ChatRoomMemberCard extends HookConsumerWidget {
       builder: (context) => _ChatRoomMemberActionSheet(
         roomId: roomId,
         member: resolvedMember,
-        canModerate: canModerate,
         onUpdated: onUpdated,
       ),
     );
@@ -118,12 +115,18 @@ class ChatRoomMemberCard extends HookConsumerWidget {
     final hasActiveTimeout =
         activeTimeoutUntil != null &&
         activeTimeoutUntil.isAfter(DateTime.now());
-    // 禁言/解禁 is platform-admin only on the backend, so an admin needs the
-    // action sheet even when they do not own the room. Membership actions stay
-    // on the owner/group check in [canModerate].
+    // 房间 owner 是群主的权威来源；成员行上的 role 在转让之前与之一致。
+    final targetRole = roomAsync.value?.accountId == effectiveMember.accountId
+        ? SnChatRole.owner
+        : effectiveMember.role;
+    final selfRole = ref.watch(chatRoomIdentityProvider(roomId)).value?.role;
+    // 平台管理员保留全站治理能力；房间内则要求严格更高一级，
+    // 管理员之间互不可管，群主不可被任何人管理。
     final isPlatformAdmin = ref.watch(lkmMeProvider).value?.role == 'admin';
-    final canManageTarget = (canModerate || isPlatformAdmin) && !isSelf;
-    final isOwner = roomAsync.value?.accountId == effectiveMember.accountId;
+    final canManageTarget =
+        !isSelf &&
+        (isPlatformAdmin ||
+            (selfRole != null && selfRole.canManage(targetRole)));
 
     final width = math
         .min(MediaQuery.of(context).size.width - 80, 360)
@@ -329,42 +332,7 @@ class ChatRoomMemberCard extends HookConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (isOwner)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Text(
-                      'chatRoleOwner'.tr(),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onPrimary,
-                      ),
-                    ),
-                  )
-                else
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.secondary,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Text(
-                      'chatRoleMember'.tr(),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSecondary,
-                      ),
-                    ),
-                  ),
+                _RoleBadge(role: targetRole),
                 if (isSelf)
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -470,16 +438,43 @@ class ChatRoomMemberCard extends HookConsumerWidget {
   }
 }
 
+class _RoleBadge extends StatelessWidget {
+  const _RoleBadge({required this.role});
+
+  final SnChatRole role;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // Owner stands out in primary; admin borrows tertiary so the two tiers
+    // read apart at a glance without a second colour family.
+    final (background, foreground) = switch (role) {
+      SnChatRole.owner => (scheme.primary, scheme.onPrimary),
+      SnChatRole.admin => (scheme.tertiary, scheme.onTertiary),
+      SnChatRole.member => (scheme.secondary, scheme.onSecondary),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Text(
+        role.labelKey.tr(),
+        style: TextStyle(fontSize: 12, color: foreground),
+      ),
+    );
+  }
+}
+
 class _ChatRoomMemberActionSheet extends HookConsumerWidget {
   final String roomId;
   final SnChatMember member;
-  final bool canModerate;
   final Future<void> Function()? onUpdated;
 
   const _ChatRoomMemberActionSheet({
     required this.roomId,
     required this.member,
-    required this.canModerate,
     this.onUpdated,
   });
 
@@ -563,6 +558,60 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
         showSnackBar('memberRemoved'.tr());
         Navigator.of(context).pop();
         Navigator.of(context).maybePop();
+      }
+    } catch (err) {
+      showErrorAlert(err);
+    }
+  }
+
+  Future<void> _setRole(
+    BuildContext context,
+    WidgetRef ref,
+    SnChatRole role,
+  ) async {
+    final isPromote = role == SnChatRole.admin;
+    final confirmed = await showConfirmAlert(
+      (isPromote ? 'chatSetAdminHint' : 'chatRevokeAdminHint').tr(),
+      (isPromote ? 'chatSetAdmin' : 'chatRevokeAdmin').tr(),
+      icon: isPromote ? Symbols.shield_person : Symbols.person,
+    );
+    if (!confirmed) return;
+
+    final apiClient = ref.read(chatApiProvider);
+    try {
+      await apiClient.patch(
+        '/messager/chat/$roomId/members/${member.accountId}/role',
+        data: {'role': role.name},
+      );
+      await _refreshAfterAction(ref);
+      if (context.mounted) {
+        showSnackBar('chatRoleUpdated'.tr());
+        Navigator.of(context).pop();
+      }
+    } catch (err) {
+      showErrorAlert(err);
+    }
+  }
+
+  Future<void> _transferOwnership(BuildContext context, WidgetRef ref) async {
+    final name = member.nick ?? member.account.nick;
+    final confirmed = await showConfirmAlert(
+      'chatTransferOwnershipHint'.tr(args: [name]),
+      'chatTransferOwnership'.tr(),
+      icon: Symbols.swap_horiz,
+      isDanger: true,
+    );
+    if (!confirmed) return;
+
+    final apiClient = ref.read(chatApiProvider);
+    try {
+      await apiClient.post(
+        '/messager/chat/$roomId/members/${member.accountId}/transfer',
+      );
+      await _refreshAfterAction(ref);
+      if (context.mounted) {
+        showSnackBar('chatTransferOwnershipDone'.tr(args: [name]));
+        Navigator.of(context).pop();
       }
     } catch (err) {
       showErrorAlert(err);
@@ -655,8 +704,22 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
     final hasActiveTimeout =
         activeTimeoutUntil != null &&
         activeTimeoutUntil.isAfter(DateTime.now());
-    // The backend only lets platform admins timeout/untimeout members.
+    // 房间 owner 是群主的权威来源；成员行上的 role 在转让之前与之一致。
+    final targetRole = ref.watch(chatRoomProvider(roomId)).value?.accountId ==
+            member.accountId
+        ? SnChatRole.owner
+        : member.role;
+    final selfRole = ref.watch(chatRoomIdentityProvider(roomId)).value?.role;
+    final isSelf = ref.watch(chatSelfIdProvider) == member.accountId;
+    // 平台管理员保留全站治理能力；房间内则要求严格更高一级。
     final isPlatformAdmin = ref.watch(lkmMeProvider).value?.role == 'admin';
+    final canManageTarget =
+        !isSelf &&
+        (isPlatformAdmin ||
+            (selfRole != null && selfRole.canManage(targetRole)));
+    // 任命/罢免管理员与转让群主只属于群主，且不能作用于群主本人。
+    final canAssignRoles =
+        selfRole == SnChatRole.owner && !isSelf && targetRole != SnChatRole.owner;
 
     final timeoutActions = <Widget>[
       if (hasActiveTimeout)
@@ -717,6 +780,36 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
       ),
     ];
 
+    final roleActions = <Widget>[
+      if (targetRole == SnChatRole.admin)
+        _MemberActionListTile(
+          leading: const Icon(Symbols.person),
+          title: Text('chatRevokeAdmin'.tr()),
+          subtitle: Text('chatRevokeAdminHint'.tr()),
+          onTap: loading.value
+              ? null
+              : () => _setRole(context, ref, SnChatRole.member),
+        )
+      else
+        _MemberActionListTile(
+          leading: const Icon(Symbols.shield_person),
+          title: Text('chatSetAdmin'.tr()),
+          subtitle: Text('chatSetAdminHint'.tr()),
+          onTap: loading.value
+              ? null
+              : () => _setRole(context, ref, SnChatRole.admin),
+        ),
+      _MemberActionListTile(
+        leading: Icon(
+          Symbols.swap_horiz,
+          color: Theme.of(context).colorScheme.error,
+        ),
+        title: Text('chatTransferOwnership'.tr()),
+        isDanger: true,
+        onTap: loading.value ? null : () => _transferOwnership(context, ref),
+      ),
+    ];
+
     return SheetScaffold(
       titleText: 'memberActions'.tr(),
       heightFactor: 0.7,
@@ -769,13 +862,19 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
                 ],
               ),
             ),
-            if (isPlatformAdmin && !isPendingInvite) ...[
+            if (canManageTarget && !isPendingInvite) ...[
               _MemberActionSection(
                 title: 'timeoutActions'.tr(),
                 children: timeoutActions,
               ),
             ],
-            if (canModerate) ...[
+            if (canAssignRoles) ...[
+              _MemberActionSection(
+                title: 'memberRole'.tr(),
+                children: roleActions,
+              ),
+            ],
+            if (canManageTarget) ...[
               _MemberActionSection(
                 title: 'membershipActions'.tr(),
                 children: membershipActions,
@@ -895,7 +994,6 @@ Future<void> showChatRoomMemberCard(
   BuildContext context, {
   required String roomId,
   required SnChatMember member,
-  required bool canModerate,
   Future<void> Function()? onUpdated,
   Offset? offset,
 }) async {
@@ -905,7 +1003,6 @@ Future<void> showChatRoomMemberCard(
     builder: (context) => ChatRoomMemberCard(
       roomId: roomId,
       member: member,
-      canModerate: canModerate,
       onUpdated: onUpdated,
     ),
     alignment: Alignment.center,
@@ -927,12 +1024,6 @@ class ChatRoomMemberRegion extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final roomIdentity = ref.watch(chatRoomIdentityProvider(roomId));
-    final chatRoom = ref.watch(chatRoomProvider(roomId));
-    final canModerate =
-        chatRoom.value?.accountId == roomIdentity.value?.accountId ||
-        chatRoom.value?.type == 1;
-
     return GestureDetector(
       child: child,
       onTapDown: (details) {
@@ -940,7 +1031,6 @@ class ChatRoomMemberRegion extends HookConsumerWidget {
           context,
           roomId: roomId,
           member: member,
-          canModerate: canModerate,
           offset: details.localPosition,
         );
       },
