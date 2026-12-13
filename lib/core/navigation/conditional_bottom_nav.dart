@@ -11,7 +11,8 @@ const kTabRoutes = [
   '/search',
   '/chat',
   '/account',
-  '/files',
+  '/library/files',
+  '/mini-apps',
   '/creators',
 ];
 

@@ -7,6 +7,8 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/files_api.dart';
+import 'package:island/files/upload_dialog.dart';
+import 'package:island/files/library_screen.dart';
 import 'package:island/posts/widgets/compose/post_item.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -14,7 +16,6 @@ import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/content/image.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mime/mime.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -65,20 +66,23 @@ class FileDetailScreen extends HookConsumerWidget {
         final api = ref.read(filesApiProvider);
         final info = await session.run(() => api.downloadUrl(value.id));
         if (info.isPresigned) {
-          await launchUrlString(info.url, mode: LaunchMode.externalApplication);
+          if (!await launchUrlString(
+            info.url,
+            mode: LaunchMode.externalApplication,
+          )) {
+            throw StateError('libraryUpload.openFailed'.tr());
+          }
         } else {
           final bytes = await session.run(() => api.downloadBytes(value.id));
-          await FilePicker.saveFile(
+          final saved = await FilePicker.saveFile(
             fileName: value.originalName,
             bytes: bytes,
             mimeType: value.mimeType,
           );
+          if (saved == null) return;
         }
-        // 计次失败不能阻断实际下载；成功后刷新详情里的计数。
-        try {
-          await session.run(() => api.recordDownload(value.id));
-          ref.invalidate(fileDetailProvider(value.id));
-        } catch (_) {}
+        ref.invalidate(fileDetailProvider(value.id));
+        ref.invalidate(libraryFilesProvider);
         if (context.mounted) showSnackBar('library.downloadStarted'.tr());
       } catch (error) {
         if (context.mounted) showSnackBar('$error');
@@ -90,7 +94,13 @@ class FileDetailScreen extends HookConsumerWidget {
     Future<void> preview(LkmFile value) async {
       busy.value = true;
       try {
-        final extension = value.mimeType == 'application/pdf'
+        final office = RegExp(
+          r'\.(docx?|pptx?|odt|odp)$',
+          caseSensitive: false,
+        ).hasMatch(value.originalName);
+        final extension = office
+            ? 'pdf'
+            : value.mimeType == 'application/pdf'
             ? 'pdf'
             : value.mimeType.startsWith('text/')
             ? 'txt'
@@ -103,7 +113,7 @@ class FileDetailScreen extends HookConsumerWidget {
           throw StateError('libraryMore.previewUnsupported'.tr());
         }
         final bytes = await session.run(
-          () => ref.read(filesApiProvider).downloadBytes(value.id),
+          () => ref.read(filesApiProvider).previewBytes(value.id),
         );
         final directory = await getTemporaryDirectory();
         final output = File(
@@ -124,7 +134,15 @@ class FileDetailScreen extends HookConsumerWidget {
     Future<void> uploadVersion(LkmFile value) async {
       busy.value = true;
       try {
-        await _upload(ref, versionOf: value.id);
+        final uploaded = await showLibraryUploadDialog(
+          context,
+          ref,
+          versionOf: value,
+        );
+        if (uploaded == null) return;
+        ref.invalidate(libraryFilesProvider);
+        ref.invalidate(myQuotasProvider);
+        if (context.mounted) showSnackBar('libraryUpload.success'.tr());
         ref.invalidate(fileVersionsProvider(id));
         ref.invalidate(fileDetailProvider(id));
       } catch (error) {
@@ -173,7 +191,21 @@ class FileDetailScreen extends HookConsumerWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _Info('library.category'.tr(), value.categoryName),
+            if (value.documentCode != null)
+              _Info('libraryUpload.documentCode'.tr(), value.documentCode!),
+            _Info('library.versions'.tr(), 'v${value.version}'),
+            _Info(
+              'libraryUpload.classification'.tr(),
+              'libraryUpload.${value.classification}'.tr(),
+            ),
+            if (value.projectId != null)
+              _Info('libraryUpload.project'.tr(), value.projectId!),
+            _Info(
+              'library.category'.tr(),
+              value.categoryName.isEmpty
+                  ? value.categoryId
+                  : value.categoryName,
+            ),
             _Info('library.size'.tr(), _size(value.size)),
             _Info('library.uploader'.tr(), value.uploaderName),
             _Info(
@@ -217,11 +249,13 @@ class FileDetailScreen extends HookConsumerWidget {
                 label: Text('libraryMore.preview'.tr()),
                 onPressed: busy.value ? null : () => preview(value),
               ),
-            OutlinedButton.icon(
-              onPressed: busy.value ? null : () => uploadVersion(value),
-              icon: const Icon(Icons.upload_file),
-              label: Text('libraryMore.uploadVersion'.tr()),
-            ),
+            if (session.userId == value.uploaderId &&
+                (value.isApproved || value.isPending))
+              OutlinedButton.icon(
+                onPressed: busy.value ? null : () => uploadVersion(value),
+                icon: const Icon(Icons.upload_file),
+                label: Text('libraryMore.uploadVersion'.tr()),
+              ),
             FilledButton.icon(
               onPressed: busy.value || !value.isApproved
                   ? null
@@ -249,8 +283,9 @@ class FileDetailScreen extends HookConsumerWidget {
                       children: [
                         for (final version in items)
                           ListTile(
-                            onTap: () =>
-                                context.router.push(FileDetailRoute(id: version.id)),
+                            onTap: () => context.router.push(
+                              FileDetailRoute(id: version.id),
+                            ),
                             contentPadding: EdgeInsets.zero,
                             title: Text(
                               'v${version.version} · ${version.originalName}',
@@ -305,7 +340,7 @@ class _StatusChip extends StatelessWidget {
       _ => Theme.of(context).colorScheme.tertiary,
     };
     return Chip(
-      label: Text(status),
+      label: Text('libraryUpload.status.$status'.tr()),
       labelStyle: TextStyle(color: color),
       side: BorderSide(color: color),
       visualDensity: VisualDensity.compact,
@@ -340,35 +375,4 @@ String _size(int bytes) {
   if (bytes < 1024) return '$bytes B';
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-}
-
-Future<void> _upload(
-  WidgetRef ref, {
-  String categoryId = '',
-  String? versionOf,
-}) async {
-  final picked = await FilePicker.pickFile();
-  if (picked == null) return;
-  final bytes = await picked.xFile.readAsBytes();
-  final mime =
-      lookupMimeType(picked.name, headerBytes: bytes) ??
-      'application/octet-stream';
-  final api = ref.read(filesApiProvider);
-  await ref
-      .read(lkmApiSessionProvider)
-      .run(
-        () => versionOf == null
-            ? api.upload(
-                bytes: bytes,
-                originalName: picked.name,
-                mimeType: mime,
-                categoryId: categoryId,
-              )
-            : api.uploadVersion(
-                versionOf,
-                bytes: bytes,
-                originalName: picked.name,
-                mimeType: mime,
-              ),
-      );
 }

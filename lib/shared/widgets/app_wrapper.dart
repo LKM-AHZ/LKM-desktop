@@ -1049,8 +1049,17 @@ class AppWrapper extends HookConsumerWidget {
       return;
     }
 
-    final bottomNavRoutes = ['/', '/explore', '/chat', '/account'];
-    if (bottomNavRoutes.contains(path)) {
+    final tabRoutes = [
+      '/',
+      '/explore',
+      '/search',
+      '/chat',
+      '/account',
+      '/creators',
+      '/library/files',
+      '/mini-apps',
+    ];
+    if (tabRoutes.contains(path)) {
       context.router.navigatePath(path);
       if (!kIsWeb &&
           (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {

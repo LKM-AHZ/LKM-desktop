@@ -6054,6 +6054,7 @@
     "previous": "Previous",
     "next": "Next",
     "categories": {
+      "icSemiconductor": "Integrated Circuits & Semiconductors",
       "appliedScience": "Applied Sciences",
       "basicScience": "Basic Sciences",
       "biology": "Life Sciences",
@@ -6495,5 +6496,37 @@
   "chatJoinByNumberHint": "Group number or name",
   "chatJoinByNumberEmpty": "Enter a group number or part of a group name.",
   "chatJoinByNumberNoResult": "No public group matches that.",
-  "chatJoinAlready": "Joined"
+  "chatJoinAlready": "Joined",
+  "libraryUpload": {
+    "description": "Description",
+    "tags": "Tags (separate with commas)",
+    "classification": "Visibility",
+    "public": "Public",
+    "internal": "Signed-in members",
+    "confidential": "Uploader and project members",
+    "project": "Related project",
+    "noProject": "No project",
+    "uncategorized": "Uncategorized",
+    "projectsRetry": "Could not load projects. Retry",
+    "visibilityHint": "Uploads require approval before others can preview or download. Confidential files without a project are only visible to you and administrators.",
+    "versionHint": "New revision of {}. Category, visibility and project are inherited; the previous revision is preserved.",
+    "success": "Uploaded and awaiting review",
+    "documentCode": "Document code",
+    "openFailed": "Could not open the download link",
+    "status": {
+      "approved": "Approved",
+      "pending": "Pending",
+      "rejected": "Rejected",
+      "deleted": "Deleted"
+    },
+    "clearSearch": "Clear search"
+  },
+  "navigationEditor": {
+    "hint": "Drag handles to reorder pages. Hide a page or add it back below.",
+    "selectedCount": "Visible pages: {count}",
+    "empty": "No pages shown. Add pages below to display this navigation.",
+    "available": "Add pages",
+    "hide": "Hide {page}",
+    "reorder": "Drag to reorder"
+  }
 }

@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/account_pod.dart';
 import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/theme.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/notifications/notification.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
@@ -31,7 +32,8 @@ class TabDestination {
   });
 }
 
-/// Every root tab, in route order.
+/// Every root tab, in default navigation order.
+/// Route indices follow the shell stack and stay independent of visual order.
 ///
 /// Labels and badge counts are resolved when the shell builds, so this is a
 /// getter rather than a const list.
@@ -80,6 +82,33 @@ List<TabDestination> get allTabDestinations => [
     ),
   ),
   TabDestination(
+    id: 'library',
+    routeIndex: 6,
+    routePath: '/library/files',
+    label: 'library.title'.tr(),
+    navigationIcon: Symbols.folder_open_rounded,
+    iconBuilder: (selected) =>
+        Icon(Symbols.folder_open_rounded, fill: selected ? 1 : null),
+  ),
+  TabDestination(
+    id: 'mini-apps',
+    routeIndex: 7,
+    routePath: '/mini-apps',
+    label: 'miniApps.title'.tr(),
+    navigationIcon: Symbols.apps_rounded,
+    iconBuilder: (selected) =>
+        Icon(Symbols.apps_rounded, fill: selected ? 1 : null),
+  ),
+  TabDestination(
+    id: 'creators',
+    routeIndex: 5,
+    routePath: '/creators',
+    label: 'creatorHub'.tr(),
+    navigationIcon: Symbols.design_services_rounded,
+    iconBuilder: (selected) =>
+        Icon(Symbols.design_services_rounded, fill: selected ? 1 : null),
+  ),
+  TabDestination(
     id: 'account',
     routeIndex: 4,
     routePath: '/account',
@@ -104,15 +133,6 @@ List<TabDestination> get allTabDestinations => [
         );
       },
     ),
-  ),
-  TabDestination(
-    id: 'creators',
-    routeIndex: 5,
-    routePath: '/creators',
-    label: 'creatorHub'.tr(),
-    navigationIcon: Symbols.design_services_rounded,
-    iconBuilder: (selected) =>
-        Icon(Symbols.design_services_rounded, fill: selected ? 1 : null),
   ),
 ];
 
@@ -222,7 +242,7 @@ class _NavigationCustomizationSheetState
   @override
   void initState() {
     super.initState();
-    final container = ProviderScope.containerOf(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     final dashboardEnabled = container.read(
       appSettingsProvider.select((settings) => settings.dashboardEnabled),
     );
@@ -236,158 +256,316 @@ class _NavigationCustomizationSheetState
     _bottomIds =
         (_hasBottomOverride ? customization.bottomIds : kDefaultBottomNavIds)
             .where(allIds.contains)
+            .toSet()
             .toList();
 
-    final sanitizedRail = customization.railIds.where(allIds.contains).toList();
+    final sanitizedRail = customization.railIds
+        .where(allIds.contains)
+        .toSet()
+        .toList();
     _railIds = _hasRailOverride ? sanitizedRail : allIds;
   }
 
   @override
   Widget build(BuildContext context) {
-    final destinationById = {for (final d in _allDestinations) d.id: d};
+    final colors = Theme.of(context).colorScheme;
+    final notifier = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(navCustomizationProvider.notifier);
 
-    return SheetScaffold(
-      titleText: 'customizeNavigation'.tr(),
-      actions: [
-        IconButton(
-          onPressed: () {
-            ProviderScope.containerOf(
-              context,
-            ).read(navCustomizationProvider.notifier).restoreDefaults();
-            Navigator.of(context).pop();
-          },
-          icon: const Icon(Symbols.refresh_rounded),
-          tooltip: 'restoreDefaults'.tr(),
+    return Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: SolRadius.sheetRadius,
+      clipBehavior: Clip.antiAlias,
+      child: SheetScaffold(
+        heightFactor: 0.9,
+        titleText: 'customizeNavigation'.tr(),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                key: const ValueKey('navigation-editor-scroll'),
+                padding: const EdgeInsets.all(SolSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'navigationEditor.hint'.tr(),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: SolSpace.lg),
+                    _NavigationLayoutSection(
+                      id: 'bottom',
+                      title: 'bottomNavigation'.tr(),
+                      icon: Symbols.bottom_navigation,
+                      destinations: _allDestinations,
+                      selectedIds: _bottomIds,
+                      onChanged: (ids) => setState(() => _bottomIds = ids),
+                    ),
+                    const SizedBox(height: SolSpace.lg),
+                    _NavigationLayoutSection(
+                      id: 'rail',
+                      title: 'railNavigation'.tr(),
+                      icon: Symbols.side_navigation,
+                      destinations: _allDestinations,
+                      selectedIds: _railIds,
+                      onChanged: (ids) => setState(() => _railIds = ids),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            DecoratedBox(
+              key: const ValueKey('navigation-editor-footer'),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerLow,
+                border: Border(
+                  top: BorderSide(
+                    color: colors.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.all(SolSpace.lg),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: () {
+                          notifier.restoreDefaults();
+                          Navigator.of(context).pop();
+                        },
+                        icon: const Icon(Symbols.refresh_rounded, size: 20),
+                        label: Text(
+                          'restoreDefaults'.tr(),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: SolSpace.sm),
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const ValueKey('navigation-editor-save'),
+                        onPressed: () {
+                          notifier.setLayouts(
+                            bottomIds: _bottomIds,
+                            railIds: _railIds,
+                          );
+                          Navigator.of(context).pop();
+                        },
+                        icon: const Icon(Symbols.check_rounded, size: 20),
+                        label: Text('save'.tr()),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-        IconButton(
-          onPressed: () {
-            ProviderScope.containerOf(context)
-                .read(navCustomizationProvider.notifier)
-                .setLayouts(bottomIds: _bottomIds, railIds: _railIds);
-            Navigator.of(context).pop();
-          },
-          icon: const Icon(Symbols.save_rounded),
-        ),
-      ],
-      child: Material(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      ),
+    );
+  }
+}
+
+class _NavigationLayoutSection extends StatelessWidget {
+  const _NavigationLayoutSection({
+    required this.id,
+    required this.title,
+    required this.icon,
+    required this.destinations,
+    required this.selectedIds,
+    required this.onChanged,
+  });
+
+  final String id;
+  final String title;
+  final IconData icon;
+  final List<TabDestination> destinations;
+  final List<String> selectedIds;
+  final ValueChanged<List<String>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final byId = {
+      for (final destination in destinations) destination.id: destination,
+    };
+    final available = destinations
+        .where((destination) => !selectedIds.contains(destination.id))
+        .toList();
+    return Material(
+      color: colors.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: SolRadius.cardRadius,
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(SolSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Text(
-                  'bottomNavigation'.tr(),
-                  style: Theme.of(context).textTheme.titleMedium,
+                Container(
+                  padding: const EdgeInsets.all(SolSpace.sm),
+                  decoration: BoxDecoration(
+                    color: colors.secondaryContainer,
+                    borderRadius: const BorderRadius.all(
+                      Radius.circular(SolRadius.sm),
+                    ),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: colors.onSecondaryContainer,
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _allDestinations.map((d) {
-                    final selected = _bottomIds.contains(d.id);
-                    return FilterChip(
-                      selected: selected,
-                      label: Text(d.label),
-                      avatar: Icon(d.navigationIcon, size: 16),
-                      onSelected: (value) {
-                        setState(() {
-                          if (value) {
-                            if (!_bottomIds.contains(d.id)) {
-                              _bottomIds.add(d.id);
-                            }
-                          } else {
-                            _bottomIds.remove(d.id);
-                          }
-                        });
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 8),
-                ReorderableListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  buildDefaultDragHandles: false,
-                  itemCount: _bottomIds.length,
-                  onReorder: (oldIndex, newIndex) {
-                    setState(() {
-                      if (newIndex > oldIndex) newIndex -= 1;
-                      final item = _bottomIds.removeAt(oldIndex);
-                      _bottomIds.insert(newIndex, item);
-                    });
-                  },
-                  itemBuilder: (context, index) {
-                    final id = _bottomIds[index];
-                    final destination = destinationById[id]!;
-                    return ListTile(
-                      key: ValueKey('bottom_$id'),
-                      leading: Icon(destination.navigationIcon),
-                      title: Text(destination.label),
-                      trailing: ReorderableDragStartListener(
-                        index: index,
-                        child: const Icon(Symbols.drag_handle_rounded),
+                const SizedBox(width: SolSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'railNavigation'.tr(),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _allDestinations.map((d) {
-                    final selected = _railIds.contains(d.id);
-                    return FilterChip(
-                      selected: selected,
-                      label: Text(d.label),
-                      avatar: Icon(d.navigationIcon, size: 16),
-                      onSelected: (value) {
-                        setState(() {
-                          if (value) {
-                            if (!_railIds.contains(d.id)) _railIds.add(d.id);
-                          } else {
-                            _railIds.remove(d.id);
-                          }
-                        });
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 8),
-                ReorderableListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _railIds.length,
-                  buildDefaultDragHandles: false,
-                  onReorder: (oldIndex, newIndex) {
-                    setState(() {
-                      if (newIndex > oldIndex) newIndex -= 1;
-                      final item = _railIds.removeAt(oldIndex);
-                      _railIds.insert(newIndex, item);
-                    });
-                  },
-                  itemBuilder: (context, index) {
-                    final id = _railIds[index];
-                    final destination = destinationById[id]!;
-                    return ListTile(
-                      key: ValueKey('rail_$id'),
-                      leading: Icon(destination.navigationIcon),
-                      title: Text(destination.label),
-                      trailing: ReorderableDragStartListener(
-                        index: index,
-                        child: const Icon(Symbols.drag_handle_rounded),
+                      Text(
+                        'navigationEditor.selectedCount'.tr(
+                          namedArgs: {'count': '${selectedIds.length}'},
+                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
-                    );
-                  },
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: SolSpace.md),
+            if (selectedIds.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(SolSpace.md),
+                child: Text(
+                  'navigationEditor.empty'.tr(),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              ReorderableListView.builder(
+                shrinkWrap: true,
+                primary: false,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                itemCount: selectedIds.length,
+                onReorder: (oldIndex, newIndex) {
+                  final ids = [...selectedIds];
+                  if (newIndex > oldIndex) newIndex -= 1;
+                  ids.insert(newIndex, ids.removeAt(oldIndex));
+                  onChanged(ids);
+                },
+                itemBuilder: (context, index) {
+                  final destination = byId[selectedIds[index]]!;
+                  return Padding(
+                    key: ValueKey('${id}_${destination.id}'),
+                    padding: const EdgeInsets.only(bottom: SolSpace.xs),
+                    child: Material(
+                      color: colors.surfaceContainerLow,
+                      borderRadius: SolRadius.menuRadius,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.only(
+                          left: SolSpace.md,
+                          right: SolSpace.xs,
+                        ),
+                        minLeadingWidth: 24,
+                        horizontalTitleGap: SolSpace.sm,
+                        leading: Icon(
+                          destination.navigationIcon,
+                          size: 22,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        title: Text(
+                          destination.label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              key: ValueKey('hide_${id}_${destination.id}'),
+                              tooltip: 'navigationEditor.hide'.tr(
+                                namedArgs: {'page': destination.label},
+                              ),
+                              onPressed: () => onChanged(
+                                [...selectedIds]..remove(destination.id),
+                              ),
+                              icon: const Icon(
+                                Symbols.remove_circle_outline_rounded,
+                                size: 20,
+                              ),
+                            ),
+                            ReorderableDragStartListener(
+                              key: ValueKey('drag_${id}_${destination.id}'),
+                              index: index,
+                              child: MouseRegion(
+                                cursor: SystemMouseCursors.grab,
+                                child: Tooltip(
+                                  message: 'navigationEditor.reorder'.tr(),
+                                  child: const SizedBox.square(
+                                    dimension: SolSpace.control,
+                                    child: Icon(
+                                      Symbols.drag_handle_rounded,
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            if (available.isNotEmpty) ...[
+              const SizedBox(height: SolSpace.sm),
+              Text(
+                'navigationEditor.available'.tr(),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: SolSpace.sm),
+              Wrap(
+                spacing: SolSpace.sm,
+                runSpacing: SolSpace.sm,
+                children: [
+                  for (final destination in available)
+                    ActionChip(
+                      key: ValueKey('add_${id}_${destination.id}'),
+                      avatar: const Icon(Symbols.add_rounded, size: 18),
+                      label: Text(destination.label),
+                      onPressed: () =>
+                          onChanged([...selectedIds, destination.id]),
+                    ),
+                ],
+              ),
+            ],
+          ],
         ),
       ),
     );

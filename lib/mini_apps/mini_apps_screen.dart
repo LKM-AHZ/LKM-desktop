@@ -13,6 +13,7 @@ import 'package:island/mini_apps/host/mini_app_asset_url.dart';
 import 'package:island/mini_apps/host/mini_app_host.dart';
 import 'package:island/mini_apps/mini_app_bridge.dart';
 import 'package:island/mini_apps/mini_app_manifest.dart';
+import 'package:island/shared/widgets/page_app_bar.dart';
 
 class MiniAppsScreen extends ConsumerWidget {
   const MiniAppsScreen({super.key});
@@ -21,7 +22,13 @@ class MiniAppsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = context.locale.toLanguageTag();
     return Scaffold(
-      appBar: AppBar(title: Text('miniApps.title'.tr())),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: SolDrawerButton.isShownIn(context)
+            ? const SolDrawerButton()
+            : null,
+        title: Text('miniApps.title'.tr()),
+      ),
       body: ref
           .watch(miniAppCatalogProvider)
           .when(
@@ -44,27 +51,27 @@ class MiniAppsScreen extends ConsumerWidget {
               return visible.isEmpty
                   ? Center(child: Text('miniApps.empty'.tr()))
                   : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: visible.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final app = visible[index];
-                      return Card(
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.all(16),
-                          leading: Text(
-                            app.icon,
-                            style: const TextStyle(fontSize: 32),
+                      padding: const EdgeInsets.all(16),
+                      itemCount: visible.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final app = visible[index];
+                        return Card(
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.all(16),
+                            leading: Text(
+                              app.icon,
+                              style: const TextStyle(fontSize: 32),
+                            ),
+                            title: Text(app.name(locale)),
+                            subtitle: Text(app.description(locale)),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () =>
+                                context.router.pushPath('/mini-apps/${app.id}'),
                           ),
-                          title: Text(app.name(locale)),
-                          subtitle: Text(app.description(locale)),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () =>
-                              context.router.pushPath('/mini-apps/${app.id}'),
-                        ),
-                      );
-                    },
-                  );
+                        );
+                      },
+                    );
             },
           ),
     );

@@ -1,4 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:island/core/theme.dart';
 
 import 'package:dio/dio.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
@@ -59,8 +64,10 @@ final _probedAddresses = <String>[];
 /// so the explore preferences are read exactly as the app reads them.
 Future<void> _pumpSettings(
   WidgetTester tester,
-  Map<String, Object> prefsValues,
-) async {
+  Map<String, Object> prefsValues, {
+  Brightness brightness = Brightness.light,
+  Locale locale = const Locale('en', 'US'),
+}) async {
   _probedAddresses.clear();
   SharedPreferences.setMockInitialValues(prefsValues);
   final prefs = await SharedPreferences.getInstance();
@@ -102,32 +109,40 @@ Future<void> _pumpSettings(
 
   await tester.runAsync(() async {
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: _container,
-        child: EasyLocalization(
-          supportedLocales: const [Locale('en', 'US')],
-          path: 'assets/i18n',
-          saveLocale: false,
-          child: Builder(
-            builder: (context) => MaterialApp.router(
-              routerConfig: config,
-              // Exercise settings behavior without loading a GPU shader in the
-              // headless test engine.
-              theme: ThemeData(splashFactory: InkRipple.splashFactory),
-              locale: const Locale('en', 'US'),
-              supportedLocales: const [Locale('en', 'US')],
-              // The app root supplies a legacy Material ancestor for packages
-              // that still read Flutter's material library (dropdown_button2).
-              builder: (context, child) => legacy_material.Material(
-                type: legacy_material.MaterialType.transparency,
-                child: child ?? const SizedBox.shrink(),
+      RepaintBoundary(
+        key: const ValueKey('settings-capture'),
+        child: UncontrolledProviderScope(
+          container: _container,
+          child: EasyLocalization(
+            supportedLocales: [locale],
+            path: 'assets/i18n',
+            saveLocale: false,
+            startLocale: locale,
+            child: Builder(
+              builder: (context) => MaterialApp.router(
+                routerConfig: config,
+                debugShowCheckedModeBanner: false,
+                // Exercise settings behavior without loading a GPU shader in the
+                // headless test engine.
+                theme: createAppTheme(
+                  brightness,
+                  _container.read(appSettingsProvider),
+                ).copyWith(splashFactory: InkRipple.splashFactory),
+                locale: locale,
+                supportedLocales: [locale],
+                // The app root supplies a legacy Material ancestor for packages
+                // that still read Flutter's material library (dropdown_button2).
+                builder: (context, child) => legacy_material.Material(
+                  type: legacy_material.MaterialType.transparency,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+                localizationsDelegates: [
+                  ...context.localizationDelegates,
+                  ...GlobalMaterialLocalizations.delegates,
+                  flutter_localizations.GlobalMaterialLocalizations.delegate,
+                  flutter_localizations.GlobalCupertinoLocalizations.delegate,
+                ],
               ),
-              localizationsDelegates: [
-                ...context.localizationDelegates,
-                ...GlobalMaterialLocalizations.delegates,
-                flutter_localizations.GlobalMaterialLocalizations.delegate,
-                flutter_localizations.GlobalCupertinoLocalizations.delegate,
-              ],
             ),
           ),
         ),
@@ -157,6 +172,37 @@ Future<void> _teardown(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
 }
 
+Future<void> _selectCategory(WidgetTester tester, String id) async {
+  final row = find.byKey(ValueKey('settings-category-$id'));
+  await tester.scrollUntilVisible(
+    row,
+    120,
+    scrollable: find.descendant(
+      of: find.byKey(const PageStorageKey('settings-category-scroll')),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _captureSettings(WidgetTester tester, String name) async {
+  final directory = Platform.environment['LKM_SETTINGS_SCREENSHOTS'];
+  if (directory == null) return;
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(const ValueKey('settings-capture')),
+  );
+  await tester.runAsync(() async {
+    final image = await boundary.toImage();
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final file = File('$directory/$name.png');
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes!.buffer.asUint8List());
+    image.dispose();
+  });
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -174,7 +220,7 @@ void main() {
     // The migration target: the algorithm controls moved out of the explore
     // sheet and into a settings category of their own.
     expect(find.text('Explore'), findsOneWidget);
-    await tester.tap(find.text('Explore'));
+    await _selectCategory(tester, 'Explore');
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
@@ -200,7 +246,7 @@ void main() {
     tester,
   ) async {
     await _pumpSettings(tester, const {});
-    await tester.tap(find.text('Explore'));
+    await _selectCategory(tester, 'Explore');
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Personalized'));
@@ -253,7 +299,7 @@ void main() {
             .text,
         'Draft Font',
       );
-      await tester.tap(find.text('Connection'));
+      await _selectCategory(tester, 'Connection');
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('settings-lkm-url')),
@@ -279,7 +325,7 @@ void main() {
     'connection testing probes the draft without switching the saved server',
     (tester) async {
       await _pumpSettings(tester, const {});
-      await tester.tap(find.text('Connection'));
+      await _selectCategory(tester, 'Connection');
       await tester.pumpAndSettle();
       final saved = _container.read(lkmServerUrlProvider);
       await tester.enterText(
@@ -310,4 +356,58 @@ void main() {
       await _teardown(tester);
     },
   );
+  for (final brightness in [Brightness.light, Brightness.dark]) {
+    testWidgets('settings category panel fits and selects in ${brightness.name}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final (family, asset) in [
+        ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+        ('Nunito', 'assets/fonts/Nunito-Regular.ttf'),
+        ('NotoSansSC', 'assets/fonts/NotoSansSC-Regular.otf'),
+        (
+          'packages/material_symbols_icons/MaterialSymbolsRounded',
+          'packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf',
+        ),
+        (
+          'packages/material_symbols_icons/MaterialSymbolsOutlined',
+          'packages/material_symbols_icons/lib/fonts/MaterialSymbolsOutlined.ttf',
+        ),
+      ]) {
+        await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
+      }
+      await _pumpSettings(
+        tester,
+        const {},
+        brightness: brightness,
+        locale: const Locale('zh', 'CN'),
+      );
+      expect(
+        find.byKey(const ValueKey('settings-category-panel')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<ListTile>(
+              find.byKey(const ValueKey('settings-category-Appearance')),
+            )
+            .selected,
+        isTrue,
+      );
+      await _selectCategory(tester, 'Navigation');
+      expect(
+        tester
+            .widget<ListTile>(
+              find.byKey(const ValueKey('settings-category-Navigation')),
+            )
+            .selected,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+      await _captureSettings(tester, 'settings-panel-${brightness.name}');
+      await _teardown(tester);
+    });
+  }
 }

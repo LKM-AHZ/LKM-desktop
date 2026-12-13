@@ -16,6 +16,10 @@ class LkmFile {
     required this.size,
     required this.status,
     this.uploaderName = '',
+    this.uploaderId = '',
+    this.documentCode,
+    this.classification = 'public',
+    this.projectId,
     this.categoryId = '',
     this.categoryName = '',
     this.description = '',
@@ -34,6 +38,10 @@ class LkmFile {
   final int size;
   final String status;
   final String uploaderName;
+  final String uploaderId;
+  final String? documentCode;
+  final String classification;
+  final String? projectId;
   final String categoryId;
   final String categoryName;
   final String description;
@@ -58,6 +66,10 @@ class LkmFile {
       size: json['size'] is num ? (json['size'] as num).toInt() : 0,
       status: '${json['status'] ?? ''}',
       uploaderName: '${json['uploader_name'] ?? ''}',
+      uploaderId: '${json['uploader_id'] ?? ''}',
+      documentCode: json['document_code'] as String?,
+      classification: '${json['classification'] ?? 'public'}',
+      projectId: json['project_id'] as String?,
       categoryId: '${json['category_id'] ?? ''}',
       categoryName: '${json['category_name'] ?? ''}',
       description: '${json['description'] ?? ''}',
@@ -129,8 +141,7 @@ class FilesApi {
         : base;
   }
 
-  /// Inline (image) URL for an approved file. Rendering it still needs the
-  /// bearer header — the endpoint requires `files_download`.
+  /// Inline preview URL. Restricted files still require the bearer header.
   String previewUrl(String fileId) =>
       '$_origin$kApiPathPrefix/files/$fileId/preview';
 
@@ -140,6 +151,8 @@ class FilesApi {
     String categoryId = '',
     String description = '',
     List<String> tags = const [],
+    String classification = 'public',
+    String? projectId,
   }) async {
     final body = await _client.post(
       '/files/upload-init',
@@ -149,6 +162,8 @@ class FilesApi {
         'category_id': categoryId,
         'description': description,
         'tags': tags,
+        'classification': classification,
+        'project_id': ?projectId,
       },
     );
     if (body is! Map) {
@@ -190,41 +205,24 @@ class FilesApi {
     String? status,
     String sort = 'newest',
     String? mimePrefix,
+    String? keyword,
   }) async {
-    Future<ApiPage<LkmFile>> fetch(int index, int size) => _client.getPage(
+    return _client.getPage(
       '/files',
       query: {
-        'page': index,
-        'limit': size,
+        'page': page,
+        'limit': limit,
         'category_id': ?categoryId,
         'status': ?status,
         'sort': sort,
+        'mime_prefix': ?mimePrefix,
+        'keyword': ?keyword,
       },
       parseItem: LkmFile.fromJson,
     );
-    if (mimePrefix == null) return fetch(page, limit);
-    // ponytail: service has no MIME filter; scan pages on demand. Move this
-    // predicate server-side if library size makes the linear scan expensive.
-    final matches = <LkmFile>[];
-    var index = 1;
-    while (true) {
-      final result = await fetch(index, 100);
-      matches.addAll(
-        result.items.where((f) => f.mimeType.startsWith(mimePrefix)),
-      );
-      if (!result.hasMore) break;
-      index++;
-    }
-    final offset = (page - 1) * limit;
-    return ApiPage(
-      items: matches.skip(offset).take(limit).toList(),
-      total: matches.length,
-      page: page,
-      pages: (matches.length / limit).ceil(),
-    );
   }
 
-  /// `GET /files/{id}/versions` — the uploader's previous revisions.
+  /// `GET /files/{id}/versions` — revisions visible to the current viewer.
   Future<List<LkmFile>> versions(String fileId) =>
       _client.getList('/files/$fileId/versions', parseItem: LkmFile.fromJson);
 
@@ -261,6 +259,13 @@ class FilesApi {
     return _client.getBytes('/files/$fileId/content');
   }
 
+  /// Fetches the server preview, including converted Office PDFs.
+  Future<Uint8List> previewBytes(String fileId) =>
+      _client.getBytes('/files/$fileId/preview');
+
+  Future<List<Map<String, dynamic>>> uploadProjects() =>
+      _client.getList('/files/upload-projects', parseItem: (row) => row);
+
   /// `POST /files/{id}/download` — records one download, returns the new count.
   Future<int> recordDownload(String fileId) async {
     final data = await _client.post('/files/$fileId/download');
@@ -277,6 +282,8 @@ class FilesApi {
     String categoryId = '',
     String description = '',
     List<String> tags = const [],
+    String classification = 'public',
+    String? projectId,
     void Function(double? progress)? onProgress,
   }) async {
     final init = await uploadInit(
@@ -285,6 +292,8 @@ class FilesApi {
       categoryId: categoryId,
       description: description,
       tags: tags,
+      classification: classification,
+      projectId: projectId,
     );
     if (init.mode == LkmUploadMode.direct &&
         init.presignedUrl != null &&
@@ -310,6 +319,8 @@ class FilesApi {
       'category_id': categoryId,
       'description': description,
       'tags': jsonEncode(tags),
+      'classification': classification,
+      'project_id': ?projectId,
     });
     final body = await _client.postForm('/files', form: form);
     if (body is! Map) {

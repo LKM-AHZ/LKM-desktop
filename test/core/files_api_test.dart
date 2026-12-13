@@ -104,19 +104,48 @@ void main() {
     expect(utf8.decode(await api.downloadBytes('f1')), content);
   });
 
-  test('MIME filtering scans later pages before paginating matches', () async {
+  test('search and MIME filters use one server-paginated request', () async {
+    final adapter = _Adapter(
+      (options) => _envelope({
+        'items': [_fileRow],
+        'total': 5,
+        'page': 2,
+        'pages': 3,
+      }),
+    );
+    final api = FilesApi(
+      ApiClient(
+        serverUrl: 'https://example.com',
+        dio: Dio()..httpClientAdapter = adapter,
+      ),
+    );
+    final result = await api.files(
+      mimePrefix: 'image/',
+      keyword: '量子模型',
+      categoryId: 'math',
+      status: 'pending',
+      sort: 'downloads',
+      page: 2,
+      limit: 2,
+    );
+    expect(adapter.requests.single.queryParameters, {
+      'page': 2,
+      'limit': 2,
+      'mime_prefix': 'image/',
+      'keyword': '量子模型',
+      'category_id': 'math',
+      'status': 'pending',
+      'sort': 'downloads',
+    });
+    expect(result.total, 5);
+    expect(result.page, 2);
+    expect(result.hasMore, isTrue);
+  });
+
+  test('preview bytes use the conversion endpoint', () async {
     final adapter = _Adapter((options) {
-      final page = options.queryParameters['page'] as int;
-      return _envelope({
-        'items': page == 1
-            ? [
-                {..._fileRow, 'mime_type': 'application/pdf'},
-              ]
-            : [_fileRow],
-        'total': 2,
-        'page': page,
-        'pages': 2,
-      });
+      expect(options.path, '/files/f1/preview');
+      return ResponseBody.fromBytes([37, 80, 68, 70], 200);
     });
     final api = FilesApi(
       ApiClient(
@@ -124,11 +153,7 @@ void main() {
         dio: Dio()..httpClientAdapter = adapter,
       ),
     );
-    final result = await api.files(mimePrefix: 'image/', limit: 1);
-    expect(adapter.requests.length, 2);
-    expect(result.items.single.mimeType, 'image/png');
-    expect(result.total, 1);
-    expect(result.hasMore, isFalse);
+    expect(await api.previewBytes('f1'), [37, 80, 68, 70]);
   });
 
   test('upload version uses multipart and correct endpoint', () async {
@@ -179,6 +204,8 @@ void main() {
       bytes: Uint8List.fromList([1, 2, 3]),
       originalName: 'photo.png',
       mimeType: 'image/png',
+      classification: 'confidential',
+      projectId: 'project-1',
     );
 
     expect(file.id, 'f1');
@@ -197,6 +224,8 @@ void main() {
       'category_id': '',
       'description': '',
       'tags': <String>[],
+      'classification': 'confidential',
+      'project_id': 'project-1',
     });
     expect(api.requests.last.uri.path, '/api/v1/files/u1/confirm');
 
@@ -230,6 +259,8 @@ void main() {
       categoryId: 'cat',
       description: '图',
       tags: const ['a'],
+      classification: 'confidential',
+      projectId: 'project-1',
     );
 
     expect(file.id, 'f1');
@@ -239,6 +270,8 @@ void main() {
     final form = request.data as FormData;
     final fields = Map.fromEntries(form.fields);
     expect(fields['category_id'], 'cat');
+    expect(fields['classification'], 'confidential');
+    expect(fields['project_id'], 'project-1');
     expect(fields['description'], '图');
     expect(fields['tags'], '["a"]');
     expect(form.files.single.key, 'file');
@@ -270,6 +303,10 @@ void main() {
               ..._fileRow,
               'status': 'approved',
               'uploader_name': 'alma',
+              'uploader_id': 'owner-1',
+              'document_code': 'WL-SYBG-2026-001',
+              'classification': 'internal',
+              'project_id': 'project-1',
               'category_name': '物理',
               'download_count': 7,
               'view_count': 9,
@@ -298,6 +335,10 @@ void main() {
     expect(request.uri.queryParameters['status'], 'approved');
     expect(request.uri.queryParameters['sort'], 'downloads');
     expect(page.items.single.categoryName, '物理');
+    expect(page.items.single.uploaderId, 'owner-1');
+    expect(page.items.single.documentCode, 'WL-SYBG-2026-001');
+    expect(page.items.single.classification, 'internal');
+    expect(page.items.single.projectId, 'project-1');
     expect(page.items.single.downloadCount, 7);
     expect(page.items.single.tags, ['力学']);
   });

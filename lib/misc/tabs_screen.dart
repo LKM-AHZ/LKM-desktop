@@ -69,6 +69,8 @@ class TabsScreen extends StatelessWidget {
         ChatRoute(),
         AccountRoute(),
         CreatorHubRoute(),
+        LibraryRoute(),
+        NamedRoute('MiniAppsRoute'),
       ],
       duration: const Duration(milliseconds: 500),
       curve: Curves.easeOutCubic,
@@ -610,9 +612,7 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
               PositionedDirectional(
                 top: 0,
                 bottom: 0,
-                start: _contentPushed
-                    ? expandedRailWidth
-                    : collapsedRailWidth,
+                start: _contentPushed ? expandedRailWidth : collapsedRailWidth,
                 end: 0,
                 child: ClipRRect(
                   borderRadius: const BorderRadius.only(
@@ -658,7 +658,8 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
                 child: AnimatedBuilder(
                   animation: _railSlideController,
                   builder: (context, rail) {
-                    final railWidth = collapsedRailWidth +
+                    final railWidth =
+                        collapsedRailWidth +
                         (expandedRailWidth - collapsedRailWidth) *
                             _railSlideController.value;
                     // Lay the rail out at its target width and reveal it from
@@ -680,8 +681,9 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
                         width: railWidth,
                         child: ClipRect(
                           child: OverflowBox(
-                            alignment: AlignmentDirectional.centerStart
-                                .resolve(Directionality.of(context)),
+                            alignment: AlignmentDirectional.centerStart.resolve(
+                              Directionality.of(context),
+                            ),
                             minWidth: railLayoutWidth,
                             maxWidth: railLayoutWidth,
                             child: rail,

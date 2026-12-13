@@ -230,7 +230,7 @@ class _LkmAccountPage extends HookConsumerWidget {
             leading: const Icon(Symbols.folder_open),
             trailing: const Icon(Symbols.chevron_right),
             title: Text('library.title'.tr()),
-            onTap: () => context.router.push(const LibraryRoute()),
+            onTap: () => context.router.navigatePath('/library/files'),
           ),
           ListTile(
             leading: const Icon(Symbols.edit_document),
@@ -241,7 +241,7 @@ class _LkmAccountPage extends HookConsumerWidget {
             leading: const Icon(Symbols.apps),
             trailing: const Icon(Symbols.chevron_right),
             title: Text('miniApps.title'.tr()),
-            onTap: () => context.router.pushPath('/mini-apps'),
+            onTap: () => context.router.navigatePath('/mini-apps'),
           ),
           ListTile(
             leading: const Icon(Symbols.article),
@@ -658,10 +658,7 @@ class _AccountCountdownCard extends ConsumerWidget {
                 ],
               ),
             ),
-            if (trailing != null) ...[
-              const Gap(SolSpace.sm),
-              trailing,
-            ],
+            if (trailing != null) ...[const Gap(SolSpace.sm), trailing],
             const Gap(SolSpace.xs),
             Icon(
               Symbols.chevron_right,
@@ -692,7 +689,8 @@ class _AccountCountdownCard extends ConsumerWidget {
               );
             }
             final item = state.items.first;
-            final isUserEvent = item.eventType == SnEventCountdownType.userEvent;
+            final isUserEvent =
+                item.eventType == SnEventCountdownType.userEvent;
             final remaining = item.startTime.difference(DateTime.now());
             return buildContent(
               icon: isUserEvent ? Symbols.event : Symbols.celebration,

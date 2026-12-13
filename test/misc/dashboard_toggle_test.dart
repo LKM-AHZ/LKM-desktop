@@ -1,4 +1,10 @@
 import 'dart:convert';
+import 'package:island/community/user_pod.dart';
+import 'package:island/core/api/auth_api.dart';
+import 'package:island/files/library_screen.dart';
+import 'package:island/mini_apps/mini_apps_screen.dart';
+import 'package:island/mini_apps/mini_app_manifest.dart';
+import 'package:island/core/navigation/tab_destinations.dart';
 import 'package:flutter/services.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/core/api/content_api.dart';
@@ -76,6 +82,8 @@ Future<void> _pumpApp(
   WidgetTester tester,
   Map<String, Object> prefsValues, {
   bool preview = false,
+  bool withAccount = false,
+  String initialPath = '/',
 }) async {
   final locale = preview ? const Locale('zh', 'CN') : const Locale('en', 'US');
   SharedPreferences.setMockInitialValues({
@@ -92,6 +100,19 @@ Future<void> _pumpApp(
   _container = ProviderContainer(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
+      if (withAccount)
+        lkmMeProvider.overrideWith(
+          (ref) async => const LkmAccount(
+            id: 'u1',
+            username: 'tester',
+            accountLevel: 'member',
+            role: 'member',
+          ),
+        ),
+      libraryFilesProvider.overrideWith(
+        (ref, filter) async => const ApiPage.empty(),
+      ),
+      miniAppCatalogProvider.overrideWith((ref) async => []),
       weatherSnapshotProvider.overrideWith((ref) async => homePreviewWeather()),
       userInfoProvider.overrideWith(_SignedOutUserInfo.new),
       dashboardEntriesProvider.overrideWith((ref, kind) async => []),
@@ -151,7 +172,7 @@ Future<void> _pumpApp(
 
   final state = await config.routeInformationParser!
       .parseRouteInformationWithDependencies(
-        RouteInformation(uri: Uri.parse('/')),
+        RouteInformation(uri: Uri.parse(initialPath)),
         tester.element(find.byType(MaterialApp)),
       );
   await config.routerDelegate.setNewRoutePath(state);
@@ -301,9 +322,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(DashboardGrid), findsOneWidget);
     expect(find.byType(ExploreScreen), findsNothing);
-    // The dashboard is one of the six navigation destinations.
+    // The dashboard is one of the eight navigation destinations.
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    expect(rail.destinations.length, 6);
+    expect(rail.destinations.length, 8);
 
     await _teardown(tester);
   });
@@ -319,7 +340,7 @@ void main() {
     expect(_router.currentPath, '/explore');
     // One fewer navigation destination: the dashboard is not reachable.
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    expect(rail.destinations.length, 5);
+    expect(rail.destinations.length, 7);
 
     await _teardown(tester);
   });
@@ -436,7 +457,7 @@ void main() {
 
     // Expanded: the whole reachable set, in rail order with the rest behind.
     expect(rail().extended, isTrue);
-    expect(rail().destinations.length, 5);
+    expect(rail().destinations.length, 7);
     expect(find.byType(Drawer), findsNothing);
 
     // A destination only the expanded rail offers is selectable, and picking
@@ -452,7 +473,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(_router.currentPath, '/creators');
     expect(rail().extended, isTrue);
-    expect(rail().destinations.length, 5);
+    expect(rail().destinations.length, 7);
 
     await _teardown(tester);
     debugDefaultTargetPlatformOverride = null;
@@ -638,6 +659,183 @@ void main() {
 
     await _teardown(tester);
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  for (final wide in [true, false]) {
+    testWidgets('resource tabs keep the shell on ${wide ? 'wide' : 'narrow'}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(wide ? 1400 : 420, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pumpApp(tester, const {});
+
+      Future<void> choose(String label) async {
+        await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+        await tester.pumpAndSettle();
+        final navigation = find.byType(
+          wide ? NavigationRail : NavigationDrawer,
+        );
+        await tester.ensureVisible(
+          find.descendant(of: navigation, matching: find.text(label)),
+        );
+        await tester.tap(
+          find.descendant(of: navigation, matching: find.text(label)),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await choose('File library');
+      expect(_router.currentPath, '/library/files');
+      expect(find.byType(LibraryScreen), findsOneWidget);
+      expect(
+        find.byType(WorkbenchHeader),
+        wide ? findsOneWidget : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      if (wide) {
+        expect(
+          tester
+              .widget<NavigationRail>(find.byType(NavigationRail))
+              .selectedIndex,
+          4,
+        );
+        // Leave the expanded rail open and select the next resource page.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationRail),
+            matching: find.text('Mini apps'),
+          ),
+        );
+        await tester.pumpAndSettle();
+      } else {
+        await choose('Mini apps');
+      }
+      expect(_router.currentPath, '/mini-apps');
+      expect(find.byType(MiniAppsScreen), findsOneWidget);
+      expect(find.byType(NavigationRail), wide ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), isNull);
+      if (wide) {
+        expect(
+          tester
+              .widget<NavigationRail>(find.byType(NavigationRail))
+              .selectedIndex,
+          5,
+        );
+      }
+      expect(
+        _router.stack.where((page) => page.name == TabsRoute.name),
+        hasLength(1),
+      );
+      await _teardown(tester);
+    });
+  }
+
+  testWidgets(
+    'existing account shortcuts switch tabs without stacking a shell',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pumpApp(tester, const {}, withAccount: true);
+      final tabs = _router.innerRouterOf<TabsRouter>(TabsRoute.name)!;
+      for (final (label, path) in [
+        ('File library', '/library/files'),
+        ('Mini apps', '/mini-apps'),
+      ]) {
+        tabs.setActiveIndex(4);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text(label),
+          300,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(_router.currentPath, path);
+        expect(
+          _router.stack.where((page) => page.name == TabsRoute.name),
+          hasLength(1),
+        );
+        expect(tester.takeException(), isNull);
+      }
+      await _teardown(tester);
+    },
+  );
+
+  testWidgets(
+    'navigation settings include resource tabs in the new default order',
+    (tester) async {
+      await _pumpApp(tester, const {});
+      expect(allTabDestinations.map((d) => d.id), [
+        'dashboard',
+        'explore',
+        'search',
+        'chat',
+        'library',
+        'mini-apps',
+        'creators',
+        'account',
+      ]);
+      final context = tester.element(find.byType(WorkbenchHeader));
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => const NavigationCustomizationSheet(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('rail_library')), findsOneWidget);
+      expect(find.byKey(const ValueKey('rail_mini-apps')), findsOneWidget);
+      Navigator.of(
+        tester.element(find.byType(NavigationCustomizationSheet)),
+      ).pop();
+      await tester.pumpAndSettle();
+      await _teardown(tester);
+    },
+  );
+
+  for (final path in ['/library/files', '/mini-apps']) {
+    testWidgets('direct URL $path opens inside the existing shell', (
+      tester,
+    ) async {
+      await _pumpApp(tester, const {}, initialPath: path);
+      expect(_router.currentPath, path);
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(
+        _router.stack.where((page) => page.name == TabsRoute.name),
+        hasLength(1),
+      );
+      expect(tester.takeException(), isNull);
+      await _teardown(tester);
+    });
+  }
+
+  testWidgets('resource tabs can be selected in a customized bottom bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pumpApp(tester, const {
+      'app_bottom_nav_layouts': '["library","mini-apps"]',
+    }, initialPath: '/library/files');
+    expect(
+      tester
+          .widget<PillNavigationBar>(find.byType(PillNavigationBar))
+          .selectedIndex,
+      0,
+    );
+    await tester.tap(find.byIcon(Symbols.apps_rounded));
+    await tester.pumpAndSettle();
+    expect(_router.currentPath, '/mini-apps');
+    expect(
+      tester
+          .widget<PillNavigationBar>(find.byType(PillNavigationBar))
+          .selectedIndex,
+      1,
+    );
+    expect(tester.takeException(), isNull);
+    await _teardown(tester);
   });
 
   testWidgets('iOS uses the pill bar', (tester) async {

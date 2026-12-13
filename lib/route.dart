@@ -88,17 +88,11 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: MyFollowRoute.page, path: '/my/following'),
     AutoRoute(page: SeriesEditorRoute.page, path: '/editor'),
     NamedRouteDef(
-      name: 'MiniAppsRoute',
-      path: '/mini-apps',
-      builder: (_, _) => const MiniAppsScreen(),
-    ),
-    NamedRouteDef(
       name: 'MiniAppRoute',
       path: '/mini-apps/:appId',
       builder: (_, data) =>
           MiniAppScreen(appId: data.pathParams.getString('appId')),
     ),
-    AutoRoute(page: LibraryRoute.page, path: '/library/files'),
     AutoRoute(
       page: ChatRoomStorageRoute.page,
       path: '/settings/chat-room-storage',
@@ -170,6 +164,14 @@ class AppRouter extends RootStackRouter {
             // Search inside a chat room
             AutoRoute(page: SearchMessagesRoute.page, path: ':id/search'),
           ],
+        ),
+
+        // Resource and tool tabs retain their existing public URLs.
+        AutoRoute(page: LibraryRoute.page, path: 'library/files'),
+        NamedRouteDef(
+          name: 'MiniAppsRoute',
+          path: 'mini-apps',
+          builder: (_, _) => const MiniAppsScreen(),
         ),
 
         // Account tab with nested shell

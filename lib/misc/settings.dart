@@ -20,7 +20,6 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/api_client.dart' show normalizeApiBase;
 import 'package:island/core/network/relay.dart';
 import 'package:island/core/widgets/content/network_status_sheet.dart';
-import 'package:island/accounts/account_pod.dart';
 import 'package:island/core/services/app_icon_service.dart';
 import 'package:island/core/services/cache_service.dart';
 import 'package:island/core/services/color_extraction.dart';
@@ -97,12 +96,8 @@ class SettingsScreen extends HookConsumerWidget {
     final isMacos = !kIsWeb && Platform.isMacOS;
     final isIos = !kIsWeb && Platform.isIOS;
     final isWide = isWideScreen(context);
-    // Shared tone for the whole top area (app bar + category tab strip) so the
-    // gray tab strip doesn't sit under a lighter/white app bar.
-    final topBarColor = Theme.of(
-      context,
-    ).colorScheme.surfaceContainerHighest.withOpacity(0.55);
-    final user = ref.watch(userInfoProvider);
+    // Keep the search header and compact category strip on the same surface.
+    final topBarColor = Theme.of(context).colorScheme.surface;
     final docBasepath = useState<String?>(null);
     final updateChecksEnabled = ref.watch(updateChecksEnabledProvider);
     final updateChannel = ref.watch(updateChannelProvider);
@@ -2534,47 +2529,19 @@ class SettingsScreen extends HookConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: 240,
-                child: Material(
-                  color: colorScheme.surfaceContainerLow,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-                    itemCount: visibleCategories.length,
-                    itemBuilder: (context, i) {
-                      final category = visibleCategories[i];
-                      final selected = selectedCategory.title == category.title;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: ListTile(
-                          selected: selected,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          selectedTileColor: colorScheme.primaryContainer
-                              .withOpacity(0.45),
-                          leading: Icon(
-                            category.icon,
-                            color: selected
-                                ? colorScheme.onPrimaryContainer
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                          title: Text(
-                            category.getLocalizedTitle(context),
-                            style: TextStyle(
-                              fontWeight: selected
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                              color: selected
-                                  ? colorScheme.onPrimaryContainer
-                                  : colorScheme.onSurface,
-                            ),
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          onTap: () => selectCategory(category),
-                        ),
-                      );
-                    },
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  SolSpace.lg,
+                  SolSpace.lg,
+                  0,
+                  SolSpace.lg,
+                ),
+                child: SizedBox(
+                  width: 248,
+                  child: _SettingsCategoryNavigation(
+                    categories: visibleCategories,
+                    selectedCategory: selectedCategory,
+                    onSelected: selectCategory,
                   ),
                 ),
               ),
@@ -2596,7 +2563,7 @@ class SettingsScreen extends HookConsumerWidget {
                                 side: BorderSide(
                                   color: colorScheme.outlineVariant,
                                 ),
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: SolRadius.cardRadius,
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: _SettingsSection(
@@ -2699,10 +2666,9 @@ class SettingsScreen extends HookConsumerWidget {
             elevation: const WidgetStatePropertyAll(0),
             shadowColor: const WidgetStatePropertyAll(Colors.transparent),
             surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            // One tone deeper than the surrounding top bar so the field still
-            // reads clearly against the unified gray background.
+            // A quiet inset field keeps search distinct from the header.
             backgroundColor: WidgetStatePropertyAll(
-              Theme.of(context).colorScheme.surfaceContainerHighest,
+              Theme.of(context).colorScheme.surfaceContainerLow,
             ),
             hintText: 'searchSettings'.tr(),
             hintStyle: WidgetStatePropertyAll(
@@ -2771,6 +2737,110 @@ class SettingsScreen extends HookConsumerWidget {
             selectedCategory,
           );
         },
+      ),
+    );
+  }
+}
+
+/// A contained category panel with the same spacing and tone as settings sheets.
+class _SettingsCategoryNavigation extends StatelessWidget {
+  const _SettingsCategoryNavigation({
+    required this.categories,
+    required this.selectedCategory,
+    required this.onSelected,
+  });
+
+  final List<_SettingCategory> categories;
+  final _SettingCategory selectedCategory;
+  final ValueChanged<_SettingCategory> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      key: const ValueKey('settings-category-panel'),
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: SolRadius.cardRadius,
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(SolSpace.lg),
+            child: Row(
+              children: [
+                Icon(Symbols.tune_rounded, size: 20, color: colors.primary),
+                const SizedBox(width: SolSpace.sm),
+                Expanded(
+                  child: Text(
+                    'settings'.tr(),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(
+            height: 1,
+            color: colors.outlineVariant.withValues(alpha: 0.5),
+          ),
+          Expanded(
+            child: ListView.builder(
+              key: const PageStorageKey('settings-category-scroll'),
+              padding: const EdgeInsets.all(SolSpace.sm),
+              itemCount: categories.length,
+              itemBuilder: (context, index) {
+                final category = categories[index];
+                final selected = selectedCategory.title == category.title;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: SolSpace.xs),
+                  child: ListTile(
+                    key: ValueKey('settings-category-${category.title}'),
+                    selected: selected,
+                    minTileHeight: SolSpace.control,
+                    minLeadingWidth: 24,
+                    horizontalTitleGap: SolSpace.md,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: SolSpace.md,
+                    ),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: SolRadius.menuRadius,
+                    ),
+                    selectedTileColor: colors.secondaryContainer,
+                    textColor: colors.onSurfaceVariant,
+                    selectedColor: colors.onSecondaryContainer,
+                    iconColor: colors.onSurfaceVariant,
+                    leading: Icon(
+                      category.icon,
+                      size: 22,
+                      fill: selected ? 1 : 0,
+                    ),
+                    title: Text(
+                      category.getLocalizedTitle(context),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                    trailing: selected
+                        ? const Icon(Symbols.chevron_right_rounded, size: 18)
+                        : null,
+                    onTap: () => onSelected(category),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
