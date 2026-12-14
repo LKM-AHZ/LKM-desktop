@@ -142,6 +142,8 @@ const _menuShape = RoundedRectangleBorder(borderRadius: SolRadius.menuRadius);
 
 const _cardShape = RoundedRectangleBorder(borderRadius: SolRadius.cardRadius);
 
+const kDefaultAppColorSeed = Color(0xFF3B8FD1);
+
 ThemeSet createAppThemeSet(AppSettings settings) {
   return ThemeSet(
     light: createAppTheme(Brightness.light, settings),
@@ -158,9 +160,7 @@ ThemeData createAppTheme(Brightness brightness, AppSettings settings) {
   };
   final seedColor = settings.appColorScheme != null
       ? Color(settings.appColorScheme!)
-      : desktop
-      ? const Color(0xFF1B756B)
-      : Colors.indigo;
+      : kDefaultAppColorSeed;
 
   var colorScheme = ColorScheme.fromSeed(
     seedColor: seedColor,
@@ -176,12 +176,12 @@ ThemeData createAppTheme(Brightness brightness, AppSettings settings) {
       settings.appColorScheme == null &&
       brightness == Brightness.light) {
     colorScheme = colorScheme.copyWith(
-      surface: const Color(0xFFF5F5F0),
+      surface: const Color(0xFFF3F6F9),
       surfaceContainerLowest: Colors.white,
       surfaceContainerLow: Colors.white,
-      surfaceContainer: const Color(0xFFEEEEEA),
-      surfaceContainerHigh: const Color(0xFFE8EAE4),
-      outlineVariant: const Color(0xFFDDDFD8),
+      surfaceContainer: const Color(0xFFEBF0F5),
+      surfaceContainerHigh: const Color(0xFFE3EAF1),
+      outlineVariant: const Color(0xFFD6E0E9),
     );
   }
 

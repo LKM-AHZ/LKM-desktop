@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:island/admin/admin_pod.dart';
 import 'package:island/admin/admin_widgets.dart';
+import 'package:island/core/theme.dart';
 
 class AdminDashboardTab extends ConsumerWidget {
   const AdminDashboardTab({super.key, required this.onOpen});
@@ -30,9 +31,29 @@ class AdminDashboardTab extends ConsumerWidget {
               ])
                 SizedBox(
                   width: 160,
-                  child: ListTile(
-                    title: Text('${item.$2}'),
-                    subtitle: Text('adminMore.${item.$1}'.tr()),
+                  child: Container(
+                    padding: const EdgeInsets.all(SolSpace.lg),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainer,
+                      borderRadius: SolRadius.cardRadius,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${item.$2}',
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                        ),
+                        const SizedBox(height: SolSpace.sm),
+                        Text(
+                          'adminMore.${item.$1}'.tr(),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],

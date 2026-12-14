@@ -6546,5 +6546,25 @@
         "submitted": "Submitted for library review. File will be kept indefinitely.",
         "retentionHint": "New chat uploads are kept for 7 days. Open the file details to share it to the library and keep it indefinitely.",
         "sendFailed": "Could not share: {}"
-    }
+    },
+  "adminUi": {
+    "workspace": "Community management",
+    "usersHint": "Manage community members and their roles.",
+    "userCount": "{} members",
+    "joined": "Joined {}",
+    "manageRoles": "Manage roles",
+    "rolesHint": "Assign roles within this account level. Changes require the member to sign in again.",
+    "assignedRoles": "Assigned roles",
+    "level_local": "Local",
+    "level_normal": "Member",
+    "level_admin": "Admin",
+    "role_member": "Member",
+    "role_columnist": "Columnist",
+    "role_author": "Author",
+    "role_incubated_member": "Incubated member",
+    "role_org_member": "Organization member",
+    "role_content_reviewer": "Content reviewer",
+    "role_content_publisher": "Content publisher",
+    "role_super_admin": "Super admin"
+  }
 }

@@ -6516,5 +6516,25 @@
         "submitted": "已提交文件库审核，文件将长期保存。",
         "retentionHint": "新上传的聊天文件默认保存 7 天。在文件详情中选择共享到文件库，可长期保存。",
         "sendFailed": "分享失败：{}"
-    }
+    },
+  "adminUi": {
+    "workspace": "社区管理",
+    "usersHint": "管理社区成员、账号状态与角色分配",
+    "userCount": "共 {} 位成员",
+    "joined": "加入于 {}",
+    "manageRoles": "管理角色",
+    "rolesHint": "可分配同一账号层级的角色。变更后，成员需要重新登录。",
+    "assignedRoles": "已分配角色",
+    "level_local": "本地账号",
+    "level_normal": "普通成员",
+    "level_admin": "管理员",
+    "role_member": "成员",
+    "role_columnist": "专栏作者",
+    "role_author": "作者",
+    "role_incubated_member": "孵化成员",
+    "role_org_member": "组织成员",
+    "role_content_reviewer": "内容审核员",
+    "role_content_publisher": "内容发布员",
+    "role_super_admin": "超级管理员"
+  }
 }

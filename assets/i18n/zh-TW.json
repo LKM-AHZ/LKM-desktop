@@ -6261,5 +6261,25 @@
   "chatJoinByNumberHint": "群號或群名稱",
   "chatJoinByNumberEmpty": "輸入群號或群名稱的一部分。",
   "chatJoinByNumberNoResult": "沒有相符的公開群聊。",
-  "chatJoinAlready": "已加入"
+  "chatJoinAlready": "已加入",
+  "adminUi": {
+    "workspace": "社群管理",
+    "usersHint": "管理社群成員、帳號狀態與角色分配",
+    "userCount": "共 {} 位成員",
+    "joined": "加入於 {}",
+    "manageRoles": "管理角色",
+    "rolesHint": "可分配相同帳號層級的角色。變更後，成員需要重新登入。",
+    "assignedRoles": "已分配角色",
+    "level_local": "本機帳號",
+    "level_normal": "一般成員",
+    "level_admin": "管理員",
+    "role_member": "成員",
+    "role_columnist": "專欄作者",
+    "role_author": "作者",
+    "role_incubated_member": "孵化成員",
+    "role_org_member": "組織成員",
+    "role_content_reviewer": "內容審核員",
+    "role_content_publisher": "內容發布員",
+    "role_super_admin": "超級管理員"
+  }
 }

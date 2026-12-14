@@ -22,6 +22,7 @@ import 'package:island/admin/admin_reports_tab.dart';
 import 'package:island/admin/admin_review_tab.dart';
 import 'package:island/admin/admin_rules_tab.dart';
 import 'package:island/admin/admin_widgets.dart';
+import 'package:island/admin/admin_workspace.dart';
 import 'package:island/core/api/admin_api.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/shared/hooks/material_hooks.dart';
@@ -197,30 +198,21 @@ class _AdminBody extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = useMaterialTabController(initialLength: tabs.length);
-    return Column(
-      children: [
-        TabBar(
-          controller: controller,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          tabs: [
-            for (final tab in tabs)
-              Tab(icon: Icon(tab.icon), text: tab.labelKey.tr()),
-          ],
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: controller,
-            children: [
-              for (final tab in tabs)
-                tab.builder((key) {
-                  final index = tabs.indexWhere((tab) => tab.labelKey == key);
-                  if (index >= 0) controller.animateTo(index);
-                }),
-            ],
-          ),
-        ),
+    return AdminWorkspace(
+      destinations: [
+        for (final tab in tabs) AdminDestination(tab.labelKey.tr(), tab.icon),
       ],
+      controller: controller,
+      child: TabBarView(
+        controller: controller,
+        children: [
+          for (final tab in tabs)
+            tab.builder((key) {
+              final index = tabs.indexWhere((tab) => tab.labelKey == key);
+              if (index >= 0) controller.animateTo(index);
+            }),
+        ],
+      ),
     );
   }
 }

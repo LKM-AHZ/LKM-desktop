@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:island/admin/admin_pod.dart';
 import 'package:island/core/api/api_client.dart';
+import 'package:island/core/theme.dart';
 import 'package:island/shared/widgets/alert.dart';
 
 /// Runs one dangerous admin write, stepping up with TOTP when the service
@@ -184,8 +185,9 @@ class AdminSection<T> extends StatelessWidget {
   final Widget Function(T) builder;
   @override
   Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: SolSpace.lg),
     child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(SolSpace.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -210,6 +212,7 @@ class AdminSection<T> extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: SolSpace.md),
           value.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => AdminErrorText(error: e, onRetry: onRetry),

@@ -342,7 +342,7 @@ class SettingsScreen extends HookConsumerWidget {
                   builder: (context) {
                     Color selectedColor = settings.appColorScheme != null
                         ? Color(settings.appColorScheme!)
-                        : Colors.indigo;
+                        : kDefaultAppColorSeed;
 
                     return AlertDialog(
                       title: Text('seedColor').tr(),
@@ -384,7 +384,7 @@ class SettingsScreen extends HookConsumerWidget {
                 decoration: BoxDecoration(
                   color: settings.appColorScheme != null
                       ? Color(settings.appColorScheme!)
-                      : Colors.indigo,
+                      : kDefaultAppColorSeed,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: Theme.of(

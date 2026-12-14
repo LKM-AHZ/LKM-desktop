@@ -5,12 +5,17 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:island/admin/admin_pod.dart';
 import 'package:island/admin/admin_widgets.dart';
+import 'package:island/admin/admin_workspace.dart';
 import 'package:island/core/api/admin_api.dart';
+import 'package:island/core/theme.dart';
 
 class AdminUsersTab extends HookConsumerWidget {
   const AdminUsersTab({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final search = useTextEditingController();
     final keyword = useState('');
     final pii = useState(false);
@@ -23,215 +28,436 @@ class AdminUsersTab extends HookConsumerWidget {
       ref.invalidate(adminUsersProvider);
     }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              TextField(
-                controller: search,
-                onSubmitted: (_) => submit(),
-                decoration: InputDecoration(
-                  labelText: 'adminMore.searchUsers'.tr(),
-                  suffixIcon: IconButton(
-                    onPressed: submit,
-                    icon: const Icon(Symbols.search),
-                  ),
-                ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('adminMore.pii'.tr()),
-                value: pii.value,
-                onChanged: (v) {
-                  page.value = 1;
-                  pii.value = v;
-                },
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: result.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => AdminErrorText(
-              error: e,
-              onRetry: () => ref.invalidate(adminUsersProvider(query)),
-            ),
-            data: (data) => Column(
+    return Padding(
+      padding: const EdgeInsets.all(SolSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: SolSpace.lg),
+            child: Row(
               children: [
                 Expanded(
-                  child: data.items.isEmpty
-                      ? Center(child: Text('adminMore.empty'.tr()))
-                      : ListView.builder(
-                          itemCount: data.items.length,
-                          itemBuilder: (_, i) {
-                            final user = data.items[i];
-                            return ListTile(
-                              title: Text(user.username),
-                              subtitle: Text(
-                                [
-                                  user.id,
-                                  user.level,
-                                  adminDate(user.createdAt),
-                                  if (pii.value && user.email != null)
-                                    user.email!,
-                                  if (pii.value && user.phone != null)
-                                    user.phone!,
-                                ].join('\n'),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    (user.locked
-                                            ? 'adminMore.locked'
-                                            : 'adminMore.unlocked')
-                                        .tr(),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'adminMore.roles'.tr(),
-                                    icon: const Icon(Symbols.manage_accounts),
-                                    onPressed: () => showDialog<void>(
-                                      context: context,
-                                      builder: (_) => _UserRolesDialog(
-                                        userId: user.id,
-                                        username: user.username,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'adminMore.users'.tr(),
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: SolSpace.xs),
+                      Text(
+                        'adminUi.usersHint'.tr(),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
                         ),
+                      ),
+                    ],
+                  ),
                 ),
-                AdminPager(
-                  page: data.page,
-                  pages: data.pages,
-                  onPage: (p) => page.value = p,
+                IconButton.filledTonal(
+                  tooltip: 'refresh'.tr(),
+                  onPressed: () => ref.invalidate(adminUsersProvider(query)),
+                  icon: const Icon(Symbols.refresh),
                 ),
               ],
             ),
           ),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(SolSpace.lg),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final field = TextField(
+                    controller: search,
+                    onSubmitted: (_) => submit(),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'adminMore.searchUsers'.tr(),
+                      prefixIcon: const Icon(Symbols.search, size: 20),
+                      suffixIcon: IconButton(
+                        tooltip: 'search'.tr(),
+                        onPressed: submit,
+                        icon: const Icon(Symbols.arrow_forward, size: 20),
+                      ),
+                    ),
+                  );
+                  final toggle = SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      'adminMore.pii'.tr(),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    value: pii.value,
+                    onChanged: (value) {
+                      page.value = 1;
+                      pii.value = value;
+                    },
+                  );
+                  if (constraints.maxWidth < 620) {
+                    return Column(
+                      children: [
+                        field,
+                        const SizedBox(height: SolSpace.sm),
+                        toggle,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: field),
+                      const SizedBox(width: SolSpace.xxl),
+                      SizedBox(width: 240, child: toggle),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: SolSpace.lg),
+          Expanded(
+            child: result.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => AdminErrorText(
+                error: error,
+                onRetry: () => ref.invalidate(adminUsersProvider(query)),
+              ),
+              data: (data) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: SolSpace.md),
+                    child: Text(
+                      'adminUi.userCount'.tr(args: ['${data.total}']),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: data.items.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Symbols.person_search,
+                                  size: 40,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                                const SizedBox(height: SolSpace.md),
+                                Text('adminMore.empty'.tr()),
+                              ],
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: data.items.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: SolSpace.sm),
+                            itemBuilder: (context, index) => _UserCard(
+                              user: data.items[index],
+                              showPii: pii.value,
+                            ),
+                          ),
+                  ),
+                  AdminPager(
+                    page: data.page,
+                    pages: data.pages,
+                    onPage: (value) => page.value = value,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UserCard extends StatelessWidget {
+  const _UserCard({required this.user, required this.showPii});
+  final AdminUser user;
+  final bool showPii;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(SolSpace.lg),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 540;
+            final details = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: SolSpace.sm,
+                  runSpacing: SolSpace.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(user.username, style: theme.textTheme.titleSmall),
+                    AdminStatusBadge(label: 'adminUi.level_${user.level}'.tr()),
+                  ],
+                ),
+                const SizedBox(height: SolSpace.xs),
+                Text(
+                  user.id,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: SolSpace.xs),
+                Text(
+                  'adminUi.joined'.tr(args: [adminDate(user.createdAt)]),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                if (showPii && user.email != null)
+                  Text(user.email!, style: theme.textTheme.bodySmall),
+                if (showPii && user.phone != null)
+                  Text(user.phone!, style: theme.textTheme.bodySmall),
+              ],
+            );
+            final actions = Wrap(
+              spacing: SolSpace.sm,
+              runSpacing: SolSpace.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                AdminStatusBadge(
+                  label:
+                      (user.locked ? 'adminMore.locked' : 'adminMore.unlocked')
+                          .tr(),
+                  warning: user.locked,
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => _UserRolesDialog(user: user),
+                  ),
+                  icon: const Icon(Symbols.manage_accounts, size: 18),
+                  label: Text('adminMore.roles'.tr()),
+                ),
+              ],
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: colors.primaryContainer,
+                      foregroundColor: colors.onPrimaryContainer,
+                      child: Text(
+                        user.username.isEmpty
+                            ? '?'
+                            : user.username.characters.first,
+                      ),
+                    ),
+                    const SizedBox(width: SolSpace.md),
+                    Expanded(child: details),
+                    if (!compact) ...[
+                      const SizedBox(width: SolSpace.lg),
+                      actions,
+                    ],
+                  ],
+                ),
+                if (compact) ...[const SizedBox(height: SolSpace.md), actions],
+              ],
+            );
+          },
         ),
-      ],
+      ),
     );
   }
 }
 
 class _UserRolesDialog extends HookConsumerWidget {
-  const _UserRolesDialog({required this.userId, required this.username});
-
-  final String userId;
-  final String username;
+  const _UserRolesDialog({required this.user});
+  final AdminUser user;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final revision = useState(0);
+    final busy = useState(false);
     final picked = useState<String?>(null);
     final future = useMemoized(() async {
       final api = ref.read(adminApiProvider);
       final all = await api.assignableRoles();
-      final mine = await api.userRoles(userId);
-      return (all, mine.toSet());
-    }, [revision.value]);
+      final mine = await api.userRoles(user.id);
+      return (
+        all.where((role) => role.startsWith('${user.level}:')).toList(),
+        mine.toSet(),
+      );
+    }, [user.id, user.level, revision.value]);
 
     Future<void> change(String role, {required bool assign}) async {
+      if (busy.value) return;
+      busy.value = true;
       try {
-        final api = ref.read(adminApiProvider);
-        if (assign) {
-          await api.assignRole(userId, role);
-        } else {
-          await api.revokeRole(userId, role);
+        final saved = await runAdminAction(context, ref, () async {
+          final api = ref.read(adminApiProvider);
+          if (assign) {
+            await api.assignRole(user.id, role);
+          } else {
+            await api.revokeRole(user.id, role);
+          }
+          return true;
+        });
+        if (context.mounted && saved == true) {
+          picked.value = null;
+          revision.value++;
         }
-        if (context.mounted) revision.value++;
       } catch (error) {
         if (context.mounted) {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text('$error')));
         }
+      } finally {
+        if (context.mounted) busy.value = false;
       }
     }
 
     return AlertDialog(
-      title: Text('${'adminMore.roles'.tr()} · $username'),
+      title: Row(
+        children: [
+          Icon(Symbols.manage_accounts, color: colors.primary),
+          const SizedBox(width: SolSpace.md),
+          Expanded(child: Text('adminUi.manageRoles'.tr())),
+        ],
+      ),
       content: SizedBox(
-        width: 420,
-        child: FutureBuilder(
-          future: future,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Text('${snapshot.error}');
-            }
-            final data = snapshot.data;
-            if (data == null) {
-              return const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            final (all, mine) = data;
-            final remaining = all.where((role) => !mine.contains(role)).toList();
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (mine.isEmpty)
-                  Text('adminMore.noRoles'.tr())
-                else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(user.username, style: theme.textTheme.titleMedium),
+              const SizedBox(height: SolSpace.xs),
+              Text(
+                'adminUi.rolesHint'.tr(),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: SolSpace.xxl),
+              FutureBuilder(
+                future: future,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return AdminErrorText(
+                      error: snapshot.error!,
+                      onRetry: () => revision.value++,
+                    );
+                  }
+                  final data = snapshot.data;
+                  if (data == null) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final (all, mine) = data;
+                  final remaining = all
+                      .where((role) => !mine.contains(role))
+                      .toList();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final role in mine)
-                        InputChip(
-                          label: Text(role),
-                          onDeleted: () => change(role, assign: false),
+                      Text(
+                        'adminUi.assignedRoles'.tr(),
+                        style: theme.textTheme.labelLarge,
+                      ),
+                      const SizedBox(height: SolSpace.sm),
+                      if (mine.isEmpty)
+                        Text('adminMore.noRoles'.tr())
+                      else
+                        Wrap(
+                          spacing: SolSpace.sm,
+                          runSpacing: SolSpace.sm,
+                          children: [
+                            for (final role in mine)
+                              Tooltip(
+                                message: role,
+                                child: InputChip(
+                                  label: Text(adminRoleLabel(role)),
+                                  avatar: const Icon(
+                                    Symbols.verified_user,
+                                    size: 16,
+                                  ),
+                                  onDeleted: busy.value
+                                      ? null
+                                      : () => change(role, assign: false),
+                                ),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
-                const SizedBox(height: 16),
-                if (remaining.isNotEmpty)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButton<String>(
+                      const SizedBox(height: SolSpace.xxl),
+                      if (remaining.isNotEmpty) ...[
+                        DropdownButtonFormField<String>(
+                          key: ValueKey(revision.value),
+                          initialValue: picked.value,
                           isExpanded: true,
-                          value: picked.value,
-                          hint: Text('adminMore.addRole'.tr()),
+                          decoration: InputDecoration(
+                            labelText: 'adminMore.addRole'.tr(),
+                            prefixIcon: const Icon(
+                              Symbols.add_moderator,
+                              size: 20,
+                            ),
+                          ),
                           items: [
                             for (final role in remaining)
-                              DropdownMenuItem(value: role, child: Text(role)),
+                              DropdownMenuItem(
+                                value: role,
+                                child: Text(adminRoleLabel(role)),
+                              ),
                           ],
-                          onChanged: (value) => picked.value = value,
+                          onChanged: busy.value
+                              ? null
+                              : (value) => picked.value = value,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: picked.value == null
-                            ? null
-                            : () async {
-                                final role = picked.value!;
-                                picked.value = null;
-                                await change(role, assign: true);
-                              },
-                        child: Text('adminMore.addRole'.tr()),
-                      ),
+                        const SizedBox(height: SolSpace.md),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton.icon(
+                            onPressed: busy.value || picked.value == null
+                                ? null
+                                : () => change(picked.value!, assign: true),
+                            icon: busy.value
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Symbols.add, size: 18),
+                            label: Text('adminMore.addRole'.tr()),
+                          ),
+                        ),
+                      ] else
+                        Text('adminMore.noMoreRoles'.tr()),
                     ],
-                  )
-                else
-                  Text('adminMore.noMoreRoles'.tr()),
-              ],
-            );
-          },
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: busy.value ? null : () => Navigator.of(context).pop(),
           child: Text('adminMore.close'.tr()),
         ),
       ],
