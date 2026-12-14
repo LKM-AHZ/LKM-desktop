@@ -113,8 +113,14 @@ void main(List<String> args) async {
 
   if (!kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows)) {
     Logger.root.info("[SplashScreen] Initializing desktop window manager...");
-    await protocolHandler.register('lkm');
-    Logger.root.info("[SplashScreen] Desktop window manager is ready!");
+    try {
+      await protocolHandler.register('lkm');
+      Logger.root.info("[SplashScreen] Desktop window manager is ready!");
+    } catch (err) {
+      Logger.root.warning(
+        "[SplashScreen] Protocol handler registration failed, continuing without it: $err",
+      );
+    }
   }
 
   Future<void> appRunner() async {
