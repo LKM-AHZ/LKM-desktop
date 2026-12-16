@@ -22,6 +22,8 @@ class CloudFileActionsSheet extends ConsumerWidget {
   final VoidCallback? onClose;
   final ValueChanged<SnCloudFile>? onRenamed;
   final SnPost? sourcePost;
+  final String? heroTag;
+  final Future<void> Function()? onOpenDetail;
   final VoidCallback? onRevealParentFolder;
 
   /// Whether this sheet may spawn a native media window. A viewer that is
@@ -35,6 +37,8 @@ class CloudFileActionsSheet extends ConsumerWidget {
     this.onRenamed,
     this.onRevealParentFolder,
     this.sourcePost,
+    this.heroTag,
+    this.onOpenDetail,
     this.allowWindowAction = true,
   });
 
@@ -44,6 +48,8 @@ class CloudFileActionsSheet extends ConsumerWidget {
     ValueChanged<SnCloudFile>? onRenamed,
     VoidCallback? onRevealParentFolder,
     SnPost? sourcePost,
+    String? heroTag,
+    Future<void> Function()? onOpenDetail,
     bool allowWindowAction = true,
   }) {
     return showModalBottomSheet<T>(
@@ -55,6 +61,8 @@ class CloudFileActionsSheet extends ConsumerWidget {
         onRenamed: onRenamed,
         onRevealParentFolder: onRevealParentFolder,
         sourcePost: sourcePost,
+        heroTag: heroTag,
+        onOpenDetail: onOpenDetail,
         allowWindowAction: allowWindowAction,
       ),
     );
@@ -80,9 +88,18 @@ class CloudFileActionsSheet extends ConsumerWidget {
       return ref.read(filesApiProvider).previewUrl(item.id);
     }
 
-    Future<void> closeAndRun(Future<void> Function() action) async {
+    Future<void> closeAndRun(
+      Future<void> Function() action, {
+      bool waitForDismissal = false,
+    }) async {
+      final sheetRoute = ModalRoute.of(context);
       Navigator.pop(context);
-      await Future<void>.delayed(Duration.zero);
+      if (waitForDismissal) {
+        // A detail Hero must start from the viewer, after this sheet leaves.
+        await sheetRoute?.completed;
+      } else {
+        await Future<void>.delayed(Duration.zero);
+      }
       if (!rootContext.mounted) return;
       try {
         await action();
@@ -193,8 +210,18 @@ class CloudFileActionsSheet extends ConsumerWidget {
             icon: Symbols.visibility,
             title: 'openInViewer'.tr(),
             onTap: () => closeAndRun(() async {
-              openFileDetail(rootContext, id: item.id, sourcePost: sourcePost);
-            }),
+              final open = onOpenDetail;
+              if (open != null) {
+                await open();
+                return;
+              }
+              openFileDetail(
+                rootContext,
+                id: item.id,
+                heroTag: heroTag,
+                sourcePost: sourcePost,
+              );
+            }, waitForDismissal: true),
           ),
           const Gap(16),
         ],

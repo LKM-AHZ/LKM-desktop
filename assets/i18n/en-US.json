@@ -6044,13 +6044,9 @@
     "conflict": "Remote content changed. Reopen the file before saving."
   },
   "libraryMore": {
-    "search": "Search files",
     "upload": "Upload file",
     "uploadVersion": "Upload version",
-    "grid": "Toggle card view",
-    "back": "Parent category",
     "preview": "Preview",
-    "page": "Page",
     "previous": "Previous",
     "next": "Next",
     "categories": {

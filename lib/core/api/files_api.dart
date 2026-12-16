@@ -282,14 +282,6 @@ class FilesApi {
   Future<List<Map<String, dynamic>>> uploadProjects() =>
       _client.getList('/files/upload-projects', parseItem: (row) => row);
 
-  /// `POST /files/{id}/download` — records one download, returns the new count.
-  Future<int> recordDownload(String fileId) async {
-    final data = await _client.post('/files/$fileId/download');
-    return data is Map && data['download_count'] is num
-        ? (data['download_count'] as num).toInt()
-        : 0;
-  }
-
   /// Uploads [bytes] and returns the registered row (status `pending`).
   Future<LkmFile> upload({
     required Uint8List bytes,

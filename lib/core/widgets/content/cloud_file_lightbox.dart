@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:uuid/uuid.dart';
+
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:dismissible_page/dismissible_page.dart';
@@ -17,7 +19,6 @@ import 'package:island/core/desktop_multiview.dart';
 import 'package:island/core/desktop_window_scope.dart';
 import 'package:island/core/widgets/content/cloud_file_actions_sheet.dart';
 import 'package:island/core/widgets/content/cloud_file_lightbox_window.dart';
-import 'package:island/core/widgets/content/file_detail_window.dart';
 import 'package:island/core/widgets/content/exif_info_overlay.dart';
 import 'package:island/core/widgets/content/file_action_button.dart';
 import 'package:island/core/widgets/content/image_quality_loading.dart';
@@ -49,6 +50,11 @@ bool isLightboxImage(IDisplayableCloudFile file) =>
 
 bool isLightboxVideo(IDisplayableCloudFile file) =>
     file.mimeType.startsWith('video');
+
+// Preserve the thumbnail tag for the entry image; other pages get unique tags
+// within this viewer so their own detail transitions can also match.
+String _itemHeroTag(String origin, int initialIndex, int index) =>
+    index == initialIndex ? origin : '$origin/page/$index';
 
 class CloudFileLightbox extends HookConsumerWidget {
   final List<IDisplayableCloudFile> items;
@@ -86,6 +92,13 @@ class CloudFileLightbox extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentIndex = useState(initialIndex);
+    final galleryHeroTag = useMemoized(
+      () => heroTag ?? 'file-lightbox-${const Uuid().v4()}',
+      [heroTag],
+    );
+    String? currentDetailHeroTag() => isLightboxImage(items[currentIndex.value])
+        ? _itemHeroTag(galleryHeroTag, initialIndex, currentIndex.value)
+        : null;
     final showOriginal = useState(false);
     final isZoomed = useState(false);
 
@@ -286,16 +299,6 @@ class CloudFileLightbox extends HookConsumerWidget {
       };
     }, [showControls, controlsVisible, currentIsVideo]);
 
-    void showActionsSheet() async {
-      revealControls();
-      await CloudFileActionsSheet.show(
-        context: context,
-        item: items[currentIndex.value],
-        sourcePost: sourcePost,
-        allowWindowAction: canOpenInWindow,
-      );
-    }
-
     void closeViewer() {
       final close = onClose;
       if (close != null) {
@@ -312,16 +315,39 @@ class CloudFileLightbox extends HookConsumerWidget {
         open(item);
         return;
       }
-      if (multiViewDesktopEnabled && isMultiViewDesktopSupported) {
+      final router = StackRouterScope.of(context)?.controller;
+      final detailHeroTag = currentDetailHeroTag();
+      if (detailHeroTag == null) {
+        // A video has no image transition to preserve; close its player before
+        // showing metadata so it cannot keep playing beneath the detail page.
         closeViewer();
         await Future<void>.delayed(Duration.zero);
-        await openFileDetailWindow(id: item.id, sourcePost: sourcePost);
+        await router?.push(
+          FileDetailRoute(id: item.id, sourcePost: sourcePost),
+        );
         return;
       }
-      final router = StackRouterScope.of(context)?.controller;
-      closeViewer();
-      await Future<void>.delayed(Duration.zero);
-      router?.push(FileDetailRoute(id: item.id, sourcePost: sourcePost));
+      // Keep the viewer below the detail page: it supplies the source Hero
+      // and is still there for the matching reverse transition on return.
+      await router?.push(
+        FileDetailRoute(
+          id: item.id,
+          heroTag: detailHeroTag,
+          sourcePost: sourcePost,
+        ),
+      );
+    }
+
+    void showActionsSheet() async {
+      revealControls();
+      await CloudFileActionsSheet.show(
+        context: context,
+        item: items[currentIndex.value],
+        heroTag: currentDetailHeroTag(),
+        onOpenDetail: openDetail,
+        sourcePost: sourcePost,
+        allowWindowAction: canOpenInWindow,
+      );
     }
 
     void openInWindow() {
@@ -417,7 +443,7 @@ class CloudFileLightbox extends HookConsumerWidget {
                     photoViewScaleStateControllers:
                         photoViewScaleStateControllers,
                     serverUrl: serverUrl,
-                    heroTag: heroTag,
+                    heroTag: galleryHeroTag,
                     initialIndex: initialIndex,
                     currentIndex: currentIndex.value,
                     showOriginal:
@@ -507,7 +533,10 @@ class _LightboxGallery extends ConsumerWidget {
         final item = items[index];
         final isImage = isLightboxImage(item);
         final isVideo = isLightboxVideo(item);
-        final isHero = heroTag != null && index == initialIndex;
+        final itemHeroTag = heroTag == null
+            ? null
+            : _itemHeroTag(heroTag!, initialIndex, index);
+        final isHero = itemHeroTag != null;
         final isActive = index == currentIndex;
 
         if (isImage) {
@@ -522,7 +551,7 @@ class _LightboxGallery extends ConsumerWidget {
             controller: photoViewControllers[index],
             scaleStateController: photoViewScaleStateControllers[index],
             heroAttributes: isHero
-                ? PhotoViewHeroAttributes(tag: heroTag!)
+                ? PhotoViewHeroAttributes(tag: itemHeroTag)
                 : null,
             minScale: PhotoViewComputedScale.contained * 0.9,
             maxScale: PhotoViewComputedScale.covered * 3,
@@ -540,7 +569,7 @@ class _LightboxGallery extends ConsumerWidget {
             isActive: isActive,
           );
           if (isHero) {
-            videoChild = Hero(tag: heroTag!, child: videoChild);
+            videoChild = Hero(tag: itemHeroTag, child: videoChild);
           }
           return PhotoViewGalleryPageOptions.customChild(
             child: videoChild,

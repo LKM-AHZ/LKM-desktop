@@ -1,3 +1,10 @@
+import 'dart:async';
+import 'package:auto_route/auto_route.dart';
+import 'package:island/core/api/files_api.dart';
+import 'package:island/core/widgets/content/lightbox_launcher.dart';
+import 'package:island/files/file_detail.dart';
+import 'package:island/files/file_detail_preview.dart';
+import 'package:island/route.gr.dart';
 import 'package:dismissible_page/dismissible_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +31,148 @@ Future<SharedPreferences> _testPrefs() async {
 /// gallery from scratch.
 void main() {
   group('CloudFileLightbox', () {
+    testWidgets('every image has a stable unique detail Hero tag', (
+      tester,
+    ) async {
+      final prefs = await _testPrefs();
+      final items = [
+        SnCloudFileReference(
+          id: 'image-1',
+          name: 'one.jpg',
+          mimeType: 'image/jpeg',
+          width: 1,
+          height: 1,
+        ),
+        SnCloudFileReference(
+          id: 'image-2',
+          name: 'two.jpg',
+          mimeType: 'image/jpeg',
+          width: 1,
+          height: 1,
+        ),
+      ];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            serverUrlProvider.overrideWithValue('https://example.com'),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: MaterialApp(
+            home: CloudFileLightbox(items: items, heroTag: 'thumbnail-origin'),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final gallery = tester.widget<PhotoViewGallery>(
+        find.byType(PhotoViewGallery),
+      );
+      final context = tester.element(find.byType(PhotoViewGallery));
+      final first = gallery.builder!(context, 0).heroAttributes!.tag;
+      final second = gallery.builder!(context, 1).heroAttributes!.tag;
+      expect(first, 'thumbnail-origin');
+      expect(second, isNot(first));
+      await tester.tap(find.byTooltip('Next'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      expect(find.textContaining('2 / 2'), findsOneWidget);
+      final updated = tester.widget<PhotoViewGallery>(
+        find.byType(PhotoViewGallery),
+      );
+      expect(updated.builder!(context, 1).heroAttributes!.tag, second);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets(
+      'opens selected image detail with a Hero on its first frame and returns to viewer',
+      (tester) async {
+        final prefs = await _testPrefs();
+        final pending = Completer<LkmFile>();
+        final items = [
+          SnCloudFileReference(
+            id: 'image-1',
+            name: 'one.jpg',
+            mimeType: 'image/jpeg',
+            width: 1,
+            height: 1,
+          ),
+          SnCloudFileReference(
+            id: 'image-2',
+            name: 'two.jpg',
+            mimeType: 'image/jpeg',
+            width: 1,
+            height: 1,
+          ),
+        ];
+        final router = RootStackRouter.build(
+          routes: [
+            NamedRouteDef(
+              name: 'GalleryHome',
+              path: '/',
+              builder: (context, _) => Scaffold(
+                body: TextButton(
+                  onPressed: () => showCloudFileLightbox(context, items: items),
+                  child: const Text('open gallery'),
+                ),
+              ),
+            ),
+            AutoRoute(page: FileDetailRoute.page, path: '/files/:id'),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              serverUrlProvider.overrideWithValue('https://example.com'),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              fileDetailProvider(
+                'image-2',
+              ).overrideWith((ref) => pending.future),
+              fileVersionsProvider('image-2').overrideWith((ref) async => []),
+            ],
+            child: MaterialApp.router(routerConfig: router.config()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('open gallery'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.byTooltip('Next'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        expect(find.textContaining('2 / 2'), findsOneWidget);
+        final galleryContext = tester.element(find.byType(PhotoViewGallery));
+        final gallery = tester.widget<PhotoViewGallery>(
+          find.byType(PhotoViewGallery),
+        );
+        final tag = gallery.builder!(galleryContext, 1).heroAttributes!.tag;
+        await tester.tap(find.byTooltip('Open details'));
+        await tester.pump();
+        await tester.pump();
+        expect(router.current.name, FileDetailRoute.name);
+        expect(
+          tester
+              .widget<FileDetailPreview>(find.byType(FileDetailPreview))
+              .heroTag,
+          tag,
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(FileDetailScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        router.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(CloudFileLightbox), findsOneWidget);
+        expect(find.textContaining('2 / 2'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
+
     testWidgets('chrome-only changes do not reconstruct the gallery', (
       tester,
     ) async {

@@ -5889,13 +5889,9 @@
     "conflict": "遠端內容已變更，請重新開啟檔案後儲存。"
   },
   "libraryMore": {
-    "search": "搜尋檔案",
     "upload": "上傳檔案",
     "uploadVersion": "上傳新版本",
-    "grid": "切換卡片檢視",
-    "back": "上層分類",
     "preview": "預覽",
-    "page": "頁碼",
     "previous": "上一頁",
     "next": "下一頁",
     "categories": {
