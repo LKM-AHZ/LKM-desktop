@@ -44,7 +44,6 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/chat/backend/chat_api.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/websocket.dart';
-import 'package:island/auth/stargate_post_login.dart';
 import 'package:island/misc/tray_manager.dart';
 import 'package:island/core/services/notify.dart';
 import 'package:island/core/services/sharing_intent.dart';
@@ -55,7 +54,6 @@ import 'package:island/shared/widgets/window_state.dart';
 import 'package:gap/gap.dart';
 import 'package:solsynth_express/solsynth_express.dart';
 import 'package:island/core/widgets/content/network_status_sheet.dart';
-import 'package:island/core/tour/tour.dart';
 import 'package:island/core/services/event_bus.dart';
 import 'package:snow_fall_animation/snow_fall_animation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -650,11 +648,6 @@ class AppWrapper extends HookConsumerWidget {
         if (ctx.mounted) _showWebAuthSheet(ctx, event);
       });
 
-      // The cross-device challenge flow belonged to the old Solar host: its
-      // websocket is never dialled here and the approval sheet targets
-      // `/stargate/auth/challenge/*`, which LKM-service does not serve.
-      // `challenge_ws_listener.dart` is kept for the legacy host only.
-
       return () {
         ref.read(rpcServerProvider).stop();
         deeplinkService.dispose();
@@ -854,55 +847,52 @@ class AppWrapper extends HookConsumerWidget {
 
     return Container(
       key: appWrapperKey,
-      child: TourTriggerWidget(
-        key: const Key("app_tour_trigger"),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 500),
-          reverseDuration: const Duration(milliseconds: 500),
-          switchInCurve: Curves.easeOut,
-          switchOutCurve: Curves.easeOut,
-          transitionBuilder: (widget, animation) {
-            return FadeTransition(opacity: animation, child: widget);
-          },
-          child: shouldShowStartupSplash
-              ? KeyedSubtree(
-                  key: ValueKey('bootstrap_splash'),
-                  child: StartupSplashScreen(
-                    runBootstrap: shouldRunBootstrap,
-                    showCompleted: ref
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 500),
+        reverseDuration: const Duration(milliseconds: 500),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeOut,
+        transitionBuilder: (widget, animation) {
+          return FadeTransition(opacity: animation, child: widget);
+        },
+        child: shouldShowStartupSplash
+            ? KeyedSubtree(
+                key: ValueKey('bootstrap_splash'),
+                child: StartupSplashScreen(
+                  runBootstrap: shouldRunBootstrap,
+                  showCompleted: ref
+                      .read(forcedStartupSplashProvider.notifier)
+                      .showAfterDone,
+                  onCompleted: () {
+                    ref
                         .read(forcedStartupSplashProvider.notifier)
-                        .showAfterDone,
-                    onCompleted: () {
-                      ref
-                          .read(forcedStartupSplashProvider.notifier)
-                          .setVisible(false);
-                      bootstrapCompleted.value = true;
-                    },
-                  ),
-                )
-              : KeyedSubtree(
-                  key: const ValueKey('main_content'),
-                  child: Stack(
-                    children: [
-                      _AppWrapperBackdrop(child: child),
-                      if (doesShowSnow && !isSnowGone.value)
-                        IgnorePointer(
-                          child: AnimatedOpacity(
-                            opacity: isShowSnow.value ? 1 : 00,
-                            duration: const Duration(seconds: 3),
-                            child: SnowFallAnimation(
-                              key: const Key("app_snow_animation"),
-                              config: SnowfallConfig(
-                                numberOfSnowflakes: 50,
-                                speed: 1.0,
-                              ),
+                        .setVisible(false);
+                    bootstrapCompleted.value = true;
+                  },
+                ),
+              )
+            : KeyedSubtree(
+                key: const ValueKey('main_content'),
+                child: Stack(
+                  children: [
+                    _AppWrapperBackdrop(child: child),
+                    if (doesShowSnow && !isSnowGone.value)
+                      IgnorePointer(
+                        child: AnimatedOpacity(
+                          opacity: isShowSnow.value ? 1 : 00,
+                          duration: const Duration(seconds: 3),
+                          child: SnowFallAnimation(
+                            key: const Key("app_snow_animation"),
+                            config: SnowfallConfig(
+                              numberOfSnowflakes: 50,
+                              speed: 1.0,
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
-        ),
+              ),
       ),
     );
   }
@@ -971,28 +961,6 @@ class AppWrapper extends HookConsumerWidget {
 
     if (path == '/auth/web') {
       await _handleProtocolWebAuth(uri, ref, context);
-      return;
-    }
-
-    if (path == '/auth/callback' && uri.queryParameters.containsKey('token')) {
-      final token = uri.queryParameters['token']!;
-      final callbackData = parseAuthCallbackTokenData(uri);
-      await setToken(
-        ref.read(sharedPreferencesProvider),
-        token,
-        refreshToken: callbackData.refreshToken,
-        expiresIn: callbackData.expiresIn,
-        refreshExpiresIn: callbackData.refreshExpiresIn,
-      );
-      ref.invalidate(tokenProvider);
-      if (!context.mounted) return;
-
-      await performPostLogin(context, ref);
-
-      if (!kIsWeb &&
-          (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-        desktopShowMainWindow();
-      }
       return;
     }
 

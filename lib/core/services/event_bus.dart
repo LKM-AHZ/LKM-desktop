@@ -4,38 +4,6 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 /// Global event bus instance for the application
 final eventBus = EventBus();
 
-/// Event fired when a post is successfully created
-class PostCreatedEvent {
-  final SnPost post;
-
-  const PostCreatedEvent(this.post);
-}
-
-/// Event fired when a post is updated
-class PostUpdateEvent {
-  final SnPost post;
-
-  const PostUpdateEvent(this.post);
-}
-
-/// Event fired when a post is deleted
-class PostDeleteEvent {
-  final String postId;
-
-  const PostDeleteEvent(this.postId);
-}
-
-/// Enum for reaction update actions
-enum ReactionAction { added, removed }
-
-/// Event fired when a post reaction is added or removed
-class PostReactionUpdateEvent {
-  final SnPostReaction reaction;
-  final ReactionAction action;
-
-  const PostReactionUpdateEvent({required this.reaction, required this.action});
-}
-
 /// Event fired when chat rooms need to be refreshed
 class ChatRoomsRefreshEvent {
   const ChatRoomsRefreshEvent();
@@ -96,21 +64,6 @@ class ChatTypingEvent {
     this.progress,
     this.timestamp,
   });
-}
-
-/// Event fired when OIDC auth callback is received
-class OidcAuthCallbackEvent {
-  final String challengeId;
-
-  const OidcAuthCallbackEvent(this.challengeId);
-}
-
-/// Event fired when a cross-device login approval request is received, either
-/// as a WebSocket push or from the pending-challenge catch-up fetch.
-class ChallengePendingEvent {
-  final SnAuthChallenge challenge;
-
-  const ChallengePendingEvent(this.challenge);
 }
 
 /// Event fired to show the compose post sheet

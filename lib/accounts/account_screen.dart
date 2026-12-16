@@ -198,8 +198,7 @@ class _LkmAccountPage extends HookConsumerWidget {
         children: [
           _ProfileHeader(
             account: account,
-            onEdit: () =>
-                context.router.push(const AccountUpdateProfileRoute()),
+            onEdit: () => context.router.push(const AccountSettingsRoute()),
             onAvatarTap: () => context.router.push(
               AccountProfileRoute(name: '', id: account.id),
             ),

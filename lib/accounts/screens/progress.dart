@@ -89,8 +89,7 @@ const Map<String, String> kPointsLogKeys = {
 /// ledger, leaderboard, exchange list and the daily check-in plus tasks.
 @RoutePage()
 class ProgressScreen extends HookConsumerWidget {
-  /// Kept for the legacy `/account/me/progress` deep link; the merged page
-  /// shows every section in one scrollable tab bar.
+  /// Contribution tab opened by a progression notification.
   final int initialTab;
 
   const ProgressScreen({super.key, this.initialTab = 0});

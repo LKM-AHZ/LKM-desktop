@@ -9,7 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/screens/me/account_settings.dart';
-import 'package:island/accounts/screens/me/profile_update.dart';
 import 'package:island/community/user_pod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/api_session.dart';
@@ -90,9 +89,8 @@ Future<void> _settle(WidgetTester tester) async {
 
 Future<ProviderContainer> _pump(
   WidgetTester tester,
-  _AccountAdapter adapter, {
-  bool legacy = false,
-}) async {
+  _AccountAdapter adapter,
+) async {
   tester.view.physicalSize = const Size(1100, 1150);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -139,9 +137,7 @@ Future<ProviderContainer> _pump(
                 child: StackRouterScope(
                   controller: router,
                   stateHash: 0,
-                  child: legacy
-                      ? const AccountUpdateProfileScreen()
-                      : const AccountSettingsScreen(),
+                  child: const AccountSettingsScreen(),
                 ),
               ),
             ),
@@ -273,22 +269,18 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets(
-    'legacy profile links load the current LKM profile without Solar identity',
-    (tester) async {
-      final adapter = _AccountAdapter();
-      final owner = await _pump(tester, adapter, legacy: true);
-      expect(find.byType(AccountSettingsScreen), findsOneWidget);
-      expect(find.text('@alice'), findsOneWidget);
-      expect(
-        adapter.requests.any((r) => r.path.contains('/stargate')),
-        isFalse,
-      );
-      await tester.pumpWidget(const SizedBox());
-      owner.dispose();
-      await tester.pump(const Duration(seconds: 1));
-    },
-  );
+  testWidgets('account settings load the LKM profile without Solar identity', (
+    tester,
+  ) async {
+    final adapter = _AccountAdapter();
+    final owner = await _pump(tester, adapter);
+    expect(find.byType(AccountSettingsScreen), findsOneWidget);
+    expect(find.text('@alice'), findsOneWidget);
+    expect(adapter.requests.any((r) => r.path.contains('/stargate')), isFalse);
+    await tester.pumpWidget(const SizedBox());
+    owner.dispose();
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   testWidgets('changing sessions clears the previous account security state', (
     tester,

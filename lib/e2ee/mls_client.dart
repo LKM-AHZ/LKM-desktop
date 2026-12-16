@@ -72,7 +72,7 @@ class MlsClient {
 
   Future<void> _initialize() async {
     await MlsEngineService.getInstance();
-    await _identityManager.generateAndStoreSignerKeyPair();
+    await _identityManager.getOrCreateSignerBytes();
     final deviceId = await _identityManager.getOrCreateDeviceId();
     _mlsLog('MLS Client initialized with deviceId: $deviceId');
 

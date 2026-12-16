@@ -18,7 +18,6 @@ import 'package:island/accounts/account_pod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/network.dart';
-import 'package:island/posts/posts_pod.dart';
 import 'package:island/route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -261,24 +260,6 @@ void main() {
       _container.read(appSettingsProvider).exploreSettings.aggressiveMode,
       isFalse,
     );
-
-    // The timeline picks the change up on its own: the stored preference is
-    // not enough, the explore feed has to re-rank without a restart.
-    final timeline = _container.read(activityListProvider.notifier);
-    _container
-        .read(appSettingsProvider.notifier)
-        .setExploreSettings(
-          _container
-              .read(appSettingsProvider)
-              .exploreSettings
-              .copyWith(mode: 'latest'),
-        );
-    expect(timeline.currentMode, 'latest');
-
-    // Let the reload the change kicked off finish before the tree goes away.
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 200));
-    }
 
     await _teardown(tester);
   });

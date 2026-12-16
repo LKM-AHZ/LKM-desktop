@@ -59,6 +59,7 @@ void main() {
         '/nonexistent',
         '/posts/123/extra',
         '/account/workspaces',
+        '/account/me/update',
         '/account/me/leveling/extra',
         '/chat/room-1/unknown',
       ]) {

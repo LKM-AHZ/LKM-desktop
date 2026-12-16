@@ -302,7 +302,7 @@ final isOhos = Platform.operatingSystem == 'ohos';
 ```
 
 `TargetPlatform.ohos` 只在确实需要 UI 行为分支、且该文件由 OH-Flutter 编译时使用
-（现有例子见 `material_ui`、`settings_auth_factors.dart`）。
+（现有例子见 `material_ui`、`accounts/screens/me/account_settings.dart`）。
 
 ### 7.2 触摸设备判定
 

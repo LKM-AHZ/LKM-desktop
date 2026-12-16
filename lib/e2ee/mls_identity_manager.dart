@@ -207,13 +207,6 @@ class MlsIdentityManager {
     _mlsLog('Signer bytes and public key set directly');
   }
 
-  /// Legacy method for backward compatibility.
-  /// Consider using getOrCreateSignerBytes() instead.
-  @Deprecated('Use getOrCreateSignerBytes() instead')
-  Future<void> generateAndStoreSignerKeyPair() async {
-    await getOrCreateSignerBytes();
-  }
-
   Future<KeyPackageResult> generateKeyPackage() async {
     final engineService = await MlsEngineService.getInstance();
     final engine = engineService.engine;
