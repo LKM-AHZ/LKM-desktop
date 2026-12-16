@@ -6536,5 +6536,25 @@
     "role_content_reviewer": "内容审核员",
     "role_content_publisher": "内容发布员",
     "role_super_admin": "超级管理员"
+  },
+  "libraryUi": {
+    "subtitle": "发现、整理与分享有价值的资料",
+    "searchHint": "搜索文件名、编号或正文内容",
+    "type": "文件类型",
+    "sort": "排序方式",
+    "reset": "重置筛选",
+    "allCategories": "全部分类",
+    "results": "共 {} 个文件",
+    "files": "文件",
+    "refresh": "刷新",
+    "list": "列表视图",
+    "grid": "卡片视图",
+    "loadFailed": "文件加载失败",
+    "noMatches": "没有找到匹配的文件",
+    "noMatchesHint": "试试其他关键词，或重置筛选条件。",
+    "emptyHint": "上传一份资料，开始积累共享知识。",
+    "pagination": "第 {} / {} 页",
+    "noQuotas": "暂未配置配额限制。",
+    "signInHint": "登录后即可上传和管理文件"
   }
 }

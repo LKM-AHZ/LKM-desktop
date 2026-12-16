@@ -6566,5 +6566,25 @@
     "role_content_reviewer": "Content reviewer",
     "role_content_publisher": "Content publisher",
     "role_super_admin": "Super admin"
+  },
+  "libraryUi": {
+    "subtitle": "Find and share useful resources",
+    "searchHint": "Search names, document codes or content",
+    "type": "File type",
+    "sort": "Sort by",
+    "reset": "Reset filters",
+    "allCategories": "All categories",
+    "results": "{} files",
+    "files": "Files",
+    "refresh": "Refresh",
+    "list": "List view",
+    "grid": "Card view",
+    "loadFailed": "Could not load files",
+    "noMatches": "No matching files",
+    "noMatchesHint": "Try another keyword or reset your filters.",
+    "emptyHint": "Upload a resource to start building the library.",
+    "pagination": "Page {} of {}",
+    "noQuotas": "No quota limits configured.",
+    "signInHint": "Sign in to upload and manage your files"
   }
 }

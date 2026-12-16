@@ -6281,5 +6281,25 @@
     "role_content_reviewer": "內容審核員",
     "role_content_publisher": "內容發布員",
     "role_super_admin": "超級管理員"
+  },
+  "libraryUi": {
+    "subtitle": "探索、整理與分享有價值的資料",
+    "searchHint": "搜尋檔名、編號或內文",
+    "type": "檔案類型",
+    "sort": "排序方式",
+    "reset": "重設篩選",
+    "allCategories": "全部分類",
+    "results": "共 {} 個檔案",
+    "files": "檔案",
+    "refresh": "重新整理",
+    "list": "清單檢視",
+    "grid": "卡片檢視",
+    "loadFailed": "檔案載入失敗",
+    "noMatches": "找不到符合的檔案",
+    "noMatchesHint": "嘗試其他關鍵字，或重設篩選條件。",
+    "emptyHint": "上傳一份資料，開始累積共享知識。",
+    "pagination": "第 {} / {} 頁",
+    "noQuotas": "尚未設定配額限制。",
+    "signInHint": "登入後即可上傳和管理檔案"
   }
 }
