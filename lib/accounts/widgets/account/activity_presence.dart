@@ -3,7 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/activity/activity_rpc.dart';
+import 'package:island/activity/services/activity_rpc.dart';
 import 'package:island/shared/widgets/content/image.dart';
 import 'package:island/shared/widgets/empty_state.dart';
 import 'package:material_symbols_icons/symbols.dart';

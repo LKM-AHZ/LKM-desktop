@@ -5,8 +5,8 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/account_pod.dart';
-import 'package:island/accounts/relationship_pod.dart';
+import 'package:island/accounts/pods/account_pod.dart';
+import 'package:island/accounts/pods/relationship_pod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/desktop_multiview.dart';
 import 'package:island/core/desktop_window.dart';

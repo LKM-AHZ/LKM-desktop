@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/activity/pulsar_activity.dart';
-import 'package:island/activity/pulsar_artwork.dart';
-import 'package:island/activity/pulsar_models.dart';
+import 'package:island/activity/utils/pulsar_activity.dart';
+import 'package:island/activity/utils/pulsar_artwork.dart';
+import 'package:island/activity/models/pulsar_models.dart';
 
 const _steamCdn = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
 

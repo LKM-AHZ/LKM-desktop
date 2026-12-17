@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/notification.dart';
-import 'package:island/notifications/notification_item.dart';
+import 'package:island/notifications/widgets/notification_item.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 

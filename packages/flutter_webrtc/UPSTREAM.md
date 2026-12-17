@@ -11,7 +11,7 @@ platform detection adds OHOS mobile and LiveKit ClientInfo OS; original targets
 retain their behavior. Existing examples/tests are omitted, licenses retained.
 Additional native copyright notices are included through flutter.licenses.
 
-OHOS WebRTC binary is fetched/prepared by buildtools/prepare-ohos-media.py,
+OHOS WebRTC binary is fetched/prepared by buildtools/ohos/prepare-ohos-media.py,
 11,091,832 bytes, SHA-256
 `39f42ab2d86bdafad47102b80e69f0f0adb49b66061a9f7931b6cd5d00510ad4`.
 It is real ARM64 OHOS ELF, not the 133-byte Git LFS pointer; generated files

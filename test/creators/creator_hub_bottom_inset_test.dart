@@ -7,7 +7,7 @@ import 'package:island/creators/screens/hub.dart';
 import 'package:island/creators/screens/publishers_form.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/navigation/pill_bottom_nav.dart';
-import 'package:island/misc/tabs_screen.dart';
+import 'package:island/core/navigation/tabs_screen.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';

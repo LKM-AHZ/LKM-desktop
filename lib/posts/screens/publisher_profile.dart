@@ -34,7 +34,7 @@ import 'package:island/shared/widgets/pagination_list.dart';
 import 'package:island/shared/widgets/profile_header_app_bar.dart';
 import 'package:island/shared/widgets/sliver_floating_tab_bar.dart';
 import 'package:island/shared/widgets/response.dart';
-import 'package:island/posts/activity_heatmap.dart';
+import 'package:island/posts/widgets/activity_heatmap.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/discovery/widgets/explore_card.dart';

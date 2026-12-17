@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/auth/web_auth/web_auth_app_info.dart';
+import 'package:island/auth/models/web_auth_app_info.dart';
 import 'package:island/auth/widgets/auth_consent.dart';
 import 'package:island/core/config.dart';
 import 'package:island/developers/models/dev_project.dart';

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:gap/gap.dart';
-import 'package:island/chat/messages_notifier.dart';
+import 'package:island/chat/pods/messages_notifier.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_room_state.dart';
 import 'package:island/chat/services/chat_attachment_upload.dart';

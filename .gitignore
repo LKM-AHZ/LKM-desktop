@@ -49,6 +49,7 @@ app.*.map.json
 
 lkm.AppDir
 *.AppImage
+!/buildtools/linux/appimagetool-x86_64.AppImage
 buildtools/.env
 .env
 
@@ -83,3 +84,6 @@ packages/flutter_webrtc/third_party/libwebrtc/
 
 # Golden test failure diffs written by flutter_test
 test/**/failures/
+
+# VScode
+.vscode/

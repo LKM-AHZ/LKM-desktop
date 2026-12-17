@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/backend/chat_api.dart';
-import 'package:island/community/user_pod.dart';
+import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/api/auth_api.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/chat/backend/chat_backend.dart';

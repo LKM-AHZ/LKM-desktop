@@ -7,7 +7,7 @@ import 'package:island/chat/backend/chat_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/chat/messages_notifier.dart';
+import 'package:island/chat/pods/messages_notifier.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/database.dart';
 import 'package:island/core/network.dart';

@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:island/activity/pulsar_activity.dart';
+import 'package:island/activity/utils/pulsar_activity.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/accounts/widgets/friend_status_toast.dart';
 import 'package:island/core/api/lkm_ws.dart';
@@ -12,7 +12,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/desktop_multiview.dart';
 import 'package:island/core/lifecycle.dart';
 import 'package:island/core/notification.dart';
-import 'package:island/notifications/notification.dart';
+import 'package:island/notifications/pods/notification.dart';
 import 'package:logging/logging.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 

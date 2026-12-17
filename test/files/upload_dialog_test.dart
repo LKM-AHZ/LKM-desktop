@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/files_api.dart';
-import 'package:island/files/upload_dialog.dart';
+import 'package:island/files/widgets/upload_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 late ThemeData _theme;

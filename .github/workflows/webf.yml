@@ -8,7 +8,7 @@ on:
       - "lib/data/drift_store.dart"
       - "lib/data/database.drift_impl.dart"
       - "lib/route.dart"
-      - "test/core/mini_app*"
+      - "test/mini_apps/**"
       - "pubspec.yaml"
       - "pubspec.lock"
       - ".github/workflows/webf.yml"

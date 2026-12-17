@@ -5,7 +5,7 @@ import 'package:island/chat/backend/chat_support_api.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/data/message_cache.dart';
-import 'package:island/chat/e2ee_message_service.dart';
+import 'package:island/chat/e2ee/e2ee_message_service.dart';
 import 'package:island/core/database.dart';
 import 'package:island/data/database.dart';
 import 'package:island/data/message.dart';

@@ -11,7 +11,7 @@ import 'package:island/accounts/widgets/account/status_card.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/core/widgets/content/cloud_file_picker.dart';
-import 'package:island/accounts/account_pod.dart';
+import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';

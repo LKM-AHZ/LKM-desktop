@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
-import 'package:island/auth/web_auth/web_auth_app_info.dart';
+import 'package:island/auth/models/web_auth_app_info.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:material_symbols_icons/symbols.dart';

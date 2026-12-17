@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/auth/web_auth/web_auth_app_info.dart';
+import 'package:island/auth/models/web_auth_app_info.dart';
 
 /// The AUTH process answers `/develop/apps/{slug}` with this shape (see
 /// `auth/router_develop.py::app_info`); a key rename breaks the consent sheet,

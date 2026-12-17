@@ -7,7 +7,7 @@ import 'package:island/chat/backend/chat_api.dart';
 import 'package:island/chat/backend/chat_realtime.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/accounts/account_pod.dart';
+import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/chat/transport/chat_provider.dart';

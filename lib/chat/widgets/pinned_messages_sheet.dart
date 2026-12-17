@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
-import 'package:island/chat/messages_notifier.dart';
+import 'package:island/chat/pods/messages_notifier.dart';
 import 'package:island/data/message.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/confuse_spinner.dart';

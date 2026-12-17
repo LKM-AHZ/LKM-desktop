@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/calendar_event_screenshot.dart';
 import 'package:island/accounts/widgets/check_in/check_in_result_screenshot.dart';
-import 'package:island/accounts/account_pod.dart';
+import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/core/network.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/posts/widgets/compose/post_item_screenshot.dart';

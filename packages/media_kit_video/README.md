@@ -8,4 +8,4 @@ Native implementation for video playback in [package:media_kit](https://pub.dev/
 
 Copyright © 2021 & onwards, Hitesh Kumar Saini <<saini123hitesh@gmail.com>>
 
-This project & the work under this repository is governed by MIT license that can be found in the [LICENSE](./LICENSE) file.
+This project & the work under this repository is governed by MIT license that can be found in the [LICENSE](LICENSE) file.

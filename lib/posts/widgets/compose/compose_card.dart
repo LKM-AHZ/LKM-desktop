@@ -5,7 +5,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/posts/compose.dart';
+import 'package:island/posts/models/compose.dart';
 import 'package:island/posts/widgets/compose/block_content_editor.dart';
 import 'package:island/posts/widgets/compose/compose_bottom_dock.dart';
 import 'package:island/posts/widgets/compose/compose_info_banner.dart';

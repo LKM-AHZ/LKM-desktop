@@ -1,7 +1,7 @@
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/points_api.dart';
-import 'package:island/misc/dashboard/community_cards.dart';
-import 'package:island/misc/dashboard/weather.dart';
+import 'package:island/dashboard/widgets/community_cards.dart';
+import 'package:island/dashboard/widgets/weather.dart';
 import 'package:island/route.gr.dart';
 
 /// Local fixtures for the standalone home preview and its layout checks.

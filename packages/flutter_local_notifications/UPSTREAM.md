@@ -44,9 +44,9 @@ SDK evidence: `@ohos.reminderAgentManager.d.ts` ReminderRequestTimer repeatInter
 is API 26 and >=86400 seconds; WantAgent.parameters/getAllValidReminders are API 12.
 `notification/notificationRequest.d.ts` limits phone/tablet actionButtons to two
 (three is a wearable extension); `notificationContent.d.ts` limits picture pixels
-to 2 MB. `node buildtools/verify-ohos-notifications.mjs` executes the real backend
+to 2 MB. `node test/platform/ohos/arkts/verify-ohos-notifications.mjs` executes the real backend
 with SDK stubs and asserts these installed SDK declarations. Public Dart channel
-regression is in `test/core/ohos_notifications_test.dart`.
+regression is in `test/platform/ohos/ohos_notifications_test.dart`.
 
 Original BSD LICENSE retained; generated native files/examples/tests are omitted.
 Real permission dialogs, background delivery, timezone changes, taps, photo URI

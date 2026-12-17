@@ -586,7 +586,7 @@ final maps = await request.getSupportedMaps([.google, const AcmeMaps()]);
 
 Override the scheme-URL methods and capability flags (`supportsWaypoints`,
 `supportsMarkerSearch`, ...) as needed. See any map in
-[`lib/src/maps/`](lib/src/maps/) for a template.
+[`lib/src/maps/`](lib/src/maps) for a template.
 
 Use `validateLaunchUrl` and `validateLaunchTransport` to reject expected invalid
 configuration with `MapConfigurationError`. Discovery/automatic selection can

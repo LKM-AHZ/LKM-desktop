@@ -13,8 +13,8 @@
 library;
 
 import 'package:gap/gap.dart';
-import 'package:island/chat/widgets/chat_list_screen.dart';
-import 'package:island/chat/widgets/chat_room_screen.dart';
+import 'package:island/chat/screens/chat_list_screen.dart';
+import 'package:island/chat/screens/chat_room_screen.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/debug/chat_preview_data.dart';

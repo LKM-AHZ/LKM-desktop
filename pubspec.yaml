@@ -441,7 +441,7 @@ dependency_overrides:
 
   # One shared plugin implementation for every platform. OHOS forks retain
   # their original platforms; pin all companion packages to the same commit.
-  # See docs/HARMONYOS_PLUGIN_REPLACEMENTS.md for verification and open gaps.
+  # See docs/platforms/ohos/HARMONYOS_PLUGIN_REPLACEMENTS.md for verification and open gaps.
   device_info_plus:
     git:
       url: https://gitcode.com/oh-flutter/device_info_plus.git

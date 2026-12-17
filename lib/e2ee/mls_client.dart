@@ -7,7 +7,7 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/event_bus.dart';
-import 'package:island/notifications/notification.dart';
+import 'package:island/notifications/pods/notification.dart';
 import 'package:logging/logging.dart';
 
 import 'mls_engine.dart';

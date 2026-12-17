@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/account_pod.dart';
-import 'package:island/chat/messages_notifier.dart';
+import 'package:island/accounts/pods/account_pod.dart';
+import 'package:island/chat/pods/messages_notifier.dart';
 import 'package:island/chat/widgets/message_item.dart';
 import 'package:island/core/config.dart';
 import 'package:island/data/message.dart';

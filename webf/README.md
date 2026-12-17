@@ -103,7 +103,7 @@ pnpm --dir webf install --frozen-lockfile --ignore-scripts
 pnpm --dir webf check
 pnpm --dir webf test
 pnpm --dir webf build
-flutter test --no-pub test/core/mini_app_manifest_test.dart test/core/mini_app_bridge_test.dart test/core/mini_apps_screen_test.dart
+flutter test --no-pub test/mini_apps/mini_app_manifest_test.dart test/mini_apps/mini_app_bridge_test.dart test/mini_apps/mini_apps_screen_test.dart
 ```
 
 每个小程序构建为单文件 IIFE，CSS 一并内联，不允许额外模块导入或未内联的资源文件。生成的 HTML 与目录清单不提交；`flutter run` / `flutter build` 前先执行 `pnpm --dir webf build`（CI 发布构建同样先构建）。
@@ -111,7 +111,7 @@ flutter test --no-pub test/core/mini_app_manifest_test.dart test/core/mini_app_b
 真实引擎回归需要对应平台 WebF 动态库：设置 `WEBF_LIBRARY_PATH` 为库目录，Linux 同时把该目录加入 `LD_LIBRARY_PATH`，再运行：
 
 ```sh
-flutter test --no-pub test/core/mini_app_webf_runtime_test.dart
+flutter test --no-pub test/mini_apps/mini_app_webf_runtime_test.dart
 ```
 
 未配置动态库时会跳过这两项。设置 `MINI_APP_SCREENSHOT_DIR` 可从真实引擎回归导出便签和番茄钟截图，`MINI_APPS_SCREENSHOT` 可从列表界面测试导出截图。

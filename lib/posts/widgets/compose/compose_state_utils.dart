@@ -5,8 +5,8 @@ import 'package:island/accounts/screens/me/account_settings.dart';
 import 'package:island/core/database.dart';
 import 'package:island/creators/screens/publishers_form.dart'
     as publishers_form;
-import 'package:island/posts/compose.dart';
-import 'package:island/posts/compose_storage_db.dart';
+import 'package:island/posts/models/compose.dart';
+import 'package:island/posts/pods/compose_storage_db.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 

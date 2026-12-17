@@ -31,7 +31,7 @@ try {
   const child = spawn(process.env.FLUTTER_BIN ?? 'flutter', [
     'test', '--no-pub', '--platform', 'chrome',
     `--dart-define=MINI_APP_TEST_ASSET_BASE=http://127.0.0.1:${port}/`,
-    'test/core/mini_app_browser_host_test.dart',
+    'test/mini_apps/mini_app_browser_host_test.dart',
   ], { cwd: root, stdio: 'inherit', shell: false });
   const [code] = await once(child, 'exit');
   process.exitCode = code ?? 1;

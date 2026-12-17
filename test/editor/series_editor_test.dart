@@ -6,13 +6,13 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/community/user_pod.dart';
+import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/api_session.dart';
 import 'package:island/core/api/auth_api.dart';
 import 'package:island/core/config.dart';
-import 'package:island/editor/document_store.dart';
-import 'package:island/editor/series_editor_screen.dart';
+import 'package:island/editor/data/document_store.dart';
+import 'package:island/editor/screens/series_editor_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Adapter implements HttpClientAdapter {

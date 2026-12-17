@@ -6,7 +6,7 @@ import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/api_session.dart';
 import 'package:island/core/api/notification_api.dart';
-import 'package:island/notifications/notification.dart';
+import 'package:island/notifications/pods/notification.dart';
 
 class _FakeNotifications implements NotificationApi {
   _FakeNotifications(this.pages);

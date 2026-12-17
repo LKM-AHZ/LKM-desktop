@@ -1,4 +1,4 @@
-import 'package:island/tasks/app_task.dart';
+import 'package:island/tasks/models/app_task.dart';
 
 const kTaskOverlayCompletedRetention = Duration(seconds: 3);
 

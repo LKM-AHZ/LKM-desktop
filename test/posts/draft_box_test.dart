@@ -10,7 +10,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/database.dart';
 import 'package:island/core/network.dart';
 import 'package:island/data/database.dart';
-import 'package:island/posts/compose_storage_db.dart';
+import 'package:island/posts/pods/compose_storage_db.dart';
 import 'package:island/posts/pods/draft_box.dart';
 import 'package:island/posts/screens/draft_box.dart';
 import 'package:material_symbols_icons/symbols.dart';

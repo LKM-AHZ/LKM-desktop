@@ -9,7 +9,7 @@ import 'package:island/chat/backend/chat_models.dart';
 import 'package:island/chat/backend/chat_support_api.dart';
 import 'package:island/chat/transport/chat_transport.dart';
 import 'package:island/chat/transport/chat_provider.dart';
-import 'package:island/community/user_pod.dart';
+import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/users_api.dart';
 

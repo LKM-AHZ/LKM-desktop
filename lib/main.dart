@@ -30,7 +30,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/lifecycle.dart';
 import 'package:island/core/auth_wiring.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/accounts/account_pod.dart';
+import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/route.dart';
 import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/chat/pods/native_call_bridge.dart';

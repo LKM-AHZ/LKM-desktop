@@ -1697,4 +1697,4 @@ On the web, **libmpv is not used**. Video & audio playback is handled by embeddi
 
 Copyright © 2021 & onwards, Hitesh Kumar Saini <<saini123hitesh@gmail.com>>
 
-This project & the work under this repository is governed by MIT license that can be found in the [LICENSE](./LICENSE) file.
+This project & the work under this repository is governed by MIT license that can be found in the [LICENSE](LICENSE) file.

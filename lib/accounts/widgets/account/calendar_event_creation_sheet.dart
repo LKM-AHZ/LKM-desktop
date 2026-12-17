@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/event_calendar.dart';
+import 'package:island/accounts/pods/event_calendar.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/calendar_api.dart';
 import 'package:island/core/widgets/content/image_picker_editor.dart';

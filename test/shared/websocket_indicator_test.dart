@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/accounts/account_pod.dart';
+import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/core/api/lkm_ws.dart';
-import 'package:island/notifications/notification.dart';
+import 'package:island/notifications/pods/notification.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';

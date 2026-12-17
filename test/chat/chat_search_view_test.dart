@@ -6,7 +6,7 @@ import 'package:island/chat/backend/chat_api.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/chat/widgets/chat_search_screen.dart';
+import 'package:island/chat/screens/chat_search_screen.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/database.dart';
 import 'package:island/data/database.dart';

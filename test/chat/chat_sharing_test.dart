@@ -15,7 +15,7 @@ import 'package:island/core/api/files_api.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/files/file_detail.dart';
+import 'package:island/files/screens/file_detail.dart';
 import 'package:island/posts/screens/post_detail.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/content/markdown.dart';

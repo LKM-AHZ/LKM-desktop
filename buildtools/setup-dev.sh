@@ -80,14 +80,14 @@ if [ "$(uname -s)" = "Linux" ] && command -v python3 >/dev/null 2>&1; then
         log "首次启动 Flutter，下载定制 Dart SDK..."
         flutter --version >/dev/null 2>&1 || true
     fi
-    python3 buildtools/patch-ohos-dart-glibc.py "$lkm_flutter_root"
-    python3 buildtools/patch-ohos-dart-sdk-hash.py "$lkm_flutter_root"
+    python3 buildtools/ohos/patch-ohos-dart-glibc.py "$lkm_flutter_root"
+    python3 buildtools/ohos/patch-ohos-dart-sdk-hash.py "$lkm_flutter_root"
 fi
 
 # The patch only matches the OH-Flutter fork; a stock SDK or another platform
 # should not block dependency setup (HAP builds are Linux-only).
 if [ "$(uname -s)" = "Linux" ]; then
-    if ! bash buildtools/patch-ohos-sdk.sh; then
+    if ! bash buildtools/ohos/patch-ohos-sdk.sh; then
         warn "OH-Flutter SDK patch not applied; HarmonyOS HAP builds need the SDK pinned in .flutter-version."
     fi
 fi

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/activity/pulsar_models.dart';
+import 'package:island/activity/models/pulsar_models.dart';
 
 void main() {
   test('literature is a first-class Pulsar domain', () {

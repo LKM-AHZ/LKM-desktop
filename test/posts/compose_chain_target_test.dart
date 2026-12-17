@@ -12,7 +12,7 @@ import 'package:island/core/database.dart';
 import 'package:island/core/network.dart';
 import 'package:island/creators/screens/publishers_form.dart';
 import 'package:island/data/database.dart';
-import 'package:island/posts/compose.dart';
+import 'package:island/posts/models/compose.dart';
 import 'package:island/posts/widgets/compose/compose_card.dart';
 import 'package:island/posts/widgets/compose/compose_info_banner.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';

@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/chat/pods/chat_room.dart';
-import 'package:island/chat/messages_notifier.dart';
+import 'package:island/chat/pods/messages_notifier.dart';
 import 'package:island/core/database.dart';
 import 'package:island/data/message.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';

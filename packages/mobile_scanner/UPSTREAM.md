@@ -34,7 +34,7 @@ ImageReceiver is constructed with nominal JPEG format and its JPEG component
 contains the actual preview producer's bytes, as documented by the SDK's
 `@ohos.multimedia.image.d.ts` Image/Component APIs. The selected profile is
 CAMERA_FORMAT_YUV_420_SP (NV21); unknown or short buffer layouts fail explicitly.
-`node buildtools/verify-ohos-device-plugins.mjs` loads the real ArkTS modules and
+`node test/platform/ohos/arkts/verify-ohos-device-plugins.mjs` loads the real ArkTS modules and
 checks camera selection, dual-output/stride decoding, native channel replies,
 unsupported hardware controls and detachment during open. It also checks the
 installed SDK's declarations; these stubs do not establish hardware support.

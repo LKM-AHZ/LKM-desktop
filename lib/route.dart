@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/route.gr.dart';
-import 'package:island/mini_apps/mini_apps_screen.dart';
+import 'package:island/mini_apps/screens/mini_apps_screen.dart';
 
 Widget _callScreenTransition(
   BuildContext context,

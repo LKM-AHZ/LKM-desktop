@@ -11,8 +11,8 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/api_session.dart';
 import 'package:island/core/api/users_api.dart';
 import 'package:island/core/config.dart';
-import 'package:island/community/my_content_screen.dart';
-import 'package:island/hub/hub_pod.dart';
+import 'package:island/community/screens/my_content_screen.dart';
+import 'package:island/hub/pods/hub_pod.dart';
 import 'package:island/shared/widgets/api_page_list.dart';
 
 class _Adapter implements HttpClientAdapter {

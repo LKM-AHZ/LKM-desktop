@@ -13,7 +13,7 @@ import 'package:island/core/network.dart';
 import 'package:island/data/database.dart';
 import 'package:island/posts/widgets/compose/compose_schedule.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
-import 'package:island/tasks/tasks_notifier.dart';
+import 'package:island/tasks/pods/tasks_notifier.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 

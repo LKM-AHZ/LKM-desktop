@@ -5,7 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island_editor/island_editor.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 
-import 'package:island/discovery/discovery_service.dart';
+import 'package:island/discovery/services/discovery_service.dart';
 import 'package:island/posts/widgets/compose/block_mention_autocomplete.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 

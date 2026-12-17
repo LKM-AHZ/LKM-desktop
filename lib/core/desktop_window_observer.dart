@@ -1,7 +1,7 @@
 import 'package:island/chat/widgets/call_overlay_window.dart';
 import 'package:island/chat/widgets/call_window.dart';
 import 'package:island/chat/widgets/chat_window.dart';
-import 'package:island/notifications/notification_overlay_window.dart';
+import 'package:island/notifications/widgets/notification_overlay_window.dart';
 import 'package:island/shared/widgets/content/mini_player_window.dart';
 import 'package:island/shared/widgets/task_overlay_window.dart';
 import 'package:island/core/multiview/multiview.dart';

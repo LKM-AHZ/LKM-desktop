@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/files/library_query.dart';
-import 'package:island/files/file_presentation.dart';
+import 'package:island/files/models/library_query.dart';
+import 'package:island/files/utils/file_presentation.dart';
 
 void main() {
   test('filter changes reset pagination, equivalent queries do not', () {

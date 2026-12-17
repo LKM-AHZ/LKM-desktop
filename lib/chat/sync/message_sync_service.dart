@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:island/chat/data/message_cache.dart';
 import 'package:island/chat/data/message_repository.dart';
-import 'package:island/chat/e2ee_message_service.dart';
+import 'package:island/chat/e2ee/e2ee_message_service.dart';
 import 'package:island/chat/models/chat_view_state.dart';
 import 'package:island/data/message.dart';
 import 'package:logging/logging.dart';

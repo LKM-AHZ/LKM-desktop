@@ -7,7 +7,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/widgets/chat_message_reaction_sheet.dart';
-import 'package:island/chat/e2ee_message_display.dart';
+import 'package:island/chat/e2ee/e2ee_message_display.dart';
 import 'package:gap/gap.dart';
 import 'package:island/chat/pods/call.dart';
 import 'package:island/core/api/api_providers.dart';

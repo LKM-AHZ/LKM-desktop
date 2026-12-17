@@ -9,7 +9,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/desktop_multiview.dart';
 import 'package:island/core/desktop_window_scope.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/files/file_detail.dart';
+import 'package:island/files/screens/file_detail.dart';
 import 'package:island/route.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/desktop_window_frame.dart';

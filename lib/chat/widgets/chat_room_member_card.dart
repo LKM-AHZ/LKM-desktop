@@ -15,7 +15,7 @@ import 'package:island/accounts/widgets/account/activity_presence.dart';
 import 'package:island/accounts/widgets/account/badge.dart';
 import 'package:island/accounts/widgets/account/status.dart';
 import 'package:island/chat/pods/chat_room.dart';
-import 'package:island/community/user_pod.dart';
+import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/services/timezone/native.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';

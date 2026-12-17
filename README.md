@@ -2,6 +2,7 @@
 
 ## 目录
 
+- [项目结构](#项目结构)
 - [功能特性](#功能特性)
 - [开始使用](#开始使用)
   - [普通用户](#普通用户)
@@ -12,6 +13,23 @@
 - [参与贡献](#参与贡献)
 
 ---
+
+## 项目结构
+
+| 目录 | 用途 |
+| --- | --- |
+| `lib/` | 按功能划分的 Flutter 源码；各模块内使用 `screens/`、`widgets/`、`pods/`、`models/`、`services/` 等目录 |
+| `test/` | 对应功能的测试与黄金图；平台插件检查在 `test/platform/` |
+| `packages/` | 随仓维护的路径依赖和平台插件分支 |
+| `webf/` | 内置小程序源码及前端工具链 |
+| `assets/` | 字体、图片、翻译等资源；`assets/webf/` 为生成物 |
+| `buildtools/` | 按平台和发布用途分组的构建脚本 |
+| `tool/` | 依赖升级、图片转换等开发工具 |
+| `docs/` | 功能、平台、开发和迁移文档 |
+| `android/`、`ios/`、`linux/`、`macos/`、`ohos/`、`web/`、`windows/` | Flutter 平台工程 |
+
+详细归属和新增文件规则见[目录约定](docs/development/PROJECT_STRUCTURE.md)，
+构建命令见[脚本索引](buildtools/README.md)，专题文档见[文档索引](docs/README.md)。
 
 ## 功能特性
 
@@ -66,8 +84,8 @@ cd LKM-desktop
 
 Windows/macOS 上 `--install` 不会改动系统，只打印需要手动执行的命令。脚本覆盖不到时按下面的清单手动安装：
 
-- 使用 [OH-Flutter SDK](https://atomgit.com/oh-flutter/flutter_flutter)，目标版本固定在 [.flutter-version](.flutter-version)。SDK 初始化与当前主机限制见[跨平台插件替换进度](docs/HARMONYOS_PLUGIN_REPLACEMENTS.md#sdk-切换状态)。
-- 鸿蒙 HAP 要求在 Linux 本机构建。已安装工具的终端可执行 `source buildtools/env-ohos.sh`；安装、三种模式的最小 HAP 验证及业务应用状态见 [Linux 本机构建记录](docs/HARMONYOS_LINUX_BUILD.md)。
+- 使用 [OH-Flutter SDK](https://atomgit.com/oh-flutter/flutter_flutter)，目标版本固定在 [.flutter-version](.flutter-version)。SDK 初始化与当前主机限制见[跨平台插件替换进度](docs/platforms/ohos/HARMONYOS_PLUGIN_REPLACEMENTS.md#sdk-切换状态)。
+- 鸿蒙 HAP 要求在 Linux 本机构建。已安装工具的终端可执行 `source buildtools/env-ohos.sh`；安装、三种模式的最小 HAP 验证及业务应用状态见 [Linux 本机构建记录](docs/platforms/ohos/HARMONYOS_LINUX_BUILD.md)。
 - 所有桌面平台都需要 Rust 工具链（[rustup](https://rustup.rs) + stable `cargo`/`rustc`）。`super_native_extensions` 通过 cargokit 在应用构建期编译 Rust；`openmls` 默认下载预编译库，只有鸿蒙或本地调试才自行编译。Windows 可用 `winget install Rustlang.Rustup`。
 - macOS 开发请保持 Rust `stable` 工具链为最新（`rustup update stable`）。当 `stable` 低于 1.98 时，从 Xcode 归档会报 `E0463: can't find crate for proc_macro_error_attr`——Xcode 的 `MACOSX_DEPLOYMENT_TARGET`（13.5）会使链接器生成旧版 rustc 无法读取的 chained-fixups proc-macro dylib。
 - Linux 开发需要安装额外依赖（其中的 clang/cmake/ninja 是 Flutter Linux 桌面工具链的必需项）：
@@ -102,7 +120,7 @@ flutter build <platform>
 
 更多构建选项请查看 [Flutter 官方文档](https://docs.flutter.dev)。
 
-鸿蒙 NEXT 原生 HAP 的准备工作见 [OH-Flutter 插件兼容性审计](docs/HARMONYOS_PLUGIN_AUDIT.md)和[跨平台插件替换进度](docs/HARMONYOS_PLUGIN_REPLACEMENTS.md)。各平台使用同一份依赖配置；替换进度记录了固定源码提交、配套依赖和待验证项。
+鸿蒙 NEXT 原生 HAP 的准备工作见 [OH-Flutter 插件兼容性审计](docs/platforms/ohos/HARMONYOS_PLUGIN_AUDIT.md)和[跨平台插件替换进度](docs/platforms/ohos/HARMONYOS_PLUGIN_REPLACEMENTS.md)。各平台使用同一份依赖配置；替换进度记录了固定源码提交、配套依赖和待验证项。
 
 ---
 
@@ -132,8 +150,8 @@ flutter build <platform>
 
 参见：
 
-- [LICENSE.txt](./LICENSE.txt)
-- [assets/LICENSE.md](./assets/icons/LICENSE.md)（如适用）
+- [LICENSE.txt](LICENSE.txt)
+- [assets/LICENSE.md](assets/icons/LICENSE.md)（如适用）
 
 ## LKM 服务地址
 

@@ -16,8 +16,8 @@ import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/files_api.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/files/library_browser.dart';
-import 'package:island/files/library_query.dart';
+import 'package:island/files/widgets/library_browser.dart';
+import 'package:island/files/models/library_query.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

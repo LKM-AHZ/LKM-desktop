@@ -1,8 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/accounts/check_in.dart';
-import 'package:island/accounts/event_calendar.dart';
+import 'package:island/accounts/widgets/check_in.dart';
+import 'package:island/accounts/pods/event_calendar.dart';
 import 'package:island/accounts/screens/check_in.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/debug_sheet.dart';

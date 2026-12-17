@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:island/chat/backend/chat_backend.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/network.dart';
-import 'package:island/chat/e2ee_message_display.dart';
+import 'package:island/chat/e2ee/e2ee_message_display.dart';
 import 'package:island/chat/models/redirect_data.dart';
 import 'package:island/chat/pods/chat_outbox.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';

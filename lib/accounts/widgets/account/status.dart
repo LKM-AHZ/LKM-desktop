@@ -8,7 +8,7 @@ import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/accounts/widgets/account/status_card.dart';
 import 'package:island/accounts/widgets/account/status_creation.dart';
 import 'package:island/core/network.dart';
-import 'package:island/accounts/account_pod.dart';
+import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/utils/activity_utils.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';

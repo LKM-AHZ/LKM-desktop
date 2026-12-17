@@ -6,7 +6,7 @@ import 'package:island/chat/backend/chat_api.dart';
 import 'package:island/chat/backend/chat_realtime.dart';
 import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
-import "package:island/chat/messages_notifier.dart";
+import "package:island/chat/pods/messages_notifier.dart";
 import "package:island/chat/pods/chat_room.dart";
 import "package:island/chat/pods/chat_summary.dart";
 import "package:island/chat/widgets/message_indicators.dart";

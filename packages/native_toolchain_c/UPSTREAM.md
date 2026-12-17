@@ -5,4 +5,4 @@ Source: pub.dev `native_toolchain_c` 0.19.6, archive SHA-256 `120b6fc66acd8a5dde
 Runtime sources and licenses are retained; upstream examples and tests are omitted.
 Every application platform uses this single implementation.
 
-Local OHOS changes are recorded in `docs/HARMONYOS_LINUX_BUILD.md` at the app root.
+Local OHOS changes are recorded in `docs/platforms/ohos/HARMONYOS_LINUX_BUILD.md` at the app root.

@@ -8,7 +8,7 @@ import 'package:island/chat/backend/chat_backend.dart';
 import 'package:island/chat/backend/chat_models.dart';
 import 'package:island/chat/pods/chat_share_payload.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:island/chat/messages_notifier.dart';
+import 'package:island/chat/pods/messages_notifier.dart';
 import 'package:island/chat/pods/chat_outbox.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_subscribe.dart';

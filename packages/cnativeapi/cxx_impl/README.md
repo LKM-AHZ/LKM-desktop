@@ -71,4 +71,4 @@ Report all bugs and feature requests in [nativeapi issues](https://github.com/li
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](LICENSE)

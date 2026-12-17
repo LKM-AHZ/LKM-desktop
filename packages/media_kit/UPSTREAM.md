@@ -10,7 +10,7 @@ are omitted. OHOS uses the same native MPV runtime (1.2.6 API), and a new
 texture transport (2.0.1 API), not the older fork's Dart facade.
 
 All targets use one pubspec. The native package requires the reproducible
-`python3 buildtools/prepare-ohos-media.py` step before building. No engine
+`python3 buildtools/ohos/prepare-ohos-media.py` step before building. No engine
 libc++ copy is vendored; the app already packages the matching shared runtime.
 
 Flutter assets on OHOS are extracted asynchronously through rootBundle before

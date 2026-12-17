@@ -236,6 +236,7 @@ class CentrifugoClient implements ChatTransport {
       () => _catchUp(room).whenComplete(() => _syncs.remove(room)));
   }
 
+  @override
   void startRealtime() {
     _realtimeReady = true;
     _background(_discover());
@@ -305,9 +306,11 @@ class CentrifugoClient implements ChatTransport {
     return 'lkm_chat_seq_v1:$scope:$_cursorEpoch:$room';
   }
 
+  @override
   bool ownsSession(String session) => !_closed && session == _sessionId;
 
   /// Called only after the global message pipeline has committed the local row.
+  @override
   void acknowledge(String room, int seq, String session) {
     if (_closed || session != _sessionId || seq <= (_durable[room] ?? 0)) return;
     final pending = _acknowledged.putIfAbsent(room, () => {});
@@ -326,6 +329,7 @@ class CentrifugoClient implements ChatTransport {
     });
   }
 
+  @override
   void retryFromDurable(String room, String session) {
     if (_closed || session != _sessionId) return;
     _cursors[room] = _durable[room] ?? 0;
@@ -379,11 +383,13 @@ class CentrifugoClient implements ChatTransport {
     return ChatMessage.fromJson(topic, _frame(row));
   }
 
+  @override
   Future<ChatMessage?> message(String messageId) async {
     final row = _map(await api.get('/chat/messages/${Uri.encodeComponent(messageId)}'));
     return ChatMessage.fromJson('${row['room_id']}', _frame(row));
   }
 
+  @override
   Future<void> recall(String messageId) async {
     await api.post('/chat/messages/${Uri.encodeComponent(messageId)}/recall');
   }
@@ -391,7 +397,7 @@ class CentrifugoClient implements ChatTransport {
   @override
   Future<List<ChatMessage>> history(String topic, {int limit = 100, int? before, int? since}) async {
     final rows = _list(await api.get('/chat/rooms/${Uri.encodeComponent(topic)}/messages', query: {
-      'limit': limit, if (before != null) 'before_seq': before,
+      'limit': limit, 'before_seq': ?before,
       if (since != null) 'after_seq': since - 1,
     }));
     final result = [for (final row in rows) ChatMessage.fromJson(topic, _frame(row))];
@@ -432,7 +438,7 @@ class CentrifugoClient implements ChatTransport {
   @override
   Future<ChatCommandResult> setDesc(String topic, {Map<String, dynamic>? public,
     Map<String, dynamic>? private, List<String>? tags}) async {
-    await api.patch('/chat/rooms/${Uri.encodeComponent(topic)}', body: {'public': {...?public, if (tags != null) 'tags': tags}});
+    await api.patch('/chat/rooms/${Uri.encodeComponent(topic)}', body: {'public': {...?public, 'tags': ?tags}});
     return _ok(topic);
   }
   @override

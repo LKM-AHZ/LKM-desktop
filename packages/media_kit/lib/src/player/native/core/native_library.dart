@@ -89,7 +89,7 @@ abstract class NativeLibrary {
                 'Cannot find Mpv.framework/Mpv. Please ensure it\'s presence in the Frameworks folder of the application.',
             'ios':
                 'Cannot find Mpv.framework/Mpv. Please ensure it\'s presence in the Frameworks folder of the application.',
-            'ohos': 'Cannot find the verified OHOS libmpv.so. Run buildtools/prepare-ohos-media.py.',
+            'ohos': 'Cannot find the verified OHOS libmpv.so. Run buildtools/ohos/prepare-ohos-media.py.',
             'android':
                 'Cannot find libmpv.so. Please ensure it\'s presence in the APK.',
           }[Platform.operatingSystem]!,

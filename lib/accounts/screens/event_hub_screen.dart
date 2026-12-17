@@ -8,7 +8,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/event_calendar.dart';
+import 'package:island/accounts/pods/event_calendar.dart';
 import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/accounts/screens/event_hub_schedule.dart';
 import 'package:island/accounts/widgets/account/calendar_event_creation_sheet.dart';

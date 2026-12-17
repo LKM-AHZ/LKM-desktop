@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:island/core/api/content_api.dart';
-import 'package:island/hub/hub_pod.dart';
+import 'package:island/hub/pods/hub_pod.dart';
 
 LkmContentItem _item(
   String id, {

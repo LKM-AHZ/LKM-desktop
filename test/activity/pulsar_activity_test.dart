@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/activity/pulsar_activity.dart';
+import 'package:island/activity/utils/pulsar_activity.dart';
 
 void main() {
   test('maps a Pulsar session onto the presence model', () {

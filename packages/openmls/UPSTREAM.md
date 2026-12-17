@@ -8,4 +8,4 @@ Every application platform uses this single implementation.
 
 Local changes: `publish_to: none`, upstream dev dependencies removed (their tests are
 not vendored), and `ohos` added to `platforms`. No Dart source is modified. The OHOS
-native build path is recorded in `docs/HARMONYOS_LINUX_BUILD.md` at the app root.
+native build path is recorded in `docs/platforms/ohos/HARMONYOS_LINUX_BUILD.md` at the app root.

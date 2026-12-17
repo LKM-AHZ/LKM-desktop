@@ -3,7 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/backend/chat_backend.dart';
 import 'package:island/chat/data/message_cache.dart';
 import 'package:island/chat/data/message_repository.dart';
-import 'package:island/chat/e2ee_message_service.dart';
+import 'package:island/chat/e2ee/e2ee_message_service.dart';
 import 'package:island/chat/realtime/message_realtime_sink.dart';
 import 'package:island/chat/sync/message_sync_service.dart';
 import 'package:island/chat/backend/chat_realtime.dart';

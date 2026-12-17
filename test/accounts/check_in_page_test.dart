@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/accounts/check_in.dart';
+import 'package:island/accounts/widgets/check_in.dart';
 import 'package:island/accounts/screens/check_in.dart';
 import 'package:island/core/check_in_debug.dart';
 import 'package:island/core/config.dart';

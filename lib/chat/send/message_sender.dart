@@ -6,7 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/data/message_cache.dart';
 import 'package:island/chat/data/message_repository.dart';
-import 'package:island/chat/e2ee_message_service.dart';
+import 'package:island/chat/e2ee/e2ee_message_service.dart';
 import 'package:island/chat/send/message_send_session.dart';
 import 'package:island/core/services/attachment_upload_manager.dart';
 import 'package:island/chat/backend/chat_realtime.dart';

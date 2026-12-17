@@ -4,7 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/api_providers.dart';
-import 'package:island/accounts/account_pod.dart';
+import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/accounts/screens/credits.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/shared/widgets/app_scaffold.dart' hide PageBackButton;

@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:island/chat/backend/chat_backend.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/relationship_pod.dart';
+import 'package:island/accounts/pods/relationship_pod.dart';
 import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/chat/pods/chat_summary.dart';

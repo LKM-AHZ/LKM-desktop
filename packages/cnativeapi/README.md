@@ -62,4 +62,4 @@ or, for this package alone, `./codegen ffigen` (set `LIBCLANG_PATH` if ffigen ca
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](LICENSE)

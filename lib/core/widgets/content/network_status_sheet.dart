@@ -6,7 +6,7 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
-import 'package:island/notifications/notification.dart';
+import 'package:island/notifications/pods/notification.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:styled_widget/styled_widget.dart';

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:island/community/feed_links.dart';
+import 'package:island/community/utils/feed_links.dart';
 
 void main() {
   test('relative paths resolve against the configured server', () {

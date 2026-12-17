@@ -14,7 +14,7 @@ import 'package:island/core/desktop_window_scope.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/shared/widgets/task_overlay.dart';
 import 'package:island/shared/widgets/task_overlay_state.dart';
-import 'package:island/tasks/app_task.dart';
+import 'package:island/tasks/models/app_task.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
 import 'package:material_ui/material_ui.dart'

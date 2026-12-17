@@ -1,7 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:island/auth/login_modal.dart';
+import 'package:island/auth/widgets/login_modal.dart';
 import 'package:island/route.gr.dart';
 import 'package:material_ui/material_ui.dart';
 

@@ -7,12 +7,11 @@ are not obvious from a single file.
 
 ## Toolchain
 
-- Flutter **3.47.9**, Dart SDK `>3.10.0` (pinned in `.mise.toml`).
-- `socommon/` is a git submodule containing the shared Solsynth packages
-  (`solar_network_sdk`, `solar_network_foundation`, `island_editor`,
-  `island_ui_foundation`, `island_plugin_foundation`, `solsynth_express`,
-  `island_desktop_presence`). It has its own repository; do not expect changes
-  there to be committed with this one.
+- Flutter version is pinned in `.flutter-version` and `.mise.toml`; Dart SDK
+  constraints live in `pubspec.yaml`.
+- `packages/` contains vendored path dependencies, including the former
+  Socommon packages and platform plugin forks. Keep their relative paths intact;
+  see `packages/README.md` for ownership and update rules.
 - `linux/third_party/quickjs_c_bridge` is a separate submodule used by the
   Linux plugin build.
 
@@ -87,6 +86,10 @@ lib/<feature>/
   data/       feature persistence when needed
 ```
 
+See `docs/development/PROJECT_STRUCTURE.md` for the complete directory map.
+The dashboard lives in `lib/dashboard/`, settings in `lib/settings/`; new files
+should go in the owning feature rather than a catch-all `misc/` directory.
+
 Cross-cutting modules:
 
 - `lib/core/` — app bootstrap, network, database facade, theme, lifecycle,
@@ -96,11 +99,14 @@ Cross-cutting modules:
   snapshot encoding. Widgets should not query Drift directly; go through
   `AppDatabase` methods via `ref.read(databaseProvider)`.
 - `lib/e2ee/` — OpenMLS engine, client, group manager, identity, pending queue.
-- `lib/plugins/` — host integration for the JavaScript plugin runtime. The
-  foundation lives in `socommon/packages/island_plugin_foundation`; see
-  `docs/PLUGIN_SYSTEM.md`.
-- `docs/` — architecture notes for activity, plugins, App Store signing,
-  memory benchmarks, and migration work.
+- `lib/mini_apps/` — mini app manifests, host bridges and screens; embedded
+  applications are authored in `webf/`.
+- `docs/` — indexed by `docs/README.md`, grouped into `features/`,
+  `platforms/`, `development/`, and `migrations/`.
+- `buildtools/` — platform build/release scripts; `setup-dev.sh` and
+  `env-ohos.sh` remain stable entry points. See `buildtools/README.md`.
+- `tool/` — developer utilities such as dependency upgrades and image conversion.
+- `test/platform/ohos/arkts/` — Node checks against real ArkTS plugin sources.
 
 Entry point is `lib/main.dart`. Navigation is `lib/route.dart` (`AppRouter`,
 auto_route `RootStackRouter`).
@@ -241,7 +247,7 @@ auto_route `RootStackRouter`).
 
 ## Gotchas
 
-- `analysis_options.yaml` excludes `build/**`, `socommon/**`, and platform
+- `analysis_options.yaml` excludes `build/**`, `packages/**`, and platform
   directories, and ignores `invalid_annotation_target` and
   `deprecated_member_use`.
 - `flutter_hooks` `useEffect` callbacks run inside the build phase in this

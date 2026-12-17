@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:island/files/file_detail_preview.dart';
+import 'package:island/files/widgets/file_detail_preview.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

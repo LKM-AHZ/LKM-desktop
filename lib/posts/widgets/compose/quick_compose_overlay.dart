@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/posts/compose.dart';
+import 'package:island/posts/models/compose.dart';
 import 'package:island/posts/screens/compose_post.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';

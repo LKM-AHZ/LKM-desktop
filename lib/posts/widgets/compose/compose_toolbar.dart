@@ -4,7 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/posts/compose_storage_db.dart';
+import 'package:island/posts/pods/compose_storage_db.dart';
 import 'package:island/posts/widgets/compose/upload_menu.dart';
 import 'package:island/posts/widgets/compose/compose_embed_sheet.dart';
 

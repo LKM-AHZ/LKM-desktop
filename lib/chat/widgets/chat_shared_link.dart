@@ -4,7 +4,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/services/deeplink_service.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/files/file_detail.dart';
+import 'package:island/files/screens/file_detail.dart';
 import 'package:island/posts/screens/post_detail.dart';
 import 'package:island/route.gr.dart';
 import 'package:markdown/markdown.dart' as md;

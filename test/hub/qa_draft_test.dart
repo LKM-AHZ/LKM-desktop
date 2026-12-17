@@ -6,12 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:island/community/user_pod.dart';
+import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/api_session.dart';
 import 'package:island/core/api/auth_api.dart';
 import 'package:island/core/config.dart';
-import 'package:island/hub/ask_question_dialog.dart';
+import 'package:island/hub/widgets/ask_question_dialog.dart';
 
 class _Adapter implements HttpClientAdapter {
   final requests = <RequestOptions>[];

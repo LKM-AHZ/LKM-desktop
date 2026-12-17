@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/projects_api.dart';
 import 'package:island/core/api/qa_api.dart';
-import 'package:island/community/feed_links.dart';
+import 'package:island/community/utils/feed_links.dart';
 
 class _Adapter implements HttpClientAdapter {
   final requests = <RequestOptions>[];

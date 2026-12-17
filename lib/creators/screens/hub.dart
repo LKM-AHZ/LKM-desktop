@@ -23,7 +23,7 @@ import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
 import 'package:island/shared/widgets/response.dart';
 import 'package:island/shared/widgets/segmented_list.dart';
-import 'package:island/posts/activity_heatmap.dart';
+import 'package:island/posts/widgets/activity_heatmap.dart';
 import 'package:island/posts/widgets/publisher_leaderboard_sheet.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
