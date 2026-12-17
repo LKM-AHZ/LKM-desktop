@@ -40,6 +40,28 @@ void main() {
 
     expect(info.slug, 'demo');
     expect(info.name, 'Demo');
-    expect(info.project.developer.publisher, isNull);
+    expect(info.project?.developer.publisher, isNull);
+  });
+  test('accepts an application without a linked project', () {
+    final info = WebAuthAppInfo.fromJson({
+      'id': '11111111-1111-1111-1111-111111111111',
+      'slug': 'unlinked',
+      'name': 'Unlinked',
+      'description': '',
+      'status': 0,
+      'picture': null,
+      'background': null,
+      'verification': null,
+      'links': {},
+      'project_id': null,
+      'project': null,
+      'resource_identifier': '',
+      'created_at': '2026-01-01T00:00:00Z',
+      'updated_at': '2026-01-01T00:00:00Z',
+      'deleted_at': null,
+    });
+    expect(info.project, isNull);
+    expect(info.projectId, isNull);
+    expect(WebAuthAppInfo.fromJson(info.toJson()).slug, 'unlinked');
   });
 }

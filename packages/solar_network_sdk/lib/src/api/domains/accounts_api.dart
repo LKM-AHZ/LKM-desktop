@@ -27,6 +27,26 @@ class AccountsApi extends BaseApi {
   // Account endpoints
   // ==========================================
 
+  /// Refreshes this authenticated device's 90-second presence lease.
+  Future<void> heartbeatPresence({
+    required String deviceId,
+    required String deviceName,
+    bool isIdle = false,
+    String? appIdentifier,
+    int platform = 0,
+  }) async {
+    await post(
+      '$_basePath/accounts/me/presence',
+      data: {
+        'device_id': deviceId,
+        'device_name': deviceName,
+        'is_idle': isIdle,
+        'platform': platform,
+        'app_identifier': ?appIdentifier,
+      },
+    );
+  }
+
   /// Gets the current user's account information.
   Future<SnAccount> getCurrentAccount({Options? options}) async {
     final response = await get<Map<String, dynamic>>(
@@ -702,10 +722,7 @@ class AccountsApi extends BaseApi {
     int offset = 0,
     int take = 50,
   }) async {
-    final queryParameters = <String, dynamic>{
-      'offset': offset,
-      'take': take,
-    };
+    final queryParameters = <String, dynamic>{'offset': offset, 'take': take};
 
     if (query != null && query.isNotEmpty) {
       queryParameters['query'] = query;
@@ -731,9 +748,7 @@ class AccountsApi extends BaseApi {
       queryParameters: queryParameters,
     );
 
-    return (response.data ?? [])
-        .map((e) => e as Map<String, dynamic>)
-        .toList();
+    return (response.data ?? []).map((e) => e as Map<String, dynamic>).toList();
   }
 
   // ==========================================
@@ -744,9 +759,7 @@ class AccountsApi extends BaseApi {
   ///
   /// [occurrenceKey] - Synthetic key in format: region|yyyy-MM-dd|source-identity
   /// Example: us|2026-12-25|christmas
-  Future<Map<String, dynamic>> getNotableDayDetail(
-    String occurrenceKey,
-  ) async {
+  Future<Map<String, dynamic>> getNotableDayDetail(String occurrenceKey) async {
     final response = await get<Map<String, dynamic>>(
       '$_basePath/accounts/me/calendar/notable-days/$occurrenceKey',
     );
@@ -1014,25 +1027,9 @@ class AccountsApi extends BaseApi {
   }) async {
     final response = await post<Map<String, dynamic>>(
       '$_basePath/affiliations',
-      data: {
-        'spell': ?spell,
-        'max_usages': maxUsages,
-        'skip_tests': skipTests,
-      },
+      data: {'spell': ?spell, 'max_usages': maxUsages, 'skip_tests': skipTests},
     );
     return SnAffiliationSpell.fromJson(response.data!);
-  }
-
-  /// Purchases a registration invitation spell.
-  ///
-  /// Creates a Wallet order paid with points; the single-use invite spell
-  /// appears in the list once the order is fulfilled. Available to any
-  /// authenticated user, unlike [createAffiliationSpell].
-  Future<SnAffiliationPurchase> purchaseAffiliationSpell() async {
-    final response = await post<Map<String, dynamic>>(
-      '$_basePath/affiliations/purchase',
-    );
-    return SnAffiliationPurchase.fromJson(response.data!);
   }
 
   /// Consumes a registration invitation spell, activating the account.

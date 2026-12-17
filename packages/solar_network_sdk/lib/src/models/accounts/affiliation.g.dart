@@ -64,19 +64,3 @@ Map<String, dynamic> _$SnAffiliationResultToJson(
   'updated_at': instance.updatedAt.toIso8601String(),
   'deleted_at': instance.deletedAt?.toIso8601String(),
 };
-
-_SnAffiliationPurchase _$SnAffiliationPurchaseFromJson(
-  Map<String, dynamic> json,
-) => _SnAffiliationPurchase(
-  purchaseId: json['purchase_id'] as String,
-  orderId: json['order_id'] as String,
-  amount: (json['amount'] as num).toDouble(),
-);
-
-Map<String, dynamic> _$SnAffiliationPurchaseToJson(
-  _SnAffiliationPurchase instance,
-) => <String, dynamic>{
-  'purchase_id': instance.purchaseId,
-  'order_id': instance.orderId,
-  'amount': instance.amount,
-};

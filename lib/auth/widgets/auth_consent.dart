@@ -229,7 +229,7 @@ class AuthRequestingAppCard extends StatelessWidget {
     IconData fallbackIcon = Symbols.extension,
     double iconSize = 52,
   }) {
-    final publisher = profile?.project.developer.publisher;
+    final publisher = profile?.project?.developer.publisher;
     final publisherNick = publisher?.nick.trim() ?? '';
     final publisherName = publisherNick.isNotEmpty
         ? publisherNick

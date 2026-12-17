@@ -22,6 +22,7 @@ class AuthRequestSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final publisher = app.project?.developer.publisher;
     final userInfo = ref.watch(userInfoProvider);
     final isMobile = MediaQuery.sizeOf(context).width < 700;
 
@@ -91,37 +92,25 @@ class AuthRequestSheet extends ConsumerWidget {
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                                 const Gap(8),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  spacing: 4,
-                                  children: [
-                                    Text('from'),
-                                    ProfilePictureWidget(
-                                      file: app
-                                          .project
-                                          .developer
-                                          .publisher
-                                          ?.picture,
-                                      fallbackName:
-                                          app.project.developer.publisher?.nick,
-                                      radius: 8,
-                                    ),
-                                    Text(app.project.developer.publisher!.nick),
-                                    if (app
-                                            .project
-                                            .developer
-                                            .publisher!
-                                            .verification !=
-                                        null)
-                                      VerificationMark(
-                                        mark: app
-                                            .project
-                                            .developer
-                                            .publisher!
-                                            .verification!,
+                                if (publisher != null)
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    spacing: 4,
+                                    children: [
+                                      Text('from'),
+                                      ProfilePictureWidget(
+                                        file: publisher.picture,
+                                        fallbackName: publisher.nick,
+                                        radius: 8,
                                       ),
-                                  ],
-                                ),
+                                      Text(publisher.nick),
+                                      if (publisher.verification != null)
+                                        VerificationMark(
+                                          mark: publisher.verification!,
+                                        ),
+                                    ],
+                                  ),
                               ],
                             ),
                           ),

@@ -25,8 +25,10 @@ _WebAuthAppInfo _$WebAuthAppInfoFromJson(Map<String, dynamic> json) =>
               json['verification'] as Map<String, dynamic>,
             ),
       links: Map<String, String?>.from(json['links'] as Map),
-      projectId: json['project_id'] as String,
-      project: SnDevProject.fromJson(json['project'] as Map<String, dynamic>),
+      projectId: json['project_id'] as String?,
+      project: json['project'] == null
+          ? null
+          : SnDevProject.fromJson(json['project'] as Map<String, dynamic>),
       resourceIdentifier: json['resource_identifier'] as String,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
@@ -47,7 +49,7 @@ Map<String, dynamic> _$WebAuthAppInfoToJson(_WebAuthAppInfo instance) =>
       'verification': instance.verification?.toJson(),
       'links': instance.links,
       'project_id': instance.projectId,
-      'project': instance.project.toJson(),
+      'project': instance.project?.toJson(),
       'resource_identifier': instance.resourceIdentifier,
       'created_at': instance.createdAt.toIso8601String(),
       'updated_at': instance.updatedAt.toIso8601String(),

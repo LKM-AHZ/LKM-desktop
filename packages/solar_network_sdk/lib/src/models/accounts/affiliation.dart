@@ -6,10 +6,10 @@ part 'affiliation.g.dart';
 /// The kind of an affiliation spell.
 ///
 /// Mirrors `AffiliationSpellType` on the server. Registration invitations
-/// follow a distinct lifecycle (purchase, then consume during signup) and are
+/// are issued by administrators, consumed during signup, and are
 /// never tracked as conversion results.
 enum SnAffiliationSpellType {
-  /// A single-use code purchased via `purchaseAffiliationSpell` and consumed
+  /// A registration invitation code issued by an administrator and consumed
   /// by an unactivated account during registration.
   registrationInvite;
 
@@ -97,17 +97,4 @@ sealed class SnAffiliationResult with _$SnAffiliationResult {
 
   factory SnAffiliationResult.fromJson(Map<String, dynamic> json) =>
       _$SnAffiliationResultFromJson(json);
-}
-
-/// Result of `POST /affiliations/purchase`.
-@freezed
-sealed class SnAffiliationPurchase with _$SnAffiliationPurchase {
-  const factory SnAffiliationPurchase({
-    required String purchaseId,
-    required String orderId,
-    required double amount,
-  }) = _SnAffiliationPurchase;
-
-  factory SnAffiliationPurchase.fromJson(Map<String, dynamic> json) =>
-      _$SnAffiliationPurchaseFromJson(json);
 }

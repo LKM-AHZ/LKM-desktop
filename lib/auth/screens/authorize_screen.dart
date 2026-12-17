@@ -85,7 +85,8 @@ class _AuthorizeScreenState extends ConsumerState<AuthorizeScreen> {
         setState(() {
           _clientInfo = AuthorizeClientInfo(
             clientName:
-                (deviceData['device_name'] as String?)?.trim().isNotEmpty == true
+                (deviceData['device_name'] as String?)?.trim().isNotEmpty ==
+                    true
                 ? (deviceData['device_name'] as String).trim()
                 : 'Unknown App',
           );
@@ -312,11 +313,7 @@ class _AuthorizeBody extends StatelessWidget {
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  intro,
-                  Gap(sectionGap),
-                  decision,
-                ],
+                children: [intro, Gap(sectionGap), decision],
               );
 
         return SingleChildScrollView(
@@ -366,7 +363,7 @@ class _AuthorizeIntro extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final publisher = profile?.project.developer.publisher;
+    final publisher = profile?.project?.developer.publisher;
     final resolvedHomeUri =
         profile?.links['home_page'] ?? profile?.links['homePage'] ?? homeUri;
     final resolvedDescription = (profile?.description.trim() ?? '').isNotEmpty
@@ -389,10 +386,7 @@ class _AuthorizeIntro extends StatelessWidget {
           ),
         ),
         const Gap(28),
-        _GrantHeader(
-          userPicture: userPicture,
-          clientPicture: clientPicture,
-        ),
+        _GrantHeader(userPicture: userPicture, clientPicture: clientPicture),
         const Gap(28),
         Row(
           children: [
@@ -584,10 +578,7 @@ class _AuthorizePermissions extends StatelessWidget {
         ),
         const Gap(16),
         AuthScopeList(scopes: scopes),
-        if (error != null) ...[
-          const Gap(16),
-          AuthInlineError(message: error),
-        ],
+        if (error != null) ...[const Gap(16), AuthInlineError(message: error)],
         const Spacer(),
         const Gap(32),
         FilledButton(

@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$WebAuthAppInfo {
 
- String get id; String get slug; String get name; String get description; int get status; SnCloudFile? get picture; SnCloudFile? get background; SnVerificationMark? get verification; Map<String, String?> get links; String get projectId; SnDevProject get project; String get resourceIdentifier; DateTime get createdAt; DateTime get updatedAt; DateTime? get deletedAt;
+ String get id; String get slug; String get name; String get description; int get status; SnCloudFile? get picture; SnCloudFile? get background; SnVerificationMark? get verification; Map<String, String?> get links; String? get projectId; SnDevProject? get project; String get resourceIdentifier; DateTime get createdAt; DateTime get updatedAt; DateTime? get deletedAt;
 /// Create a copy of WebAuthAppInfo
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -54,11 +54,11 @@ abstract mixin class $WebAuthAppInfoCopyWith<$Res>  {
   factory $WebAuthAppInfoCopyWith(WebAuthAppInfo value, $Res Function(WebAuthAppInfo) _then) = _$WebAuthAppInfoCopyWithImpl;
 @useResult
 $Res call({
- String id, String slug, String name, String description, int status, SnCloudFile? picture, SnCloudFile? background, SnVerificationMark? verification, Map<String, String?> links, String projectId, SnDevProject project, String resourceIdentifier, DateTime createdAt, DateTime updatedAt, DateTime? deletedAt
+ String id, String slug, String name, String description, int status, SnCloudFile? picture, SnCloudFile? background, SnVerificationMark? verification, Map<String, String?> links, String? projectId, SnDevProject? project, String resourceIdentifier, DateTime createdAt, DateTime updatedAt, DateTime? deletedAt
 });
 
 
-$SnCloudFileCopyWith<$Res>? get picture;$SnCloudFileCopyWith<$Res>? get background;$SnVerificationMarkCopyWith<$Res>? get verification;$SnDevProjectCopyWith<$Res> get project;
+$SnCloudFileCopyWith<$Res>? get picture;$SnCloudFileCopyWith<$Res>? get background;$SnVerificationMarkCopyWith<$Res>? get verification;$SnDevProjectCopyWith<$Res>? get project;
 
 }
 /// @nodoc
@@ -71,7 +71,7 @@ class _$WebAuthAppInfoCopyWithImpl<$Res>
 
 /// Create a copy of WebAuthAppInfo
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? slug = null,Object? name = null,Object? description = null,Object? status = null,Object? picture = freezed,Object? background = freezed,Object? verification = freezed,Object? links = null,Object? projectId = null,Object? project = null,Object? resourceIdentifier = null,Object? createdAt = null,Object? updatedAt = null,Object? deletedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? slug = null,Object? name = null,Object? description = null,Object? status = null,Object? picture = freezed,Object? background = freezed,Object? verification = freezed,Object? links = null,Object? projectId = freezed,Object? project = freezed,Object? resourceIdentifier = null,Object? createdAt = null,Object? updatedAt = null,Object? deletedAt = freezed,}) {
   return _then(WebAuthAppInfo(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,slug: null == slug ? _self.slug : slug // ignore: cast_nullable_to_non_nullable
@@ -82,9 +82,9 @@ as int,picture: freezed == picture ? _self.picture : picture // ignore: cast_nul
 as SnCloudFile?,background: freezed == background ? _self.background : background // ignore: cast_nullable_to_non_nullable
 as SnCloudFile?,verification: freezed == verification ? _self.verification : verification // ignore: cast_nullable_to_non_nullable
 as SnVerificationMark?,links: null == links ? _self.links : links // ignore: cast_nullable_to_non_nullable
-as Map<String, String?>,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
-as String,project: null == project ? _self.project : project // ignore: cast_nullable_to_non_nullable
-as SnDevProject,resourceIdentifier: null == resourceIdentifier ? _self.resourceIdentifier : resourceIdentifier // ignore: cast_nullable_to_non_nullable
+as Map<String, String?>,projectId: freezed == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
+as String?,project: freezed == project ? _self.project : project // ignore: cast_nullable_to_non_nullable
+as SnDevProject?,resourceIdentifier: null == resourceIdentifier ? _self.resourceIdentifier : resourceIdentifier // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
@@ -131,9 +131,12 @@ $SnVerificationMarkCopyWith<$Res>? get verification {
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$SnDevProjectCopyWith<$Res> get project {
-  
-  return $SnDevProjectCopyWith<$Res>(_self.project, (value) {
+$SnDevProjectCopyWith<$Res>? get project {
+    if (_self.project == null) {
+    return null;
+  }
+
+  return $SnDevProjectCopyWith<$Res>(_self.project!, (value) {
     return _then(_self.copyWith(project: value));
   });
 }
@@ -215,7 +218,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String slug,  String name,  String description,  int status,  SnCloudFile? picture,  SnCloudFile? background,  SnVerificationMark? verification,  Map<String, String?> links,  String projectId,  SnDevProject project,  String resourceIdentifier,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String slug,  String name,  String description,  int status,  SnCloudFile? picture,  SnCloudFile? background,  SnVerificationMark? verification,  Map<String, String?> links,  String? projectId,  SnDevProject? project,  String resourceIdentifier,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _WebAuthAppInfo() when $default != null:
 return $default(_that.id,_that.slug,_that.name,_that.description,_that.status,_that.picture,_that.background,_that.verification,_that.links,_that.projectId,_that.project,_that.resourceIdentifier,_that.createdAt,_that.updatedAt,_that.deletedAt);case _:
@@ -236,7 +239,7 @@ return $default(_that.id,_that.slug,_that.name,_that.description,_that.status,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String slug,  String name,  String description,  int status,  SnCloudFile? picture,  SnCloudFile? background,  SnVerificationMark? verification,  Map<String, String?> links,  String projectId,  SnDevProject project,  String resourceIdentifier,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String slug,  String name,  String description,  int status,  SnCloudFile? picture,  SnCloudFile? background,  SnVerificationMark? verification,  Map<String, String?> links,  String? projectId,  SnDevProject? project,  String resourceIdentifier,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt)  $default,) {final _that = this;
 switch (_that) {
 case _WebAuthAppInfo():
 return $default(_that.id,_that.slug,_that.name,_that.description,_that.status,_that.picture,_that.background,_that.verification,_that.links,_that.projectId,_that.project,_that.resourceIdentifier,_that.createdAt,_that.updatedAt,_that.deletedAt);}
@@ -253,7 +256,7 @@ return $default(_that.id,_that.slug,_that.name,_that.description,_that.status,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String slug,  String name,  String description,  int status,  SnCloudFile? picture,  SnCloudFile? background,  SnVerificationMark? verification,  Map<String, String?> links,  String projectId,  SnDevProject project,  String resourceIdentifier,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String slug,  String name,  String description,  int status,  SnCloudFile? picture,  SnCloudFile? background,  SnVerificationMark? verification,  Map<String, String?> links,  String? projectId,  SnDevProject? project,  String resourceIdentifier,  DateTime createdAt,  DateTime updatedAt,  DateTime? deletedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _WebAuthAppInfo() when $default != null:
 return $default(_that.id,_that.slug,_that.name,_that.description,_that.status,_that.picture,_that.background,_that.verification,_that.links,_that.projectId,_that.project,_that.resourceIdentifier,_that.createdAt,_that.updatedAt,_that.deletedAt);case _:
@@ -286,8 +289,8 @@ class _WebAuthAppInfo implements WebAuthAppInfo {
   return EqualUnmodifiableMapView(_links);
 }
 
-@override final  String projectId;
-@override final  SnDevProject project;
+@override final  String? projectId;
+@override final  SnDevProject? project;
 @override final  String resourceIdentifier;
 @override final  DateTime createdAt;
 @override final  DateTime updatedAt;
@@ -328,11 +331,11 @@ abstract mixin class _$WebAuthAppInfoCopyWith<$Res> implements $WebAuthAppInfoCo
   factory _$WebAuthAppInfoCopyWith(_WebAuthAppInfo value, $Res Function(_WebAuthAppInfo) _then) = __$WebAuthAppInfoCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String slug, String name, String description, int status, SnCloudFile? picture, SnCloudFile? background, SnVerificationMark? verification, Map<String, String?> links, String projectId, SnDevProject project, String resourceIdentifier, DateTime createdAt, DateTime updatedAt, DateTime? deletedAt
+ String id, String slug, String name, String description, int status, SnCloudFile? picture, SnCloudFile? background, SnVerificationMark? verification, Map<String, String?> links, String? projectId, SnDevProject? project, String resourceIdentifier, DateTime createdAt, DateTime updatedAt, DateTime? deletedAt
 });
 
 
-@override $SnCloudFileCopyWith<$Res>? get picture;@override $SnCloudFileCopyWith<$Res>? get background;@override $SnVerificationMarkCopyWith<$Res>? get verification;@override $SnDevProjectCopyWith<$Res> get project;
+@override $SnCloudFileCopyWith<$Res>? get picture;@override $SnCloudFileCopyWith<$Res>? get background;@override $SnVerificationMarkCopyWith<$Res>? get verification;@override $SnDevProjectCopyWith<$Res>? get project;
 
 }
 /// @nodoc
@@ -345,7 +348,7 @@ class __$WebAuthAppInfoCopyWithImpl<$Res>
 
 /// Create a copy of WebAuthAppInfo
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? slug = null,Object? name = null,Object? description = null,Object? status = null,Object? picture = freezed,Object? background = freezed,Object? verification = freezed,Object? links = null,Object? projectId = null,Object? project = null,Object? resourceIdentifier = null,Object? createdAt = null,Object? updatedAt = null,Object? deletedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? slug = null,Object? name = null,Object? description = null,Object? status = null,Object? picture = freezed,Object? background = freezed,Object? verification = freezed,Object? links = null,Object? projectId = freezed,Object? project = freezed,Object? resourceIdentifier = null,Object? createdAt = null,Object? updatedAt = null,Object? deletedAt = freezed,}) {
   return _then(_WebAuthAppInfo(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,slug: null == slug ? _self.slug : slug // ignore: cast_nullable_to_non_nullable
@@ -356,9 +359,9 @@ as int,picture: freezed == picture ? _self.picture : picture // ignore: cast_nul
 as SnCloudFile?,background: freezed == background ? _self.background : background // ignore: cast_nullable_to_non_nullable
 as SnCloudFile?,verification: freezed == verification ? _self.verification : verification // ignore: cast_nullable_to_non_nullable
 as SnVerificationMark?,links: null == links ? _self._links : links // ignore: cast_nullable_to_non_nullable
-as Map<String, String?>,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
-as String,project: null == project ? _self.project : project // ignore: cast_nullable_to_non_nullable
-as SnDevProject,resourceIdentifier: null == resourceIdentifier ? _self.resourceIdentifier : resourceIdentifier // ignore: cast_nullable_to_non_nullable
+as Map<String, String?>,projectId: freezed == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
+as String?,project: freezed == project ? _self.project : project // ignore: cast_nullable_to_non_nullable
+as SnDevProject?,resourceIdentifier: null == resourceIdentifier ? _self.resourceIdentifier : resourceIdentifier // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
@@ -406,9 +409,12 @@ $SnVerificationMarkCopyWith<$Res>? get verification {
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$SnDevProjectCopyWith<$Res> get project {
-  
-  return $SnDevProjectCopyWith<$Res>(_self.project, (value) {
+$SnDevProjectCopyWith<$Res>? get project {
+    if (_self.project == null) {
+    return null;
+  }
+
+  return $SnDevProjectCopyWith<$Res>(_self.project!, (value) {
     return _then(_self.copyWith(project: value));
   });
 }

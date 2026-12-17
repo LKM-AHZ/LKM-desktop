@@ -5,6 +5,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/services/account_presence.dart';
 import 'package:island/core/mock/mock_config.dart';
 import 'package:island/core/mock/mock_websocket.dart';
 import 'package:island/core/network.dart';
@@ -43,7 +45,8 @@ class WebSocketService extends SolarWebSocketService {
         authTransport: kIsWeb
             ? WebSocketAuthTransport.query
             : WebSocketAuthTransport.header,
-        channelFactory: (uri, headers) => _dial(ref, uri, headers),        networkMonitor: _AppNetworkMonitor(ref),
+        channelFactory: (uri, headers) => _dial(ref, uri, headers),
+        networkMonitor: _AppNetworkMonitor(ref),
       );
 }
 
@@ -133,6 +136,10 @@ class _AppNetworkMonitor implements NetworkMonitor {
 /// constructing this app's dial/auth wiring.
 final websocketProvider = Provider<SolarWebSocketService>((ref) {
   final service = WebSocketService(ref);
+  final presence = kMockExternalEnabled
+      ? null
+      : AccountPresenceReporter(ref.watch(lkmApiSessionProvider));
+  ref.onDispose(() => presence?.dispose());
   ref.onDispose(() => service.close());
   return service;
 });
