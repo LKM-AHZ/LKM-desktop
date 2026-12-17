@@ -181,7 +181,7 @@ class BlogApi {
     validatePath(path);
     final raw = await client.get(
       '/blog/series/${Uri.encodeComponent(id)}/revisions',
-      query: {'filepath': path, if (before != null) 'before_version': before},
+      query: {'filepath': path, 'before_version': ?before},
     );
     if (raw is! Map || raw['items'] is! List) {
       throw const FormatException('Invalid blog history response');

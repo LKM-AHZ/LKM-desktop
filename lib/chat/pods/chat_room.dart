@@ -349,7 +349,9 @@ class ChatGlobalSyncNotifier extends _$ChatGlobalSyncNotifier {
     late final Future<void> queued;
     queued = previous.then((_) async {
       if (!ref.mounted || generation != (_incomingGeneration[room] ?? 0) ||
-          !ref.read(chatBackendProvider).acceptsStoredSession(session)) return;
+          !ref.read(chatBackendProvider).acceptsStoredSession(session)) {
+        return;
+      }
       await _handleWebSocketMessage(packet);
     }).catchError((Object error, StackTrace stack) {
       _incomingGeneration[room] = generation + 1;
