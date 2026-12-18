@@ -417,8 +417,15 @@ class ChatApiInterceptor extends Interceptor {
       }
     }
 
-    if (rest == 'messages/voice' || rest == 'messages/placeholder') {
-      throw UnsupportedError('语音与占位消息暂不可用');
+    if (rest == 'messages/placeholder' && method == 'POST') {
+      final created = await _backend.createPlaceholder(
+        topic,
+        '${body['kind'] ?? 'uploading'}',
+      );
+      return _ApiResult(created.toJson());
+    }
+    if (rest == 'messages/voice') {
+      throw UnsupportedError('Voice messages are not available');
     }
 
     final messageMatch = RegExp(

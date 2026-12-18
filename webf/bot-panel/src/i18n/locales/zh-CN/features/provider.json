@@ -120,7 +120,8 @@
       "providers": "提供商",
       "search": "搜索",
       "clearSearch": "清除搜索",
-      "noResults": "没有找到匹配的提供商"
+      "noResults": "没有找到匹配的提供商",
+      "ssycloud": "胜算云兼容"
     },
     "title": "提供商源",
     "add": "新增",

@@ -362,6 +362,22 @@ class ChatBackend {
     return _toRemote(topic, message, fallbackContent: content);
   }
 
+  /// Creates a transient upload placeholder row that the sender finalizes
+  /// into a real message once the attachments finish uploading. Requires the
+  /// server's `chat_placeholder` capability.
+  Future<SnChatMessage> createPlaceholder(String topic, String kind) async {
+    await _ensureClient();
+    final message = await _client.send(
+      topic,
+      chatContentFromPayload({
+        'type': 'placeholder',
+        'content': '',
+        'meta': {'placeholder_kind': kind},
+      }, senderName: selfName, senderAvatar: selfAvatar),
+    );
+    return _toRemote(topic, message);
+  }
+
   /// Publishes an event row (reaction, pin, edit, delete…) as a message so
   /// other clients replay it through the same realtime pipeline.
   Future<SnChatMessage> sendEvent(

@@ -193,7 +193,6 @@ class ChatOutboxNotifier extends Notifier<Map<String, List<ChatOutboxEntry>>> {
       final task = _tasks[entry.id];
       return entry.status == ChatOutboxStatus.failed &&
           task != null &&
-          !task.request.isVoice &&
           (entry.id == messageId || entry.pendingMessageId == messageId);
     });
   }
@@ -307,7 +306,7 @@ class ChatOutboxNotifier extends Notifier<Map<String, List<ChatOutboxEntry>>> {
     if (entry == null) return null;
 
     final task = _tasks[entry.id];
-    if (task == null || task.request.isVoice) return null;
+    if (task == null) return null;
     final pendingId = task.pending?.id;
     if (pendingId == null) return null;
 
@@ -319,11 +318,16 @@ class ChatOutboxNotifier extends Notifier<Map<String, List<ChatOutboxEntry>>> {
       );
     });
 
-    final session = task.sender.retryMessage(
-      pendingId,
-      sender: task.request.sender,
-      request: task.request,
-    );
+    final session = task.request.isVoice
+        ? task.sender.retryVoiceMessage(
+            pendingId,
+            request: task.request,
+          )
+        : task.sender.retryMessage(
+            pendingId,
+            sender: task.request.sender,
+            request: task.request,
+          );
     final result = await _observeSession(task, session);
     await _finish(task, result);
     return result;

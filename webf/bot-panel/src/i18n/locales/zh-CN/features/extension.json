@@ -166,7 +166,9 @@
       "title": "更新插件",
       "sectionTitle": "更新",
       "downloadSource": "将从以下位置安装更新包体：",
-      "confirm": "确认更新"
+      "confirm": "确认更新",
+      "changelogUnavailable": "暂时无法获取更新日志。",
+      "retryChangelog": "重试"
     },
     "versionSupport": {
       "title": "版本兼容性警告",

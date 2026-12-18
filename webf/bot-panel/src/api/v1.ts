@@ -611,9 +611,6 @@ export const updatesApi = {
   core(payload?: UpdateRequest) {
     return typed<OpenConfig>(openApiV1.updateCore({ body: payload }));
   },
-  dashboard(payload?: UpdateRequest) {
-    return typed<OpenConfig>(openApiV1.updateDashboard({ body: payload }));
-  },
   progress(taskId: string) {
     return typed<any>(openApiV1.getUpdateProgress({ path: { task_id: taskId } }));
   },

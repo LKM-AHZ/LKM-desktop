@@ -120,7 +120,8 @@
       "providers": "Providers",
       "search": "Search",
       "clearSearch": "Clear search",
-      "noResults": "No matching providers"
+      "noResults": "No matching providers",
+      "ssycloud": "SSYCloud Compatible"
     },
     "title": "Provider Sources",
     "add": "Add",

@@ -166,7 +166,9 @@
       "title": "Update Extension",
       "sectionTitle": "Update",
       "downloadSource": "The update package will be installed from:",
-      "confirm": "Confirm Update"
+      "confirm": "Confirm Update",
+      "changelogUnavailable": "Unable to load the update changelog right now.",
+      "retryChangelog": "Retry"
     },
     "versionSupport": {
       "title": "Version Support Warning",

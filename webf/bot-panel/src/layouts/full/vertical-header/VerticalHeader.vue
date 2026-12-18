@@ -57,7 +57,6 @@ let releaseMessage = ref("");
 let hasNewVersion = ref(false);
 let botCurrVersion = ref("");
 let dashboardHasNewVersion = ref(false);
-let dashboardCurrentVersion = ref("");
 let releases = ref<any[]>([]);
 let releasesLoading = ref(false);
 const showPreReleases = ref(
@@ -65,9 +64,7 @@ const showPreReleases = ref(
     ? false
     : localStorage.getItem(SHOW_PRE_RELEASES_KEY) === "true",
 );
-let updatingDashboardLoading = ref(false);
 let installLoading = ref(false);
-let showAdvancedUpdateSettings = ref(false);
 let restartWaiting = ref(false);
 let restartStartTime = ref<number | string | null>(null);
 let restartPollTimer: ReturnType<typeof setInterval> | null = null;
@@ -380,7 +377,6 @@ function getVersion() {
     .version()
     .then((res) => {
       botCurrVersion.value = "v" + (res.data.data.version || "");
-      dashboardCurrentVersion.value = res.data.data?.dashboard_version || "";
       commonStore.setBotVersion(
         res.data.data.version || "",
         res.data.data?.dashboard_version || undefined,
@@ -727,28 +723,6 @@ async function switchVersion(targetVersion: string) {
     })
     .finally(() => {
       installLoading.value = false;
-    });
-}
-
-function updateDashboard() {
-  updatingDashboardLoading.value = true;
-  updateStatus.value = t("core.header.updateDialog.status.updating");
-  updatesApi
-    .dashboard()
-    .then((res) => {
-      updateStatus.value = res.data.message || "";
-      if (res.data.status == "ok") {
-        setTimeout(() => {
-          reloadWithCacheBuster();
-        }, 1000);
-      }
-    })
-    .catch((err) => {
-      console.log(err);
-      updateStatus.value = err;
-    })
-    .finally(() => {
-      updatingDashboardLoading.value = false;
     });
 }
 
@@ -1546,66 +1520,11 @@ onMounted(async () => {
               </v-data-table>
             </div>
 
-            <div v-if="!installLoading" class="advanced-update-settings mt-5">
-              <button
-                class="advanced-settings-toggle"
-                type="button"
-                @click="
-                  showAdvancedUpdateSettings = !showAdvancedUpdateSettings
-                "
-              >
-                <span>{{
-                  t("core.header.updateDialog.advancedSettings")
-                }}</span>
-                <v-icon
-                  :icon="
-                    showAdvancedUpdateSettings
-                      ? 'mdi-chevron-down'
-                      : 'mdi-chevron-right'
-                  "
-                  size="20"
-                ></v-icon>
-              </button>
-
-              <div
-                v-if="showAdvancedUpdateSettings"
-                class="dashboard-update-banner mt-3"
-              >
-                <div>
-                  <div class="font-weight-medium">
-                    {{ t("core.header.updateDialog.dashboardUpdate.title") }}
-                  </div>
-                  <div class="text-caption text-medium-emphasis">
-                    {{
-                      t(
-                        "core.header.updateDialog.dashboardUpdate.currentVersion",
-                      )
-                    }}
-                    {{ dashboardCurrentVersion }}
-                  </div>
-                  <div class="text-caption text-medium-emphasis">
-                    {{
-                      dashboardHasNewVersion
-                        ? t(
-                            "core.header.updateDialog.dashboardUpdate.hasNewVersion",
-                          )
-                        : t("core.header.updateDialog.dashboardUpdate.fallback")
-                    }}
-                  </div>
-                </div>
-                <v-btn
-                  color="primary"
-                  variant="tonal"
-                  @click="updateDashboard()"
-                  :loading="updatingDashboardLoading"
-                >
-                  {{
-                    t(
-                      "core.header.updateDialog.dashboardUpdate.downloadAndUpdate",
-                    )
-                  }}
-                </v-btn>
-              </div>
+            <div
+              v-if="!installLoading"
+              class="text-caption text-medium-emphasis mt-5"
+            >
+              {{ t("core.header.updateDialog.dashboardShipsWithSite") }}
             </div>
           </v-container>
         </v-card-text>
@@ -2046,7 +1965,6 @@ onMounted(async () => {
 }
 
 .update-progress-panel,
-.dashboard-update-banner,
 .release-message-preview {
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 8px;
@@ -2101,13 +2019,6 @@ onMounted(async () => {
   pointer-events: none;
 }
 
-.dashboard-update-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .update-progress-panel--success {
   border-color: rgba(var(--v-theme-success), 0.48);
   box-shadow: inset 0 0 0 1px rgba(var(--v-theme-success), 0.08);
@@ -2153,25 +2064,6 @@ onMounted(async () => {
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-.advanced-settings-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: rgb(var(--v-theme-on-surface));
-  cursor: pointer;
-  font: inherit;
-  font-weight: 500;
-  padding: 8px 0;
-  text-align: left;
-}
-
-.advanced-settings-toggle:hover {
-  color: rgb(var(--v-theme-primary));
 }
 
 .update-stage-list {
@@ -2249,8 +2141,7 @@ onMounted(async () => {
     padding-right: 8px;
   }
 
-  .update-summary,
-  .dashboard-update-banner {
+  .update-summary {
     align-items: stretch;
     flex-direction: column;
   }

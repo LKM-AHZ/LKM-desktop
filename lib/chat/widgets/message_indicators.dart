@@ -105,7 +105,12 @@ class MessageIndicators extends StatelessWidget {
       case MessageStatus.failed:
         return Consumer(
           builder: (context, ref, _) => GestureDetector(
-            onTap: () {},
+            onTap: () {
+              if (roomId == null || messageId == null) return;
+              ref
+                  .read(messagesProvider(roomId!).notifier)
+                  .retryMessage(messageId!);
+            },
             child: Icon(
               Icons.error_outline,
               size: 12,

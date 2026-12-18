@@ -1,5 +1,4 @@
 import 'package:island/core/api/file_upload_service.dart';
-import 'dart:convert';
 import 'dart:async';
 import 'package:cross_file/cross_file.dart';
 import 'package:dio/dio.dart';
@@ -11,7 +10,7 @@ import 'package:island/chat/send/message_send_session.dart';
 import 'package:island/core/services/attachment_upload_manager.dart';
 import 'package:island/chat/backend/chat_realtime.dart';
 import 'package:island/chat/backend/chat_api.dart';
-import 'package:island/chat/transport/chat_provider.dart';
+import 'package:island/core/server_compatibility.dart';
 import 'package:island/data/message.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
@@ -212,6 +211,9 @@ class MessageSender {
         pending.id,
         content: request.content,
         attachmentsId: cloudAttachments.map((file) => file.id).toList(),
+        attachments: [
+          for (final file in cloudAttachments) file.toJson(),
+        ],
       );
 
       final sent = LocalChatMessage.fromRemoteMessage(
@@ -287,23 +289,83 @@ class MessageSender {
     final clientMessageId = const Uuid().v4();
     _logger.info('[voice:$clientMessageId] Sending voice message');
 
-    try {
-      // Create pending message
-      final pending = _createVoicePendingMessage(
-        clientMessageId: clientMessageId,
-        filePath: request.voiceFilePath!,
-        sender: request.sender,
-        durationMs: request.voiceDurationMs,
-        replyingTo: request.replyingTo,
-        forwardingTo: request.forwardingTo,
+    // Create pending message
+    final pending = _createVoicePendingMessage(
+      clientMessageId: clientMessageId,
+      filePath: request.voiceFilePath!,
+      sender: request.sender,
+      durationMs: request.voiceDurationMs,
+      replyingTo: request.replyingTo,
+      forwardingTo: request.forwardingTo,
+    );
+
+    _pendingCache.add(pending);
+    events.pendingCreated(pending);
+
+    return _sendVoiceRecording(
+      pending: pending,
+      filePath: request.voiceFilePath!,
+      durationMs: request.voiceDurationMs,
+      events: events,
+    );
+  }
+
+  /// Retries a failed voice message in place.
+  MessageSendSession retryVoiceMessage(
+    String pendingMessageId, {
+    required MessageSendRequest request,
+  }) {
+    final events = _SendEvents();
+    unawaited(
+      _runSend(
+        events,
+        () => _retryVoiceMessage(pendingMessageId, request: request, events: events),
+      ),
+    );
+    return events.session;
+  }
+
+  Future<SendResult> _retryVoiceMessage(
+    String pendingMessageId, {
+    required MessageSendRequest request,
+    required _SendEvents events,
+  }) async {
+    final pending = _pendingCache.get(pendingMessageId);
+    if (pending == null) {
+      events.pendingFailed(
+        StateError('Pending message not found'),
+        StackTrace.current,
       );
+      return SendResult.failure('Pending message not found');
+    }
 
-      _pendingCache.add(pending);
-      events.pendingCreated(pending);
+    _logger.info('[voice:$pendingMessageId] Retrying voice message');
 
+    // Reset status to pending
+    pending.status = MessageStatus.pending;
+    _pendingCache.add(pending);
+    events.pendingCreated(pending);
+    events.reportProgress(pendingMessageId, const {});
+
+    return _sendVoiceRecording(
+      pending: pending,
+      filePath: request.voiceFilePath!,
+      durationMs: request.voiceDurationMs,
+      events: events,
+    );
+  }
+
+  /// Uploads the recording for [pending] and sends the voice payload.
+  Future<SendResult> _sendVoiceRecording({
+    required LocalChatMessage pending,
+    required String filePath,
+    required int? durationMs,
+    required _SendEvents events,
+  }) async {
+    final clientMessageId = pending.clientMessageId!;
+    try {
       // Upload the recording to the LKM file library, then send it as an
       // ordinary chat message: the backend has no dedicated voice endpoint.
-      final filePath = request.voiceFilePath!;
       final cloudFile = await _ref
           .read(fileUploadServiceProvider)
           .createCloudFile(
@@ -336,8 +398,7 @@ class MessageSender {
         ],
         'meta': {
           if (voiceUrl.isNotEmpty) 'voice_url': voiceUrl,
-          if (request.voiceDurationMs != null)
-            'duration_ms': request.voiceDurationMs,
+          'duration_ms': ?durationMs,
           'file_name': p.basename(filePath),
         },
       };
@@ -366,9 +427,8 @@ class MessageSender {
         stackTrace,
       );
 
-      final pendingId = 'pending_$clientMessageId';
-      _pendingCache.markFailed(pendingId);
-      await _repository.updateStatus(pendingId, MessageStatus.failed);
+      _pendingCache.markFailed(pending.id);
+      await _repository.updateStatus(pending.id, MessageStatus.failed);
 
       return SendResult.failure(e.toString());
     }
@@ -648,9 +708,14 @@ class MessageSender {
     SnChatMessage? threadingTo,
     List<Map<String, dynamic>>? embeds,
   }) {
-    // ponytail: the transport cannot edit a published message, so the two-step
-    // placeholder/finalize cycle has no server equivalent; send one message.
-    return false;
+    // The two-step placeholder/finalize cycle requires server support: the
+    // backend must advertise the `chat_placeholder` capability (placeholder
+    // row creation + the `messages.sync.finalize` event row). Older backends
+    // without it keep using the direct one-shot send, which already shows a
+    // local uploading bubble.
+    final capabilities = _ref.read(serverCapabilitiesProvider).value;
+    if (capabilities == null) return false;
+    return capabilities['chat_placeholder']?.enabled == true;
   }
 
   Future<
@@ -749,6 +814,7 @@ class MessageSender {
     String messageId, {
     String? content,
     List<String>? attachmentsId,
+    List<Map<String, dynamic>>? attachments,
   }) async {
     final ws = _ref.read(chatRealtimeProvider);
     final completer = Completer<SnChatMessage>();
@@ -768,10 +834,13 @@ class MessageSender {
         return;
       }
 
-      // The server also broadcasts the authoritative completion as a normal
-      // message-update packet. It can arrive before the device-specific
-      // confirmation above, so treat it as a successful finalize as well.
-      if (packet.type != 'messages.update' ||
+      // The finalize is published as a `messages.sync.finalize` event row and
+      // delivered under that packet type; some server paths broadcast the
+      // authoritative completion as a normal message-update packet instead. It
+      // can arrive before the device-specific confirmation above, so treat
+      // either as a successful finalize.
+      if ((packet.type != 'messages.update' &&
+              packet.type != 'messages.sync.finalize') ||
           message.type != 'messages.sync.finalize' ||
           message.meta['message_id']?.toString() != messageId) {
         return;
@@ -796,10 +865,13 @@ class MessageSender {
       completer.completeError(TimeoutException('Placeholder finalize timeout'));
     });
 
-    finalizePlaceholder(
-      messageId,
-      content: content,
-      attachmentsId: attachmentsId,
+    unawaited(
+      finalizePlaceholder(
+        messageId,
+        content: content,
+        attachmentsId: attachmentsId,
+        attachments: attachments,
+      ),
     );
 
     return completer.future;
@@ -842,12 +914,10 @@ class MessageSender {
   /// Creates a placeholder message for streaming or uploading.
   ///
   /// [kind] - "streaming" or "uploading".
-  /// Returns the created placeholder message with its ID.
+  /// Returns the created placeholder message with its ID, or null when the
+  /// server does not support placeholders (the caller falls back to a normal
+  /// send without a transient bubble).
   Future<SnChatMessage?> createPlaceholder(String kind) async {
-    // The backend has no placeholder message: the chat interceptor rejects this
-    // endpoint, so skip the guaranteed failed round-trip. The caller falls back
-    // to a normal send (no transient "uploading" bubble).
-    if (_ref.read(chatClientProvider).value != null) return null;
     try {
       final dio = _ref.read(chatApiProvider);
       final response = await dio.post(
@@ -866,24 +936,25 @@ class MessageSender {
   /// [messageId] - The placeholder message ID.
   /// [content] - Optional final content (defaults to accumulated).
   /// [attachmentsId] - Optional file IDs to attach.
-  void finalizePlaceholder(
+  /// [attachments] - Full attachment payloads so other devices render the
+  /// finalized message without a metadata refetch.
+  Future<void> finalizePlaceholder(
     String messageId, {
     String? content,
     List<String>? attachmentsId,
-  }) {
-    final wsState = _ref.read(chatRealtimeStateProvider.notifier);
-
-    final packet = WebSocketPacket(
-      type: 'messages.placeholder.finalize',
-      endpoint: 'DysonNetwork.Messager',
+    List<Map<String, dynamic>>? attachments,
+  }) async {
+    final dio = _ref.read(chatApiProvider);
+    await dio.post(
+      '/messager/chat/$_roomId/messages',
       data: {
-        'message_id': messageId,
+        'type': 'messages.sync.finalize',
         'content': ?content,
+        'meta': {'message_id': messageId},
         'attachments_id': ?attachmentsId,
+        'attachments': ?attachments,
       },
     );
-
-    wsState.sendMessage(jsonEncode(packet));
   }
 }
 

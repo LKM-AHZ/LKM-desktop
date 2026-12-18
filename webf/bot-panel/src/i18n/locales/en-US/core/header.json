@@ -27,6 +27,7 @@
       "release": "😊 Release"
     },
     "advancedSettings": "Advanced settings",
+    "dashboardShipsWithSite": "The admin panel ships with the community website and is no longer updated here.",
     "releases": "Releases",
     "updateToLatest": "Update to Latest Version",
     "showPreReleases": "Show pre-release versions",
