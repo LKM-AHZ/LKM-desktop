@@ -6483,5 +6483,8 @@
     "pagination": "Page {} of {}",
     "noQuotas": "No quota limits configured.",
     "signInHint": "Sign in to upload and manage your files"
-  }
+  },
+  "contactVerificationCode": "Verification code",
+  "contactVerified": "Contact verified",
+  "contactVerificationCodeInvalid": "Enter the six digit verification code"
 }

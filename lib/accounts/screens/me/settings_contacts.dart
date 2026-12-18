@@ -5,6 +5,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:island/core/network.dart';
+import 'package:island/accounts/widgets/contact_verification_dialog.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -14,8 +15,35 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 final resendVerificationContactsProvider =
     FutureProvider.autoDispose<List<SnContactMethod>>((ref) async {
       final client = ref.read(accountNetworkClientProvider);
-      return await client.auth.getContacts();
+      return (await client.auth.getContacts())
+          .where((contact) => contact.type < 2)
+          .toList();
     });
+
+Future<bool> verifyContactWithCode(
+  BuildContext context,
+  WidgetRef ref,
+  SnContactMethod contact,
+) async {
+  final client = ref.read(accountDioProvider);
+  await withSudoRetry(
+    context,
+    ref,
+    () => client.post('/stargate/contacts/${contact.id}/verify'),
+  );
+  if (!context.mounted) return false;
+  showSnackBar('contactMethodVerificationSent'.tr());
+  final code = await showOverlayDialog<String>(
+    builder: (context, close) => ContactVerificationDialog(onClose: close),
+  );
+  if (code == null) return false;
+  await client.post(
+    '/stargate/contacts/${contact.id}/verify/confirm',
+    data: {'code': code},
+  );
+  ref.invalidate(resendVerificationContactsProvider);
+  return true;
+}
 
 class ContactMethodSheet extends HookConsumerWidget {
   final SnContactMethod contact;
@@ -49,21 +77,10 @@ class ContactMethodSheet extends HookConsumerWidget {
 
     Future<void> verifyContactMethod() async {
       try {
-        showLoadingModal(context);
-        final client = ref.read(accountDioProvider);
-        await withSudoRetry(
-          context,
-          ref,
-          () => client.post('/stargate/contacts/${contact.id}/verify'),
-          onBeforePrompt: () => hideLoadingModal(context),
-        );
-        if (context.mounted) {
-          showSnackBar('contactMethodVerificationSent'.tr());
-        }
+        final verified = await verifyContactWithCode(context, ref, contact);
+        if (verified && context.mounted) Navigator.pop(context, true);
       } catch (err) {
         showErrorAlert(err);
-      } finally {
-        if (context.mounted) hideLoadingModal(context);
       }
     }
 
@@ -149,13 +166,13 @@ class ContactMethodSheet extends HookConsumerWidget {
               const Gap(10),
               Row(
                 children: [
-                  if (contact.verifiedAt == null)
+                  if (contact.type < 2 && contact.verifiedAt == null)
                     Badge(
                       label: Text('contactMethodUnverified'.tr()),
                       textColor: Theme.of(context).colorScheme.onSecondary,
                       backgroundColor: Theme.of(context).colorScheme.secondary,
                     )
-                  else
+                  else if (contact.type < 2)
                     Badge(
                       label: Text('contactMethodVerified'.tr()),
                       textColor: Theme.of(context).colorScheme.onPrimary,
@@ -195,14 +212,15 @@ class ContactMethodSheet extends HookConsumerWidget {
             ],
           ).padding(all: 20),
           const Divider(height: 1),
-          if (contact.verifiedAt == null)
+          if (contact.type < 2 && contact.verifiedAt == null)
             ListTile(
               leading: const Icon(Symbols.verified),
               title: Text('contactMethodVerify').tr(),
               onTap: verifyContactMethod,
               contentPadding: EdgeInsets.symmetric(horizontal: 20),
             ),
-          if (contact.verifiedAt != null && !contact.isPrimary)
+          if ((contact.type == 2 || contact.verifiedAt != null) &&
+              !contact.isPrimary)
             ListTile(
               leading: const Icon(Symbols.star),
               title: Text('contactMethodSetPrimary').tr(),
@@ -385,21 +403,10 @@ class ResendVerificationSheet extends HookConsumerWidget {
 
     Future<void> sendVerification(SnContactMethod contact) async {
       try {
-        showLoadingModal(context);
-        final client = ref.read(accountDioProvider);
-        await withSudoRetry(
-          context,
-          ref,
-          () => client.post('/stargate/contacts/${contact.id}/verify'),
-          onBeforePrompt: () => hideLoadingModal(context),
-        );
-        if (context.mounted) {
-          showSnackBar('contactMethodVerificationSent'.tr());
-        }
+        final verified = await verifyContactWithCode(context, ref, contact);
+        if (verified && context.mounted) showSnackBar('contactVerified'.tr());
       } catch (err) {
         showErrorAlert(err);
-      } finally {
-        if (context.mounted) hideLoadingModal(context);
       }
     }
 

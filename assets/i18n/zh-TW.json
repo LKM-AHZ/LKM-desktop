@@ -6207,5 +6207,8 @@
     "pagination": "第 {} / {} 頁",
     "noQuotas": "尚未設定配額限制。",
     "signInHint": "登入後即可上傳和管理檔案"
-  }
+  },
+  "contactVerificationCode": "驗證碼",
+  "contactVerified": "聯絡方式已驗證",
+  "contactVerificationCodeInvalid": "請輸入 6 位數字驗證碼"
 }

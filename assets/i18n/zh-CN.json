@@ -6454,5 +6454,8 @@
     "pagination": "第 {} / {} 页",
     "noQuotas": "暂未配置配额限制。",
     "signInHint": "登录后即可上传和管理文件"
-  }
+  },
+  "contactVerificationCode": "验证码",
+  "contactVerified": "联系方式已验证",
+  "contactVerificationCodeInvalid": "请输入 6 位数字验证码"
 }
