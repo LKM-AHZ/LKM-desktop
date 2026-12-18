@@ -63,7 +63,7 @@ class AudioSession {
       !kIsWeb && Platform.isAndroid ? AndroidAudioManager() : null;
   final _avAudioSession = !kIsWeb && Platform.isIOS ? AVAudioSession() : null;
   final _ohosAudionManager =
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.ohos
+      !kIsWeb && defaultTargetPlatform.name == 'ohos'
           ? OhosAudioManager()
           : null;
   AudioSessionConfiguration? _configuration;
@@ -329,7 +329,7 @@ class AudioSession {
         final success = await _androidAudioManager!.abandonAudioFocus();
         return success;
       }
-    } else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.ohos) {
+    } else if (!kIsWeb && defaultTargetPlatform.name == 'ohos') {
       AudioConcurrencyMode concurrencyMode = ohosAudioConcurrencyMode ??
           AudioConcurrencyMode.concurrencyPauseOthers;
       final activated = await _ohosAudionManager!

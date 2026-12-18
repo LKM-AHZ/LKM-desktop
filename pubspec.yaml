@@ -452,9 +452,7 @@ dependency_overrides:
       url: https://gitcode.com/oh-flutter/disk_space_2.git
       ref: eec45e7de9082cac3216b379ebf0b16d3f8a7080
   file_saver:
-    git:
-      url: https://gitcode.com/oh-flutter/file_saver.git
-      ref: ebe542b8ab4703ebd72fd23c3e61e5252b978a2a
+    path: packages/file_saver
   flutter_callkit_incoming:
     git:
       url: https://gitcode.com/oh-flutter/flutter_callkit_incoming.git
@@ -490,10 +488,7 @@ dependency_overrides:
       ref: 389cf40dbb647f1df7272de5ea6b3401efe27a75
       path: flutter_inappwebview_ohos
   flutter_inappwebview_platform_interface:
-    git:
-      url: https://gitcode.com/CPF-Flutter/flutter_inappwebview.git
-      ref: 389cf40dbb647f1df7272de5ea6b3401efe27a75
-      path: flutter_inappwebview_platform_interface
+    path: packages/flutter_inappwebview_platform_interface
   flutter_inappwebview_web:
     git:
       url: https://gitcode.com/CPF-Flutter/flutter_inappwebview.git
@@ -602,6 +597,4 @@ dependency_overrides:
   super_native_extensions:
     path: packages/super_native_extensions
   webf:
-    git:
-      url: https://gitcode.com/CPF-Flutter/fluttertpc_webf.git
-      ref: ccdf8a05222a408938e51e2b58413355ff2aab7d
+    path: packages/webf

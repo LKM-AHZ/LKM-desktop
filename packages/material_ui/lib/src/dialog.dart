@@ -24,6 +24,7 @@ import 'material.dart';
 import 'material_localizations.dart';
 import 'text_theme.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 part 'generated/dialog_defaults_m3.g.dart';
 part 'generated/dialog_fullscreen_defaults_m3.g.dart';
@@ -824,12 +825,14 @@ class AlertDialog extends StatelessWidget {
         ? _DialogDefaultsM3(context)
         : _DialogDefaultsM2(context);
 
-    final String? label = switch (defaultTargetPlatform) {
+    final String? label = switch (effectiveDefaultTargetPlatform) {
       TargetPlatform.iOS || TargetPlatform.macOS => semanticLabel,
-      TargetPlatform.ohos || TargetPlatform.android ||
+      TargetPlatform.android ||
       TargetPlatform.fuchsia ||
       TargetPlatform.linux ||
       TargetPlatform.windows => semanticLabel ?? MaterialLocalizations.of(context).alertDialogLabel,
+    
+      _ => semanticLabel ?? MaterialLocalizations.of(context).alertDialogLabel,
     };
 
     // The paddingScaleFactor is used to adjust the padding of Dialog's
@@ -898,7 +901,7 @@ class AlertDialog extends StatelessWidget {
           child: Semantics(
             // For iOS platform, the focus always lands on the title.
             // Set nameRoute to false to avoid title being announce twice.
-            namesRoute: label == null && defaultTargetPlatform != TargetPlatform.iOS,
+            namesRoute: label == null && effectiveDefaultTargetPlatform != TargetPlatform.iOS,
             container: true,
             child: title,
           ),
@@ -1055,7 +1058,6 @@ class _AdaptiveAlertDialog extends AlertDialog {
     final ThemeData theme = Theme.of(context);
     switch (theme.platform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
@@ -1071,6 +1073,9 @@ class _AdaptiveAlertDialog extends AlertDialog {
           insetAnimationDuration: insetAnimationDuration,
           insetAnimationCurve: insetAnimationCurve,
         );
+    
+      default:
+        throw StateError('unreachable platform');
     }
     return super.build(context);
   }
@@ -1345,16 +1350,18 @@ class SimpleDialog extends StatelessWidget {
         : _DialogDefaultsM2(context);
 
     String? label = semanticLabel;
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.macOS:
       case TargetPlatform.iOS:
         break;
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
         label ??= MaterialLocalizations.of(context).dialogLabel;
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     // The paddingScaleFactor is used to adjust the padding of Dialog
@@ -1385,7 +1392,7 @@ class SimpleDialog extends StatelessWidget {
           child: Semantics(
             // For iOS platform, the focus always lands on the title.
             // Set nameRoute to false to avoid title being announce twice.
-            namesRoute: label == null && defaultTargetPlatform != TargetPlatform.iOS,
+            namesRoute: label == null && effectiveDefaultTargetPlatform != TargetPlatform.iOS,
             container: true,
             child: title,
           ),
@@ -1800,7 +1807,6 @@ Future<T?> showAdaptiveDialog<T>({
   final ThemeData theme = Theme.of(context);
   switch (theme.platform) {
     case TargetPlatform.android:
-    case TargetPlatform.ohos:
     case TargetPlatform.fuchsia:
     case TargetPlatform.linux:
     case TargetPlatform.windows:
@@ -1830,6 +1836,9 @@ Future<T?> showAdaptiveDialog<T>({
         routeSettings: routeSettings,
         requestFocus: requestFocus,
       );
+  
+    default:
+      throw StateError('unreachable platform');
   }
 }
 

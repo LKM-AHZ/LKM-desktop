@@ -601,7 +601,6 @@ class Switch extends StatelessWidget {
       case _SwitchType.adaptive:
         switch (Theme.of(context).platform) {
           case TargetPlatform.android:
-          case TargetPlatform.ohos:
           case TargetPlatform.fuchsia:
           case TargetPlatform.linux:
           case TargetPlatform.windows:
@@ -609,6 +608,9 @@ class Switch extends StatelessWidget {
           case TargetPlatform.iOS:
           case TargetPlatform.macOS:
             effectiveActiveTrackColor = activeColor;
+        
+          default:
+            throw StateError('unreachable platform');
         }
     }
     return _MaterialSwitch(
@@ -736,7 +738,6 @@ class _MaterialSwitchState extends State<_MaterialSwitch>
           case _SwitchType.adaptive:
             switch (Theme.of(context).platform) {
               case TargetPlatform.android:
-              case TargetPlatform.ohos:
               case TargetPlatform.fuchsia:
               case TargetPlatform.linux:
               case TargetPlatform.windows:
@@ -746,6 +747,9 @@ class _MaterialSwitchState extends State<_MaterialSwitch>
                 position
                   ..curve = Curves.linear
                   ..reverseCurve = Curves.linear;
+            
+              default:
+                throw StateError('unreachable platform');
             }
           case _SwitchType.material:
             updateCurve();
@@ -811,7 +815,6 @@ class _MaterialSwitchState extends State<_MaterialSwitch>
       case _SwitchType.adaptive:
         switch (Theme.of(context).platform) {
           case TargetPlatform.android:
-          case TargetPlatform.ohos:
           case TargetPlatform.fuchsia:
           case TargetPlatform.linux:
           case TargetPlatform.windows:
@@ -829,6 +832,9 @@ class _MaterialSwitchState extends State<_MaterialSwitch>
             final double trackInnerEnd = config.trackWidth - trackInnerStart;
             final double trackInnerLength = trackInnerEnd - trackInnerStart;
             return trackInnerLength;
+        
+          default:
+            throw StateError('unreachable platform');
         }
       case _SwitchType.material:
         final _SwitchConfig config = Theme.of(context).useMaterial3
@@ -912,7 +918,6 @@ class _MaterialSwitchState extends State<_MaterialSwitch>
         switchTheme = switchAdaptation.adapt(theme, switchTheme);
         switch (theme.platform) {
           case TargetPlatform.android:
-          case TargetPlatform.ohos:
           case TargetPlatform.fuchsia:
           case TargetPlatform.linux:
           case TargetPlatform.windows:
@@ -929,6 +934,9 @@ class _MaterialSwitchState extends State<_MaterialSwitch>
             switchConfig = _SwitchConfigCupertino(context);
             defaults = _SwitchDefaultsCupertino(context);
             reactionController.duration = const Duration(milliseconds: 200);
+        
+          default:
+            throw StateError('unreachable platform');
         }
     }
 
@@ -1880,7 +1888,6 @@ class _SwitchThemeAdaptation extends Adaptation<SwitchThemeData> {
   SwitchThemeData adapt(ThemeData theme, SwitchThemeData defaultValue) {
     switch (theme.platform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
@@ -1888,6 +1895,9 @@ class _SwitchThemeAdaptation extends Adaptation<SwitchThemeData> {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         return const SwitchThemeData();
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 }

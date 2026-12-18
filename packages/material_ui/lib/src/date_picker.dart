@@ -2127,7 +2127,6 @@ class _CalendarDateRangePickerState extends State<_CalendarDateRangePicker> {
   void _vibrate() {
     switch (Theme.of(context).platform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
         HapticFeedback.vibrate();
       case TargetPlatform.iOS:
@@ -2135,6 +2134,9 @@ class _CalendarDateRangePickerState extends State<_CalendarDateRangePicker> {
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 

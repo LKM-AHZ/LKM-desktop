@@ -29,7 +29,7 @@
 | `buildtools/ohos/build-ohos.sh` | Linux 一键构建 + HAP 校验 |
 | `buildtools/ohos/prepare-ohos-media.py` | 按固定哈希准备 libmpv / WebRTC |
 | `test/platform/ohos/arkts/verify-ohos-*.mjs` | 直接用 Node 跑真实 ArkTS 后端逻辑（SDK 打桩） |
-| `test/platform/ohos/ohos_*.dart` | OHOS 相关 Dart 回归 |
+| `test_ohos/ohos_*.dart` | OHOS 相关 Dart 回归 |
 
 宿主中 `entry/src/main/resources/rawfile/flutter_assets/`、`entry/build/`、`.hvigor/`、
 `node_modules/`、`oh_modules/` 都是生成物，已由 `.gitignore` 排除，**不要手改或提交**。
@@ -145,7 +145,7 @@ refspec，或移开缓存让 Pub 重新克隆。
 | --- | --- |
 | 静态检查 | `flutter analyze --no-pub` |
 | 全量 Dart 测试 | `PATH="/usr/bin:$PATH" flutter test --no-pub` |
-| 定向 OHOS 回归 | `PATH="/usr/bin:$PATH" flutter test --no-pub test/platform/ohos/ohos_*.dart test/shared/ohos_ui_compatibility_test.dart` |
+| 定向 OHOS 回归 | `PATH="/usr/bin:$PATH" flutter test --no-pub test_ohos/ohos_*.dart test_ohos/ohos_ui_compatibility_test.dart` |
 | ArkTS 后端逻辑 | `for s in test/platform/ohos/arkts/verify-ohos-*.mjs; do node "$s" || exit 1; done` |
 | native-assets 探针 | `PATH="/usr/bin:$PATH" dart run buildtools/ohos/verify-ohos-native-assets.dart` |
 | debug HAP | `./buildtools/ohos/build-ohos.sh --debug` |
@@ -210,7 +210,7 @@ hdc hilog | grep -i flutter
   → 插件 pubspec 声明 ohos 平台
   → ArkTS 后端 + Dart 注册
   → module.json5 权限/入口
-  → test/platform/ohos/ohos_*.dart + test/platform/ohos/arkts/verify-ohos-*.mjs
+  → test_ohos/ohos_*.dart + test/platform/ohos/arkts/verify-ohos-*.mjs
   → flutter analyze + 全量测试
   → build-ohos.sh + verify-ohos-hap.py
   → 更新三份鸿蒙文档
@@ -283,7 +283,7 @@ federated 插件则实现 `FooOhos.registerWith()`，并确保生成的
 
 ### 6.7 必须留下的验证
 
-- Dart 侧：`test/platform/ohos/ohos_<能力>_test.dart`，用 fake 通道验证参数、错误与清理。
+- Dart 侧：`test_ohos/ohos_<能力>_test.dart`，用 fake 通道验证参数、错误与清理。
 - ArkTS 侧：`test/platform/ohos/arkts/verify-ohos-<能力>.mjs`，直接加载真实 `.ets` 后端，
   对 SDK 边界打桩。
 - 构建侧：`verify-ohos-hap.py` 的库名单/导出一旦新增就补进去。

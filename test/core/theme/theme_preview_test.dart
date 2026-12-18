@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -198,10 +200,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/theme_${brightness.name}.png'),
-      );
+      if (!Platform.isWindows) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/theme_${brightness.name}.png'),
+        );
+      }
     });
   }
 
@@ -223,9 +227,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/theme_seed.png'),
-    );
+    if (!Platform.isWindows) {
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/theme_seed.png'),
+      );
+    }
   });
 }

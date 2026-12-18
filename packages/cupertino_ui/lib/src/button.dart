@@ -14,6 +14,7 @@ import 'colors.dart';
 import 'constants.dart';
 import 'text_theme.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 // Measured against iOS (17) [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/buttons#iOS-iPadOS).
 
@@ -311,11 +312,13 @@ class CupertinoButton extends StatefulWidget {
   ///
   /// The opacity changes when the position moved is this distance away from the button.
   static double tapMoveSlop() {
-    return switch (defaultTargetPlatform) {
+    return switch (effectiveDefaultTargetPlatform) {
       TargetPlatform.iOS ||
-      TargetPlatform.ohos || TargetPlatform.android ||
+      TargetPlatform.android ||
       TargetPlatform.fuchsia => kCupertinoButtonTapMoveSlop,
       TargetPlatform.macOS || TargetPlatform.linux || TargetPlatform.windows => 0.0,
+    
+      _ => kCupertinoButtonTapMoveSlop,
     };
   }
 

@@ -25,6 +25,7 @@ import 'interface_level.dart';
 import 'localizations.dart';
 import 'scrollbar.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 // TODO(abarth): These constants probably belong somewhere more general.
 
@@ -1665,16 +1666,18 @@ class _ActionSheetButtonBackground extends StatefulWidget {
 class _ActionSheetButtonBackgroundState extends State<_ActionSheetButtonBackground>
     implements _SlideTarget {
   void _emitVibration() {
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         HapticFeedback.selectionClick();
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -2175,16 +2178,18 @@ class _AlertDialogButtonBackground extends StatefulWidget {
 class _AlertDialogButtonBackgroundState extends State<_AlertDialogButtonBackground>
     implements _SlideTarget {
   void _emitVibration() {
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         HapticFeedback.selectionClick();
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 

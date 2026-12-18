@@ -740,7 +740,6 @@ class RefreshIndicatorState extends State<RefreshIndicator>
                             final ThemeData theme = Theme.of(context);
                             switch (theme.platform) {
                               case TargetPlatform.android:
-                              case TargetPlatform.ohos:
                               case TargetPlatform.fuchsia:
                               case TargetPlatform.linux:
                               case TargetPlatform.windows:
@@ -748,6 +747,9 @@ class RefreshIndicatorState extends State<RefreshIndicator>
                               case TargetPlatform.iOS:
                               case TargetPlatform.macOS:
                                 return cupertinoIndicator;
+                            
+                              default:
+                                throw StateError('unreachable platform');
                             }
 
                           case _IndicatorType.noSpinner:

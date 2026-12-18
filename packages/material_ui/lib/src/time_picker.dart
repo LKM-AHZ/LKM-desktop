@@ -36,6 +36,7 @@ import 'text_theme.dart';
 import 'theme.dart';
 import 'time.dart';
 import 'time_picker_theme.dart';
+import 'platform_compat.dart';
 
 part 'generated/time_picker_defaults_m3.g.dart';
 
@@ -796,8 +797,8 @@ class _AmPmButton extends StatelessWidget {
 
     return Semantics(
       // Platform-specific semantics vary slightly here on iOS.
-      selected: defaultTargetPlatform == TargetPlatform.iOS ? selected : null,
-      checked: defaultTargetPlatform == TargetPlatform.iOS ? null : selected,
+      selected: effectiveDefaultTargetPlatform == TargetPlatform.iOS ? selected : null,
+      checked: effectiveDefaultTargetPlatform == TargetPlatform.iOS ? null : selected,
       inMutuallyExclusiveGroup: true,
       button: true,
       child: Padding(
@@ -2963,7 +2964,6 @@ class _TimePickerState extends State<_TimePicker> with RestorationMixin {
   void _vibrate() {
     switch (Theme.of(context).platform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
@@ -2975,6 +2975,9 @@ class _TimePickerState extends State<_TimePicker> with RestorationMixin {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 

@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'platform_compat.dart';
 
 /// A [Magnifier] positioned by rules dictated by the native Android magnifier.
 ///
@@ -37,24 +38,26 @@ class TextMagnifier extends StatefulWidget {
   /// iOS, [TextMagnifier] on Android, and null on all other platforms, and
   /// shows the editing handles only on iOS.
   static TextMagnifierConfiguration adaptiveMagnifierConfiguration = TextMagnifierConfiguration(
-    shouldDisplayHandlesInMagnifier: defaultTargetPlatform == TargetPlatform.iOS,
+    shouldDisplayHandlesInMagnifier: effectiveDefaultTargetPlatform == TargetPlatform.iOS,
     magnifierBuilder:
         (
           BuildContext context,
           MagnifierController controller,
           ValueNotifier<MagnifierInfo> magnifierInfo,
         ) {
-          switch (defaultTargetPlatform) {
+          switch (effectiveDefaultTargetPlatform) {
             case TargetPlatform.iOS:
               return CupertinoTextMagnifier(controller: controller, magnifierInfo: magnifierInfo);
             case TargetPlatform.android:
-            case TargetPlatform.ohos:
               return TextMagnifier(magnifierInfo: magnifierInfo);
             case TargetPlatform.fuchsia:
             case TargetPlatform.linux:
             case TargetPlatform.macOS:
             case TargetPlatform.windows:
               return null;
+          
+            default:
+              throw StateError('unreachable platform');
           }
         },
   );

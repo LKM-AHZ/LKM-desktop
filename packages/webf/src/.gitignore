@@ -1,0 +1,16 @@
+xcschememanagement.plist
+
+cmake-build-*
+polyfill/build/
+out
+.cache
+
+bin
+# code_generator 预编译工具需要入库，解除对它的忽略
+!scripts/code_generator/bin/
+
+# ignore blink soft link
+blink_source
+
+# ignore preview tools
+.preview-bundles

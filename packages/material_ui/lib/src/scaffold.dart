@@ -3368,10 +3368,12 @@ class ScaffoldState extends State<Scaffold>
     final Widget? statusBar = switch (themeData.platform) {
       TargetPlatform.iOS ||
       TargetPlatform.macOS => widget.primary ? _HitTestableAtOrigin(_statusBarKey) : null,
-      TargetPlatform.ohos || TargetPlatform.android ||
+      TargetPlatform.android ||
       TargetPlatform.fuchsia ||
       TargetPlatform.linux ||
       TargetPlatform.windows => null,
+    
+      _ => null,
     };
 
     _addIfNonNull(

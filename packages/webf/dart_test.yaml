@@ -1,0 +1,11 @@
+# Test runner configuration for package:test / flutter_test.
+#
+# Suites tagged `requires-bridge` drive the full DOM/rendering pipeline and
+# need the prebuilt native webf bridge library (libwebf). On Windows dev boxes
+# without the bridge these suites can never succeed, so they are skipped there
+# and run normally on every other platform (macOS/Linux/CI with libwebf).
+tags:
+  requires-bridge:
+    on_platform:
+      windows:
+        skip: native webf bridge library (libwebf) is not available on this machine

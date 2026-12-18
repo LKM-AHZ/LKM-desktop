@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<configuration>
+<oatconfig>
+    <filefilterlist>
+        <filefilter name="copyrightPolicyFilter" desc="Filters for compatibility，license header policies">
+            <filteritem type="filename" name="buildEnv.sh" desc="项目工程构建脚本"/>
+            <filteritem type="filename" name="*.metadata" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.dart" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.yaml" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="CODEOWNERS" desc="仓库治理配置文件，不要求添加版权/许可头"/>
+            <filteritem type="filepath" name="example/ios/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name="example/macos/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name=".all-contributorsrc" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name=".pubignore" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.json5" desc="hvigor配置文件，DevEco Studio自动生成，不手动修改"/>
+            <filteritem type="filename" name="LICENSE" desc="版权文件，不添加版权头"/>
+            <filteritem type="filepath" name="ios/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name="src/third_party/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name="test/fixtures/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name="example/windows/runner/runner.exe.manifest" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.h" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.cc" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.c" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.ts" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.py" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.cpp" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.rs" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.bzlmod" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.js" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.lock" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.bzl" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.m" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.xml" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.bat" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.toml" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.bazel" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.scss" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.cmd" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.BUILD" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.m4" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.texi" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.mk" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.plg" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.ps1" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.VCE" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.VSE" desc="源库文件，不需要添加版权头"/>
+	    <filteritem type="filename" name="*.kt" desc="源库文件,不需要添加版权头"/>
+            <filteritem type="filename" name="*.java" desc="源库文件,不需要添加版权头"/>
+            <filteritem type="filename" name="*.xml" desc="源库文件,不需要添加版权头"/>
+        </filefilter>
+        <filefilter name="defaultPolicyFilter" desc="Filters for compatibility，license header policies">
+            <filteritem type="filename" name="buildEnv.sh" desc="项目工程构建脚本"/>
+            <filteritem type="filename" name="*.metadata" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.dart" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.yaml" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="CODEOWNERS" desc="仓库治理配置文件，不要求添加版权/许可头"/>
+            <filteritem type="filepath" name="example/ios/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name="example/windows/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name="example/macos/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name=".all-contributorsrc" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name=".pubignore" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.json5" desc="hvigor配置文件，DevEco Studio自动生成，不手动修改"/>
+            <filteritem type="filename" name="LICENSE" desc="版权文件，不添加版权头"/>
+            <filteritem type="filepath" name="ios/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name="src/third_party/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name="test/fixtures/.*" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name="example/windows/runner/runner.exe.manifest" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.h" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.c" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.cc" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.ts" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.py" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.cpp" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.rs" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.bzlmod" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.js" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.lock" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.bzl" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.m" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.xml" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.bat" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.toml" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.bazel" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.scss" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.cmd" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.BUILD" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.m4" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.texi" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.mk" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.plg" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.ps1" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.VCE" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.VSE" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.kt" desc="源库文件,不需要添加版权头"/>
+            <filteritem type="filename" name="*.java" desc="源库文件,不需要添加版权头"/>
+            <filteritem type="filename" name="*.xml" desc="源库文件,不需要添加版权头"/>			
+        </filefilter>
+        <filefilter name="binaryFileTypePolicyFilter" desc="Filters for binary file policies">
+            <filteritem type="filename" name="*.png" desc="png图片格式文件,用于展示示例"/>
+            <filteritem type="filename" name="*.webp" desc="webp图片格式文件,用于展示示例"/>
+            <filteritem type="filename" name="*.dart" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.jks" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.ttf" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.otf" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.ico" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.gif" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.jpg" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.dll" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.lib" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.dylib" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.kbc1" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.exe" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filename" name="*.man" desc="源库文件，不需要添加版权头"/>
+            <filteritem type="filepath" name="ios/.*" desc="源库文件，不需要添加版权头"/>
+        </filefilter>
+    </filefilterlist>
+</oatconfig>
+</configuration>

@@ -26,7 +26,7 @@ class PointerDeviceKindDetector {
 
   static PointerDeviceKind _defaultDeviceKind() {
     return defaultTargetPlatform == TargetPlatform.iOS ||
-            defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.ohos
+            defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform.name == 'ohos'
         ? PointerDeviceKind.touch
         : PointerDeviceKind.mouse;
   }

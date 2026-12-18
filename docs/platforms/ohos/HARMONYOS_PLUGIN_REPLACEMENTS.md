@@ -82,7 +82,7 @@ WebView 的 `internal_annotations` 配套包在该 fork 中标为 1.1.1，原锁
 
 新增本地包保留实际解析的发布版本、运行时代码和许可证，来源归档 SHA-256 记录于各自 `UPSTREAM.md`；不复制上游示例和测试工程。所有平台使用同一份 override，不维护鸿蒙专用包副本。它们使用 OH-Flutter 的平台枚举，仍不宣称标准 Flutter 可直接编译。
 
-集中回归为 `test/shared/ohos_ui_compatibility_test.dart`，覆盖 OHOS 主题、PIN 输入、数学组件和文本输入；该集中回归已实际运行通过。该阶段全量测试结果为 868 通过、22 失败、3 跳过；后续业务 HAP 和原生资产修复见 Linux 构建记录，不能把 UI 测试等同于全功能验证。
+集中回归为 `test_ohos/ohos_ui_compatibility_test.dart`，覆盖 OHOS 主题、PIN 输入、数学组件和文本输入；该集中回归已实际运行通过。该阶段全量测试结果为 868 通过、22 失败、3 跳过；后续业务 HAP 和原生资产修复见 Linux 构建记录，不能把 UI 测试等同于全功能验证。
 
 ## 后续统一适配
 
@@ -116,14 +116,14 @@ node test/platform/ohos/arkts/verify-ohos-review.mjs
 node test/platform/ohos/arkts/verify-ohos-image-picker-share.mjs
 node test/platform/ohos/arkts/verify-ohos-record.mjs
 PATH="/usr/bin:$PATH" flutter test --no-pub \
-  test/platform/ohos/ohos_audio_session_test.dart \
-  test/platform/ohos/ohos_file_picker_test.dart \
-  test/platform/ohos/ohos_menu_test.dart \
-  test/platform/ohos/ohos_timezone_wakelock_test.dart \
-  test/platform/ohos/ohos_review_test.dart \
-  test/platform/ohos/ohos_image_picker_share_test.dart \
-  test/platform/ohos/ohos_record_test.dart test/posts/compose_recorder_test.dart \
-  test/shared/ohos_ui_compatibility_test.dart
+  test_ohos/ohos_audio_session_test.dart \
+  test_ohos/ohos_file_picker_test.dart \
+  test_ohos/ohos_menu_test.dart \
+  test_ohos/ohos_timezone_wakelock_test.dart \
+  test_ohos/ohos_review_test.dart \
+  test_ohos/ohos_image_picker_share_test.dart \
+  test_ohos/ohos_record_test.dart test/posts/compose_recorder_test.dart \
+  test_ohos/ohos_ui_compatibility_test.dart
 ```
 
 ### 当前直接插件声明盘点

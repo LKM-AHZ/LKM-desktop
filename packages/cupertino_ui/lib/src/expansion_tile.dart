@@ -15,6 +15,7 @@ import 'icons.dart';
 import 'list_tile.dart';
 import 'localizations.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 /// The curve of the animation used to expand or collapse the
 /// [CupertinoExpansionTile].
@@ -179,18 +180,20 @@ class _CupertinoExpansionTileState extends State<CupertinoExpansionTile> {
         ? localizations.expansionTileExpandedTapHint
         : localizations.expansionTileCollapsedTapHint;
     String? semanticsHint;
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         semanticsHint = _tileController.isExpanded
             ? '${localizations.collapsedHint}\n ${localizations.expansionTileExpandedHint}'
             : '${localizations.expandedHint}\n ${localizations.expansionTileCollapsedHint}';
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
     return Semantics(
       hint: semanticsHint,

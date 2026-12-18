@@ -1,0 +1,10 @@
+{
+  "module": {
+    "name": "file_saver",
+    "type": "har",
+    "deviceTypes": [
+      "default",
+      "tablet"
+    ]
+  }
+}

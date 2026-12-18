@@ -251,12 +251,14 @@ class Typography with Diagnosticable {
     assert(platform != null || (black != null && white != null));
     final (TextTheme blackResolved, TextTheme whiteResolved) = switch (platform) {
       TargetPlatform.iOS => (black ?? blackCupertino, white ?? whiteCupertino),
-      TargetPlatform.ohos || TargetPlatform.android ||
+      TargetPlatform.android ||
       TargetPlatform.fuchsia => (black ?? blackMountainView, white ?? whiteMountainView),
       TargetPlatform.windows => (black ?? blackRedmond, white ?? whiteRedmond),
       TargetPlatform.macOS => (black ?? blackRedwoodCity, white ?? whiteRedwoodCity),
       TargetPlatform.linux => (black ?? blackHelsinki, white ?? whiteHelsinki),
       null => (black!, white!),
+    
+      _ => (black ?? blackMountainView, white ?? whiteMountainView),
     };
     return Typography._(blackResolved, whiteResolved, englishLike, dense, tall);
   }

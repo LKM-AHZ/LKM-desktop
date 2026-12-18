@@ -11,7 +11,7 @@ flutter test
 flutter test test/chat
 flutter test test/dashboard test/settings
 # 鸿蒙 Flutter 接口与 ArkTS 后端
-flutter test test/platform/ohos
+flutter test test_ohos
 for script in test/platform/ohos/arkts/verify-ohos-*.mjs; do
   node "$script" || exit 1
 done

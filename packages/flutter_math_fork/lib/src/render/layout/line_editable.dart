@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../../ast/syntax_tree.dart';
 import '../../utils/num_extension.dart';
 import 'line.dart';
+import '../../platform_compat.dart';
 
 class EditableLine extends MultiChildRenderObjectWidget {
   EditableLine({
@@ -466,7 +467,7 @@ class RenderEditableLine extends RenderLine {
 
     Rect _caretPrototype;
 
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         _caretPrototype = Rect.fromLTWH(
@@ -477,7 +478,6 @@ class RenderEditableLine extends RenderLine {
         );
         break;
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
@@ -488,6 +488,9 @@ class RenderEditableLine extends RenderLine {
           cursorHeight, // - 2.0 * _kCaretHeightOffset,
         );
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     var caretRect = _caretPrototype

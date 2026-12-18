@@ -138,10 +138,12 @@ class SelectionAreaState extends State<SelectionArea> {
     final TextSelectionControls controls =
         widget.selectionControls ??
         switch (Theme.of(context).platform) {
-          TargetPlatform.ohos || TargetPlatform.android || TargetPlatform.fuchsia => materialTextSelectionHandleControls,
+          TargetPlatform.android || TargetPlatform.fuchsia => materialTextSelectionHandleControls,
           TargetPlatform.linux || TargetPlatform.windows => desktopTextSelectionHandleControls,
           TargetPlatform.iOS => cupertinoTextSelectionHandleControls,
           TargetPlatform.macOS => cupertinoDesktopTextSelectionHandleControls,
+        
+          _ => materialTextSelectionHandleControls,
         };
     return SelectableRegion(
       key: _selectableRegionKey,

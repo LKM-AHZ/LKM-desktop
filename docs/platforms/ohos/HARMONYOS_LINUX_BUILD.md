@@ -232,7 +232,7 @@ RTC、播放器、Firebase 等功能缺口仍见 [插件替换进度](HARMONYOS_
 node test/platform/ohos/arkts/verify-ohos-timezone-wakelock.mjs
 node test/platform/ohos/arkts/verify-ohos-review.mjs
 PATH="/usr/bin:$PATH" flutter test --no-pub \
-  test/platform/ohos/ohos_timezone_wakelock_test.dart test/platform/ohos/ohos_review_test.dart
+  test_ohos/ohos_timezone_wakelock_test.dart test_ohos/ohos_review_test.dart
 ```
 
 原生逻辑检查与新增 3 项 Dart 回归通过；集中静态检查为 0 issue。来源提交、归档哈希和移植边界记录于各包 `UPSTREAM.md`。本轮记录以 `~/harmonyos/validation/lkm-desktop-phase4-` 为前缀。最终 release HAP 已通过 CRC、ARM64 动态依赖、N-API/FFI 导出和 AOT 检查；额外核对了 AOT 中的最新共享评价处理和 ArkTS 中的三个新增插件。固定备份为 `lkm-desktop-phase4-release-unsigned.hap`，第三阶段 release 保留为 `lkm-desktop-phase3-release-unsigned.hap`。debug 仍是第三阶段产物，本轮以 release 验证新增插件。
@@ -245,7 +245,7 @@ PATH="/usr/bin:$PATH" flutter test --no-pub \
 
 ```bash
 node test/platform/ohos/arkts/verify-ohos-image-picker-share.mjs
-PATH="/usr/bin:$PATH" flutter test --no-pub test/platform/ohos/ohos_image_picker_share_test.dart
+PATH="/usr/bin:$PATH" flutter test --no-pub test_ohos/ohos_image_picker_share_test.dart
 ```
 
 上述原生逻辑与新增 2 项 Dart 回归通过，插件已进入正式原生注册器，均非 dev-only。首次真实 Linux release 构建成功，CRC、ARM64 AOT / 原生依赖和编译后的两个插件及通道名称检查通过。附加许可证按 Flutter manifest 声明进入产物。最终 release HAP 为 96143173 字节，固定保存为 `~/harmonyos/validation/lkm-desktop-phase5-release-unsigned.hap`，SHA-256 `925163221ced34997c6d379b80fc3d334f0bcb1d0a6d608f11caae3ddef30376`。最终包重新通过 CRC / ARM64 / AOT / 原生依赖检查，额外解压并逐文件核对 9 份附加许可证均已进入 NOTICES。旧版产物保持各自阶段备份。本轮日志及报告以 `lkm-desktop-phase5-` 为前缀；debug 仍是第三阶段产物。后续仍需真机相机、URI 授权和跨应用分享验收。
@@ -263,7 +263,7 @@ PATH="/usr/bin:$PATH" flutter test --no-pub test/platform/ohos/ohos_image_picker
 ```bash
 node test/platform/ohos/arkts/verify-ohos-record.mjs
 PATH="/usr/bin:$PATH" flutter test --no-pub \
-  test/platform/ohos/ohos_record_test.dart test/posts/compose_recorder_test.dart
+  test_ohos/ohos_record_test.dart test/posts/compose_recorder_test.dart
 ```
 
 新增 3 项回归通过；本轮全量为 880 通过、21 失败、3 跳过，与第五阶段失败清单完全一致。全量完成后补充整数电平转换，最终补丁重新通过 3 项集中回归及 0 issue 集中检查。完整 analyze 为 0 error、7 warning、59 info。首次真实构建发现 ArkTS 只允许抛出确定的 Error 类型，修正后构建成功；补充整数电平修复后的最终 Linux release 构建成功（274.5 秒）。最终 HAP 为 96163509 字节，SHA-256 `ae6bd06ab1c28159f7b8faaaed73659422ada924c530f19872f107282baf10a9`；固定备份为 `~/harmonyos/validation/lkm-desktop-phase6-release-unsigned.hap`，日志与报告均以 `lkm-desktop-phase6-` 开头。CRC、ARM64/AOT/动态依赖及 N-API/FFI 检查通过；额外检查编译后的录音插件、当前通道和最新 PCM 系统停止保护字符串，以及 10 份附加许可证进入 NOTICES。插件为正式依赖，非 dev-only。原生编译仍有 SDK 类型/能力/权限等提示，未声称无 ArkTS warning。

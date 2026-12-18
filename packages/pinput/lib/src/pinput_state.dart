@@ -231,19 +231,20 @@ class _PinputState extends State<Pinput>
       case TargetPlatform.windows:
       case TargetPlatform.fuchsia:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         if (cause == SelectionChangedCause.longPress ||
             cause == SelectionChangedCause.drag) {
           _editableText?.bringIntoView(selection.extent);
         }
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     switch (Theme.of(context).platform) {
       case TargetPlatform.iOS:
       case TargetPlatform.fuchsia:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         break;
       case TargetPlatform.macOS:
       case TargetPlatform.linux:
@@ -252,6 +253,9 @@ class _PinputState extends State<Pinput>
           _editableText?.hideToolbar();
         }
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -321,7 +325,6 @@ class _PinputState extends State<Pinput>
         };
         break;
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
         forcePressEnabled = false;
         textSelectionControls ??= materialTextSelectionHandleControls;
@@ -340,6 +343,9 @@ class _PinputState extends State<Pinput>
           }
         };
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     return _PinputFormField(

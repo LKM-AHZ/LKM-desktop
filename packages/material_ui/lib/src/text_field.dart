@@ -30,6 +30,7 @@ import 'selectable_text.dart' show iOSHorizontalOffset;
 import 'spell_check_suggestions_toolbar.dart';
 import 'text_selection.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 export 'package:flutter/services.dart'
     show SmartDashesType, SmartQuotesType, TextCapitalization, TextInputAction, TextInputType;
@@ -971,18 +972,20 @@ class TextField extends StatefulWidget {
     BuildContext context,
     EditableTextState editableTextState,
   ) {
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         return CupertinoSpellCheckSuggestionsToolbar.editableText(
           editableTextState: editableTextState,
         );
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
         return SpellCheckSuggestionsToolbar.editableText(editableTextState: editableTextState);
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -1471,17 +1474,18 @@ class _TextFieldState extends State<TextField>
       case TargetPlatform.windows:
       case TargetPlatform.fuchsia:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         if (cause == SelectionChangedCause.longPress) {
           _editableText?.bringIntoView(selection.extent);
         }
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     switch (Theme.of(context).platform) {
       case TargetPlatform.iOS:
       case TargetPlatform.fuchsia:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         break;
       case TargetPlatform.macOS:
       case TargetPlatform.linux:
@@ -1489,6 +1493,9 @@ class _TextFieldState extends State<TextField>
         if (cause == SelectionChangedCause.drag) {
           _editableText?.hideToolbar();
         }
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -1603,20 +1610,22 @@ class _TextFieldState extends State<TextField>
     // ensure that configuration uses the correct style for misspelled words for
     // the current platform, unless a custom style is specified.
     final SpellCheckConfiguration spellCheckConfiguration;
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         spellCheckConfiguration = CupertinoTextField.inferIOSSpellCheckConfiguration(
           widget.spellCheckConfiguration,
         );
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
         spellCheckConfiguration = TextField.inferAndroidSpellCheckConfiguration(
           widget.spellCheckConfiguration,
         );
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     TextSelectionControls? textSelectionControls = widget.selectionControls;
@@ -1671,7 +1680,6 @@ class _TextFieldState extends State<TextField>
 
       case TargetPlatform.android:
 
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
         forcePressEnabled = false;
         textSelectionControls ??= materialTextSelectionHandleControls;
@@ -1722,6 +1730,9 @@ class _TextFieldState extends State<TextField>
         handleDidLoseAccessibilityFocus = () {
           _effectiveFocusNode.unfocus();
         };
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     Widget child = RepaintBoundary(

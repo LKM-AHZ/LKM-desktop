@@ -23,6 +23,7 @@ import 'magnifier.dart';
 import 'spell_check_suggestions_toolbar.dart';
 import 'text_selection.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 export 'package:flutter/services.dart'
     show SmartDashesType, SmartQuotesType, TextCapitalization, TextInputAction, TextInputType;
@@ -1137,9 +1138,8 @@ class CupertinoTextField extends StatefulWidget {
           MagnifierController controller,
           ValueNotifier<MagnifierInfo> magnifierInfo,
         ) {
-          switch (defaultTargetPlatform) {
+          switch (effectiveDefaultTargetPlatform) {
             case TargetPlatform.android:
-            case TargetPlatform.ohos:
             case TargetPlatform.iOS:
               return CupertinoTextMagnifier(controller: controller, magnifierInfo: magnifierInfo);
             case TargetPlatform.fuchsia:
@@ -1147,6 +1147,9 @@ class CupertinoTextField extends StatefulWidget {
             case TargetPlatform.macOS:
             case TargetPlatform.windows:
               return null;
+          
+            default:
+              throw StateError('unreachable platform');
           }
         },
   );
@@ -1316,24 +1319,25 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
       });
     }
 
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
       case TargetPlatform.fuchsia:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         if (cause == SelectionChangedCause.longPress) {
           _editableText.bringIntoView(selection.extent);
         }
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
       case TargetPlatform.fuchsia:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         break;
       case TargetPlatform.macOS:
       case TargetPlatform.linux:
@@ -1341,6 +1345,9 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
         if (cause == SelectionChangedCause.drag) {
           _editableText.hideToolbar();
         }
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -1538,10 +1545,9 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
     TextSelectionControls? textSelectionControls = widget.selectionControls;
     VoidCallback? handleDidGainAccessibilityFocus;
     VoidCallback? handleDidLoseAccessibilityFocus;
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
         textSelectionControls ??= cupertinoTextSelectionHandleControls;
       case TargetPlatform.linux:
@@ -1557,6 +1563,9 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
         handleDidLoseAccessibilityFocus = () {
           _effectiveFocusNode.unfocus();
         };
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     final bool enabled = widget.enabled;

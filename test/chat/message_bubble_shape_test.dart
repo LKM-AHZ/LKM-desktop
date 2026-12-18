@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/chat/widgets/message_bubble_shape.dart';
@@ -132,10 +134,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await expectLater(
-      find.byKey(const Key('bubble-demo')),
-      matchesGoldenFile('goldens/message_bubble_group.png'),
-    );
+    if (!Platform.isWindows) {
+      await expectLater(
+        find.byKey(const Key('bubble-demo')),
+        matchesGoldenFile('goldens/message_bubble_group.png'),
+      );
+    }
   });
 
   testWidgets('golden: attachment bubbles follow the connected shape', (
@@ -193,9 +197,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await expectLater(
-      find.byKey(const Key('attachment-demo')),
-      matchesGoldenFile('goldens/message_bubble_attachment_group.png'),
-    );
+    if (!Platform.isWindows) {
+      await expectLater(
+        find.byKey(const Key('attachment-demo')),
+        matchesGoldenFile('goldens/message_bubble_attachment_group.png'),
+      );
+    }
   });
 }

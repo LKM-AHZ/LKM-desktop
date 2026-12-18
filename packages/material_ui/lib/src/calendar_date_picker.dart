@@ -331,7 +331,6 @@ class _CalendarDatePickerState extends State<CalendarDatePicker> {
   void _vibrate() {
     switch (Theme.of(context).platform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
@@ -339,6 +338,9 @@ class _CalendarDatePickerState extends State<CalendarDatePicker> {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -407,10 +409,12 @@ class _CalendarDatePickerState extends State<CalendarDatePicker> {
             _textDirection,
           ).catchError(_reportAnnouncementError);
         case TargetPlatform.android:
-        case TargetPlatform.ohos:
         case TargetPlatform.iOS:
         case TargetPlatform.fuchsia:
           break;
+      
+        default:
+          throw StateError('unreachable platform');
       }
     });
   }

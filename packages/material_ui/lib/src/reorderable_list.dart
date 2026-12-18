@@ -473,9 +473,11 @@ class _ReorderableListViewState extends State<ReorderableListView> {
 
         case TargetPlatform.iOS:
         case TargetPlatform.android:
-        case TargetPlatform.ohos:
         case TargetPlatform.fuchsia:
           return ReorderableDelayedDragStartListener(key: itemGlobalKey, index: index, child: item);
+      
+        default:
+          throw StateError('unreachable platform');
       }
     }
 

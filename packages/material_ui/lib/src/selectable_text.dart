@@ -634,11 +634,13 @@ class _SelectableTextState extends State<SelectableText>
         }
         return;
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
       // Do nothing.
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -732,7 +734,6 @@ class _SelectableTextState extends State<SelectableText>
 
       case TargetPlatform.android:
 
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
         forcePressEnabled = false;
         textSelectionControls ??= materialTextSelectionHandleControls;
@@ -751,6 +752,9 @@ class _SelectableTextState extends State<SelectableText>
         cursorColor = widget.cursorColor ?? selectionStyle.cursorColor ?? theme.colorScheme.primary;
         selectionColor =
             selectionStyle.selectionColor ?? theme.colorScheme.primary.withOpacity(0.40);
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     final DefaultTextStyle defaultTextStyle = DefaultTextStyle.of(context);

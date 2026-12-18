@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 
 import 'colors.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 // Eyeballed values comparing with a native picker to produce the right
 // curvatures and densities.
@@ -275,7 +276,7 @@ class _CupertinoPickerState extends State<CupertinoPicker> {
     if (!_enableHapticFeedback) {
       return;
     }
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
         if (index != _lastHapticIndex) {
           _lastHapticIndex = index;
@@ -283,13 +284,15 @@ class _CupertinoPickerState extends State<CupertinoPicker> {
           SystemSound.play(SystemSoundType.tick);
         }
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         // No haptic feedback on these platforms.
         return;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 

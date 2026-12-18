@@ -1450,13 +1450,15 @@ class _RenderRangeSlider extends RenderBox with RelayoutWhenSystemFontsChangeMix
         // Matches iOS implementation of material slider.
         return 0.1;
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         // Matches Android implementation of material slider.
         return 0.05;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 

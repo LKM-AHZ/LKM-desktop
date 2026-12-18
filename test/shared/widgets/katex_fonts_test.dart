@@ -3,6 +3,15 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/shared/widgets/content/katex_fonts.dart';
 
+Future<void> _drainSystemFonts(WidgetTester tester) async {
+  // FontLoader.load lets the engine post a platform "fontsChange" message on
+  // the real event loop. Give it time to arrive and pump the frame it
+  // schedules, otherwise Windows test teardown sees a pending transient
+  // callback.
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     KaTeXFonts.debugReset();
@@ -14,6 +23,7 @@ void main() {
     // fonts as plain assets, so a missing/changed asset path must fail here
     // instead of silently rendering math with fallback fonts.
     await KaTeXFonts.ensureLoaded();
+    await _drainSystemFonts(tester);
   });
 
   testWidgets('gate shows the placeholder until fonts are loaded',
@@ -39,6 +49,7 @@ void main() {
 
     expect(find.text('math-placeholder'), findsNothing);
     expect(find.text('math-rendered'), findsOneWidget);
+    await _drainSystemFonts(tester);
   });
 
   testWidgets('math renders once the KaTeX fonts are loaded', (tester) async {
@@ -64,5 +75,6 @@ void main() {
     // Neither the placeholder nor the parse/build error fallback remains.
     expect(find.text('math-placeholder'), findsNothing);
     expect(find.text('math-error'), findsNothing);
+    await _drainSystemFonts(tester);
   });
 }

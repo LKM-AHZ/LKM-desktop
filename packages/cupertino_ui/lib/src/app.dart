@@ -18,6 +18,7 @@ import 'colors.dart';
 import 'constants.dart';
 import 'icons.dart';
 import 'interface_level.dart';
+import 'platform_compat.dart';
 import 'localizations.dart';
 import 'route.dart';
 import 'scrollbar.dart';
@@ -500,17 +501,19 @@ class CupertinoScrollBehavior extends ScrollBehavior {
   Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {
     // When modifying this function, consider modifying the implementation in
     // the base class as well.
-    switch (getPlatform(context)) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.linux:
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         assert(details.controller != null);
         return CupertinoScrollbar(controller: details.controller, child: child);
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.iOS:
         return child;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -526,7 +529,7 @@ class CupertinoScrollBehavior extends ScrollBehavior {
   ScrollPhysics getScrollPhysics(BuildContext context) {
     // When modifying this function, consider modifying the implementation in
     // the base class ScrollBehavior as well.
-    if (getPlatform(context) == TargetPlatform.macOS) {
+    if (effectiveDefaultTargetPlatform == TargetPlatform.macOS) {
       return const BouncingScrollPhysics(decelerationRate: ScrollDecelerationRate.fast);
     }
     return const BouncingScrollPhysics();

@@ -426,7 +426,7 @@ Future<String> _resolvePlaceName(double latitude, double longitude) async {
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS ||
           defaultTargetPlatform == TargetPlatform.macOS ||
-          defaultTargetPlatform == TargetPlatform.ohos);
+          defaultTargetPlatform.name == 'ohos');
 
   if (!canReverseGeocode) return fallback;
 

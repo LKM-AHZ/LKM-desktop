@@ -23,6 +23,7 @@ import 'package:flutter/widgets.dart';
 import 'colors.dart';
 import 'constants.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 // Hand coded defaults eyeballed from an iOS simulator running iOS version 17.5.
 const double _kDisabledOpacity = 0.5;
@@ -697,16 +698,18 @@ class _CupertinoSwitchState extends State<CupertinoSwitch>
   }
 
   void _emitVibration() {
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
         HapticFeedback.lightImpact();
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 

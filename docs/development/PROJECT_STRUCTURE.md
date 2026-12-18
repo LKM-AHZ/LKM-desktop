@@ -56,7 +56,7 @@ API 和主题分别放在 `api/`、`theme/`。跨功能组件位于 `test/shared
 黄金图跟随使用它的测试放在 `goldens/`，迁移测试时一并检查相对路径。
 Flutter 生成的 `failures/` 是诊断产物，不应新增到版本控制。
 
-鸿蒙 Flutter 接口测试位于 `test/platform/ohos/`；
+鸿蒙 Flutter 接口测试位于 `test_ohos/`；
 ArkTS 后端检查位于其 `arkts/` 子目录，使用 Node 和 WebF 的 TypeScript 依赖运行。
 HAP 产物校验和原生资产探针仍属于 `buildtools/ohos/`。
 

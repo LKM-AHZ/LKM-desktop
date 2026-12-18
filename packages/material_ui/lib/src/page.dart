@@ -120,10 +120,12 @@ mixin MaterialRouteTransitionMixin<T> on PageRoute<T> {
     return pageTransitionsTheme.builders[platform] ??
         switch (platform) {
           TargetPlatform.iOS || TargetPlatform.macOS => const CupertinoPageTransitionsBuilder(),
-          TargetPlatform.ohos || TargetPlatform.android ||
+          TargetPlatform.android ||
           TargetPlatform.fuchsia ||
           TargetPlatform.windows ||
           TargetPlatform.linux => const ZoomPageTransitionsBuilder(),
+        
+          _ => const ZoomPageTransitionsBuilder(),
         };
   }
 

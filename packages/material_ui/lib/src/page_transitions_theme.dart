@@ -1068,11 +1068,13 @@ class _PageTransitionsThemeTransitionsState<T> extends State<_PageTransitionsThe
         widget.builders[platform] ??
         switch (platform) {
           TargetPlatform.iOS => const CupertinoPageTransitionsBuilder(),
-          TargetPlatform.ohos || TargetPlatform.android ||
+          TargetPlatform.android ||
           TargetPlatform.fuchsia ||
           TargetPlatform.windows ||
           TargetPlatform.macOS ||
           TargetPlatform.linux => const ZoomPageTransitionsBuilder(),
+        
+          _ => const ZoomPageTransitionsBuilder(),
         };
     return matchingBuilder.buildTransitions<T>(
       widget.route,

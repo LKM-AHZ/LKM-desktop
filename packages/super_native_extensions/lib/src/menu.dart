@@ -159,7 +159,7 @@ abstract class MenuContext {
       if (_instance == null) {
         if (!kIsWeb &&
             (defaultTargetPlatform == TargetPlatform.android ||
-                defaultTargetPlatform == TargetPlatform.ohos ||
+                defaultTargetPlatform.name == 'ohos' ||
                 defaultTargetPlatform == TargetPlatform.windows)) {
           _instance = FlutterMenuContext();
         } else {

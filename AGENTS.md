@@ -7,8 +7,13 @@ are not obvious from a single file.
 
 ## Toolchain
 
-- Flutter version is pinned in `.flutter-version` and `.mise.toml`; Dart SDK
-  constraints live in `pubspec.yaml`.
+- Standard Flutter 3.50.0 (`Dart 3.14.0`) builds, analyzes and tests the app
+  on Windows/macOS and matches CI; `.flutter-version` pins the OH-Flutter fork
+  used only for Linux HarmonyOS HAP builds. Shared and vendored Dart code must
+  not reference OH-Flutter-only APIs such as `TargetPlatform.ohos`; use the
+  `platform_compat.dart` helpers (`effectiveTargetPlatform`,
+  `effectiveDefaultTargetPlatform`) so stock Flutter compiles, and keep
+  HarmonyOS-specific Dart tests in `test_ohos/`.
 - `packages/` contains vendored path dependencies, including the former
   Socommon packages and platform plugin forks. Keep their relative paths intact;
   see `packages/README.md` for ownership and update rules.

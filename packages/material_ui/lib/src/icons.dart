@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
+import 'platform_compat.dart';
 
 // ignore_for_file: non_constant_identifier_names
 
@@ -18,9 +19,8 @@ final class PlatformAdaptiveIcons implements Icons {
   const PlatformAdaptiveIcons._();
 
   static bool _isCupertino() {
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
@@ -28,6 +28,9 @@ final class PlatformAdaptiveIcons implements Icons {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         return true;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 

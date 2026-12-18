@@ -30,7 +30,7 @@ MessageChannelContext get superNativeExtensionsContext =>
     _contextOverride ?? _nativeContext;
 
 DynamicLibrary openNativeLibrary() {
-  final dylib = Platform.isAndroid || defaultTargetPlatform == TargetPlatform.ohos
+  final dylib = Platform.isAndroid || defaultTargetPlatform.name == 'ohos'
       ? DynamicLibrary.open("libsuper_native_extensions.so")
       : (Platform.isWindows
           ? DynamicLibrary.open("super_native_extensions.dll")

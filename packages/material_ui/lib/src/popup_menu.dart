@@ -30,6 +30,7 @@ import 'popup_menu_theme.dart';
 import 'text_theme.dart';
 import 'theme.dart';
 import 'tooltip.dart';
+import 'platform_compat.dart';
 
 part 'generated/popup_menu_defaults_m3.g.dart';
 
@@ -1204,16 +1205,18 @@ Future<T?> showMenu<T>({
     'Either position or positionBuilder must be provided.',
   );
 
-  switch (defaultTargetPlatform) {
+  switch (effectiveDefaultTargetPlatform) {
     case TargetPlatform.iOS:
     case TargetPlatform.macOS:
       break;
     case TargetPlatform.android:
-    case TargetPlatform.ohos:
     case TargetPlatform.fuchsia:
     case TargetPlatform.linux:
     case TargetPlatform.windows:
       semanticLabel ??= MaterialLocalizations.of(context).popupMenuLabel;
+  
+    default:
+      throw StateError('unreachable platform');
   }
 
   final menuItemKeys = List<GlobalKey>.generate(items.length, (int index) => GlobalKey());

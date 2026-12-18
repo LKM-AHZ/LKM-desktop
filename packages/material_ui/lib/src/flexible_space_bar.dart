@@ -197,11 +197,13 @@ class _FlexibleSpaceBarState extends State<FlexibleSpaceBar> {
   bool _getEffectiveCenterTitle(ThemeData theme) {
     return widget.centerTitle ??
         switch (theme.platform) {
-          TargetPlatform.ohos || TargetPlatform.android ||
+          TargetPlatform.android ||
           TargetPlatform.fuchsia ||
           TargetPlatform.linux ||
           TargetPlatform.windows => false,
           TargetPlatform.iOS || TargetPlatform.macOS => true,
+        
+          _ => false,
         };
   }
 
@@ -305,11 +307,13 @@ class _FlexibleSpaceBarState extends State<FlexibleSpaceBar> {
             case TargetPlatform.macOS:
               title = widget.title;
             case TargetPlatform.android:
-            case TargetPlatform.ohos:
             case TargetPlatform.fuchsia:
             case TargetPlatform.linux:
             case TargetPlatform.windows:
               title = Semantics(namesRoute: true, child: widget.title);
+          
+            default:
+              throw StateError('unreachable platform');
           }
 
           // StretchMode.fadeTitle

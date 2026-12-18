@@ -622,11 +622,13 @@ class _SearchPageState<T> extends State<_SearchPage<T>> {
       case TargetPlatform.macOS:
         routeName = '';
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
         routeName = searchFieldLabel;
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     return Semantics(

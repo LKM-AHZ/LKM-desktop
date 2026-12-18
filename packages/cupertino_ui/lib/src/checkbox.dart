@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'colors.dart';
 import 'constants.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 // Examples can assume:
 // bool _throwShotAway = false;
@@ -436,13 +437,15 @@ class _CupertinoCheckboxState extends State<CupertinoCheckbox>
 
     final Size effectiveSize =
         widget.tapTargetSize ??
-        switch (defaultTargetPlatform) {
+        switch (effectiveDefaultTargetPlatform) {
           TargetPlatform.iOS ||
-          TargetPlatform.ohos || TargetPlatform.android ||
+          TargetPlatform.android ||
           TargetPlatform.fuchsia => const Size.square(kMinInteractiveDimensionCupertino),
           TargetPlatform.macOS ||
           TargetPlatform.linux ||
           TargetPlatform.windows => const Size.square(CupertinoCheckbox.width),
+        
+          _ => const Size.square(kMinInteractiveDimensionCupertino),
         };
 
     return Semantics(

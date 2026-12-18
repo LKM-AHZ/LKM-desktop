@@ -855,7 +855,6 @@ class _SliderState extends State<Slider> with TickerProviderStateMixin {
           final ThemeData theme = Theme.of(context);
           switch (theme.platform) {
             case TargetPlatform.android:
-            case TargetPlatform.ohos:
             case TargetPlatform.fuchsia:
             case TargetPlatform.linux:
             case TargetPlatform.windows:
@@ -863,6 +862,9 @@ class _SliderState extends State<Slider> with TickerProviderStateMixin {
             case TargetPlatform.iOS:
             case TargetPlatform.macOS:
               return _buildCupertinoSlider(context);
+          
+            default:
+              throw StateError('unreachable platform');
           }
         }
     }
@@ -985,7 +987,6 @@ class _SliderState extends State<Slider> with TickerProviderStateMixin {
     VoidCallback? handleDidGainAccessibilityFocus;
     switch (theme.platform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.iOS:
       case TargetPlatform.linux:
@@ -998,6 +999,9 @@ class _SliderState extends State<Slider> with TickerProviderStateMixin {
             focusNode.requestFocus();
           }
         };
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     final Map<ShortcutActivator, Intent> shortcutMap = switch (MediaQuery.navigationModeOf(
@@ -1550,12 +1554,14 @@ class _RenderSlider extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
         // Matches iOS implementation of material slider.
         return 0.1;
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
         // Matches Android implementation of material slider.
         return 0.05;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 

@@ -39,11 +39,13 @@ class _PinputSelectionGestureDetectorBuilder
         case TargetPlatform.macOS:
           break;
         case TargetPlatform.android:
-        case TargetPlatform.ohos:
         case TargetPlatform.fuchsia:
         case TargetPlatform.linux:
         case TargetPlatform.windows:
           Feedback.forLongPress(_state.context);
+      
+        default:
+          throw StateError('unreachable platform');
       }
     }
   }

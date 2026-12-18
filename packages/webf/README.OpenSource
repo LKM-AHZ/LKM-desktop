@@ -1,0 +1,11 @@
+[
+    {
+        "Name": "webf",
+        "License": "GNU GENERAL PUBLIC LICENSE Version 3",
+        "License File": "LICENSE",
+        "Version Number": "0.24.27",
+        "Owner": "panjinling@huawei.com",
+        "Upstream URL": "https://github.com/openwebf/webf",
+        "Description": "W3C standards-compliant web rendering engine based on Flutter, allowing web applications to run natively on Flutter."
+    }
+]

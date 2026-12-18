@@ -20,6 +20,7 @@ import 'icons.dart';
 import 'material_localizations.dart';
 import 'scaffold.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 abstract class _ActionButton extends IconButton {
   /// Creates a Material Design icon button.
@@ -92,9 +93,8 @@ class _ActionIcon extends StatelessWidget {
     final String? semanticsLabel;
     // This can't use the platform from Theme because it is the Android OS that
     // expects the duplicated tooltip and label.
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         semanticsLabel = getAndroidSemanticsLabel(MaterialLocalizations.of(context));
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
@@ -102,6 +102,9 @@ class _ActionIcon extends StatelessWidget {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         semanticsLabel = null;
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     return Icon(data, semanticLabel: semanticsLabel);
@@ -138,7 +141,6 @@ class BackButtonIcon extends StatelessWidget {
         }
         switch (Theme.of(context).platform) {
           case TargetPlatform.android:
-          case TargetPlatform.ohos:
           case TargetPlatform.fuchsia:
           case TargetPlatform.linux:
           case TargetPlatform.windows:
@@ -146,6 +148,9 @@ class BackButtonIcon extends StatelessWidget {
           case TargetPlatform.iOS:
           case TargetPlatform.macOS:
             return Icons.arrow_back_ios_new_rounded;
+        
+          default:
+            throw StateError('unreachable platform');
         }
       },
       getAndroidSemanticsLabel: (MaterialLocalizations materialLocalization) {

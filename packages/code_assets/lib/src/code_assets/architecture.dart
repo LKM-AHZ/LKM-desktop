@@ -50,12 +50,10 @@ final class Architecture {
     x64,
   ];
 
-  static const _abiToArch = {
+  static final Map<Abi, Architecture> _abiToArch = {
     Abi.androidArm: Architecture.arm,
     Abi.androidArm64: Architecture.arm64,
-    Abi.ohosArm: Architecture.arm,
-    Abi.ohosArm64: Architecture.arm64,
-    Abi.ohosX64: Architecture.x64,
+    ..._ohosAbiToArch(),
     Abi.androidIA32: Architecture.ia32,
     Abi.androidX64: Architecture.x64,
     Abi.androidRiscv64: Architecture.riscv64,
@@ -77,6 +75,26 @@ final class Architecture {
     Abi.windowsIA32: Architecture.ia32,
     Abi.windowsX64: Architecture.x64,
   };
+
+  /// OH-Flutter adds ohos ABIs to dart:ffi's [Abi]; standard Flutter does not.
+  /// Match them by name so the same vendored package compiles with both SDKs.
+  static Map<Abi, Architecture> _ohosAbiToArch() {
+    final result = <Abi, Architecture>{};
+    for (final abi in Abi.values) {
+      switch (abi.toString()) {
+        case 'ohos_arm':
+          result[abi] = Architecture.arm;
+          break;
+        case 'ohos_arm64':
+          result[abi] = Architecture.arm64;
+          break;
+        case 'ohos_x64':
+          result[abi] = Architecture.x64;
+          break;
+      }
+    }
+    return result;
+  }
 
   /// The name of this [Architecture].
   ///

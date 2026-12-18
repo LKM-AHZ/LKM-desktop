@@ -42,6 +42,7 @@ import 'text_button.dart';
 import 'text_theme.dart';
 import 'theme.dart';
 import 'theme_data.dart';
+import 'platform_compat.dart';
 
 part 'generated/menu_defaults_m3.g.dart';
 
@@ -2733,9 +2734,8 @@ class _LocalizedShortcutLabeler {
     if (modifier == LogicalKeyboardKey.meta ||
         modifier == LogicalKeyboardKey.metaLeft ||
         modifier == LogicalKeyboardKey.metaRight) {
-      switch (defaultTargetPlatform) {
+      switch (effectiveDefaultTargetPlatform) {
         case TargetPlatform.android:
-        case TargetPlatform.ohos:
         case TargetPlatform.fuchsia:
         case TargetPlatform.linux:
           return localizations.keyboardKeyMeta;
@@ -2744,14 +2744,16 @@ class _LocalizedShortcutLabeler {
         case TargetPlatform.iOS:
         case TargetPlatform.macOS:
           return '⌘';
+      
+        default:
+          throw StateError('unreachable platform');
       }
     }
     if (modifier == LogicalKeyboardKey.alt ||
         modifier == LogicalKeyboardKey.altLeft ||
         modifier == LogicalKeyboardKey.altRight) {
-      switch (defaultTargetPlatform) {
+      switch (effectiveDefaultTargetPlatform) {
         case TargetPlatform.android:
-        case TargetPlatform.ohos:
         case TargetPlatform.fuchsia:
         case TargetPlatform.linux:
         case TargetPlatform.windows:
@@ -2759,6 +2761,9 @@ class _LocalizedShortcutLabeler {
         case TargetPlatform.iOS:
         case TargetPlatform.macOS:
           return '⌥';
+      
+        default:
+          throw StateError('unreachable platform');
       }
     }
     if (modifier == LogicalKeyboardKey.control ||
@@ -2769,9 +2774,8 @@ class _LocalizedShortcutLabeler {
       // keyboard. A '✲' (an open center asterisk) appears on some Microsoft
       // keyboards. For all but macOS (which has standardized on "⌃", it seems),
       // we just return the local translation of "Ctrl".
-      switch (defaultTargetPlatform) {
+      switch (effectiveDefaultTargetPlatform) {
         case TargetPlatform.android:
-        case TargetPlatform.ohos:
         case TargetPlatform.fuchsia:
         case TargetPlatform.linux:
         case TargetPlatform.windows:
@@ -2779,14 +2783,16 @@ class _LocalizedShortcutLabeler {
         case TargetPlatform.iOS:
         case TargetPlatform.macOS:
           return '⌃';
+      
+        default:
+          throw StateError('unreachable platform');
       }
     }
     if (modifier == LogicalKeyboardKey.shift ||
         modifier == LogicalKeyboardKey.shiftLeft ||
         modifier == LogicalKeyboardKey.shiftRight) {
-      switch (defaultTargetPlatform) {
+      switch (effectiveDefaultTargetPlatform) {
         case TargetPlatform.android:
-        case TargetPlatform.ohos:
         case TargetPlatform.fuchsia:
         case TargetPlatform.linux:
         case TargetPlatform.windows:
@@ -2794,6 +2800,9 @@ class _LocalizedShortcutLabeler {
         case TargetPlatform.iOS:
         case TargetPlatform.macOS:
           return '⇧';
+      
+        default:
+          throw StateError('unreachable platform');
       }
     }
     throw ArgumentError('Keyboard key ${modifier.keyLabel} is not a modifier.');
@@ -4076,16 +4085,18 @@ bool _debugMenuInfo(String message, [Iterable<String>? details]) {
 
 /// Whether [defaultTargetPlatform] is an Apple platform (Mac or iOS).
 bool get _isCupertino {
-  switch (defaultTargetPlatform) {
+  switch (effectiveDefaultTargetPlatform) {
     case TargetPlatform.iOS:
     case TargetPlatform.macOS:
       return true;
     case TargetPlatform.android:
-    case TargetPlatform.ohos:
     case TargetPlatform.fuchsia:
     case TargetPlatform.linux:
     case TargetPlatform.windows:
       return false;
+  
+    default:
+      throw StateError('unreachable platform');
   }
 }
 

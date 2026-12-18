@@ -23,6 +23,7 @@ import 'material_localizations.dart';
 import 'motion.dart';
 import 'scaffold.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 part 'generated/bottom_sheet_defaults_m3.g.dart';
 
@@ -723,12 +724,14 @@ class _ModalBottomSheetState<T> extends State<_ModalBottomSheet<T>> {
     super.dispose();
   }
 
-  String _getRouteLabel(MaterialLocalizations localizations) => switch (defaultTargetPlatform) {
+  String _getRouteLabel(MaterialLocalizations localizations) => switch (effectiveDefaultTargetPlatform) {
     TargetPlatform.iOS || TargetPlatform.macOS => '',
-    TargetPlatform.ohos || TargetPlatform.android ||
+    TargetPlatform.android ||
     TargetPlatform.fuchsia ||
     TargetPlatform.linux ||
     TargetPlatform.windows => localizations.dialogLabel,
+  
+    _ => localizations.dialogLabel,
   };
 
   EdgeInsets _getNewClipDetails(Size topLayerSize) {

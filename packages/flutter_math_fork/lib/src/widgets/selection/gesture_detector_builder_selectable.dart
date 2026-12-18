@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../platform_compat.dart';
+
 import 'gesture_detector_builder.dart';
 import 'overlay_manager.dart';
 
@@ -39,7 +41,7 @@ class SelectableMathSelectionGestureDetectorBuilder
   void onSingleTapUp(TapDragUpDetails details) {
     delegate.hide();
     if (delegate.selectionEnabled) {
-      switch (Theme.of(delegate.context).platform) {
+      switch (effectiveTargetPlatform(Theme.of(delegate.context).platform)) {
         case TargetPlatform.iOS:
         case TargetPlatform.macOS:
           delegate.selectPositionAt(
@@ -49,7 +51,6 @@ class SelectableMathSelectionGestureDetectorBuilder
           // Should select word edge here, but not supporting now
           break;
         case TargetPlatform.android:
-        case TargetPlatform.ohos:
         case TargetPlatform.fuchsia:
         case TargetPlatform.linux:
         case TargetPlatform.windows:
@@ -58,6 +59,9 @@ class SelectableMathSelectionGestureDetectorBuilder
             cause: SelectionChangedCause.tap,
           );
           break;
+      
+        default:
+          throw StateError('unreachable platform');
       }
     }
     // if (_state.widget.onTap != null)

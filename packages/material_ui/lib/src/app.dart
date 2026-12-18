@@ -811,10 +811,12 @@ class MaterialScrollBehavior extends ScrollBehavior {
             assert(details.controller != null);
             return Scrollbar(controller: details.controller, child: child);
           case TargetPlatform.android:
-          case TargetPlatform.ohos:
           case TargetPlatform.fuchsia:
           case TargetPlatform.iOS:
             return child;
+        
+          default:
+            throw StateError('unreachable platform');
         }
     }
   }
@@ -833,7 +835,6 @@ class MaterialScrollBehavior extends ScrollBehavior {
       case TargetPlatform.windows:
         return child;
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         switch (indicator) {
           case AndroidOverscrollIndicator.stretch:
             return StretchingOverscrollIndicator(
@@ -846,6 +847,9 @@ class MaterialScrollBehavior extends ScrollBehavior {
         }
       case TargetPlatform.fuchsia:
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
     return GlowingOverscrollIndicator(
       axisDirection: details.direction,

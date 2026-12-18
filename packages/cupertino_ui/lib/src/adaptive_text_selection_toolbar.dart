@@ -13,6 +13,7 @@ import 'desktop_text_selection_toolbar.dart';
 import 'desktop_text_selection_toolbar_button.dart';
 import 'text_selection_toolbar.dart';
 import 'text_selection_toolbar_button.dart';
+import 'platform_compat.dart';
 
 /// The default Cupertino context menu for text selection for the current
 /// platform with the given children.
@@ -192,9 +193,8 @@ class CupertinoAdaptiveTextSelectionToolbar extends StatelessWidget {
     BuildContext context,
     List<ContextMenuButtonItem> buttonItems,
   ) {
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.iOS:
         return buttonItems.map((ContextMenuButtonItem buttonItem) {
@@ -206,6 +206,9 @@ class CupertinoAdaptiveTextSelectionToolbar extends StatelessWidget {
         return buttonItems.map((ContextMenuButtonItem buttonItem) {
           return CupertinoDesktopTextSelectionToolbarButton.buttonItem(buttonItem: buttonItem);
         });
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -219,9 +222,8 @@ class CupertinoAdaptiveTextSelectionToolbar extends StatelessWidget {
     final List<Widget> resultChildren =
         children ?? getAdaptiveButtons(context, buttonItems!).toList();
 
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.iOS:
       case TargetPlatform.fuchsia:
         return CupertinoTextSelectionToolbar(
@@ -236,6 +238,9 @@ class CupertinoAdaptiveTextSelectionToolbar extends StatelessWidget {
           anchor: anchors.primaryAnchor,
           children: resultChildren,
         );
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 }

@@ -75,6 +75,7 @@ import 'time_picker_theme.dart';
 import 'toggle_buttons_theme.dart';
 import 'tooltip_theme.dart';
 import 'typography.dart';
+import 'platform_compat.dart';
 
 export 'package:flutter/services.dart' show Brightness;
 
@@ -475,10 +476,10 @@ class ThemeData with Diagnosticable {
       }
     }
     inputDecorationTheme ??= const InputDecorationThemeData();
-    platform ??= defaultTargetPlatform;
+    platform ??= effectiveDefaultTargetPlatform;
+    platform = effectiveTargetPlatform(platform);
     switch (platform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.iOS:
         materialTapTargetSize ??= MaterialTapTargetSize.padded;
@@ -486,6 +487,9 @@ class ThemeData with Diagnosticable {
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         materialTapTargetSize ??= MaterialTapTargetSize.shrinkWrap;
+    
+      default:
+        throw StateError('unreachable platform');
     }
     pageTransitionsTheme ??= const PageTransitionsTheme();
     scrollbarTheme ??= const ScrollbarThemeData();
@@ -2459,7 +2463,7 @@ class ThemeData with Diagnosticable {
       EnumProperty<TargetPlatform>(
         'platform',
         platform,
-        defaultValue: defaultTargetPlatform,
+        defaultValue: effectiveDefaultTargetPlatform,
         level: DiagnosticLevel.debug,
       ),
     );
@@ -3361,7 +3365,7 @@ class VisualDensity with Diagnosticable {
   /// * [defaultTargetPlatform] which returns the platform on which the
   ///   framework is currently executing.
   static VisualDensity get adaptivePlatformDensity =>
-      defaultDensityForPlatform(defaultTargetPlatform);
+      defaultDensityForPlatform(effectiveDefaultTargetPlatform);
 
   /// Returns a [VisualDensity] that is adaptive based on the given [platform].
   ///
@@ -3374,8 +3378,10 @@ class VisualDensity with Diagnosticable {
   ///   adaptive based on [defaultTargetPlatform].
   static VisualDensity defaultDensityForPlatform(TargetPlatform platform) {
     return switch (platform) {
-      TargetPlatform.ohos || TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => standard,
+      TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => standard,
       TargetPlatform.linux || TargetPlatform.macOS || TargetPlatform.windows => compact,
+    
+      _ => standard,
     };
   }
 

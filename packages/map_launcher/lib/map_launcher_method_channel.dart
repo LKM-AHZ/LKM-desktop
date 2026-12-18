@@ -38,7 +38,7 @@ class MethodChannelMapLauncher extends MapLauncherPlatform {
     final probes = <String, String>{
       for (final m in maps)
         if ((platform == MapPlatform.ios ||
-                defaultTargetPlatform == TargetPlatform.ohos) &&
+                defaultTargetPlatform.name == 'ohos') &&
             m.iosScheme != null)
           m.id: m.iosScheme!
         else if (platform == MapPlatform.android && m.playStoreId != null)
@@ -54,7 +54,7 @@ class MethodChannelMapLauncher extends MapLauncherPlatform {
       }
       final undeclaredIds = result['undeclared'];
       if (undeclaredIds is List &&
-          defaultTargetPlatform != TargetPlatform.ohos) {
+          defaultTargetPlatform.name != 'ohos') {
         _warnUndeclaredSchemes(undeclaredIds.cast<String>(), maps);
       }
     }

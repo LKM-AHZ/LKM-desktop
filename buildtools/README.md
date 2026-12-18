@@ -5,6 +5,7 @@
 | 目录或入口 | 用途与示例 |
 | --- | --- |
 | `setup-dev.sh` | 开发环境检查和依赖安装：`./buildtools/setup-dev.sh` |
+| `windows/build-windows.ps1` | Windows 构建；工程在中文路径时自动复制到纯 ASCII 目录后执行 `flutter build windows` |
 | `env-ohos.sh` | 当前终端加载鸿蒙 SDK 环境：`source buildtools/env-ohos.sh` |
 | `flutter-with-sentry.sh` | 转发 Flutter 命令的兼容入口 |
 | `android/` | Gradle 配置补丁：`bash buildtools/android/patch-android-gradle-cfg.sh` |

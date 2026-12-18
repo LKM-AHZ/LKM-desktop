@@ -38,6 +38,7 @@ so the tree must stay together.
 | `flutter_webrtc` / `livekit_client` | Current RTC APIs, pinned native runtime and explicit unsupported extensions |
 | `media_kit` / `media_kit_video` / media libraries | Current playback API with pinned OHOS MPV and system texture transport |
 | `super_native_extensions` | Pinned cross-platform fork with a reproducible OHOS Rust build |
+| `file_saver` / `flutter_inappwebview_platform_interface` / `webf` | OHOS forks vendored locally; OHOS checks use string names so standard Flutter also compiles |
 
 The UI/input packages retain their current APIs and original platforms. All app
 targets use the same source, with OHOS following their Android UI behavior.

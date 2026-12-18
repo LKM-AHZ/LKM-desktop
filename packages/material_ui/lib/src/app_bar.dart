@@ -33,6 +33,7 @@ import 'scaffold.dart';
 import 'tabs.dart';
 import 'text_theme.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 part 'generated/app_bar_defaults_m3.g.dart';
 
@@ -808,10 +809,12 @@ class AppBar extends StatefulWidget implements PreferredSizeWidget {
     bool platformCenter() {
       return switch (theme.platform) {
         TargetPlatform.iOS || TargetPlatform.macOS => actions == null || actions!.length < 2,
-        TargetPlatform.ohos || TargetPlatform.android ||
+        TargetPlatform.android ||
         TargetPlatform.fuchsia ||
         TargetPlatform.linux ||
         TargetPlatform.windows => false,
+      
+        _ => false,
       };
     }
 
@@ -1071,12 +1074,14 @@ class _AppBarState extends State<AppBar> {
       title = _AppBarTitleBox(child: title);
       if (!widget.excludeHeaderSemantics) {
         title = Semantics(
-          namesRoute: switch (defaultTargetPlatform) {
-            TargetPlatform.ohos || TargetPlatform.android ||
+          namesRoute: switch (effectiveDefaultTargetPlatform) {
+            TargetPlatform.android ||
             TargetPlatform.fuchsia ||
             TargetPlatform.linux ||
             TargetPlatform.windows => true,
             TargetPlatform.iOS || TargetPlatform.macOS => null,
+          
+            _ => true,
           },
           header: true,
           child: title,

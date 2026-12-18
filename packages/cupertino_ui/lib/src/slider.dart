@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'colors.dart';
 import 'theme.dart';
 import 'thumb_painter.dart';
+import 'platform_compat.dart';
 
 typedef _SliderValueChanged = void Function(double value, bool isFastDrag)?;
 
@@ -273,7 +274,7 @@ class _CupertinoSliderState extends State<CupertinoSlider> with TickerProviderSt
   }
 
   void _emitHapticFeedback(bool isFastDrag) {
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
         // The values are estimated using a physical iPhone 15 Pro running iOS 18.
         if (isFastDrag) {
@@ -282,12 +283,14 @@ class _CupertinoSliderState extends State<CupertinoSlider> with TickerProviderSt
           HapticFeedback.selectionClick();
         }
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 

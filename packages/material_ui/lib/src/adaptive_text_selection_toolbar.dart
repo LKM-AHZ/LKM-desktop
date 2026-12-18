@@ -210,7 +210,6 @@ class AdaptiveTextSelectionToolbar extends StatelessWidget {
       case TargetPlatform.macOS:
         return CupertinoTextSelectionToolbarButton.getButtonLabel(context, buttonItem);
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
@@ -228,6 +227,9 @@ class AdaptiveTextSelectionToolbar extends StatelessWidget {
           ContextMenuButtonType.liveTextInput => localizations.scanTextButtonLabel,
           ContextMenuButtonType.custom => '',
         };
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -267,7 +269,6 @@ class AdaptiveTextSelectionToolbar extends StatelessWidget {
         });
       case TargetPlatform.fuchsia:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         final buttons = <Widget>[];
         for (var i = 0; i < buttonItems.length; i++) {
           final ContextMenuButtonItem buttonItem = buttonItems[i];
@@ -297,6 +298,9 @@ class AdaptiveTextSelectionToolbar extends StatelessWidget {
             text: getButtonLabel(context, buttonItem),
           );
         });
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
@@ -321,7 +325,6 @@ class AdaptiveTextSelectionToolbar extends StatelessWidget {
           children: resultChildren,
         );
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         return TextSelectionToolbar(
           anchorAbove: anchors.primaryAnchor,
           anchorBelow: anchors.secondaryAnchor == null
@@ -338,6 +341,9 @@ class AdaptiveTextSelectionToolbar extends StatelessWidget {
           anchor: anchors.primaryAnchor,
           children: resultChildren,
         );
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 }

@@ -512,7 +512,6 @@ class _CheckboxState extends State<Checkbox> with TickerProviderStateMixin, Togg
         final ThemeData theme = Theme.of(context);
         switch (theme.platform) {
           case TargetPlatform.android:
-          case TargetPlatform.ohos:
           case TargetPlatform.fuchsia:
           case TargetPlatform.linux:
           case TargetPlatform.windows:
@@ -533,6 +532,9 @@ class _CheckboxState extends State<Checkbox> with TickerProviderStateMixin, Togg
               shape: widget.shape,
               semanticLabel: widget.semanticLabel,
             );
+        
+          default:
+            throw StateError('unreachable platform');
         }
     }
 

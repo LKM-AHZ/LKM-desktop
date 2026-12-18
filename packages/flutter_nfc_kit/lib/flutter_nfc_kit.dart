@@ -299,7 +299,7 @@ class FlutterNfcKit {
   /// On other platforms, this stream will always be empty.
   static Stream<NFCTag> get tagStream {
     if (!UniversalPlatform.isAndroid &&
-        defaultTargetPlatform != TargetPlatform.ohos) {
+        defaultTargetPlatform.name != 'ohos') {
       return const Stream<NFCTag>.empty();
     }
     return _tagEventChannel.receiveBroadcastStream().map((dynamic event) {

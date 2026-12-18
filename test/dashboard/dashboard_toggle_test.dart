@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/api/auth_api.dart';
 import 'package:island/files/screens/library_screen.dart';
@@ -247,10 +248,13 @@ void main() {
       Theme.of(brandContext).colorScheme.surface.computeLuminance(),
       greaterThan(0.8),
     );
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/workbench_light.png'),
-    );
+    // Golden pixels are rendered on Linux; Windows font rasterization differs.
+    if (!Platform.isWindows) {
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/workbench_light.png'),
+      );
+    }
 
     // The directory yields space as the window narrows; rows and toolbar fit.
     tester.view.physicalSize = const Size(980, 720);

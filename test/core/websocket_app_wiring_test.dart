@@ -38,7 +38,7 @@ class _FakeGateway {
       final decoded = jsonDecode(data as String);
       if (decoded is! Map<String, dynamic>) return;
       received.add(decoded);
-      _frames.add(decoded);
+      if (!_frames.isClosed) _frames.add(decoded);
     }, onDone: () => _socket = null);
   }
 

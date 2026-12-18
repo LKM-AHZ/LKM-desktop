@@ -1,0 +1,11 @@
+[
+  {
+    "Name": "file_saver",
+    "License": "BSD License",
+    "License File": "LICENSE",
+    "Version Number": "0.7.0",
+    "Owner": "incrediblezayed",
+    "Upstream URL": "https://github.com/incrediblezayed/file_saver",
+    "Description": "Save files from bytes, paths, streams, and URLs across Android, iOS, Web, Windows, macOS, and Linux."
+  }
+]

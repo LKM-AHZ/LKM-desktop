@@ -76,7 +76,7 @@ class FlutterLocalNotificationsPlugin {
     }
 
     if (!kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.ohos &&
+        defaultTargetPlatform.name == 'ohos' &&
         T == OhosFlutterLocalNotificationsPlugin &&
         instance is T) {
       return instance;
@@ -121,7 +121,7 @@ class FlutterLocalNotificationsPlugin {
     DidReceiveBackgroundNotificationResponseCallback?
     onDidReceiveBackgroundNotificationResponse,
   }) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.ohos) {
+    if (!kIsWeb && defaultTargetPlatform.name == 'ohos') {
       return resolvePlatformSpecificImplementation<
             OhosFlutterLocalNotificationsPlugin
           >()
@@ -284,7 +284,7 @@ class FlutterLocalNotificationsPlugin {
           );
       return;
     }
-    if (defaultTargetPlatform == TargetPlatform.ohos) {
+    if (defaultTargetPlatform.name == 'ohos') {
       await resolvePlatformSpecificImplementation<
             OhosFlutterLocalNotificationsPlugin
           >()!
@@ -458,7 +458,7 @@ class FlutterLocalNotificationsPlugin {
           );
       return;
     }
-    if (defaultTargetPlatform == TargetPlatform.ohos) {
+    if (defaultTargetPlatform.name == 'ohos') {
       await resolvePlatformSpecificImplementation<
             OhosFlutterLocalNotificationsPlugin
           >()!
@@ -566,7 +566,7 @@ class FlutterLocalNotificationsPlugin {
           );
       return;
     }
-    if (defaultTargetPlatform == TargetPlatform.ohos) {
+    if (defaultTargetPlatform.name == 'ohos') {
       await resolvePlatformSpecificImplementation<
             OhosFlutterLocalNotificationsPlugin
           >()!
@@ -670,7 +670,7 @@ class FlutterLocalNotificationsPlugin {
           );
       return;
     }
-    if (defaultTargetPlatform == TargetPlatform.ohos) {
+    if (defaultTargetPlatform.name == 'ohos') {
       await resolvePlatformSpecificImplementation<
             OhosFlutterLocalNotificationsPlugin
           >()!

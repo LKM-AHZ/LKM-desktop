@@ -26,6 +26,7 @@ import 'list_tile_theme.dart';
 import 'material.dart';
 import 'material_localizations.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 part 'generated/drawer_defaults_m3.g.dart';
 
@@ -264,12 +265,14 @@ class Drawer extends StatelessWidget {
   Widget build(BuildContext context) {
     assert(debugCheckHasMaterialLocalizations(context));
     final DrawerThemeData drawerTheme = DrawerTheme.of(context);
-    final String? label = switch (defaultTargetPlatform) {
+    final String? label = switch (effectiveDefaultTargetPlatform) {
       TargetPlatform.iOS || TargetPlatform.macOS => semanticLabel,
-      TargetPlatform.ohos || TargetPlatform.android ||
+      TargetPlatform.android ||
       TargetPlatform.fuchsia ||
       TargetPlatform.linux ||
       TargetPlatform.windows => semanticLabel ?? MaterialLocalizations.of(context).drawerLabel,
+    
+      _ => semanticLabel ?? MaterialLocalizations.of(context).drawerLabel,
     };
     final bool useMaterial3 = Theme.of(context).useMaterial3;
     final isDrawerStart = DrawerController.maybeOf(context)?.alignment != DrawerAlignment.end;
@@ -691,8 +694,10 @@ class DrawerControllerState extends State<DrawerController> with SingleTickerPro
 
   Widget _buildDrawer(BuildContext context) {
     final bool isDesktop = switch (Theme.of(context).platform) {
-      TargetPlatform.ohos || TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => false,
+      TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => false,
       TargetPlatform.macOS || TargetPlatform.linux || TargetPlatform.windows => true,
+    
+      _ => false,
     };
 
     final double dragAreaWidth =
@@ -726,13 +731,15 @@ class DrawerControllerState extends State<DrawerController> with SingleTickerPro
         return const SizedBox.shrink();
       }
     } else {
-      final bool platformHasBackButton = switch (defaultTargetPlatform) {
-        TargetPlatform.ohos || TargetPlatform.android => true,
+      final bool platformHasBackButton = switch (effectiveDefaultTargetPlatform) {
+        TargetPlatform.android => true,
         TargetPlatform.iOS ||
         TargetPlatform.macOS ||
         TargetPlatform.fuchsia ||
         TargetPlatform.linux ||
         TargetPlatform.windows => false,
+      
+        _ => true,
       };
 
       final Color scrimColor =

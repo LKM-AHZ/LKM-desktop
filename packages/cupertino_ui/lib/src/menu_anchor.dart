@@ -20,6 +20,7 @@ import 'package:flutter/widgets.dart';
 import 'colors.dart';
 import 'dialog.dart';
 import 'theme.dart';
+import 'platform_compat.dart';
 
 // Dismiss is handled by RawMenuAnchor
 const Map<ShortcutActivator, Intent> _kMenuTraversalShortcuts = <ShortcutActivator, Intent>{
@@ -30,16 +31,18 @@ const Map<ShortcutActivator, Intent> _kMenuTraversalShortcuts = <ShortcutActivat
 };
 
 bool get _isCupertino {
-  switch (defaultTargetPlatform) {
+  switch (effectiveDefaultTargetPlatform) {
     case TargetPlatform.iOS:
     case TargetPlatform.macOS:
       return true;
     case TargetPlatform.android:
-    case TargetPlatform.ohos:
     case TargetPlatform.fuchsia:
     case TargetPlatform.linux:
     case TargetPlatform.windows:
       return false;
+  
+    default:
+      throw StateError('unreachable platform');
   }
 }
 
@@ -2528,16 +2531,18 @@ class _CupertinoMenuItemInteractionHandlerState
       return;
     }
 
-    switch (defaultTargetPlatform) {
+    switch (effectiveDefaultTargetPlatform) {
       case TargetPlatform.iOS:
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         HapticFeedback.selectionClick();
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
       case TargetPlatform.macOS:
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     isSwiped = true;

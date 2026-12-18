@@ -492,7 +492,6 @@ class _RadioState<T> extends State<Radio<T>> {
         final ThemeData theme = Theme.of(context);
         switch (theme.platform) {
           case TargetPlatform.android:
-          case TargetPlatform.ohos:
           case TargetPlatform.fuchsia:
           case TargetPlatform.linux:
           case TargetPlatform.windows:
@@ -513,6 +512,9 @@ class _RadioState<T> extends State<Radio<T>> {
               groupRegistry: _effectiveRegistry,
               enabled: _enabled,
             );
+        
+          default:
+            throw StateError('unreachable platform');
         }
     }
 

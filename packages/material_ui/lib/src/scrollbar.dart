@@ -356,7 +356,6 @@ class _MaterialScrollbarState extends RawScrollbarState<_MaterialScrollbar> {
     _scrollbarTheme = ScrollbarTheme.of(context);
     switch (theme.platform) {
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
         _useAndroidScrollbar = true;
       case TargetPlatform.iOS:
       case TargetPlatform.linux:
@@ -364,6 +363,9 @@ class _MaterialScrollbarState extends RawScrollbarState<_MaterialScrollbar> {
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         _useAndroidScrollbar = false;
+    
+      default:
+        throw StateError('unreachable platform');
     }
     super.didChangeDependencies();
   }

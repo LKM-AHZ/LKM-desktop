@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:tuple/tuple.dart';
 
 import '../ast/options.dart';
+import '../platform_compat.dart';
 import '../ast/style.dart';
 import '../ast/syntax_tree.dart';
 import '../parser/tex/parse_error.dart';
@@ -274,7 +275,7 @@ class SelectableMath extends StatelessWidget {
     var cursorRadius = this.cursorRadius;
     bool forcePressEnabled;
 
-    switch (theme.platform) {
+    switch (effectiveTargetPlatform(theme.platform)) {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         forcePressEnabled = true;
@@ -292,7 +293,6 @@ class SelectableMath extends StatelessWidget {
         break;
 
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
@@ -305,6 +305,9 @@ class SelectableMath extends StatelessWidget {
             selectionTheme.selectionColor ?? theme.colorScheme.primary;
 
         break;
+    
+      default:
+        throw StateError('unreachable platform');
     }
 
     return RepaintBoundary(
@@ -472,7 +475,7 @@ class InternalSelectableMathState extends State<InternalSelectableMath>
 
   void onSelectionChanged(
       TextSelection selection, SelectionChangedCause? cause) {
-    switch (Theme.of(context).platform) {
+    switch (effectiveTargetPlatform(Theme.of(context).platform)) {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         if (cause == SelectionChangedCause.longPress) {
@@ -480,11 +483,13 @@ class InternalSelectableMathState extends State<InternalSelectableMath>
         }
         return;
       case TargetPlatform.android:
-      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
       case TargetPlatform.linux:
       case TargetPlatform.windows:
       // Do nothing.
+    
+      default:
+        throw StateError('unreachable platform');
     }
   }
 
