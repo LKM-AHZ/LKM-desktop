@@ -1061,6 +1061,22 @@
         "description": "最大连续失败次数",
         "type": "int",
         "hint": "允许的最大连续失败次数，超过后停止重试"
+      },
+      "whatsapp_access_token": {
+        "description": "WhatsApp Cloud API 访问令牌",
+        "hint": "Meta 应用生成的 System User 永久令牌（或临时访问令牌）。"
+      },
+      "whatsapp_phone_number_id": {
+        "description": "WhatsApp 手机号 ID",
+        "hint": "Meta 开发者后台 WhatsApp 号码的 Phone number ID（不是手机号本身）。"
+      },
+      "whatsapp_verify_token": {
+        "description": "Webhook 验证令牌",
+        "hint": "在 Meta 后台配置 Webhook 时填写的 verify token。"
+      },
+      "whatsapp_app_secret": {
+        "description": "Meta 应用密钥",
+        "hint": "Meta 应用的 App Secret，用于校验 X-Hub-Signature-256 签名。"
       }
     },
     "general": {

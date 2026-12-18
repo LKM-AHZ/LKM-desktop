@@ -224,4 +224,184 @@ void main() {
     expect(page.items.single.displayName, 'Ada');
     expect(page.items.single.score, 95);
   });
+
+  test('exam decodes delivery settings and board attribution', () async {
+    final adapter = _Adapter(
+      (options) => _envelope(
+        _examJson()
+          ..['is_listed'] = false
+          ..['max_attempts'] = 3
+          ..['attempt_period_days'] = 30
+          ..['shuffle_questions'] = true
+          ..['random_question_count'] = 10
+          ..['board_id'] = 'b1',
+      ),
+    );
+    final exam = await ExamApi(_client(adapter)).exam('e1');
+
+    expect(exam.isListed, isFalse);
+    expect(exam.maxAttempts, 3);
+    expect(exam.attemptPeriodDays, 30);
+    expect(exam.shuffleQuestions, isTrue);
+    expect(exam.randomQuestionCount, 10);
+    expect(exam.boardId, 'b1');
+  });
+
+  test('attempt questions decode all five kinds and grading mode', () async {
+    final adapter = _Adapter(
+      (options) => _envelope({
+        'attempt_id': 'a1',
+        'exam_id': 'e1',
+        'time_limit_min': 45,
+        'mode': 'competition',
+        'is_trial': true,
+        'questions': [
+          {
+            'id': 'q1',
+            'kind': 'single',
+            'content': 's',
+            'options': [],
+            'score': 5,
+            'sort_order': 0,
+          },
+          {
+            'id': 'q2',
+            'kind': 'multiple',
+            'content': 'm',
+            'options': [
+              {'key': 'A', 'text': 'a'},
+              {'key': 'C', 'text': 'c'},
+            ],
+            'score': 10,
+            'sort_order': 1,
+          },
+          {
+            'id': 'q3',
+            'kind': 'fill',
+            'content': 'f',
+            'options': [],
+            'score': 10,
+            'sort_order': 2,
+          },
+          {
+            'id': 'q4',
+            'kind': 'text',
+            'content': 't',
+            'options': [],
+            'score': 20,
+            'sort_order': 3,
+            'grading_mode': 'manual',
+          },
+        ],
+      }),
+    );
+    final attempt = await ExamApi(_client(adapter)).startAttempt('e1');
+
+    expect(attempt.mode, 'competition');
+    expect(attempt.isTrial, isTrue);
+    expect(attempt.questions[0].isSingle, isTrue);
+    expect(attempt.questions[1].isMultiple, isTrue);
+    expect(attempt.questions[1].options.last.key, 'C');
+    expect(attempt.questions[2].isFill, isTrue);
+    expect(attempt.questions[3].isText, isTrue);
+    expect(attempt.questions[3].isManual, isTrue);
+    expect(attempt.questions[0].isManual, isFalse);
+  });
+
+  test('submit decodes pending_review instead of pass/fail', () async {
+    final adapter = _Adapter(
+      (options) => _envelope({
+        'attempt_id': 'a1',
+        'exam_id': 'e1',
+        'score': 12,
+        'pass_score': 60,
+        'passed': false,
+        'status': 'pending_review',
+        'pending_review': true,
+      }),
+    );
+    final result = await ExamApi(
+      _client(adapter),
+    ).submitAttempt('a1', {'q1': {'keys': ['A', 'C']}, 'q2': {'text': 'hi'}});
+
+    final request = adapter.requests.single;
+    final answers = (request.data as Map)['answers'] as Map;
+    expect(answers['q1'], {'keys': ['A', 'C']});
+    expect(answers['q2'], {'text': 'hi'});
+    expect(result.status, 'pending_review');
+    expect(result.pendingReview, isTrue);
+    expect(result.passed, isFalse);
+  });
+
+  test('attempt result sheet decodes per-question review data', () async {
+    final adapter = _Adapter(
+      (options) => _envelope({
+        'attempt_id': 'a1',
+        'exam_id': 'e1',
+        'status': 'passed',
+        'score': 30,
+        'pass_score': 20,
+        'passed': true,
+        'pending_review': false,
+        'mode': 'certification',
+        'is_trial': false,
+        'started_at': '2026-11-10T00:00:00Z',
+        'submitted_at': '2026-11-10T00:30:00Z',
+        'deadline_at': null,
+        'reviewed_at': null,
+        'questions': [
+          {
+            'question_id': 'q1',
+            'kind': 'multiple',
+            'content': 'pick two',
+            'options': [
+              {'key': 'A', 'text': 'a'},
+              {'key': 'C', 'text': 'c'},
+            ],
+            'score': 10,
+            'value': {
+              'keys': ['A', 'C'],
+            },
+            'is_correct': true,
+            'awarded_points': 10.0,
+            'review_note': null,
+            'correct_answer': {
+              'keys': ['A', 'C'],
+            },
+            'analysis': 'both needed',
+          },
+          {
+            'question_id': 'q2',
+            'kind': 'text',
+            'content': 'essay',
+            'options': [],
+            'score': 20,
+            'value': {'text': 'my essay'},
+            'is_correct': true,
+            'awarded_points': 20.0,
+            'review_note': 'good',
+            'correct_answer': {},
+            'analysis': null,
+          },
+        ],
+      }),
+    );
+    final result = await ExamApi(_client(adapter)).attemptResult('a1');
+
+    expect(adapter.requests.single.path, '/exam/attempts/a1/result');
+    expect(result.status, 'passed');
+    expect(result.passed, isTrue);
+    expect(result.pendingReview, isFalse);
+    expect(result.questions, hasLength(2));
+    final q1 = result.questions.first;
+    expect(q1.kind, 'multiple');
+    expect(q1.isCorrect, isTrue);
+    expect(q1.awardedPoints, 10.0);
+    expect(q1.analysis, 'both needed');
+    expect((q1.correctAnswer as Map)['keys'], ['A', 'C']);
+    final q2 = result.questions.last;
+    expect(q2.isCorrect, isTrue);
+    expect(q2.reviewNote, 'good');
+    expect((q2.value as Map)['text'], 'my essay');
+  });
 }

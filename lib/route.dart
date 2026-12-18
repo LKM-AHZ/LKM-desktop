@@ -68,6 +68,8 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: ContentDetailRoute.page, path: '/content/:id'),
     AutoRoute(page: ProgressRoute.page, path: '/points'),
     AutoRoute(page: ExamAttemptRoute.page, path: '/exam/attempt'),
+    AutoRoute(page: ExamResultRoute.page, path: '/exam/result/:attemptId'),
+    AutoRoute(page: ExamTrialRoute.page, path: '/exam/trials/:trialKey'),
     AutoRoute(page: ExamDetailRoute.page, path: '/exam/:id'),
     AutoRoute(page: ExamHallRoute.page, path: '/exam'),
     AutoRoute(page: AdminRoute.page, path: '/admin'),

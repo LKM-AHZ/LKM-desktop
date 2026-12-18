@@ -1061,6 +1061,22 @@
         "description": "Max Consecutive Failures",
         "type": "int",
         "hint": "Maximum allowed consecutive failures; retries will stop if exceeded."
+      },
+      "whatsapp_access_token": {
+        "description": "WhatsApp Cloud API Access Token",
+        "hint": "System User permanent token or temporary access token from Meta app."
+      },
+      "whatsapp_phone_number_id": {
+        "description": "WhatsApp Phone Number ID",
+        "hint": "Phone number ID from Meta dashboard (not the phone number itself)."
+      },
+      "whatsapp_verify_token": {
+        "description": "Webhook Verify Token",
+        "hint": "Verify token configured in Meta webhook settings."
+      },
+      "whatsapp_app_secret": {
+        "description": "Meta App Secret",
+        "hint": "App secret used to verify X-Hub-Signature-256."
       }
     },
     "general": {

@@ -24,6 +24,12 @@ class Exam {
     this.endsAt,
     this.requiresRegistration = false,
     this.isArchived = false,
+    this.isListed = true,
+    this.maxAttempts,
+    this.attemptPeriodDays = 365,
+    this.shuffleQuestions = false,
+    this.randomQuestionCount,
+    this.boardId,
   });
 
   final String id;
@@ -43,6 +49,24 @@ class Exam {
   final DateTime createdAt;
   final bool requiresRegistration;
   final bool isArchived;
+
+  /// Hidden from the public hall when false (admin still sees it).
+  final bool isListed;
+
+  /// Certification exams may cap retakes; null means unlimited.
+  final int? maxAttempts;
+
+  /// Retake cooldown window in days (server-enforced).
+  final int attemptPeriodDays;
+
+  /// Server shuffles question order when true.
+  final bool shuffleQuestions;
+
+  /// Draw only this many questions per attempt when set.
+  final int? randomQuestionCount;
+
+  /// Board attribution (null = not attributed).
+  final String? boardId;
 
   bool get isCompetition => type == 'competition';
 
@@ -69,6 +93,12 @@ class Exam {
       createdAt: _asLocal(json['created_at']) ?? DateTime(1970),
       requiresRegistration: json['requires_registration'] == true,
       isArchived: json['is_archived'] == true,
+      isListed: json['is_listed'] != false,
+      maxAttempts: _asNullableInt(json['max_attempts']),
+      attemptPeriodDays: _asInt(json['attempt_period_days'], 365),
+      shuffleQuestions: json['shuffle_questions'] == true,
+      randomQuestionCount: _asNullableInt(json['random_question_count']),
+      boardId: json['board_id'] as String?,
     );
   }
 }
@@ -111,6 +141,8 @@ class ExamOption {
 }
 
 /// A question as shown to the candidate — deliberately without the answer.
+///
+/// [kind] is one of `single`, `multiple`, `judge`, `fill`, `text`.
 class ExamQuestion {
   const ExamQuestion({
     required this.id,
@@ -120,11 +152,12 @@ class ExamQuestion {
     required this.difficulty,
     required this.score,
     required this.sortOrder,
+    this.gradingMode = 'auto',
   });
 
   final String id;
 
-  /// `single` (multiple choice) or `judge` (true/false).
+  /// `single` | `multiple` | `judge` | `fill` | `text`.
   final String kind;
   final String content;
   final List<ExamOption> options;
@@ -132,7 +165,17 @@ class ExamQuestion {
   final int score;
   final int sortOrder;
 
+  /// `auto` or `manual` (free-text questions are always `manual`).
+  final String gradingMode;
+
   bool get isJudge => kind == 'judge';
+  bool get isSingle => kind == 'single';
+  bool get isMultiple => kind == 'multiple';
+  bool get isFill => kind == 'fill';
+  bool get isText => kind == 'text';
+
+  /// Answered by a human reviewer; the submit result may be `pending_review`.
+  bool get isManual => gradingMode == 'manual' || kind == 'text';
 
   factory ExamQuestion.fromJson(Map<String, dynamic> json) {
     final raw = json['options'];
@@ -149,6 +192,7 @@ class ExamQuestion {
       difficulty: _asInt(json['difficulty'], 1),
       score: _asInt(json['score']),
       sortOrder: _asInt(json['sort_order']),
+      gradingMode: '${json['grading_mode'] ?? 'auto'}',
     );
   }
 }
@@ -161,6 +205,8 @@ class ExamAttempt {
     required this.questions,
     required this.timeLimitMin,
     this.deadline,
+    this.mode = 'certification',
+    this.isTrial = false,
   });
 
   final String attemptId;
@@ -171,6 +217,12 @@ class ExamAttempt {
   /// Only set for windowless exams; the service refuses late submissions on
   /// its own clock, so this drives the countdown, not the enforcement.
   final DateTime? deadline;
+
+  /// `certification` | `competition` | `practice`.
+  final String mode;
+
+  /// True for shared trial attempts (not recorded against the exam).
+  final bool isTrial;
 
   factory ExamAttempt.fromJson(Map<String, dynamic> json) {
     final questions = json['questions'];
@@ -185,6 +237,8 @@ class ExamAttempt {
           : const [],
       timeLimitMin: _asInt(json['time_limit_min']),
       deadline: _asLocal(json['deadline']),
+      mode: '${json['mode'] ?? 'certification'}',
+      isTrial: json['is_trial'] == true,
     );
   }
 }
@@ -196,6 +250,8 @@ class ExamResult {
     required this.score,
     required this.passScore,
     required this.passed,
+    this.status = 'passed',
+    this.pendingReview = false,
     this.unlockLevel,
     this.unlockRole,
     this.certificateId,
@@ -206,6 +262,12 @@ class ExamResult {
   final int score;
   final int passScore;
   final bool passed;
+
+  /// `passed` | `failed` | `pending_review`.
+  final String status;
+
+  /// True when manual questions await review; [passed] stays false until then.
+  final bool pendingReview;
   final String? unlockLevel;
   final String? unlockRole;
   final String? certificateId;
@@ -216,10 +278,132 @@ class ExamResult {
     score: _asInt(json['score']),
     passScore: _asInt(json['pass_score']),
     passed: json['passed'] == true,
+    status: '${json['status'] ?? (json['passed'] == true ? 'passed' : 'failed')}',
+    pendingReview: json['pending_review'] == true,
     unlockLevel: json['unlock_level'] as String?,
     unlockRole: json['unlock_role'] as String?,
     certificateId: json['certificate_id'] as String?,
   );
+}
+
+/// One graded question inside an attempt's result sheet.
+class AttemptQuestionResult {
+  const AttemptQuestionResult({
+    required this.questionId,
+    required this.kind,
+    required this.content,
+    required this.score,
+    this.options = const [],
+    this.value,
+    this.isCorrect,
+    this.awardedPoints,
+    this.reviewNote,
+    this.correctAnswer,
+    this.analysis,
+  });
+
+  final String questionId;
+  final String kind;
+  final String content;
+  final List<ExamOption> options;
+  final int score;
+
+  /// Submitted answer in the server's normalized JSON shape, e.g.
+  /// `{"answer": "A"}` / `{"keys": ["A", "C"]}` / `{"text": "..."}`.
+  final Object? value;
+  final bool? isCorrect;
+  final double? awardedPoints;
+  final String? reviewNote;
+
+  /// Only revealed after the attempt reaches a final state.
+  final Object? correctAnswer;
+  final String? analysis;
+
+  factory AttemptQuestionResult.fromJson(Map<String, dynamic> json) {
+    final raw = json['options'];
+    return AttemptQuestionResult(
+      questionId: '${json['question_id'] ?? ''}',
+      kind: '${json['kind'] ?? 'single'}',
+      content: '${json['content'] ?? ''}',
+      options: raw is List
+          ? raw
+                .whereType<Map>()
+                .map((e) => ExamOption.fromJson(Map<String, dynamic>.from(e)))
+                .toList(growable: false)
+          : const [],
+      score: _asInt(json['score']),
+      value: json['value'],
+      isCorrect: json['is_correct'] as bool?,
+      awardedPoints: _asNum(json['awarded_points'])?.toDouble(),
+      reviewNote: json['review_note'] as String?,
+      correctAnswer: json['correct_answer'],
+      analysis: json['analysis'] as String?,
+    );
+  }
+}
+
+/// Full result sheet (`GET /exam/attempts/{id}/result`).
+class AttemptResult {
+  const AttemptResult({
+    required this.attemptId,
+    required this.examId,
+    required this.status,
+    required this.score,
+    required this.passScore,
+    required this.passed,
+    required this.pendingReview,
+    required this.startedAt,
+    this.mode = 'certification',
+    this.isTrial = false,
+    this.submittedAt,
+    this.deadlineAt,
+    this.reviewedAt,
+    this.questions = const [],
+  });
+
+  final String attemptId;
+  final String examId;
+  final String status;
+  final int score;
+  final int passScore;
+  final bool passed;
+  final bool pendingReview;
+  final String mode;
+  final bool isTrial;
+  final DateTime startedAt;
+  final DateTime? submittedAt;
+  final DateTime? deadlineAt;
+  final DateTime? reviewedAt;
+  final List<AttemptQuestionResult> questions;
+
+  factory AttemptResult.fromJson(Map<String, dynamic> json) {
+    final raw = json['questions'];
+    return AttemptResult(
+      attemptId: '${json['attempt_id'] ?? ''}',
+      examId: '${json['exam_id'] ?? ''}',
+      status: '${json['status'] ?? ''}',
+      score: _asInt(json['score']),
+      passScore: _asInt(json['pass_score']),
+      passed: json['passed'] == true,
+      pendingReview: json['pending_review'] == true,
+      mode: '${json['mode'] ?? 'certification'}',
+      isTrial: json['is_trial'] == true,
+      startedAt: _asLocal(json['started_at']) ?? DateTime(1970),
+      submittedAt: _asLocal(json['submitted_at']),
+      deadlineAt: _asLocal(json['deadline_at']),
+      reviewedAt: _asLocal(json['reviewed_at']),
+      questions: raw is List
+          ? raw
+                .whereType<Map>()
+                .map(
+                  (e) => AttemptQuestionResult.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
+                )
+                .toList(growable: false)
+          : const [],
+    );
+  }
 }
 
 class ExamCertificate {
@@ -555,8 +739,10 @@ class ExamApi {
     return ExamAttempt.fromJson(Map<String, dynamic>.from(json));
   }
 
-  /// [answers] maps question ids to the selected option key (`A`/`B`/…) or
-  /// `T`/`F` for judge questions. Scoring happens on the service.
+  /// [answers] maps question ids to the raw answer for that question kind:
+  /// `single`/`judge` send the option key (`A`/`T`), `multiple` sends
+  /// `{'keys': [...]}`, `fill`/`text` send `{'text': '...'}`. Scoring happens
+  /// on the service.
   Future<ExamResult> submitAttempt(
     String attemptId,
     Map<String, Object?> answers,
@@ -567,6 +753,13 @@ class ExamApi {
     );
     if (json is! Map) throw _shape('POST', '/exam/attempts/$attemptId/submit');
     return ExamResult.fromJson(Map<String, dynamic>.from(json));
+  }
+
+  /// Full result sheet for one of the signed-in user's own attempts: score,
+  /// per-question review state, revealed answers and analysis once final.
+  Future<AttemptResult> attemptResult(String attemptId) async {
+    final json = await _client.getObject('/exam/attempts/$attemptId/result');
+    return AttemptResult.fromJson(json);
   }
 
   Future<List<ExamCertificate>> myCertificates() {
@@ -853,6 +1046,10 @@ class ExamApi {
 
 int _asInt(Object? value, [int fallback = 0]) =>
     value is num ? value.toInt() : fallback;
+
+int? _asNullableInt(Object? value) => value is num ? value.toInt() : null;
+
+num? _asNum(Object? value) => value is num ? value : null;
 
 DateTime? _asLocal(Object? value) {
   final raw = '${value ?? ''}';

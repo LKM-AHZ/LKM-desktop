@@ -45,8 +45,25 @@ final myExamRegistrationsProvider =
 /// Practice question groups (`GET /exam/practice/groups`).
 final practiceGroupsProvider =
     FutureProvider.autoDispose<List<PracticeGroup>>((ref) {
-      return ref.watch(examApiProvider).practiceGroups();
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(() => ref.watch(examApiProvider).practiceGroups());
     });
+
+/// Full result sheet for one attempt (`GET /exam/attempts/{id}/result`).
+final attemptResultProvider = FutureProvider.autoDispose
+    .family<AttemptResult, String>((ref, attemptId) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(() => ref.watch(examApiProvider).attemptResult(attemptId));
+    });
+
+/// One shared trial by key (`GET /exam/trials/{key}`).
+final examTrialProvider = FutureProvider.autoDispose.family<ExamTrial, String>((
+  ref,
+  key,
+) {
+  final session = ref.watch(lkmApiSessionProvider);
+  return session.run(() => ref.watch(examApiProvider).trial(key));
+});
 
 /// The signed-in viewer's wrong-answer book.
 final wrongAnswersProvider =
