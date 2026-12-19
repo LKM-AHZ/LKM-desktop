@@ -466,7 +466,7 @@ class _WeatherDetailBody extends StatelessWidget {
           _SectionTitle(title: 'weatherHourly'.tr()),
           const SizedBox(height: 10),
           SizedBox(
-            height: 118,
+            height: 56 + MediaQuery.textScalerOf(context).scale(42) * 1.5,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: weather.hourly.length,
@@ -479,7 +479,7 @@ class _WeatherDetailBody extends StatelessWidget {
                 );
                 final isNow = index == 0;
                 return Container(
-                  width: 68,
+                  width: 56 + MediaQuery.textScalerOf(context).scale(12),
                   padding: const EdgeInsets.symmetric(
                     vertical: 10,
                     horizontal: 6,
@@ -696,7 +696,8 @@ class _MetricGrid extends StatelessWidget {
             crossAxisCount: crossAxisCount,
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 2.1,
+            mainAxisExtent:
+                32 + MediaQuery.textScalerOf(context).scale(28) * 1.5,
           ),
           itemBuilder: (context, index) {
             final item = items[index];
