@@ -111,7 +111,7 @@ void main(List<String> args) async {
     FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
   }
 
-  if (!kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows)) {
+  if (supportsDesktopProtocolHandler) {
     Logger.root.info("[SplashScreen] Initializing desktop window manager...");
     try {
       await protocolHandler.register('lkm');

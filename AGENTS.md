@@ -7,7 +7,7 @@ are not obvious from a single file.
 
 ## Toolchain
 
-- Standard Flutter 3.50.3 (`Dart 3.14.0`) builds, analyzes and tests the app
+- Standard Flutter 3.50.3 (`Dart 3.14.3`) builds, analyzes and tests the app
   on Windows/macOS and matches CI; `.flutter-version` pins the OH-Flutter fork
   used only for Linux HarmonyOS HAP builds. Shared and vendored Dart code must
   not reference OH-Flutter-only APIs such as `TargetPlatform.ohos`; use the

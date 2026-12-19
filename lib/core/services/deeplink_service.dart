@@ -9,6 +9,13 @@ import 'package:island/core/config.dart';
 import 'package:protocol_handler/protocol_handler.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
+// protocol_handler has desktop implementations for macOS and Windows only.
+// Linux still receives in-app links through LkmDeepLinkEvent.
+bool get supportsDesktopProtocolHandler =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows);
+
 class DeeplinkService {
   static final DeeplinkService _instance = DeeplinkService._internal();
   factory DeeplinkService() => _instance;
@@ -60,8 +67,7 @@ class DeeplinkService {
       });
     }
 
-    if (!kIsWeb &&
-        (Platform.isLinux || Platform.isMacOS || Platform.isWindows)) {
+    if (supportsDesktopProtocolHandler) {
       if (_protocolListener != null) {
         protocolHandler.removeListener(_protocolListener!);
       }
@@ -94,9 +100,7 @@ class DeeplinkService {
       _nativeChannel.setMethodCallHandler(null);
     }
 
-    if (!kIsWeb &&
-        (Platform.isLinux || Platform.isMacOS || Platform.isWindows) &&
-        _protocolListener != null) {
+    if (_protocolListener != null) {
       protocolHandler.removeListener(_protocolListener!);
       _protocolListener = null;
     }
