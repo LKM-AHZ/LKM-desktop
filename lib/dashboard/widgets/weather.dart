@@ -1,109 +1,19 @@
-import 'package:dio/dio.dart';
+import 'package:island/dashboard/models/weather.dart';
+import 'package:island/dashboard/pods/weather.dart';
+import 'package:island/dashboard/services/weather_location.dart';
+import 'package:island/dashboard/widgets/weather_location.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:geocoding/geocoding.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
-import 'package:open_meteo/open_meteo.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Open-Meteo requires attribution next to displayed weather data (CC BY 4.0).
-/// Recommended form: "Weather data by Open-Meteo.com" → https://open-meteo.com/
-const _kOpenMeteoUrl = 'https://open-meteo.com/';
-const _kOpenMeteoLicenceUrl = 'https://open-meteo.com/en/licence';
-
-// ---------------------------------------------------------------------------
-// Models
-// ---------------------------------------------------------------------------
-
-class WeatherSnapshot {
-  const WeatherSnapshot({
-    required this.latitude,
-    required this.longitude,
-    required this.locationLabel,
-    required this.temperature,
-    required this.apparentTemperature,
-    required this.humidity,
-    required this.windSpeed,
-    required this.windDirection,
-    required this.windGusts,
-    required this.precipitation,
-    required this.pressure,
-    required this.cloudCover,
-    required this.weatherCode,
-    required this.isDay,
-    required this.hourly,
-    required this.daily,
-    required this.fetchedAt,
-  });
-
-  final double latitude;
-  final double longitude;
-  final String locationLabel;
-  final double temperature;
-  final double apparentTemperature;
-  final double humidity;
-  final double windSpeed;
-  final double windDirection;
-  final double windGusts;
-  final double precipitation;
-  final double pressure;
-  final double cloudCover;
-  final int weatherCode;
-  final bool isDay;
-  final List<HourlyForecast> hourly;
-  final List<DailyForecast> daily;
-  final DateTime fetchedAt;
-}
-
-class HourlyForecast {
-  const HourlyForecast({
-    required this.time,
-    required this.temperature,
-    required this.weatherCode,
-    required this.precipitationProbability,
-    required this.isDay,
-  });
-
-  final DateTime time;
-  final double temperature;
-  final int weatherCode;
-  final double precipitationProbability;
-  final bool isDay;
-}
-
-class DailyForecast {
-  const DailyForecast({
-    required this.date,
-    required this.weatherCode,
-    required this.tempMax,
-    required this.tempMin,
-    required this.precipitationProbability,
-    required this.precipitationSum,
-    required this.uvIndexMax,
-    required this.windSpeedMax,
-    this.sunrise,
-    this.sunset,
-  });
-
-  final DateTime date;
-  final int weatherCode;
-  final double tempMax;
-  final double tempMin;
-  final double precipitationProbability;
-  final double precipitationSum;
-  final double uvIndexMax;
-  final double windSpeedMax;
-  final DateTime? sunrise;
-  final DateTime? sunset;
-}
+export 'package:island/dashboard/models/weather.dart';
+export 'package:island/dashboard/pods/weather.dart';
 
 // ---------------------------------------------------------------------------
 // WMO weather code helpers (Open-Meteo)
@@ -271,8 +181,8 @@ WeatherCodeInfo weatherCodeInfo(int code, {bool isDay = true}) {
   }
 }
 
-String windDirectionLabel(double degrees) {
-  if (degrees.isNaN) return '—';
+String windDirectionLabel(double? degrees) {
+  if (degrees == null || !degrees.isFinite) return '—';
   const dirKeys = [
     'weatherDirN',
     'weatherDirNE',
@@ -287,370 +197,23 @@ String windDirectionLabel(double degrees) {
   return dirKeys[index].tr();
 }
 
+String formatWeatherNumber(double? value, {int decimals = 0}) =>
+    value == null || !value.isFinite ? '—' : value.toStringAsFixed(decimals);
+
 String _localeTag(BuildContext context) =>
     Localizations.localeOf(context).toString();
 
-String formatWeatherWindSpeed(double kmh) =>
-    'weatherUnitKmh'.tr(args: [kmh.toStringAsFixed(0)]);
+String formatWeatherWindSpeed(double? kmh) => kmh == null || !kmh.isFinite
+    ? '—'
+    : 'weatherUnitKmh'.tr(args: [kmh.toStringAsFixed(0)]);
 
-String formatWeatherPrecipitation(double mm) =>
-    'weatherUnitMm'.tr(args: [mm.toStringAsFixed(1)]);
+String formatWeatherPrecipitation(double? mm) => mm == null || !mm.isFinite
+    ? '—'
+    : 'weatherUnitMm'.tr(args: [mm.toStringAsFixed(1)]);
 
-String formatWeatherPressure(double hpa) =>
-    'weatherUnitHpa'.tr(args: [hpa.round().toString()]);
-
-// ---------------------------------------------------------------------------
-// Location + Open-Meteo fetch
-// ---------------------------------------------------------------------------
-
-class WeatherLocationException implements Exception {
-  WeatherLocationException(this.messageKey);
-  final String messageKey;
-
-  @override
-  String toString() => messageKey;
-}
-
-Future<({double latitude, double longitude, String label})> _resolveLocation({
-  required bool ipOnly,
-}) async {
-  // "No geolocation for weather" keeps the card working without ever touching
-  // the device's location services: the public IP decides the coordinates.
-  if (ipOnly) return _resolveIpLocation();
-
-  try {
-    return await _resolveDeviceLocation();
-  } catch (error, stackTrace) {
-    // Device GPS may fail for many reasons (permission, timeout, platform).
-    // Always fall back to IP-based approx location so weather can still load.
-    debugPrint(
-      'Weather device location failed, trying IP: $error\n$stackTrace',
-    );
-    return _resolveIpLocation();
-  }
-}
-
-Future<({double latitude, double longitude, String label})>
-_resolveDeviceLocation() async {
-  final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-  if (!serviceEnabled) {
-    throw WeatherLocationException('weatherLocationDisabled');
-  }
-
-  var permission = await Geolocator.checkPermission();
-  if (permission == LocationPermission.denied) {
-    permission = await Geolocator.requestPermission();
-  }
-  if (permission == LocationPermission.denied ||
-      permission == LocationPermission.deniedForever) {
-    throw WeatherLocationException('weatherLocationDenied');
-  }
-
-  final position = await Geolocator.getCurrentPosition(
-    locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium),
-  );
-
-  final label = await _resolvePlaceName(position.latitude, position.longitude);
-
-  return (
-    latitude: position.latitude,
-    longitude: position.longitude,
-    label: label,
-  );
-}
-
-/// Approximate location from the caller's public IP.
-///
-/// The Solar Network MaxMind route is gone; geojs is a free no-key endpoint
-/// with the same lat/lon/city shape the weather card needs.
-Future<({double latitude, double longitude, String label})>
-_resolveIpLocation() async {
-  Object? lastError;
-  try {
-    return await _resolveIpLocationFromPublicApi();
-  } catch (error) {
-    lastError = error;
-    debugPrint('Weather public IP geo failed: $error');
-  }
-
-  throw StateError('weatherIpLocationEmpty: $lastError');
-}
-
-/// Last-resort public IP geolocation (no API key).
-Future<({double latitude, double longitude, String label})>
-_resolveIpLocationFromPublicApi() async {
-  final dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 8),
-      headers: const {'User-Agent': 'lkm/Island'},
-    ),
-  );
-
-  try {
-    // geojs returns latitude/longitude as strings.
-    final response = await dio.get<Map<String, dynamic>>(kGeoIpUrl);
-    final data = response.data;
-    if (data == null) {
-      throw StateError('weatherIpLocationEmpty');
-    }
-
-    final latitude = double.tryParse(data['latitude']?.toString() ?? '');
-    final longitude = double.tryParse(data['longitude']?.toString() ?? '');
-    if (latitude == null || longitude == null) {
-      throw StateError('weatherIpLocationMissingCoordinates');
-    }
-
-    final parts = [
-      data['city']?.toString().trim(),
-      data['region']?.toString().trim(),
-      data['country']?.toString().trim(),
-    ].whereType<String>().where((e) => e.isNotEmpty).toList();
-
-    final label = parts.isNotEmpty
-        ? parts.join(', ')
-        : '${latitude.toStringAsFixed(2)}°, ${longitude.toStringAsFixed(2)}°';
-
-    return (latitude: latitude, longitude: longitude, label: label);
-  } finally {
-    dio.close(force: true);
-  }
-}
-
-Future<String> _resolvePlaceName(double latitude, double longitude) async {
-  final fallback =
-      '${latitude.toStringAsFixed(2)}°, ${longitude.toStringAsFixed(2)}°';
-
-  final canReverseGeocode =
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.macOS ||
-          defaultTargetPlatform.name == 'ohos');
-
-  if (!canReverseGeocode) return fallback;
-
-  try {
-    final placemarks = await Geocoding().placemarkFromCoordinates(
-      latitude,
-      longitude,
-    );
-    if (placemarks.isEmpty) return fallback;
-    final p = placemarks.first;
-    final parts = [
-      p.locality,
-      p.subAdministrativeArea,
-      p.administrativeArea,
-    ].whereType<String>().where((e) => e.trim().isNotEmpty).toList();
-    if (parts.isEmpty) return fallback;
-    return parts.first;
-  } catch (_) {
-    return fallback;
-  }
-}
-
-num? _seriesValue(Map<DateTime, num> series, DateTime key) => series[key];
-
-DateTime? _seriesDateTime(Map<DateTime, num> series, DateTime key) {
-  final value = series[key];
-  if (value == null) return null;
-  // Open-Meteo encodes sunrise/sunset as unix timestamps in FlatBuffers.
-  if (value > 1e9) {
-    return DateTime.fromMillisecondsSinceEpoch(
-      (value * 1000).round(),
-      isUtc: true,
-    ).toLocal();
-  }
-  return null;
-}
-
-Future<WeatherSnapshot> fetchWeatherSnapshot({
-  bool useIpLocationOnly = false,
-}) async {
-  final location = await _resolveLocation(ipOnly: useIpLocationOnly);
-
-  final weather = WeatherApi(
-    userAgent: kAppUserAgent,
-    temperatureUnit: TemperatureUnit.celsius,
-    windspeedUnit: WindspeedUnit.kmh,
-  );
-
-  final response = await weather.request(
-    locations: {
-      OpenMeteoLocation(
-        latitude: location.latitude,
-        longitude: location.longitude,
-      ),
-    },
-    current: {
-      WeatherCurrent.temperature_2m,
-      WeatherCurrent.apparent_temperature,
-      WeatherCurrent.relative_humidity_2m,
-      WeatherCurrent.wind_speed_10m,
-      WeatherCurrent.wind_direction_10m,
-      WeatherCurrent.wind_gusts_10m,
-      WeatherCurrent.precipitation,
-      WeatherCurrent.pressure_msl,
-      WeatherCurrent.cloud_cover,
-      WeatherCurrent.weather_code,
-      WeatherCurrent.is_day,
-    },
-    hourly: {
-      WeatherHourly.temperature_2m,
-      WeatherHourly.weather_code,
-      WeatherHourly.precipitation_probability,
-      WeatherHourly.is_day,
-    },
-    daily: {
-      WeatherDaily.weather_code,
-      WeatherDaily.temperature_2m_max,
-      WeatherDaily.temperature_2m_min,
-      WeatherDaily.precipitation_probability_max,
-      WeatherDaily.precipitation_sum,
-      WeatherDaily.uv_index_max,
-      WeatherDaily.wind_speed_10m_max,
-      WeatherDaily.sunrise,
-      WeatherDaily.sunset,
-    },
-    forecastDays: 7,
-    forecastHours: 24,
-  );
-
-  if (response.segments.isEmpty) {
-    throw StateError('weatherEmptyResponse');
-  }
-
-  final segment = response.segments.first;
-  final current = segment.currentData;
-
-  double currentValue(WeatherCurrent key) => current[key]?.value ?? double.nan;
-
-  final temperature = currentValue(WeatherCurrent.temperature_2m);
-  final apparent = currentValue(WeatherCurrent.apparent_temperature);
-  final humidity = currentValue(WeatherCurrent.relative_humidity_2m);
-  final wind = currentValue(WeatherCurrent.wind_speed_10m);
-  final windDir = currentValue(WeatherCurrent.wind_direction_10m);
-  final windGusts = currentValue(WeatherCurrent.wind_gusts_10m);
-  final precipitation = currentValue(WeatherCurrent.precipitation);
-  final pressure = currentValue(WeatherCurrent.pressure_msl);
-  final cloudCover = currentValue(WeatherCurrent.cloud_cover);
-  final code = currentValue(WeatherCurrent.weather_code).round();
-  final isDay = currentValue(WeatherCurrent.is_day).round() == 1;
-
-  // Hourly — next 24 entries from now (API already scoped by forecastHours).
-  final hourlyTemp =
-      segment.hourlyData[WeatherHourly.temperature_2m]?.values ??
-      const <DateTime, num>{};
-  final hourlyCode =
-      segment.hourlyData[WeatherHourly.weather_code]?.values ??
-      const <DateTime, num>{};
-  final hourlyPrecip =
-      segment.hourlyData[WeatherHourly.precipitation_probability]?.values ??
-      const <DateTime, num>{};
-  final hourlyIsDay =
-      segment.hourlyData[WeatherHourly.is_day]?.values ??
-      const <DateTime, num>{};
-
-  final now = DateTime.now();
-  final hourlyTimes = hourlyTemp.keys.toList()..sort();
-  final hourly = <HourlyForecast>[];
-  for (final time in hourlyTimes) {
-    if (time.isBefore(now.subtract(const Duration(hours: 1)))) continue;
-    hourly.add(
-      HourlyForecast(
-        time: time,
-        temperature: (_seriesValue(hourlyTemp, time) ?? 0).toDouble(),
-        weatherCode: (_seriesValue(hourlyCode, time) ?? 0).round(),
-        precipitationProbability: (_seriesValue(hourlyPrecip, time) ?? 0)
-            .toDouble(),
-        isDay: (_seriesValue(hourlyIsDay, time) ?? 1).round() == 1,
-      ),
-    );
-    if (hourly.length >= 24) break;
-  }
-
-  // Daily
-  final maxSeries =
-      segment.dailyData[WeatherDaily.temperature_2m_max]?.values ??
-      const <DateTime, num>{};
-  final minSeries =
-      segment.dailyData[WeatherDaily.temperature_2m_min]?.values ??
-      const <DateTime, num>{};
-  final codeSeries =
-      segment.dailyData[WeatherDaily.weather_code]?.values ??
-      const <DateTime, num>{};
-  final precipProbSeries =
-      segment.dailyData[WeatherDaily.precipitation_probability_max]?.values ??
-      const <DateTime, num>{};
-  final precipSumSeries =
-      segment.dailyData[WeatherDaily.precipitation_sum]?.values ??
-      const <DateTime, num>{};
-  final uvSeries =
-      segment.dailyData[WeatherDaily.uv_index_max]?.values ??
-      const <DateTime, num>{};
-  final windMaxSeries =
-      segment.dailyData[WeatherDaily.wind_speed_10m_max]?.values ??
-      const <DateTime, num>{};
-  final sunriseSeries =
-      segment.dailyData[WeatherDaily.sunrise]?.values ??
-      const <DateTime, num>{};
-  final sunsetSeries =
-      segment.dailyData[WeatherDaily.sunset]?.values ?? const <DateTime, num>{};
-
-  final dates = maxSeries.keys.toList()..sort();
-  final daily = <DailyForecast>[];
-  for (final date in dates.take(7)) {
-    daily.add(
-      DailyForecast(
-        date: date,
-        weatherCode: (_seriesValue(codeSeries, date) ?? 0).round(),
-        tempMax: (_seriesValue(maxSeries, date) ?? 0).toDouble(),
-        tempMin: (_seriesValue(minSeries, date) ?? 0).toDouble(),
-        precipitationProbability: (_seriesValue(precipProbSeries, date) ?? 0)
-            .toDouble(),
-        precipitationSum: (_seriesValue(precipSumSeries, date) ?? 0).toDouble(),
-        uvIndexMax: (_seriesValue(uvSeries, date) ?? 0).toDouble(),
-        windSpeedMax: (_seriesValue(windMaxSeries, date) ?? 0).toDouble(),
-        sunrise: _seriesDateTime(sunriseSeries, date),
-        sunset: _seriesDateTime(sunsetSeries, date),
-      ),
-    );
-  }
-
-  return WeatherSnapshot(
-    latitude: location.latitude,
-    longitude: location.longitude,
-    locationLabel: location.label,
-    temperature: temperature,
-    apparentTemperature: apparent,
-    humidity: humidity,
-    windSpeed: wind,
-    windDirection: windDir,
-    windGusts: windGusts,
-    precipitation: precipitation,
-    pressure: pressure,
-    cloudCover: cloudCover,
-    weatherCode: code,
-    isDay: isDay,
-    hourly: hourly,
-    daily: daily,
-    fetchedAt: DateTime.now(),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Provider
-// ---------------------------------------------------------------------------
-
-/// Auto-dispose so we don't keep polling when the dashboard card is hidden.
-final weatherSnapshotProvider = FutureProvider.autoDispose<WeatherSnapshot>((
-  ref,
-) async {
-  final useIpLocationOnly = ref.watch(
-    appSettingsProvider.select((settings) => settings.weatherNoGeolocation),
-  );
-  return fetchWeatherSnapshot(useIpLocationOnly: useIpLocationOnly);
-});
+String formatWeatherPressure(double? hpa) => hpa == null || !hpa.isFinite
+    ? '—'
+    : 'weatherUnitHpa'.tr(args: [hpa.round().toString()]);
 
 // ---------------------------------------------------------------------------
 // Detail sheet
@@ -678,7 +241,7 @@ class WeatherDetailSheet extends ConsumerWidget {
       actions: [
         IconButton(
           tooltip: 'weatherRefresh'.tr(),
-          onPressed: () => ref.invalidate(weatherSnapshotProvider),
+          onPressed: () => refreshWeather(ref),
           icon: const Icon(Symbols.refresh),
         ),
       ],
@@ -686,7 +249,7 @@ class WeatherDetailSheet extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _WeatherDetailError(
           error: error,
-          onRetry: () => ref.invalidate(weatherSnapshotProvider),
+          onRetry: () => refreshWeather(ref),
         ),
         data: (weather) => _WeatherDetailBody(weather: weather),
       ),
@@ -703,7 +266,10 @@ class _WeatherDetailBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final info = weatherCodeInfo(weather.weatherCode, isDay: weather.isDay);
+    final info = weatherCodeInfo(
+      weather.weatherCode,
+      isDay: weather.isDay ?? true,
+    );
     final today = weather.daily.isNotEmpty ? weather.daily.first : null;
 
     return ListView(
@@ -720,7 +286,7 @@ class _WeatherDetailBody extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${weather.temperature.round()}°',
+                    '${formatWeatherNumber(weather.temperature)}°',
                     style: theme.textTheme.displaySmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       height: 1.05,
@@ -755,8 +321,8 @@ class _WeatherDetailBody extends StatelessWidget {
                     Text(
                       'weatherHighLow'.tr(
                         args: [
-                          '${today.tempMax.round()}',
-                          '${today.tempMin.round()}',
+                          (formatWeatherNumber(today.tempMax)),
+                          (formatWeatherNumber(today.tempMin)),
                         ],
                       ),
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -772,13 +338,29 @@ class _WeatherDetailBody extends StatelessWidget {
         Text(
           'weatherUpdatedAt'.tr(
             args: [
-              DateFormat.Hm(_localeTag(context)).format(weather.fetchedAt),
+              DateFormat.Hm(_localeTag(context)).format(
+                weather.localTime(weather.observedAt ?? weather.fetchedAt),
+              ),
             ],
           ),
           style: theme.textTheme.labelSmall?.copyWith(
             color: colorScheme.outline,
           ),
         ),
+        if (weather.isStale)
+          Text(
+            'weatherCachedData'.tr(),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colorScheme.tertiary,
+            ),
+          ),
+        if (weather.locationSource == 'ip')
+          Text(
+            'weatherApproximateLocation'.tr(),
+            style: theme.textTheme.bodySmall,
+          ),
+        const SizedBox(height: SolSpace.sm),
+        const WeatherLocationControls(),
         const SizedBox(height: 20),
 
         // Current metrics grid
@@ -789,17 +371,17 @@ class _WeatherDetailBody extends StatelessWidget {
             _MetricItem(
               icon: Symbols.thermostat,
               label: 'weatherFeelsLike'.tr(),
-              value: '${weather.apparentTemperature.round()}°',
+              value: '${formatWeatherNumber(weather.apparentTemperature)}°',
             ),
             _MetricItem(
               icon: Symbols.humidity_percentage,
               label: 'weatherHumidity'.tr(),
-              value: '${weather.humidity.round()}%',
+              value: '${formatWeatherNumber(weather.humidity)}%',
             ),
             _MetricItem(
               icon: Symbols.air,
               label: 'weatherWind'.tr(),
-              value: weather.windSpeed.isNaN
+              value: (weather.windSpeed == null || !weather.windSpeed!.isFinite)
                   ? '—'
                   : 'weatherWindWithDirection'.tr(
                       args: [
@@ -811,36 +393,39 @@ class _WeatherDetailBody extends StatelessWidget {
             _MetricItem(
               icon: Symbols.storm,
               label: 'weatherWindGusts'.tr(),
-              value: weather.windGusts.isNaN
+              value: (weather.windGusts == null || !weather.windGusts!.isFinite)
                   ? '—'
                   : formatWeatherWindSpeed(weather.windGusts),
             ),
             _MetricItem(
               icon: Symbols.water_drop,
               label: 'weatherPrecipitation'.tr(),
-              value: weather.precipitation.isNaN
+              value:
+                  (weather.precipitation == null ||
+                      !weather.precipitation!.isFinite)
                   ? '—'
                   : formatWeatherPrecipitation(weather.precipitation),
             ),
             _MetricItem(
               icon: Symbols.compress,
               label: 'weatherPressure'.tr(),
-              value: weather.pressure.isNaN
+              value: (weather.pressure == null || !weather.pressure!.isFinite)
                   ? '—'
                   : formatWeatherPressure(weather.pressure),
             ),
             _MetricItem(
               icon: Symbols.cloud,
               label: 'weatherCloudCover'.tr(),
-              value: weather.cloudCover.isNaN
+              value:
+                  (weather.cloudCover == null || !weather.cloudCover!.isFinite)
                   ? '—'
-                  : '${weather.cloudCover.round()}%',
+                  : '${formatWeatherNumber(weather.cloudCover)}%',
             ),
             if (today != null)
               _MetricItem(
                 icon: Symbols.wb_sunny,
                 label: 'weatherUvIndex'.tr(),
-                value: today.uvIndexMax.toStringAsFixed(1),
+                value: formatWeatherNumber(today.uvIndexMax, decimals: 1),
               ),
           ],
         ),
@@ -855,7 +440,9 @@ class _WeatherDetailBody extends StatelessWidget {
                 child: _SunTile(
                   icon: Symbols.wb_twilight,
                   label: 'weatherSunrise'.tr(),
-                  time: today?.sunrise,
+                  time: today?.sunrise == null
+                      ? null
+                      : weather.localTime(today!.sunrise!),
                 ),
               ),
               const SizedBox(width: 12),
@@ -863,7 +450,9 @@ class _WeatherDetailBody extends StatelessWidget {
                 child: _SunTile(
                   icon: Symbols.wb_twilight,
                   label: 'weatherSunset'.tr(),
-                  time: today?.sunset,
+                  time: today?.sunset == null
+                      ? null
+                      : weather.localTime(today!.sunset!),
                   evening: true,
                 ),
               ),
@@ -886,7 +475,7 @@ class _WeatherDetailBody extends StatelessWidget {
                 final hour = weather.hourly[index];
                 final hourInfo = weatherCodeInfo(
                   hour.weatherCode,
-                  isDay: hour.isDay,
+                  isDay: hour.isDay ?? true,
                 );
                 final isNow = index == 0;
                 return Container(
@@ -916,7 +505,7 @@ class _WeatherDetailBody extends StatelessWidget {
                             ? 'weatherNow'.tr()
                             : DateFormat.Hm(
                                 _localeTag(context),
-                              ).format(hour.time),
+                              ).format(weather.localTime(hour.time)),
                         style: theme.textTheme.labelSmall?.copyWith(
                           fontWeight: isNow ? FontWeight.w700 : FontWeight.w500,
                           color: isNow
@@ -929,7 +518,7 @@ class _WeatherDetailBody extends StatelessWidget {
                         size: 24,
                       ),
                       Text(
-                        '${hour.temperature.round()}°',
+                        '${formatWeatherNumber(hour.temperature)}°',
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -943,7 +532,7 @@ class _WeatherDetailBody extends StatelessWidget {
                             color: colorScheme.onSurfaceVariant,
                           ),
                           Text(
-                            '${hour.precipitationProbability.round()}%',
+                            '${formatWeatherNumber(hour.precipitationProbability)}%',
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontSize: 10,
                               color: colorScheme.onSurfaceVariant,
@@ -966,7 +555,10 @@ class _WeatherDetailBody extends StatelessWidget {
           const SizedBox(height: 8),
           ...weather.daily.map((day) {
             final dayInfo = weatherCodeInfo(day.weatherCode);
-            final isToday = DateUtils.isSameDay(day.date, DateTime.now());
+            final isToday = DateUtils.isSameDay(
+              day.date,
+              weather.localTime(DateTime.now()),
+            );
             final locale = _localeTag(context);
             final weekday = isToday
                 ? 'weatherToday'.tr()
@@ -1023,7 +615,7 @@ class _WeatherDetailBody extends StatelessWidget {
                         ),
                         Flexible(
                           child: Text(
-                            '${day.precipitationProbability.round()}%',
+                            '${formatWeatherNumber(day.precipitationProbability)}%',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -1035,7 +627,7 @@ class _WeatherDetailBody extends StatelessWidget {
                   SizedBox(
                     width: 72,
                     child: Text(
-                      '${day.tempMax.round()}° / ${day.tempMin.round()}°',
+                      '${formatWeatherNumber(day.tempMax)}° / ${formatWeatherNumber(day.tempMin)}°',
                       textAlign: TextAlign.end,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
@@ -1049,7 +641,7 @@ class _WeatherDetailBody extends StatelessWidget {
         ],
 
         const SizedBox(height: 20),
-        const _OpenMeteoAttribution(detailed: true),
+        WeatherAttributionView(weather: weather),
       ],
     );
   }
@@ -1253,6 +845,7 @@ class _WeatherDetailError extends StatelessWidget {
               icon: const Icon(Symbols.refresh, size: 18),
               label: Text('weatherRetry'.tr()),
             ),
+            const WeatherLocationControls(),
           ],
         ),
       ),
@@ -1286,19 +879,19 @@ class WeatherCard extends ConsumerWidget {
         children: [
           // Title stays real (never skeletonized).
           _WeatherCardHeader(
-            onRefresh: () => ref.invalidate(weatherSnapshotProvider),
+            onRefresh: () => refreshWeather(ref),
             showChevron: weatherAsync.hasValue,
           ),
           weatherAsync.when(
             loading: () => const _WeatherCardSkeletonBody(),
             error: (error, _) => _WeatherCardErrorBody(
               error: error,
-              onRetry: () => ref.invalidate(weatherSnapshotProvider),
+              onRetry: () => refreshWeather(ref),
             ),
             data: (weather) {
               final info = weatherCodeInfo(
                 weather.weatherCode,
-                isDay: weather.isDay,
+                isDay: weather.isDay ?? true,
               );
               final today = weather.daily.isNotEmpty
                   ? weather.daily.first
@@ -1327,7 +920,7 @@ class WeatherCard extends ConsumerWidget {
                           ),
                           const SizedBox(width: SolSpace.md),
                           Text(
-                            '${weather.temperature.round()}°',
+                            '${formatWeatherNumber(weather.temperature)}°',
                             style: theme.textTheme.headlineMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                               height: 1,
@@ -1368,7 +961,7 @@ class WeatherCard extends ConsumerWidget {
                                 borderRadius: SolRadius.pillRadius,
                               ),
                               child: Text(
-                                '${today.tempMax.round()}° / ${today.tempMin.round()}°',
+                                '${formatWeatherNumber(today.tempMax)}° / ${formatWeatherNumber(today.tempMin)}°',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w600,
@@ -1394,9 +987,12 @@ class WeatherCard extends ConsumerWidget {
                         child: Text(
                           'weatherCardSummary'.tr(
                             args: [
-                              '${weather.apparentTemperature.round()}',
-                              '${weather.humidity.round()}',
-                              weather.windSpeed.isNaN
+                              (formatWeatherNumber(
+                                weather.apparentTemperature,
+                              )),
+                              (formatWeatherNumber(weather.humidity)),
+                              (weather.windSpeed == null ||
+                                      !weather.windSpeed!.isFinite)
                                   ? '—'
                                   : formatWeatherWindSpeed(weather.windSpeed),
                             ],
@@ -1489,60 +1085,50 @@ class _WeatherCardHeader extends StatelessWidget {
   }
 }
 
-/// Attribution for Open-Meteo (CC BY 4.0), shown in the detail sheet.
-///
-/// See https://open-meteo.com/en/licence
-class _OpenMeteoAttribution extends StatelessWidget {
-  const _OpenMeteoAttribution({this.detailed = true});
-
-  final bool detailed;
-
-  Future<void> _open(String url) async {
-    final uri = Uri.parse(url);
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
+/// Attribution always follows the displayed snapshot's actual supplier.
+class WeatherAttributionView extends StatelessWidget {
+  const WeatherAttributionView({
+    super.key,
+    required this.weather,
+    this.compact = false,
+  });
+  final WeatherSnapshot weather;
+  final bool compact;
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final baseStyle = theme.textTheme.labelSmall?.copyWith(
-      color: colorScheme.outline,
-      height: 1.35,
+    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
-    final linkStyle = baseStyle?.copyWith(
-      color: colorScheme.primary,
-      decoration: TextDecoration.underline,
-      decorationColor: colorScheme.primary.withValues(alpha: 0.5),
-    );
-
-    return Column(
+    return Wrap(
+      alignment: compact ? WrapAlignment.start : WrapAlignment.center,
+      spacing: SolSpace.sm,
+      runSpacing: SolSpace.xs,
       children: [
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text('${'weatherDataBy'.tr()} ', style: baseStyle),
-            GestureDetector(
-              onTap: () => _open(_kOpenMeteoUrl),
-              child: Text('Open-Meteo.com', style: linkStyle),
+        for (final attribution
+            in (compact ? weather.attributions.take(1) : weather.attributions))
+          InkWell(
+            onTap: () {
+              final uri = Uri.tryParse(attribution.url);
+              if (uri?.scheme == 'https') {
+                launchUrl(uri!, mode: LaunchMode.externalApplication);
+              }
+            },
+            borderRadius: BorderRadius.circular(SolRadius.sm),
+            child: Text(
+              '${'weatherDataBy'.tr()} ${attribution.name}',
+              style: style,
             ),
-          ],
-        ),
-        if (detailed) ...[
-          const SizedBox(height: 2),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('${'weatherLicencePrefix'.tr()} ', style: baseStyle),
-              GestureDetector(
-                onTap: () => _open(_kOpenMeteoLicenceUrl),
-                child: Text('CC BY 4.0', style: linkStyle),
-              ),
-            ],
           ),
-        ],
+        if (!compact && weather.licenceUrl.isNotEmpty)
+          InkWell(
+            onTap: () {
+              final uri = Uri.tryParse(weather.licenceUrl);
+              if (uri?.scheme == 'https') {
+                launchUrl(uri!, mode: LaunchMode.externalApplication);
+              }
+            },
+            child: Text('weatherLicencePrefix'.tr(), style: style),
+          ),
       ],
     );
   }

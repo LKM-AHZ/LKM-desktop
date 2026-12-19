@@ -22,6 +22,8 @@ import 'package:island/core/network/relay.dart';
 import 'package:island/core/widgets/content/network_status_sheet.dart';
 import 'package:island/core/services/app_icon_service.dart';
 import 'package:island/core/services/cache_service.dart';
+import 'package:island/dashboard/pods/weather.dart';
+import 'package:island/dashboard/widgets/weather_location.dart';
 import 'package:island/core/services/color_extraction.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/core/navigation/tab_destinations.dart';
@@ -2099,6 +2101,18 @@ class SettingsScreen extends HookConsumerWidget {
           ),
           ListTile(
             minLeadingWidth: 48,
+            title: Text('weatherChooseLocation'.tr()),
+            subtitle: Text(
+              ref.watch(weatherManualLocationProvider)?.label ??
+                  'weatherAutomaticLocation'.tr(),
+            ),
+            contentPadding: _kSettingsTilePadding,
+            leading: const Icon(Symbols.location_on),
+            trailing: const Icon(Symbols.chevron_right),
+            onTap: () => chooseWeatherLocation(context),
+          ),
+          ListTile(
+            minLeadingWidth: 48,
             title: Text('settingsAutoUploadAttachments').tr(),
             subtitle: Text('settingsAutoUploadAttachmentsHelper').tr(),
             contentPadding: _kSettingsTilePadding,
@@ -3105,6 +3119,7 @@ class _StorageSettingsSection extends HookConsumerWidget {
     Future<void> clearAllCache() async {
       clearing.value = true;
       await CacheService.clearAllCaches();
+      await clearWeatherCache(ref);
       flutterCacheSize.value = await CacheService.getFlutterCacheSize();
       nativeCacheSize.value = await CacheService.getNativeCacheSize();
       clearing.value = false;

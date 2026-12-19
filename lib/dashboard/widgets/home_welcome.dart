@@ -151,7 +151,7 @@ class _HomeWeather extends ConsumerWidget {
     // The full weather card retains loading, error, refresh and attribution UI.
     final data = weather.value;
     if (data == null) return const SizedBox.shrink();
-    final info = weatherCodeInfo(data.weatherCode, isDay: data.isDay);
+    final info = weatherCodeInfo(data.weatherCode, isDay: data.isDay ?? true);
     return SizedBox(
       width: 300,
       child: Material(
@@ -173,7 +173,7 @@ class _HomeWeather extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${data.locationLabel} · ${data.temperature.round()}°',
+                        '${data.locationLabel} · ${formatWeatherNumber(data.temperature)}°',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(
@@ -181,7 +181,9 @@ class _HomeWeather extends ConsumerWidget {
                         ).textTheme.labelLarge?.copyWith(color: palette.ink),
                       ),
                       Text(
-                        info.labelKey.tr(),
+                        '${info.labelKey.tr()} · ${data.providerId == 'qweather' ? 'QWeather' : 'Open-Meteo'}${data.isStale ? ' · ${'weatherCachedShort'.tr()}' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(
                           context,
                         ).textTheme.bodySmall?.copyWith(color: palette.muted),

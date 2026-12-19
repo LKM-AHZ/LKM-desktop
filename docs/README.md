@@ -6,6 +6,7 @@
 ## 功能
 
 - [首页与独立预览](features/HOME.md)
+- [国内外双轨天气设计](features/WEATHER.md)
 - [活动与桌面 RPC](features/ACTIVITY_SYSTEM.md)
 - [文件库](features/FILE_LIBRARY.md)
 - [启动加载页](features/STARTUP_SPLASH.md)
