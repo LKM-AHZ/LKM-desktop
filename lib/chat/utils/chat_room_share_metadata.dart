@@ -1,4 +1,5 @@
 import 'package:island/core/api/api_client.dart';
+import 'package:island/shared/widgets/content/cloud_files.dart' show avatarFallbackText;
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 /// Library preview for a file id on the LKM deployment.
@@ -62,6 +63,15 @@ String? getDirectChatCounterpartAccountId(
   return null;
 }
 
+String? getChatRoomPictureUrl(SnChatRoom room, String serverUrl) {
+  final picture = room.picture;
+  if (picture == null) return null;
+  final storageUrl = picture.storageUrl?.trim() ?? '';
+  if (storageUrl.isNotEmpty) return storageUrl;
+  if (picture.id.trim().isEmpty) return null;
+  return _libraryPreviewUrl(serverUrl, picture.id);
+}
+
 String? getDirectChatCounterpartPictureUrl(
   SnChatRoom room,
   String? currentUserId,
@@ -73,14 +83,21 @@ String? getDirectChatCounterpartPictureUrl(
   for (final member in others) {
     final picture = member.account.profile.picture;
     if (picture == null) continue;
+    final storageUrl = picture.storageUrl?.trim() ?? '';
+    if (storageUrl.isNotEmpty) return storageUrl;
+    if (picture.id.trim().isEmpty) continue;
     return _libraryPreviewUrl(serverUrl, picture.id);
   }
   return null;
 }
 
 String? getAccountPictureUrl(SnAccount? account, String serverUrl) {
-  final pictureId = account?.profile.picture?.id;
-  if (pictureId == null || pictureId.isEmpty) return null;
+  final picture = account?.profile.picture;
+  if (picture == null) return null;
+  final storageUrl = picture.storageUrl?.trim() ?? '';
+  if (storageUrl.isNotEmpty) return storageUrl;
+  final pictureId = picture.id;
+  if (pictureId.isEmpty) return null;
   return _libraryPreviewUrl(serverUrl, pictureId);
 }
 
@@ -104,4 +121,9 @@ String getChatRoomSuggestionDisplayName(
   }
 
   return room.type == 1 ? 'Direct Message' : 'Chat';
+}
+
+String getChatRoomSuggestionAvatarText(SnChatRoom room, String? currentUserId) {
+  final displayName = getChatRoomSuggestionDisplayName(room, currentUserId);
+  return avatarFallbackText(displayName) ?? (room.type == 1 ? 'DM' : 'CH');
 }

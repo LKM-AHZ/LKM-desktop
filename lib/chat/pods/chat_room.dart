@@ -1425,10 +1425,10 @@ class ChatRoomJoinedNotifier extends _$ChatRoomJoinedNotifier {
           for (final entry in secretsToSave.entries) {
             await db.setSecret(entry.key, entry.value);
           }
+          await db.saveChatRooms(roomsById.values.toList(), override: true);
           if (membersToSave.isNotEmpty) {
             await db.saveMembers(membersToSave);
           }
-          await db.saveChatRooms(roomsById.values.toList(), override: true);
           if (selfChatId != null) {
             final groups = rawGroups
                 .whereType<Map>()

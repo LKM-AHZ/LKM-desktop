@@ -15,6 +15,10 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+/// Close strategy when windows shut down. Mirrors `multiview_desktop` so shared
+/// code can name it on web.
+enum CloseMode { none, softCascade, forceSecondary, destroy }
+
 /// Native title-bar appearance for an OS window.
 enum TitleBarStyle { normal, hidden }
 
@@ -264,6 +268,8 @@ class MultiViewDesktop {
   MultiViewDesktopMacos get macos => const MultiViewDesktopMacos();
 
   static int getIdByContext(BuildContext context) => _kMainViewId;
+
+  static Future<bool> closeApp({CloseMode? closeMode}) async => false;
 
   static void addListenerForView(
     int publicViewId,

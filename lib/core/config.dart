@@ -960,22 +960,28 @@ class AppSettingsNotifier extends _$AppSettingsNotifier {
     state = state.copyWith(appColorScheme: value);
   }
 
-  void setWindowBounds(Rect? bounds) {
+  Future<void> setWindowBounds(Rect? bounds) async {
     final prefs = ref.read(sharedPreferencesProvider);
-    if (bounds != null) {
-      prefs.setString(kAppWindowPosition, '${bounds.left},${bounds.top}');
-      prefs.setString(kAppWindowSize, '${bounds.width},${bounds.height}');
-    } else {
-      prefs.remove(kAppWindowPosition);
-      prefs.remove(kAppWindowSize);
-    }
     state = state.copyWith(windowBounds: bounds, windowSize: bounds?.size);
+    if (bounds != null) {
+      await prefs.setString(
+        kAppWindowPosition,
+        '${bounds.left},${bounds.top}',
+      );
+      await prefs.setString(
+        kAppWindowSize,
+        '${bounds.width},${bounds.height}',
+      );
+    } else {
+      await prefs.remove(kAppWindowPosition);
+      await prefs.remove(kAppWindowSize);
+    }
   }
 
-  void setWindowMaximized(bool maximized) {
+  Future<void> setWindowMaximized(bool maximized) async {
     final prefs = ref.read(sharedPreferencesProvider);
-    prefs.setBool(kAppWindowMaximized, maximized);
     state = state.copyWith(windowMaximized: maximized);
+    await prefs.setBool(kAppWindowMaximized, maximized);
   }
 
   Rect? getWindowBounds() {
