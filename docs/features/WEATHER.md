@@ -1,6 +1,7 @@
 # 国内外双轨天气设计
 
-状态：待实现的设计；本文不代表客户端或后端已具备这些能力。
+状态：客户端与后端已实现。和风真实账号联调需先配置凭据、接口权限和预算；
+后端共享网关需启用 Redis。空气质量、预警和心知 Adapter 不在首期范围。
 
 ## 目标与现状
 
@@ -8,10 +9,16 @@
 额度不足和定位失败都能得到明确处理。免费额度不作为永久承诺，正式启用前
 核对账号当前套餐、接口权限、署名要求和商用许可。
 
-当前 [天气实现](../../lib/dashboard/widgets/weather.dart) 将定位、Open-Meteo
-请求、WeatherSnapshot、Riverpod Provider 和详情 UI 放在一起；数据包含实况、
-未来 24 小时和 7 天预报。默认 IP 定位使用 GeoJS，设备定位失败后也回退到 IP。
-当前没有本文定义的持久化天气缓存、国内供应商分流或共享 Key 网关。
+当前实现已拆为 [模型](../../lib/dashboard/models/weather.dart)、
+[定位](../../lib/dashboard/services/weather_location.dart)、
+[Repository](../../lib/dashboard/services/weather_repository.dart)、
+[本地缓存](../../lib/dashboard/data/weather_cache.dart)、
+[Provider](../../lib/dashboard/pods/weather.dart) 和
+[天气界面](../../lib/dashboard/widgets/weather.dart)。兼容直连由独立的
+[Open-Meteo Adapter](../../lib/dashboard/services/open_meteo_weather.dart) 提供。
+默认 IP 定位使用 GeoJS，设备定位失败后回退到 IP；设置和天气详情提供手动选城、
+经纬度输入及恢复自动定位。天气详情可清缓存，设置中的“清除全部缓存”也清理
+天气快照和自动定位缓存，用户主动保存的城市作为设置保留。
 
 ## 供应商策略
 
@@ -118,8 +125,9 @@ UI 仅依赖内部模型，不接触供应商 JSON 或原始天气代码。
 客户端持久化少量天气快照，可先复用 sharedPreferencesProvider；采用版本化
 JSON，支持损坏清理及旧版本失效。不持久化共享 Key。
 
-共享缓存使用约 5–10 km 网格作为初始配置，同一网格请求用同一代表坐标，缓存键
-包括区域、网格、供应商、模型版本、预报范围及语言。边界附近不跨区域合并；
+共享缓存使用 0.05° 网格（纬向约 5.5 km），同一网格请求用同一代表坐标，缓存键
+包括区域、国家代码、网格、模型版本、固定单位/预报范围及语言；供应商随快照保存，
+读取时检查是否仍为已启用来源。边界附近不跨区域合并；
 用户城市标签单独保存，不用网格内另一用户的城市标签覆盖当前地点。
 供应商的地理信息接口缓存限制单独遵守，天气缓存许可不等于地点数据缓存许可。
 
@@ -147,15 +155,30 @@ JSON，支持损坏清理及旧版本失效。不持久化共享 Key。
 - 日志记录来源、耗时、缓存命中及错误分类，不记录 Key、完整请求 URL 或精确
   用户坐标。地点数据只用于天气功能，清除缓存时一并清理。
 
-## 实施顺序与验收
+## 已实现的接入与验收
 
-1. 客户端先拆分 model、location、repository、cache、adapter 和 UI，保留当前
+1. 客户端已拆分 model、location、repository、cache、adapter 和 UI，保留当前
    Open-Meteo 行为，加入缺失字段处理、持久化缓存、请求合并和来源展示。
-2. LKM-service 新增天气 HTTP 契约及可选能力，实现和风与 Open-Meteo Adapter、
+2. LKM-service 已新增匿名 `POST /api/v1/weather/snapshot` HTTP 契约及可选能力，
+   实现和风 v1 与 Open-Meteo Adapter、
    分流、共享缓存、配额和熔断；客户端通过现有 apiClientProvider 接入。
    后端代码在 LKM-service 中维护，客户端不导入后端包。
-3. 根据真实网络环境验证国内外延迟、数据能力和实际额度，逐步启用国内主源。
-   国内凭据尚未配置时，已获许可的全球源继续提供天气。
+3. 和风凭据及预算默认留空/0，未配置时使用允许的全球源。真实账号的权限、
+   国内外延迟及账单需在实际部署中验证；测试使用 MockTransport 和 fakeredis。
+
+后端配置位于 `LKM-service/.env.example`，至少设置 `LKM_REDIS_URL`；国内源再配置
+`LKM_WEATHER_QWEATHER_HOST`、API KEY 或 JWT 凭据以及实际日/月预算。
+`LKM_WEATHER_OPEN_METEO_MODE` 为 disabled/noncommercial/licensed；licensed 需提供
+已获许可的端点，配置校验会拒绝继续使用公开免费端点。付费扩展默认关闭。
+
+客户端构建参数 `WEATHER_ALLOW_DIRECT=false` 可完全关闭天气和选城搜索的外部直连，
+此时手动经纬度仍可使用；兼容端点可由 `WEATHER_OPEN_METEO_URL` 配置。新服务端的
+`/meta` 同时声明直连策略，客户端持久化已知策略，临时离线不放宽已知限制。
+后端返回限流或预算拒绝时，客户端遵守 `Retry-After` 和直连禁止响应头，不绕过预算。
+
+客户端测试位于 `test/dashboard/weather_*_test.dart`；后端专项测试为
+`tests/test_weather.py`，并更新了 OpenAPI 快照和模块注册测试。天气详情覆盖窄窗口、
+两倍字体及缺失数据；缓存覆盖请求合并、过期上限和清理时在途请求不得重新写回。
 
 验收覆盖 CN/非 CN/区域不确定及边境位置、关闭定位与拒绝权限、IP 失败和手动
 选城、缺字段和未知代码、地点时区与跨日、429/鉴权失败/整体超时、缓存损坏和

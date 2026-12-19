@@ -177,6 +177,15 @@ class WeatherSnapshot {
   final String? countryCode;
 
   WeatherCondition get condition => WeatherCondition.fromCode(weatherCode);
+  Set<String> get availableMetrics => {
+    for (final entry in <String,double?>{
+      'temperature':temperature,'apparent_temperature':apparentTemperature,
+      'humidity':humidity,'wind_speed':windSpeed,'wind_direction':windDirection,
+      'wind_gusts':windGusts,'precipitation':precipitation,'pressure':pressure,
+      'cloud_cover':cloudCover,
+    }.entries)
+      if(entry.value?.isFinite == true) entry.key,
+  };
   DateTime get currentExpiry =>
       currentExpiresAt ?? fetchedAt.add(const Duration(minutes: 20));
   DateTime get currentLimit =>

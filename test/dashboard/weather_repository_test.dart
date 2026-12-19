@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/dashboard/pods/weather.dart';
 import 'package:island/dashboard/data/weather_cache.dart';
 import 'package:island/dashboard/models/weather.dart';
 import 'package:island/dashboard/models/weather_location.dart';
@@ -337,4 +339,24 @@ void main() {
       expect(repo.cached(_beijing, 'zh'), isNull);
     },
   );
+  test('public provider carries cached and refreshed stream data without a second fetch', () async {
+    final pending=Completer<WeatherSnapshot>();
+    var calls=0;
+    final repo=repository(gateway:(_,_,_){calls++;return pending.future;});
+    await cache.write(repo.key(_beijing,'zh'),_snapshot(at:_now.subtract(const Duration(minutes:30))),_now);
+    final container=ProviderContainer(overrides:[
+      weatherLocationProvider.overrideWith((ref) async=>_beijing),
+      weatherLanguageProvider.overrideWithValue('zh'),
+      weatherRepositoryProvider.overrideWithValue(repo),
+    ]);
+    addTearDown(container.dispose);
+    final sub=container.listen(weatherSnapshotProvider,(_,_){});
+    expect((await container.read(weatherSnapshotProvider.future)).providerId,'open-meteo');
+    pending.complete(_snapshot(provider:'qweather'));
+    await Future<void>.delayed(const Duration(milliseconds:20));
+    expect(container.read(weatherSnapshotProvider).requireValue.providerId,'qweather');
+    expect(calls,1);
+    sub.close();
+  });
+
 }
