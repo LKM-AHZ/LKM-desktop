@@ -87,3 +87,7 @@ test/**/failures/
 
 # VScode
 .vscode/
+
+# FVM Version Cache
+.fvm/
+.fvmrc
