@@ -124,7 +124,7 @@ void main() {
     },
   );
 
-  test('retry keeps the edit target, embeds and client message id', () async {
+  test('edit sends no optimistic pending bubble', () async {
     final request = MessageSendRequest(
       roomId: 'grp',
       content: 'edited',
@@ -137,22 +137,42 @@ void main() {
         {'type': 'survey', 'id': 'poll'},
       ],
     );
+
+    final session = sender.sendTextMessage(request);
+    expect(await session.pending, isNull);
+    final result = await session.result;
+    expect(result.success, isTrue);
+    expect(result.message!.id, 'original');
+    expect(result.eventMessage, isNotNull);
+    expect(repository.editedId, 'original');
+    expect(repository.lastPayload!['embeds'], request.embeds);
+  });
+
+  test('retry keeps embeds and client message id', () async {
+    final request = MessageSendRequest(
+      roomId: 'grp',
+      content: 'hello',
+      attachments: const [],
+      sender: member,
+      embeds: const [
+        {'type': 'survey', 'id': 'poll'},
+      ],
+    );
     repository.fail = true;
     final first = sender.sendTextMessage(request);
     final pending = await first.pending;
+    expect(pending, isNotNull);
     expect((await first.result).success, isFalse);
     repository.fail = false;
     final retry = sender.retryMessage(
-      pending.id,
+      pending!.id,
       sender: member,
       request: request,
     );
     await retry.pending;
     final result = await retry.result;
     expect(result.success, isTrue);
-    expect(result.message!.id, 'original');
-    expect(result.eventMessage, isNotNull);
-    expect(repository.editedId, 'original');
+    expect(result.message!.id, isNotNull);
     expect(repository.lastPayload!['embeds'], request.embeds);
     expect(
       repository.lastPayload!['client_message_id'],

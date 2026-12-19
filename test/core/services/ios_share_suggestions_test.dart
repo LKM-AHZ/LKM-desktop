@@ -119,7 +119,7 @@ void main() {
       expect(payload['roomId'], 'group-1');
       expect(payload['displayName'], 'Solar Team');
       expect(payload['isDirect'], isFalse);
-      expect(payload['roomPictureUrl'], '$serverUrl/files/pic-group-1/preview');
+      expect(payload['roomPictureUrl'], '$serverUrl/api/v1/files/pic-group-1/preview');
       expect(payload['avatarFallbackText'], 'ST');
       expect(payload['recipientPictureUrl'], isNull);
     });
@@ -192,7 +192,7 @@ void main() {
       expect(payload['roomPictureUrl'], isNull);
       expect(
         payload['recipientPictureUrl'],
-        '$serverUrl/files/pic-alice/preview',
+        '$serverUrl/api/v1/files/pic-alice/preview',
       );
       expect(payload['avatarFallbackText'], 'AZ');
     });
