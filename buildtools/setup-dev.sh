@@ -39,8 +39,8 @@ case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
         # Windows uses standard Flutter; the OH-Flutter fork only ships Linux
         # hosts for HarmonyOS HAP builds.
-        FLUTTER_HINT="install standard Flutter 3.50.0 from https://docs.flutter.dev/get-started/install/windows and put flutter in PATH"
-        REQUIRED_FLUTTER="${REQUIRED_FLUTTER:-3.50.0}"
+        FLUTTER_HINT="install standard Flutter 3.50.3 from https://docs.flutter.dev/get-started/install/windows and put flutter in PATH"
+        REQUIRED_FLUTTER="${REQUIRED_FLUTTER:-3.50.3}"
         EXPECTED_LABEL="standard Flutter"
         ;;
     *)

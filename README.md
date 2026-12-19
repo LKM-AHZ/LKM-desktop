@@ -84,7 +84,7 @@ cd LKM-desktop
 
 Windows/macOS 上 `--install` 不会改动系统，只打印需要手动执行的命令。脚本覆盖不到时按下面的清单手动安装：
 
-- 桌面端基线是 Flutter 3.50.0（Dart 3.14.0）：Windows/macOS 开发、测试和 CI 使用标准 Flutter 3.50.0，请确保 `flutter` 在 PATH 中。Linux 的鸿蒙 HAP 构建使用固定在 [.flutter-version](.flutter-version) 的 [OH-Flutter SDK](https://atomgit.com/oh-flutter/flutter_flutter)，初始化与主机限制见[跨平台插件替换进度](docs/platforms/ohos/HARMONYOS_PLUGIN_REPLACEMENTS.md#sdk-切换状态)。
+- 桌面端基线是 Flutter 3.50.3（Dart 3.14.0）：Windows/macOS 开发、测试和 CI 使用标准 Flutter 3.50.3，请确保 `flutter` 在 PATH 中。Linux 的鸿蒙 HAP 构建使用固定在 [.flutter-version](.flutter-version) 的 [OH-Flutter SDK](https://atomgit.com/oh-flutter/flutter_flutter)，初始化与主机限制见[跨平台插件替换进度](docs/platforms/ohos/HARMONYOS_PLUGIN_REPLACEMENTS.md#sdk-切换状态)。
 - 共享与 vendored Dart 代码不要直接引用 `TargetPlatform.ohos` 等 OH-Flutter 专属符号；平台判断通过 `platform_compat.dart` 的 `effectiveTargetPlatform` / `effectiveDefaultTargetPlatform` 归一化，保证标准 Flutter 可编译。鸿蒙专属测试位于 `test_ohos/`，跨平台测试仍在 `test/`。
 - 鸿蒙 HAP 要求在 Linux 本机构建。已安装工具的终端可执行 `source buildtools/env-ohos.sh`；安装、三种模式的最小 HAP 验证及业务应用状态见 [Linux 本机构建记录](docs/platforms/ohos/HARMONYOS_LINUX_BUILD.md)。
 - Windows 开发需要 Visual Studio 2022 Build Tools（勾选“使用 C++ 的桌面开发”及 Windows SDK）、Node.js 24 + pnpm 和 Rust 工具链（`winget install Rustlang.Rustup`）。工程路径含中文时，Flutter/CMake 可能读取 `app.dill` 失败，可用 `powershell -File buildtools/windows/build-windows.ps1` 自动复制到纯 ASCII 目录构建。
