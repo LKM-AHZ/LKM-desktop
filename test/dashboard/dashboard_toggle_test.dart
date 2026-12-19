@@ -15,6 +15,7 @@ import 'package:island/posts/screens/post_detail.dart';
 import 'package:island/posts/widgets/compose/post_featured.dart';
 import 'package:island/community/widgets/feed_item_card.dart';
 import 'package:island/shared/widgets/workbench_header.dart';
+import 'package:island/core/navigation/workbench_sidebar.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -192,8 +193,15 @@ Future<void> _teardown(WidgetTester tester) async {
 }
 
 /// The workbench rail's two widths, mirroring `lib/core/navigation/tabs_screen.dart`.
-const collapsedRailWidth = 80.0;
-const expandedRailWidth = 224.0;
+const collapsedRailWidth = WorkbenchSidebar.collapsedWidth;
+const expandedRailWidth = WorkbenchSidebar.expandedWidth;
+
+Finder _navigationToggle() {
+  final sidebarToggle = find.byKey(const Key('workbench-sidebar-toggle'));
+  return sidebarToggle.evaluate().isNotEmpty
+      ? sidebarToggle
+      : find.byIcon(Symbols.menu_rounded).first;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -234,7 +242,7 @@ void main() {
     await _pumpApp(tester, const {
       'app_dashboard_enabled': false,
     }, preview: true);
-    await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+    await tester.tap(_navigationToggle());
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('社区板块'), findsOneWidget);
@@ -327,7 +335,7 @@ void main() {
     expect(find.byType(DashboardGrid), findsOneWidget);
     expect(find.byType(ExploreScreen), findsNothing);
     // The dashboard is one of the eight navigation destinations.
-    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    final rail = tester.widget<WorkbenchSidebar>(find.byType(WorkbenchSidebar));
     expect(rail.destinations.length, 8);
 
     await _teardown(tester);
@@ -343,7 +351,7 @@ void main() {
     expect(find.byType(ExploreScreen), findsOneWidget);
     expect(_router.currentPath, '/explore');
     // One fewer navigation destination: the dashboard is not reachable.
-    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    final rail = tester.widget<WorkbenchSidebar>(find.byType(WorkbenchSidebar));
     expect(rail.destinations.length, 7);
 
     await _teardown(tester);
@@ -410,10 +418,10 @@ void main() {
     addTearDown(tester.view.reset);
 
     await _pumpApp(tester, const {'app_dashboard_enabled': false});
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(WorkbenchSidebar), findsOneWidget);
 
     final railExplore = find.descendant(
-      of: find.byType(NavigationRail),
+      of: find.byType(WorkbenchSidebar),
       matching: find.byIcon(Symbols.explore_rounded),
     );
     expect(railExplore, findsOneWidget);
@@ -448,19 +456,19 @@ void main() {
       'app_rail_nav_layouts': '["explore","chat"]',
     });
 
-    NavigationRail rail() =>
-        tester.widget<NavigationRail>(find.byType(NavigationRail));
+    WorkbenchSidebar rail() =>
+        tester.widget<WorkbenchSidebar>(find.byType(WorkbenchSidebar));
     expect(rail().destinations.length, 2);
-    expect(rail().extended, isFalse);
+    expect(rail().expanded, isFalse);
     // The wide layout carries no drawer at all.
     expect(find.byType(Drawer), findsNothing);
     expect(find.byType(NavigationDrawer), findsNothing);
 
-    await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+    await tester.tap(_navigationToggle());
     await tester.pumpAndSettle();
 
     // Expanded: the whole reachable set, in rail order with the rest behind.
-    expect(rail().extended, isTrue);
+    expect(rail().expanded, isTrue);
     expect(rail().destinations.length, 7);
     expect(find.byType(Drawer), findsNothing);
 
@@ -468,7 +476,7 @@ void main() {
     // one navigates without collapsing the rail.
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationRail),
+        of: find.byType(WorkbenchSidebar),
         matching: find.text('Creator Hub'),
       ),
     );
@@ -476,7 +484,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(_router.currentPath, '/creators');
-    expect(rail().extended, isTrue);
+    expect(rail().expanded, isTrue);
     expect(rail().destinations.length, 7);
 
     await _teardown(tester);
@@ -495,14 +503,14 @@ void main() {
 
     final widthCollapsed = tester.getSize(find.byType(ExploreScreen)).width;
 
-    await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+    await tester.tap(_navigationToggle());
     await tester.pump(const Duration(milliseconds: 100));
     final widthMidExpand = tester.getSize(find.byType(ExploreScreen)).width;
 
     await tester.pumpAndSettle();
     final widthExpanded = tester.getSize(find.byType(ExploreScreen)).width;
 
-    await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+    await tester.tap(_navigationToggle());
     await tester.pumpAndSettle();
     final widthFoldedAgain = tester.getSize(find.byType(ExploreScreen)).width;
 
@@ -528,15 +536,15 @@ void main() {
       addTearDown(tester.view.reset);
 
       await _pumpApp(tester, const {'app_dashboard_enabled': false});
-      await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+      await tester.tap(_navigationToggle());
       await tester.pumpAndSettle();
       expect(
-        tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
+        tester.widget<WorkbenchSidebar>(find.byType(WorkbenchSidebar)).expanded,
         isTrue,
       );
 
       final railExplore = find.descendant(
-        of: find.byType(NavigationRail),
+        of: find.byType(WorkbenchSidebar),
         matching: find.text('Explore'),
       );
       expect(railExplore, findsOneWidget);
@@ -566,9 +574,9 @@ void main() {
     addTearDown(tester.view.reset);
 
     await _pumpApp(tester, const {'app_dashboard_enabled': false});
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(WorkbenchSidebar), findsNothing);
 
-    await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+    await tester.tap(_navigationToggle());
     await tester.pumpAndSettle();
     expect(find.byType(NavigationDrawer), findsOneWidget);
 
@@ -605,7 +613,9 @@ void main() {
     tabs.setActiveIndex(1);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
+      tester
+          .widget<WorkbenchSidebar>(find.byType(WorkbenchSidebar))
+          .selectedIndex,
       0,
     );
 
@@ -616,7 +626,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(_router.currentPath, '/creators');
     expect(
-      tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
+      tester
+          .widget<WorkbenchSidebar>(find.byType(WorkbenchSidebar))
+          .selectedIndex,
       isNull,
       reason: 'an uncarried tab selects no rail entry',
     );
@@ -675,10 +687,10 @@ void main() {
       await _pumpApp(tester, const {});
 
       Future<void> choose(String label) async {
-        await tester.tap(find.byIcon(Symbols.menu_rounded).first);
+        await tester.tap(_navigationToggle());
         await tester.pumpAndSettle();
         final navigation = find.byType(
-          wide ? NavigationRail : NavigationDrawer,
+          wide ? WorkbenchSidebar : NavigationDrawer,
         );
         await tester.ensureVisible(
           find.descendant(of: navigation, matching: find.text(label)),
@@ -700,14 +712,14 @@ void main() {
       if (wide) {
         expect(
           tester
-              .widget<NavigationRail>(find.byType(NavigationRail))
+              .widget<WorkbenchSidebar>(find.byType(WorkbenchSidebar))
               .selectedIndex,
           4,
         );
         // Leave the expanded rail open and select the next resource page.
         await tester.tap(
           find.descendant(
-            of: find.byType(NavigationRail),
+            of: find.byType(WorkbenchSidebar),
             matching: find.text('Mini apps'),
           ),
         );
@@ -717,12 +729,15 @@ void main() {
       }
       expect(_router.currentPath, '/mini-apps');
       expect(find.byType(MiniAppsScreen), findsOneWidget);
-      expect(find.byType(NavigationRail), wide ? findsOneWidget : findsNothing);
+      expect(
+        find.byType(WorkbenchSidebar),
+        wide ? findsOneWidget : findsNothing,
+      );
       expect(tester.takeException(), isNull);
       if (wide) {
         expect(
           tester
-              .widget<NavigationRail>(find.byType(NavigationRail))
+              .widget<WorkbenchSidebar>(find.byType(WorkbenchSidebar))
               .selectedIndex,
           5,
         );
@@ -804,7 +819,7 @@ void main() {
     ) async {
       await _pumpApp(tester, const {}, initialPath: path);
       expect(_router.currentPath, path);
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(WorkbenchSidebar), findsOneWidget);
       expect(
         _router.stack.where((page) => page.name == TabsRoute.name),
         hasLength(1),

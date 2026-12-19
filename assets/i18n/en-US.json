@@ -6140,6 +6140,17 @@
     "answerInvalid": "Pick a correct option with text"
   },
   "home": {
+    "greeting": {
+      "night": "Good evening",
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening",
+      "named": "{}, {}"
+    },
+    "startLabel": "IDEAS INTO ACTION",
+    "startTitle": "A little curiosity.\nYour next great project.",
+    "exploreProjects": "Explore projects",
+    "shortcuts": "Quick access",
     "personal": "My overview",
     "questions": "Bounty questions",
     "projects": "Recruiting projects",
@@ -6181,6 +6192,9 @@
     "retry": "Retry"
   },
   "workbench": {
+    "workspace": "Personal workspace",
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
     "all": "All",
     "brand": "Phientist",
     "community": "Phientist Community",

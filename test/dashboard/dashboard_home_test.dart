@@ -14,9 +14,11 @@ import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/dashboard/widgets/community_cards.dart';
+import 'package:island/dashboard/widgets/home_welcome.dart';
 import 'package:island/dashboard/screens/dash.dart';
 import 'package:island/dashboard/widgets/weather.dart';
 import 'package:island/debug/home_preview_data.dart';
+import 'package:island/debug/home_preview.dart';
 import 'package:island/route.gr.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,7 +43,7 @@ class _Router extends RootStackRouter {
       path: '/',
       builder: (_, _) => home,
     ),
-    for (final name in [HubRoute.name, ExamHallRoute.name])
+    for (final name in [HubRoute.name, ExamHallRoute.name, EventHubRoute.name])
       NamedRouteDef(
         name: name,
         path: '/$name',
@@ -58,6 +60,7 @@ Future<(_Router, GlobalKey)> _pump(
   List<String>? layout,
   bool offline = false,
   bool showClock = false,
+  bool shell = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -96,7 +99,9 @@ Future<(_Router, GlobalKey)> _pump(
   final router = _Router(
     RepaintBoundary(
       key: key,
-      child: const Scaffold(body: DashboardGrid()),
+      child: shell
+          ? const HomePreviewShell(child: DashboardGrid())
+          : const Scaffold(body: DashboardGrid()),
     ),
   );
   addTearDown(router.dispose);
@@ -147,6 +152,10 @@ void main() {
       ('Nunito', 'assets/fonts/Nunito-Regular.ttf'),
       ('NotoSansSC', 'assets/fonts/NotoSansSC-Regular.otf'),
       (
+        'packages/material_symbols_icons/MaterialSymbolsRounded',
+        'packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf',
+      ),
+      (
         'packages/material_symbols_icons/MaterialSymbolsOutlined',
         'packages/material_symbols_icons/lib/fonts/MaterialSymbolsOutlined.ttf',
       ),
@@ -165,7 +174,8 @@ void main() {
       tester,
     ) async {
       final (_, key) = await _pump(tester, size, dark: dark, textScale: scale);
-      expect(find.text('LKM'), findsOneWidget);
+      expect(find.byType(HomeWelcome), findsOneWidget);
+      expect(find.byType(HomeLaunchpad), findsOneWidget);
       expect(find.byType(ClockCard), findsNothing);
       expect(find.byKey(const Key('home-intro')), findsNothing);
       expect(find.text('问答'), findsOneWidget);
@@ -204,6 +214,12 @@ void main() {
     'project shortcut opens the projects tab; competition opens hall',
     (tester) async {
       final (router, _) = await _pump(tester, const Size(1440, 1000));
+      await tester.tap(find.byKey(const Key('home-start-projects')));
+      await tester.pumpAndSettle();
+      expect(router.current.name, HubRoute.name);
+      expect(router.current.argsAs<HubRouteArgs>().initialTab, 2);
+      await router.maybePop();
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('home-shortcut-projects')));
       await tester.pumpAndSettle();
       expect(router.current.name, HubRoute.name);
@@ -217,6 +233,100 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  for (final showClock in [false, true]) {
+    testWidgets(
+      '${showClock ? 'clock' : 'date'} shows hover and press feedback and opens my calendar',
+      (tester) async {
+        final (router, key) = await _pump(
+          tester,
+          const Size(1440, 1000),
+          showClock: showClock,
+        );
+        final calendar = find.byKey(
+          Key(showClock ? 'home-clock-calendar' : 'home-calendar'),
+        );
+        expect(
+          tester.getSize(calendar).width,
+          lessThan(400),
+          reason:
+              'calendar feedback should surround the content, not the whole row',
+        );
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        Future<Uint8List> pixels() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          final data = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          image.dispose();
+          return data!.buffer.asUint8List();
+        }
+
+        final idle = await tester.runAsync(pixels);
+        final mouse = await tester.createGesture(
+          kind: ui.PointerDeviceKind.mouse,
+        );
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(calendar));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        final hovered = await tester.runAsync(pixels);
+        expect(
+          listEquals(idle, hovered),
+          isFalse,
+          reason: 'hover must visibly highlight the date',
+        );
+        await mouse.down(tester.getCenter(calendar));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final pressed = await tester.runAsync(pixels);
+        expect(
+          listEquals(hovered, pressed),
+          isFalse,
+          reason: 'press must produce visible feedback',
+        );
+        await mouse.up();
+        await tester.pumpAndSettle();
+        expect(router.current.name, EventHubRoute.name);
+        expect(router.current.argsAs<EventHubRouteArgs>().name, 'me');
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('desktop shell renders in ${dark ? 'dark' : 'light'} mode', (
+      tester,
+    ) async {
+      final (_, key) = await _pump(
+        tester,
+        const Size(1440, 1000),
+        dark: dark,
+        shell: true,
+      );
+      expect(tester.takeException(), isNull);
+      final output = Platform.environment['HOME_SCREENSHOT_DIR'];
+      if (output != null) {
+        await tester.runAsync(() async {
+          final boundary =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: 1);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          File(
+            '$output/lkm-shell-${dark ? 'dark' : 'light'}.png',
+          ).writeAsBytesSync(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+      await tester.tap(find.byKey(const Key('workbench-sidebar-toggle')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets('saved order remains intact and a failed section is isolated', (
     tester,
@@ -247,12 +357,20 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('the saved clock option remains available', (tester) async {
-    await _pump(tester, const Size(1100, 900), showClock: true);
-    expect(find.byType(ClockCard), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  for (final (size, scale) in [
+    (const Size(1100, 900), 1.0),
+    (const Size(320, 568), 2.0),
+  ]) {
+    testWidgets(
+      'the saved clock option fits at ${size.width} with text scale $scale',
+      (tester) async {
+        await _pump(tester, size, showClock: true, textScale: scale);
+        expect(find.byType(ClockCard), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 
   testWidgets(
     'weather, chats and notifications render without a guest session',

@@ -172,16 +172,24 @@ ThemeData createAppTheme(Brightness brightness, AppSettings settings) {
   // (soft, low-contrast steps); the hue comes from the seed, so the ground
   // moves with the accent instead of sitting on a fixed beige.
   colorScheme = _seedPaper(colorScheme, seedColor, brightness);
+  // Use the same warm desktop defaults on every page. Explicit seeds retain
+  // their own neutral ramp, and individual color overrides are applied below.
   if (desktop &&
       settings.appColorScheme == null &&
       brightness == Brightness.light) {
     colorScheme = colorScheme.copyWith(
-      surface: const Color(0xFFF3F6F9),
+      surface: const Color(0xFFF3F1EB),
+      surfaceDim: const Color(0xFFE6E1D6),
+      surfaceBright: const Color(0xFFFFFDF9),
       surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: Colors.white,
-      surfaceContainer: const Color(0xFFEBF0F5),
-      surfaceContainerHigh: const Color(0xFFE3EAF1),
-      outlineVariant: const Color(0xFFD6E0E9),
+      surfaceContainerLow: const Color(0xFFFFFDF9),
+      surfaceContainer: const Color(0xFFF7F5EF),
+      surfaceContainerHigh: const Color(0xFFEDE9DF),
+      surfaceContainerHighest: const Color(0xFFE6E1D6),
+      onSurface: const Color(0xFF18231F),
+      onSurfaceVariant: const Color(0xFF64736B),
+      outline: const Color(0xFFD8D2C5),
+      outlineVariant: const Color(0xFFE6E1D6),
     );
   }
 

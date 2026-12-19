@@ -1,4 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:island/core/theme.dart';
+import 'package:island/core/theme/workbench_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -26,18 +28,14 @@ class WorkbenchHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = WorkbenchPalette.of(context);
     return Material(
-      color: colors.surfaceContainerLow,
+      color: colors.rail,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 60),
+        constraints: const BoxConstraints(minHeight: 64),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
         decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: colors.outlineVariant.withValues(alpha: 0.6),
-            ),
-          ),
+          border: Border(bottom: BorderSide(color: colors.line)),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -50,7 +48,7 @@ class WorkbenchHeader extends StatelessWidget {
                         if (constraints.maxWidth > 640)
                           TextSpan(
                             text: '${'workbench.community'.tr()}  /  ',
-                            style: TextStyle(color: colors.onSurfaceVariant),
+                            style: TextStyle(color: colors.muted),
                           ),
                         TextSpan(text: title),
                       ],
@@ -72,9 +70,13 @@ class WorkbenchHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(SolRadius.sm),
+                      ),
+                      side: BorderSide(color: colors.line),
                       alignment: Alignment.centerLeft,
-                      foregroundColor: colors.onSurfaceVariant,
-                      backgroundColor: colors.surface,
+                      foregroundColor: colors.muted,
+                      backgroundColor: colors.panel,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       textStyle: theme.textTheme.bodySmall,
                     ),
@@ -113,8 +115,9 @@ class WorkbenchBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = WorkbenchPalette.of(context);
     return SizedBox(
-      width: expanded ? 224 : 80,
+      width: expanded ? 228 : 80,
       height: 84,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: expanded ? 20 : 22),
@@ -125,15 +128,13 @@ class WorkbenchBrand extends StatelessWidget {
               height: 36,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
+                color: WorkbenchPalette.hero,
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: Text(
-                '理科迷',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onPrimary,
-                  fontWeight: FontWeight.w800,
-                ),
+              child: const Icon(
+                Symbols.wb_sunny,
+                size: 23,
+                color: WorkbenchPalette.mint,
               ),
             ),
             if (expanded) ...[
@@ -144,20 +145,26 @@ class WorkbenchBrand extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'workbench.brand'.tr(),
+                      'LKM',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: palette.ink,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.5,
+                        height: 1.1,
+                      ),
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '理科迷 COMMUNITY',
+                      'SOLAR NETWORK',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 9,
                         letterSpacing: 1.2,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.1,
+                        color: palette.muted,
                       ),
                     ),
                   ],

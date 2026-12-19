@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/theme.dart';
+import 'package:island/core/theme/workbench_theme.dart';
 import 'package:island/exam/pods/exam_pod.dart';
 import 'package:island/hub/pods/hub_pod.dart';
 import 'package:island/accounts/screens/progress.dart';
@@ -308,17 +309,16 @@ class _DashboardSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = WorkbenchPalette.of(context);
     return Card(
       margin: EdgeInsets.zero,
-      color: theme.colorScheme.surfaceContainerLow,
+      color: palette.panel,
       elevation: 0,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: SolRadius.cardRadius,
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-        ),
+        borderRadius: BorderRadius.circular(SolRadius.md),
+        side: BorderSide(color: palette.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -333,13 +333,21 @@ class _DashboardSection extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(icon, size: 20, color: theme.colorScheme.primary),
+                Container(
+                  padding: const EdgeInsets.all(SolSpace.sm),
+                  decoration: BoxDecoration(
+                    color: palette.accentSoft,
+                    borderRadius: BorderRadius.circular(SolRadius.xs),
+                  ),
+                  child: Icon(icon, size: 18, color: palette.accent),
+                ),
                 const SizedBox(width: SolSpace.md),
                 Expanded(
                   child: Text(
                     title,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink,
                     ),
                   ),
                 ),
@@ -351,10 +359,7 @@ class _DashboardSection extends StatelessWidget {
               ],
             ),
           ),
-          Divider(
-            height: 1,
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-          ),
+          Divider(height: 1, color: palette.line.withValues(alpha: .6)),
           child,
           Padding(
             padding: const EdgeInsets.fromLTRB(

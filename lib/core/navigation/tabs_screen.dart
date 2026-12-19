@@ -1,6 +1,5 @@
 import 'dart:ui' show ImageFilter;
 
-import 'package:collection/collection.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +12,8 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/users_api.dart';
 import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/workbench_header.dart';
+import 'package:island/core/navigation/workbench_sidebar.dart';
+import 'package:island/core/theme/workbench_theme.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/core/navigation/pill_bottom_nav.dart';
@@ -20,7 +21,6 @@ import 'package:island/core/navigation/conditional_bottom_nav.dart';
 import 'package:island/core/navigation/navigation_rail_scope.dart';
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
-import 'package:island/shared/widgets/page_app_bar.dart';
 import 'package:island/core/navigation/tab_destinations.dart';
 import 'package:island/discovery/utils/search_navigation.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -526,72 +526,21 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
           ),
         );
       }
-      // No drawer on this layout: the rail is present, so a menu request
-      // expands it over every destination instead of sliding a second
-      // navigation surface over the page.
-      //
-      // The rail sizes itself to its content, so a trailing child cannot be
-      // spread across its full width. The toggle is therefore overlaid on the
-      // bottom slot reserved by `trailing`: 16px in, so its 24px glyph lines
-      // up with the destination icons (which are centred in the rail's 80px
-      // control column), but with no label beside it.
-      const collapsedRailWidth = 80.0;
-      const expandedRailWidth = 224.0;
-      final railSurfaceColor = Theme.of(context).colorScheme.surfaceContainer;
-
-      Widget rail = NavigationRail(
-        minWidth: collapsedRailWidth,
-        backgroundColor: Colors.transparent,
-        minExtendedWidth: expandedRailWidth,
-        indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        extended: railExpanded,
-        // Extended rails always paint their labels and reject any
-        // other label type.
-        labelType: railExpanded ? NavigationRailLabelType.none : null,
-        // Short windows cannot fit every destination, and the
-        // expanded rail shows all of them.
-        scrollable: true,
-        destinations: displayedRailDestinations.mapIndexed((idx, d) {
-          return NavigationRailDestination(
-            icon: SizedBox(
-              width: 56,
-              height: 32,
-              child: Center(child: d.iconBuilder(railCurrentIndex == idx)),
-            ),
-            label: SizedBox(
-              height: 32,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(d.label),
-              ),
-            ),
-          );
-        }).toList(),
+      const collapsedRailWidth = WorkbenchSidebar.collapsedWidth;
+      const expandedRailWidth = WorkbenchSidebar.expandedWidth;
+      final railSurfaceColor = WorkbenchPalette.of(context).rail;
+      final rail = WorkbenchSidebar(
+        expanded: railExpanded,
+        destinations: displayedRailDestinations,
         selectedIndex: railCurrentIndex,
-        onDestinationSelected: onRailDestinationSelected,
-        trailing: showRailToggle ? const SizedBox(height: 56) : null,
-        trailingAtBottom: true,
+        onSelect: onRailDestinationSelected,
+        onToggle: showRailToggle ? _toggleRail : null,
+        onAccount: () => tabsRouter.setActiveIndex(accountRouteIndex),
+        displayName: me?.displayName,
+        avatarUrl: me == null
+            ? null
+            : userAvatarUrl(ref.watch(lkmServerUrlProvider), me.id, me.avatar),
       );
-      rail = Column(
-        children: [
-          WorkbenchBrand(expanded: railExpanded),
-          Expanded(child: rail),
-        ],
-      );
-      if (showRailToggle) {
-        rail = Stack(
-          children: [
-            rail,
-            Positioned(
-              left: 16,
-              bottom: 8,
-              child: const SolDrawerButton(pinnedToRail: true),
-            ),
-          ],
-        );
-      }
 
       final railBorderRadius = railOverlay
           ? BorderRadiusDirectional.horizontal(
@@ -615,9 +564,7 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
                 start: _contentPushed ? expandedRailWidth : collapsedRailWidth,
                 end: 0,
                 child: ClipRRect(
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                  ),
+                  borderRadius: BorderRadius.zero,
                   child: Column(
                     children: [
                       WorkbenchHeader(

@@ -6112,6 +6112,17 @@
     "answerInvalid": "请选择一个有内容的正确选项"
   },
   "home": {
+    "greeting": {
+      "night": "夜深了",
+      "morning": "早上好",
+      "afternoon": "下午好",
+      "evening": "晚上好",
+      "named": "{}，{}"
+    },
+    "startLabel": "从一个念头开始",
+    "startTitle": "让好奇心，\n成为下一个作品。",
+    "exploreProjects": "探索社区项目",
+    "shortcuts": "快捷入口",
     "personal": "个人看板",
     "questions": "悬赏问答",
     "projects": "招募项目",
@@ -6153,6 +6164,9 @@
     "retry": "重试"
   },
   "workbench": {
+    "workspace": "个人工作台",
+    "expandSidebar": "展开侧栏",
+    "collapseSidebar": "收起侧栏",
     "all": "全部",
     "brand": "理科迷",
     "community": "理科迷社区空间",

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/dashboard/screens/dash.dart';
+import 'package:island/dashboard/widgets/home_welcome.dart';
 import 'package:island/dashboard/widgets/weather.dart';
 import 'package:island/debug/home_preview_data.dart';
 import 'package:island/dashboard/widgets/community_cards.dart';
@@ -100,16 +101,14 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
 
-  testWidgets('guest dashboard greets with LKM branding and a login CTA', (
-    tester,
-  ) async {
+  testWidgets('guest dashboard greets and keeps a login CTA', (tester) async {
     await _pump(
       tester,
       size: const Size(400, 800),
       brightness: Brightness.light,
     );
 
-    expect(find.text('LKM'), findsOneWidget);
+    expect(find.byType(HomeWelcome), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Welcome to Phientist'),
       300,

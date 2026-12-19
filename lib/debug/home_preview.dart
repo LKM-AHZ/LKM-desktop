@@ -13,6 +13,10 @@ import 'package:island/core/desktop_multiview.dart';
 import 'package:island/core/lifecycle.dart';
 import 'package:island/core/multiview/multiview.dart' as mvd;
 import 'package:island/core/theme.dart';
+import 'package:island/core/theme/workbench_theme.dart';
+import 'package:island/core/navigation/tab_destinations.dart';
+import 'package:island/core/navigation/workbench_sidebar.dart';
+import 'package:island/shared/widgets/workbench_header.dart';
 import 'package:island/dashboard/widgets/community_cards.dart';
 import 'package:island/dashboard/screens/dash.dart';
 import 'package:island/dashboard/widgets/weather.dart';
@@ -135,7 +139,7 @@ class _PreviewRouter extends RootStackRouter {
     NamedRouteDef(
       name: DashboardRoute.name,
       path: '/',
-      builder: (_, _) => const Scaffold(body: DashboardGrid()),
+      builder: (_, _) => const HomePreviewShell(child: DashboardGrid()),
     ),
     for (final name in [
       HubRoute.name,
@@ -148,6 +152,12 @@ class _PreviewRouter extends RootStackRouter {
       MyContentRoute.name,
       LibraryRoute.name,
       EventHubRoute.name,
+      ExploreRoute.name,
+      UniversalSearchRoute.name,
+      ChatRoute.name,
+      AccountRoute.name,
+      CreatorHubRoute.name,
+      SettingsRoute.name,
       'MiniAppsRoute',
     ])
       NamedRouteDef(
@@ -165,4 +175,84 @@ class _PreviewRouter extends RootStackRouter {
         ),
       ),
   ];
+}
+
+/// Show the real navigation widgets alongside the isolated, local home data.
+class HomePreviewShell extends StatefulWidget {
+  const HomePreviewShell({super.key, required this.child});
+  final Widget child;
+  @override
+  State<HomePreviewShell> createState() => _HomePreviewShellState();
+}
+
+class _HomePreviewShellState extends State<HomePreviewShell> {
+  bool _expanded = true;
+
+  void _open(int index) {
+    final route = switch (index) {
+      1 => ExploreRoute.name,
+      2 => UniversalSearchRoute.name,
+      3 => ChatRoute.name,
+      4 => AccountRoute.name,
+      5 => CreatorHubRoute.name,
+      6 => LibraryRoute.name,
+      7 => 'MiniAppsRoute',
+      _ => null,
+    };
+    if (route != null) context.router.push(NamedRoute(route));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: WorkbenchPalette.of(context).canvas,
+    body: LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 900) return widget.child;
+        return Row(
+          children: [
+            SizedBox(
+              width: _expanded
+                  ? WorkbenchSidebar.expandedWidth
+                  : WorkbenchSidebar.collapsedWidth,
+              child: WorkbenchSidebar(
+                expanded: _expanded,
+                selectedIndex: 0,
+                // Preview navigation does not bootstrap unread-count providers.
+                destinations: [
+                  for (final d in allTabDestinations)
+                    TabDestination(
+                      id: d.id,
+                      routeIndex: d.routeIndex,
+                      routePath: d.routePath,
+                      label: d.label,
+                      navigationIcon: d.navigationIcon,
+                      iconBuilder: (selected) =>
+                          Icon(d.navigationIcon, fill: selected ? 1 : 0),
+                    ),
+                ],
+                onSelect: (index) =>
+                    _open(allTabDestinations[index].routeIndex),
+                onToggle: () => setState(() => _expanded = !_expanded),
+                onAccount: () => _open(4),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  WorkbenchHeader(
+                    title: 'dashboard'.tr(),
+                    onSearch: () => _open(2),
+                    onAccount: () => _open(4),
+                    onSettings: () =>
+                        context.router.push(NamedRoute(SettingsRoute.name)),
+                  ),
+                  Expanded(child: widget.child),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }

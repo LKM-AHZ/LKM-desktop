@@ -28,7 +28,8 @@ import 'package:styled_widget/styled_widget.dart';
 import 'package:island/dashboard/widgets/dash_customize.dart';
 import 'package:island/dashboard/models/dashboard_layout.dart';
 import 'package:island/dashboard/widgets/community_cards.dart';
-import 'package:island/dashboard/widgets/home_navigation.dart';
+import 'package:island/dashboard/widgets/home_welcome.dart';
+import 'package:island/core/theme/workbench_theme.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/community/pods/user_pod.dart';
 import 'package:island/dashboard/widgets/weather.dart';
@@ -132,6 +133,7 @@ class DashboardGrid extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsProvider);
     final theme = Theme.of(context);
+    final palette = WorkbenchPalette.of(context);
     final safeArea = MediaQuery.paddingOf(context);
 
     void customize() => showModalBottomSheet(
@@ -167,112 +169,97 @@ class DashboardGrid extends HookConsumerWidget {
               ? settings.dashboardConfig?.horizontalLayouts
               : settings.dashboardConfig?.verticalLayouts,
         );
-        return CustomScrollView(
-          key: const PageStorageKey('lkm-home-scroll'),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                inset,
-                safeArea.top + SolSpace.lg,
-                inset,
-                SolSpace.xxl,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    if (showNavigation) const SizedBox(width: SolSpace.control),
-                    Expanded(
-                      child: Wrap(
-                        spacing: SolSpace.sm,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            'LKM',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 2,
-                            ),
-                          ),
-                          Text(
-                            'startupBrandName'.tr(),
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
+        return Theme(
+          data: palette.applyTo(theme),
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: palette.canvas),
+            child: CustomScrollView(
+              key: const PageStorageKey('lkm-home-scroll'),
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    inset,
+                    safeArea.top + SolSpace.lg,
+                    inset,
+                    SolSpace.xxl,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: showNavigation ? SolSpace.control : 0,
+                      ),
+                      child: HomeWelcome(
+                        onCustomize: customize,
+                        showWeather: ids.contains('weather'),
+                      ),
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        HomeLaunchpad(onOpen: openSection),
+                        if (settings.dashboardConfig?.showClockAndCountdown ??
+                            true) ...[
+                          const SizedBox(height: SolSpace.lg),
+                          const ClockCard(),
                         ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: customize,
-                      tooltip: 'customize'.tr(),
-                      icon: const Icon(Symbols.tune, size: 20),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: inset),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    HomeNavigation(onOpen: openSection),
-                    if (settings.dashboardConfig?.showClockAndCountdown ??
-                        true) ...[
-                      const SizedBox(height: SolSpace.lg),
-                      const ClockCard(),
-                    ],
-                    const SizedBox(height: SolSpace.xxl),
-                    Text(
-                      'home.communityTitle'.tr(),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: SolSpace.xl),
-                  ],
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: inset),
-              sliver: SliverMasonryGrid(
-                gridDelegate: SliverSimpleGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                ),
-                mainAxisSpacing: SolSpace.xl,
-                crossAxisSpacing: SolSpace.xl,
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => Consumer(
-                    builder: (context, ref, _) =>
-                        DashboardRenderer.buildCard(ids[index], ref),
-                  ),
-                  childCount: ids.length,
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  inset,
-                  SolSpace.xxxl,
-                  inset,
-                  safeArea.bottom + SolSpace.huge * 2,
-                ),
-                child: Center(
-                  child: Text(
-                    'startupCommunityMotto'.tr(),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      letterSpacing: 2,
+                        const SizedBox(height: SolSpace.xxl),
+                        Text(
+                          'home.communityTitle'.tr(),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: palette.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: SolSpace.xl),
+                      ],
                     ),
                   ),
                 ),
-              ),
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  sliver: SliverMasonryGrid(
+                    gridDelegate:
+                        SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                        ),
+                    mainAxisSpacing: SolSpace.xl,
+                    crossAxisSpacing: SolSpace.xl,
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => Consumer(
+                        builder: (context, ref, _) =>
+                            DashboardRenderer.buildCard(ids[index], ref),
+                      ),
+                      childCount: ids.length,
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      inset,
+                      SolSpace.xxxl,
+                      inset,
+                      safeArea.bottom + SolSpace.huge * 2,
+                    ),
+                    child: Center(
+                      child: Text(
+                        'startupCommunityMotto'.tr(),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
@@ -317,144 +304,164 @@ class ClockCard extends HookConsumerWidget {
       return () => timer.value?.cancel();
     }, []);
 
-    return InkWell(
-      onTap: () {
-        context.router.push(EventHubRoute(name: 'me'));
-      },
-      child: Padding(
-        padding: compact
-            ? EdgeInsets.zero
-            : const EdgeInsets.symmetric(horizontal: _kCardPadding),
-        child: compact
-            ? Column(
-                mainAxisSize: .min,
-                crossAxisAlignment: .center,
-                children: [
-                  Icon(
-                    timeIcon,
-                    size: 32,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const Gap(8),
-                  Row(
-                    textBaseline: .alphabetic,
-                    crossAxisAlignment: .baseline,
-                    mainAxisAlignment: .center,
-                    spacing: 8,
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const Key('home-clock-calendar'),
+          borderRadius: BorderRadius.circular(SolRadius.sm),
+          onTap: () {
+            context.router.push(EventHubRoute(name: 'me'));
+          },
+          child: Padding(
+            padding: compact
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(horizontal: _kCardPadding),
+            child: compact
+                ? Column(
+                    mainAxisSize: .min,
+                    crossAxisAlignment: .center,
                     children: [
-                      Flexible(
-                        child: Text(
-                          '${time.value.hour.toString().padLeft(2, '0')}:${time.value.minute.toString().padLeft(2, '0')}:${time.value.second.toString().padLeft(2, '0')}',
-                          style: const TextStyle(
-                            fontFeatures: [FontFeature.tabularFigures()],
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                      Icon(
+                        timeIcon,
+                        size: 32,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const Gap(8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        textBaseline: .alphabetic,
+                        crossAxisAlignment: .baseline,
+                        mainAxisAlignment: .center,
+                        spacing: 8,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${time.value.hour.toString().padLeft(2, '0')}:${time.value.minute.toString().padLeft(2, '0')}:${time.value.second.toString().padLeft(2, '0')}',
+                              style: const TextStyle(
+                                fontFeatures: [FontFeature.tabularFigures()],
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              '${time.value.month.toString().padLeft(2, '0')}/${time.value.day.toString().padLeft(2, '0')}',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (isAuthenticated && countdowns != null)
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 5,
+                            children: [
+                              countdowns.when(
+                                data: (state) => state.items.isEmpty
+                                    ? Text('countdownEmpty').tr().fontSize(12)
+                                    : _buildCountdownText(
+                                        context,
+                                        state.items.first,
+                                      ),
+                                error: (err, _) =>
+                                    Text(err.toString()).fontSize(12),
+                                loading: () =>
+                                    const Text('loading').tr().fontSize(12),
+                              ),
+                            ],
                           ),
                         ),
+                    ],
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        timeIcon,
+                        size: 32,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
+                      const Gap(16),
                       Flexible(
-                        child: Text(
-                          '${time.value.month.toString().padLeft(2, '0')}/${time.value.day.toString().padLeft(2, '0')}',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.ideographic,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    '${time.value.hour.toString().padLeft(2, '0')}:${time.value.minute.toString().padLeft(2, '0')}:${time.value.second.toString().padLeft(2, '0')}',
+                                    style: const TextStyle(
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    '${time.value.month.toString().padLeft(2, '0')}/${time.value.day.toString().padLeft(2, '0')}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (isAuthenticated && countdowns != null)
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: 5,
+                                  children: [
+                                    countdowns.when(
+                                      data: (state) => state.items.isEmpty
+                                          ? Text(
+                                              'countdownEmpty',
+                                            ).tr().fontSize(12)
+                                          : _buildCountdownText(
+                                              context,
+                                              state.items.first,
+                                            ),
+                                      error: (err, _) =>
+                                          Text(err.toString()).fontSize(12),
+                                      loading: () => const Text(
+                                        'loading',
+                                      ).tr().fontSize(12),
+                                    ),
+                                  ],
+                                ),
                               ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  if (isAuthenticated && countdowns != null)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        spacing: 5,
-                        children: [
-                          countdowns.when(
-                            data: (state) => state.items.isEmpty
-                                ? Text('countdownEmpty').tr().fontSize(12)
-                                : _buildCountdownText(
-                                    context,
-                                    state.items.first,
-                                  ),
-                            error: (err, _) =>
-                                Text(err.toString()).fontSize(12),
-                            loading: () =>
-                                const Text('loading').tr().fontSize(12),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              )
-            : Row(
-                children: [
-                  Icon(
-                    timeIcon,
-                    size: 32,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const Gap(16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          spacing: 8,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.ideographic,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                '${time.value.hour.toString().padLeft(2, '0')}:${time.value.minute.toString().padLeft(2, '0')}:${time.value.second.toString().padLeft(2, '0')}',
-                                style: const TextStyle(
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            Flexible(
-                              child: Text(
-                                '${time.value.month.toString().padLeft(2, '0')}/${time.value.day.toString().padLeft(2, '0')}',
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (isAuthenticated && countdowns != null)
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              spacing: 5,
-                              children: [
-                                countdowns.when(
-                                  data: (state) => state.items.isEmpty
-                                      ? Text('countdownEmpty').tr().fontSize(12)
-                                      : _buildCountdownText(
-                                          context,
-                                          state.items.first,
-                                        ),
-                                  error: (err, _) =>
-                                      Text(err.toString()).fontSize(12),
-                                  loading: () =>
-                                      const Text('loading').tr().fontSize(12),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+          ),
+        ),
       ),
     );
   }

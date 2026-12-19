@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:island/core/theme.dart';
+import 'package:island/core/theme/workbench_theme.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,7 +13,7 @@ class HomeNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = WorkbenchPalette.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 600 ? 4 : 2;
@@ -32,12 +33,10 @@ class HomeNavigation extends StatelessWidget {
               SizedBox(
                 width: width,
                 child: Material(
-                  color: colors.surfaceContainerLow,
+                  color: colors.soft,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(SolRadius.sm),
-                    side: BorderSide(
-                      color: colors.outlineVariant.withValues(alpha: 0.4),
-                    ),
+                    side: BorderSide(color: colors.line),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -51,20 +50,21 @@ class HomeNavigation extends StatelessWidget {
                         padding: const EdgeInsets.all(SolSpace.md),
                         child: Row(
                           children: [
-                            Icon(icon, color: colors.primary, size: 20),
+                            Icon(icon, color: colors.accent, size: 20),
                             const SizedBox(width: SolSpace.sm),
                             Expanded(
                               child: Text(
                                 'home.shortcutTitle.$kind'.tr(),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w600,
+                                  color: colors.ink,
                                 ),
                               ),
                             ),
                             const SizedBox(width: SolSpace.sm),
                             Icon(
                               Symbols.chevron_right,
-                              color: colors.onSurfaceVariant,
+                              color: colors.muted,
                               size: 16,
                             ),
                           ],
