@@ -13,7 +13,6 @@ import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/chat/pods/messages_notifier.dart';
-import 'package:island/chat/pods/chat_account_status.dart';
 import 'package:island/chat/pods/chat_foreground_rooms.dart';
 import 'package:island/chat/pods/chat_outbox.dart';
 import 'package:island/chat/pods/chat_room.dart';
@@ -568,7 +567,6 @@ class ChatListBodyWidget extends HookConsumerWidget {
       chatGlobalSyncProvider,
     ); // Ensure global sync WebSocket listener is active
     final activeChatId = ref.watch(currentSubscribedChatIdProvider);
-    final accountStatus = ref.watch(chatAccountStatusProvider);
     final selectedTabValue = selectedTab.value;
     final db = ref.watch(databaseProvider);
     final client = ref.watch(chatApiProvider);
@@ -593,12 +591,6 @@ class ChatListBodyWidget extends HookConsumerWidget {
                 room: room,
                 isDirect: room.type == 1,
                 selected: activeChatId == room.id,
-                pushNotificationsSuppressed:
-                    accountStatus
-                        .whenData((data) => data)
-                        .value
-                        ?.isPushNotificationsSuppressed(room.id) ??
-                    false,
                 onTap: () => _navigateToChatRoom(context, room.id),
                 onDoubleTap: isMultiViewDesktopSupported
                     ? () => createChatWindow(room)
@@ -699,78 +691,6 @@ class ChatListBodyWidget extends HookConsumerWidget {
                       // capsule.
                       if (headerGap > 0)
                         SliverToBoxAdapter(child: SizedBox(height: headerGap)),
-                      // Global notification status indicator
-                      if (accountStatus
-                              .whenData((data) => data)
-                              .value
-                              ?.pushNotificationsMaySendForUnsubscribedRooms ==
-                          false)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              SolSpace.md,
-                              SolSpace.sm,
-                              SolSpace.md,
-                              0,
-                            ),
-                            child: Material(
-                              color: Theme.of(context).colorScheme.errorContainer
-                                  .withValues(alpha: 0.35),
-                              borderRadius: BorderRadius.circular(
-                                SolRadius.sm,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(SolSpace.md),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Icon(
-                                      Symbols.notifications_off,
-                                      size: 18,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.error,
-                                    ),
-                                    const SizedBox(width: SolSpace.sm),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'chatLimitedNotifications'.tr(),
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelLarge
-                                                ?.copyWith(
-                                                  color: Theme.of(
-                                                    context,
-                                                  ).colorScheme.error,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                          ),
-                                          const SizedBox(height: SolSpace.xxs),
-                                          Text(
-                                            'chatLimitedNotificationsHint'.tr(),
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                                  height: 1.25,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
                       // Quick access, styled like the explore feed's friend
                       // strip but without its floating card: the chat list is
                       // already one continuous surface, so the avatars sit

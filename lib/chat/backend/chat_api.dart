@@ -226,15 +226,6 @@ class ChatApiInterceptor extends Interceptor {
     if (path.startsWith('/messager/chat/realtime/')) {
       return _ApiResult(await _handleRealtime(path, method));
     }
-    if (path.startsWith('/messager/chat/accounts/me/status')) {
-      return _ApiResult({
-        'account_id': _backend.selfUid ?? '',
-        'has_active_subscriptions': true,
-        'has_any_web_socket_connection': true,
-        'push_notifications_may_send_for_unsubscribed_rooms': false,
-        'subscriptions': const [],
-      });
-    }
 
     final match = RegExp(
       r'^/messager/chat/([^/]+)(?:/(.*))?$',

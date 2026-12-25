@@ -6382,8 +6382,6 @@
   "filePreviewDetailsTitle": "File Details",
   "filePreviewOriginalUploader": "Original uploader",
   "filePreviewLoadingUploader": "Loading uploader…",
-  "chatLimitedNotifications": "Limited Notifications",
-  "chatLimitedNotificationsHint": "Push notifications are disabled for unsubscribed rooms",
   "chatNoRoomsInGroup": "No rooms assigned yet",
   "chatOnlineNames": "{} online",
   "chatOnlineNamesOverflow": "{} and {} more online",

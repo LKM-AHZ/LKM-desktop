@@ -6142,8 +6142,6 @@
   "filePreviewDetailsTitle": "檔案詳情",
   "filePreviewOriginalUploader": "原始上傳者",
   "filePreviewLoadingUploader": "正在載入上傳者…",
-  "chatLimitedNotifications": "通知受限",
-  "chatLimitedNotificationsHint": "未訂閱的房間已關閉推播通知",
   "chatNoRoomsInGroup": "此分組還沒有房間",
   "chatOnlineNames": "{} 線上",
   "chatOnlineNamesOverflow": "{} 等 {} 人線上",

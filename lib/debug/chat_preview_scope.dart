@@ -17,7 +17,6 @@ import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/chat/backend/chat_api.dart';
 import 'package:island/chat/backend/chat_realtime.dart';
 import 'package:island/chat/pods/messages_notifier.dart';
-import 'package:island/chat/pods/chat_account_status.dart';
 import 'package:island/chat/pods/chat_online_count.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_room_state.dart';
@@ -254,12 +253,6 @@ class _PreviewUnreadCount extends ChatUnreadCountNotifier {
   }
 }
 
-/// Returns null without starting the real notifier's 75-second poll.
-class _PreviewAccountStatus extends ChatAccountStatus {
-  @override
-  Future<SnChatAccountStatus?> build() async => null;
-}
-
 /// An unsubscribed room: no websocket frames, no typing/refresh timers.
 class _PreviewSubscribe extends ChatSubscribeNotifier {
   @override
@@ -321,7 +314,6 @@ chatPreviewOverrides({
     chatRoomJoinedProvider.overrideWith(_PreviewJoinedRooms.new),
     chatSummaryProvider.overrideWith(_PreviewSummaries.new),
     chatUnreadCountProvider.overrideWith(_PreviewUnreadCount.new),
-    chatAccountStatusProvider.overrideWith(_PreviewAccountStatus.new),
     chatGlobalSyncProvider.overrideWith(_PreviewGlobalSync.new),
     chatRoomProvider(
       kPreviewRoomId,

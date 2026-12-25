@@ -15,7 +15,6 @@ class ChatRoomListTile extends HookConsumerWidget {
   final SnChatRoom room;
   final bool isDirect;
   final bool selected;
-  final bool pushNotificationsSuppressed;
   final bool showPublicBadge;
   final Widget? subtitle;
   final Widget? trailing;
@@ -29,7 +28,6 @@ class ChatRoomListTile extends HookConsumerWidget {
     required this.room,
     this.isDirect = false,
     this.selected = false,
-    this.pushNotificationsSuppressed = false,
     this.showPublicBadge = false,
     this.subtitle,
     this.trailing,
@@ -193,17 +191,6 @@ class ChatRoomListTile extends HookConsumerWidget {
                               message: 'publicRoomTooltip'.tr(),
                               child: Icon(
                                 Icons.public,
-                                size: 13,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                          if (pushNotificationsSuppressed) ...[
-                            const SizedBox(width: SolSpace.xs),
-                            Tooltip(
-                              message: 'chatNotificationsSuspressed'.tr(),
-                              child: Icon(
-                                Icons.notifications_off_outlined,
                                 size: 13,
                                 color: colorScheme.onSurfaceVariant,
                               ),

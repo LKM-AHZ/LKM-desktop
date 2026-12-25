@@ -6353,8 +6353,6 @@
   "filePreviewDetailsTitle": "文件详情",
   "filePreviewOriginalUploader": "原始上传者",
   "filePreviewLoadingUploader": "正在加载上传者…",
-  "chatLimitedNotifications": "通知受限",
-  "chatLimitedNotificationsHint": "未订阅的房间已关闭推送通知",
   "chatNoRoomsInGroup": "此分组还没有房间",
   "chatOnlineNames": "{} 在线",
   "chatOnlineNamesOverflow": "{} 等 {} 人在线",
