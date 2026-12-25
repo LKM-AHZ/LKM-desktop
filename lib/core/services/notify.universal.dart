@@ -563,7 +563,7 @@ Future<void> subscribePushNotification(
   if (kIsWeb) {
     deviceToken = await FirebaseMessaging.instance.getToken(
       vapidKey:
-          "BFN2mkqyeI6oi4d2PAV4pfNyG3Jy0FBEblmmPrjmP0r5lHOPrxrcqLIWhM21R_cicF-j4Xhtr1kyDyDgJYRPLgU",
+          "BA79W112m9CaG-KFdCHSx1_F_nw-VRtrLqPNlPycalaADwKFLHuZKeksEL_uyfKbM58bef6E7A27CcdufuW-V2c",
     );
   } else if (Platform.isAndroid) {
     deviceToken = await FirebaseMessaging.instance.getToken();
