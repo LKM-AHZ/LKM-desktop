@@ -196,7 +196,7 @@ auto_route `RootStackRouter`).
   shell (see `lib/chat/widgets/call_window.dart`,
   `lib/shared/widgets/content/mini_player_window.dart`,
   `lib/chat/widgets/chat_window.dart`).
-- Register window cleanup in `lkmWindowObserver`
+- Register window cleanup in `AppWindowObserver`
   (`lib/core/desktop_window_observer.dart`) via `appWindowObservers`; add a
   `handleXxxWindowClosed(viewId)` next to the existing call/mini-player/chat
   handlers.

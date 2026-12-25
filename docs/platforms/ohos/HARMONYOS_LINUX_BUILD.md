@@ -189,7 +189,7 @@ SDK 原先将 `OhosAssetTarget` 的 hook OS 映射成 `linux`，导致 OHOS ARM6
 ```bash
 bash buildtools/ohos/patch-ohos-sdk.sh "$HOME/flutter"
 source buildtools/env-ohos.sh
-PATH="/usr/bin:$PATH" dart run buildtools/ohos/verify-ohos-native-assets.dart
+PATH="/usr/bin:$PATH" dart run buildtools/ohos/verify_ohos_native_assets.dart
 ```
 
 应用统一使用同版本本地 `code_assets 2.2.0`、`native_toolchain_c 0.19.6`，补齐 OHOS ABI、NDK target/sysroot 和链接规则。上述探针实际生成 ARM64 C++ 动态库，检查 ELF 及依赖，并拒绝错误架构。

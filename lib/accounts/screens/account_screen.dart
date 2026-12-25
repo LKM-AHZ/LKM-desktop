@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -36,21 +37,47 @@ class AccountListScreen extends StatelessWidget {
   }
 }
 
+/// The nested router that owns [AccountRoute]'s child pages.
+///
+/// From the account tab's page context `context.router` can be the root
+/// router; the account child router then sits one level deeper under the
+/// tabs router.
+StackRouter? _accountInnerRouter(BuildContext context) {
+  final router = context.router;
+  return router.innerRouterOf<StackRouter>(AccountRoute.name) ??
+      router
+          .innerRouterOf<TabsRouter>(TabsRoute.name)
+          ?.innerRouterOf<StackRouter>(AccountRoute.name);
+}
+
 @RoutePage()
 class AccountScreen extends HookConsumerWidget {
   const AccountScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The nested AutoRouter registers its controller during the first frame;
+    // rebuild once so `_accountInnerRouter` can attach its listener.
+    final innerReady = useState(false);
+    useEffect(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) innerReady.value = true;
+      });
+      return null;
+    }, []);
+
     final isWide = isWideScreen(context);
     if (!isWide) {
       return AppBackground(isRoot: true, child: const AutoRouter());
     }
+    // Keeps the nested router's state when the layout moves it between the
+    // offstage and visible slots.
+    final accountRouterKey = useMemoized(GlobalKey<AutoRouterState>.new);
 
     // 宽屏的 master-detail：只有进入具体子页（设置/贴纸等）时才分栏。
     // 停在默认子路由时右侧本来什么都没有，分栏会留下大片空白——此时让账户页
     // 居中占满，与桌面端其它单栏页面一致。
-    final inner = context.router.innerRouterOf<StackRouter>(AccountRoute.name);
+    final inner = _accountInnerRouter(context);
 
     return AppBackground(
       isRoot: true,
@@ -73,7 +100,7 @@ class AccountScreen extends HookConsumerWidget {
                 ),
                 // 保活嵌套路由的控制器：否则回到默认子路由时 AutoRouter 被卸载，
                 // 下一次 push 需要重新挂载整个子栈。
-                const Offstage(child: AutoRouter()),
+                Offstage(child: AutoRouter(key: accountRouterKey)),
               ],
             );
           }
@@ -88,7 +115,7 @@ class AccountScreen extends HookConsumerWidget {
                   ),
                 ),
                 const VerticalDivider(width: 1),
-                Flexible(flex: 3, child: const AutoRouter()),
+                Flexible(flex: 3, child: AutoRouter(key: accountRouterKey)),
               ],
             ),
           );
@@ -139,6 +166,11 @@ class _LkmAccountPage extends HookConsumerWidget {
     final dashboardEnabled = ref.watch(
       appSettingsProvider.select((settings) => settings.dashboardEnabled),
     );
+    // On wide screens this page sits beside the nested AutoRouter rather than
+    // inside it, so `context.router` would be the outer router and pushes of
+    // account child routes would never reach the detail pane.
+    StackRouter accountRouter() =>
+        _accountInnerRouter(context) ?? context.router;
 
     Future<void> signOut() async {
       final confirmed =
@@ -198,7 +230,7 @@ class _LkmAccountPage extends HookConsumerWidget {
         children: [
           _ProfileHeader(
             account: account,
-            onEdit: () => context.router.push(const AccountSettingsRoute()),
+            onEdit: () => accountRouter().push(const AccountSettingsRoute()),
             onAvatarTap: () => context.router.push(
               AccountProfileRoute(name: '', id: account.id),
             ),
@@ -258,7 +290,7 @@ class _LkmAccountPage extends HookConsumerWidget {
             leading: const Icon(Symbols.shield_person),
             trailing: const Icon(Symbols.chevron_right),
             title: Text('accountSettings'.tr()),
-            onTap: () => context.router.push(const AccountSettingsRoute()),
+            onTap: () => accountRouter().push(const AccountSettingsRoute()),
           ),
           ListTile(
             leading: const Icon(Symbols.settings),

@@ -147,7 +147,7 @@ refspec，或移开缓存让 Pub 重新克隆。
 | 全量 Dart 测试 | `PATH="/usr/bin:$PATH" flutter test --no-pub` |
 | 定向 OHOS 回归 | `PATH="/usr/bin:$PATH" flutter test --no-pub test_ohos/ohos_*.dart test_ohos/ohos_ui_compatibility_test.dart` |
 | ArkTS 后端逻辑 | `for s in test/platform/ohos/arkts/verify-ohos-*.mjs; do node "$s" || exit 1; done` |
-| native-assets 探针 | `PATH="/usr/bin:$PATH" dart run buildtools/ohos/verify-ohos-native-assets.dart` |
+| native-assets 探针 | `PATH="/usr/bin:$PATH" dart run buildtools/ohos/verify_ohos_native_assets.dart` |
 | debug HAP | `./buildtools/ohos/build-ohos.sh --debug` |
 | release HAP | `./buildtools/ohos/build-ohos.sh --release` |
 | 单独构建 | `flutter build hap --release --no-pub --no-codesign --target-platform ohos-arm64` |

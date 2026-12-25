@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
-import 'dart:ui' show PlatformDispatcher;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/config.dart';
@@ -29,7 +29,7 @@ final weatherExternalDioProvider = Provider<Dio>((ref) {
     BaseOptions(
       connectTimeout: const Duration(seconds: 3),
       receiveTimeout: const Duration(seconds: 5),
-      headers: {'User-Agent': kAppUserAgent},
+      headers: kIsWeb ? null : {'User-Agent': kAppUserAgent},
     ),
   );
   ref.onDispose(() => dio.close(force: true));

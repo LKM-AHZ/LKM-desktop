@@ -16,7 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
-  lkmWidgetsFlutterBinding();
+  AppWidgetsFlutterBinding();
   // Keep preview settings in memory, separate from the installed app.
   // This entry point is a visual fixture, so the testing store is intentional.
   // ignore: invalid_use_of_visible_for_testing_member

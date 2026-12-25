@@ -697,9 +697,12 @@ final stargateApiClientProvider = Provider<Dio>((ref) {
               // ignore
             }
 
-            final userAgent = ref.read(userAgentProvider);
-            if (userAgent.value != null) {
-              options.headers['User-Agent'] = userAgent.value;
+            // Browsers forbid scripting the User-Agent header.
+            if (!kIsWeb) {
+              final userAgent = ref.read(userAgentProvider);
+              if (userAgent.value != null) {
+                options.headers['User-Agent'] = userAgent.value;
+              }
             }
 
             return handler.next(options);
@@ -816,9 +819,12 @@ final apiClientProvider = Provider<Dio>((ref) {
               // ignore
             }
 
-            final userAgent = ref.read(userAgentProvider);
-            if (userAgent.value != null) {
-              options.headers['User-Agent'] = userAgent.value;
+            // Browsers forbid scripting the User-Agent header.
+            if (!kIsWeb) {
+              final userAgent = ref.read(userAgentProvider);
+              if (userAgent.value != null) {
+                options.headers['User-Agent'] = userAgent.value;
+              }
             }
 
             return handler.next(options);

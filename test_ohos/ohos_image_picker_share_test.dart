@@ -43,7 +43,7 @@ void main() {
         };
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      final previous = ImagePicker.platform;
+      final previous = ImagePickerPlatform.instance;
       ImagePickerOhos.registerWith();
       addTearDown(() => ImagePickerPlatform.instance = previous);
       final picker = ImagePicker();

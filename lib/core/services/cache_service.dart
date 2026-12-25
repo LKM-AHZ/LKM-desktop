@@ -39,6 +39,7 @@ class CacheService {
   static const _nativeChannel = MethodChannel('dev.solsynth.lkm/cache');
 
   static Future<DiskSpaceInfo?> getDiskSpace() async {
+    if (kIsWeb) return null;
     try {
       final free = await DiskSpace.getFreeDiskSpace;
       final total = await DiskSpace.getTotalDiskSpace;
@@ -80,7 +81,7 @@ class CacheService {
   }
 
   static Future<int> getNativeCacheSize() async {
-    if (!Platform.isIOS) return 0;
+    if (kIsWeb || !Platform.isIOS) return 0;
 
     try {
       final result = await _nativeChannel.invokeMethod<Map>(
@@ -96,7 +97,7 @@ class CacheService {
   }
 
   static Future<bool> clearNativeCache() async {
-    if (!Platform.isIOS) return false;
+    if (kIsWeb || !Platform.isIOS) return false;
 
     try {
       final result = await _nativeChannel.invokeMethod<bool>('clearImageCache');
@@ -115,7 +116,7 @@ class CacheService {
 
   static Future<bool> clearAllCaches() async {
     await clearFlutterCache();
-    if (Platform.isIOS) {
+    if (!kIsWeb && Platform.isIOS) {
       return await clearNativeCache();
     }
     return true;

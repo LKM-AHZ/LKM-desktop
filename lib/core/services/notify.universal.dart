@@ -505,7 +505,7 @@ StreamSubscription<WebSocketPacket> setupNotificationListener(
   return ws.dataStream.listen((pkt) async {
     if (pkt.type == "notifications.new" && pkt.data != null) {
       final notification = parsePushedNotification(pkt.data!);
-      if (notification == null) return;
+      if (notification == null || !context.mounted) return;
       await handleIncomingNotification(context, ref, notification);
     }
   });

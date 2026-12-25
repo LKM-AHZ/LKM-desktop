@@ -297,7 +297,7 @@ class UniversalVideoState extends ConsumerState<UniversalVideo> {
       aspectRatio: widget.aspectRatio != 1 ? widget.aspectRatio : null,
       fit: BoxFit.contain,
       controls: identical(widget.controls, _unsetControls)
-          ? (state) => _lkmVideoControls(state: state, owner: this)
+          ? (state) => _VideoControls(state: state, owner: this)
           : widget.controls,
       fill: const Color.fromARGB(0, 0, 0, 0),
       filterQuality: FilterQuality.high,
@@ -307,20 +307,20 @@ class UniversalVideoState extends ConsumerState<UniversalVideo> {
 
 /// Custom cinema-grade controls for [UniversalVideo], working identically in
 /// inline, fullscreen viewer, lightbox, and native fullscreen routes.
-class _lkmVideoControls extends StatefulWidget {
+class _VideoControls extends StatefulWidget {
   final VideoState state;
 
   /// The inline viewer that owns this video, used to detect when the shared
   /// player was disposed and to rebuild it on demand.
   final UniversalVideoState? owner;
 
-  const _lkmVideoControls({required this.state, this.owner});
+  const _VideoControls({required this.state, this.owner});
 
   @override
-  State<_lkmVideoControls> createState() => _lkmVideoControlsState();
+  State<_VideoControls> createState() => _VideoControlsState();
 }
 
-class _lkmVideoControlsState extends State<_lkmVideoControls> {
+class _VideoControlsState extends State<_VideoControls> {
   static const Duration _autoHideDelay = Duration(seconds: 3);
   static const List<double> _rates = MediaPlaybackController.playbackRates;
 

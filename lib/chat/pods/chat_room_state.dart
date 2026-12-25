@@ -960,7 +960,11 @@ class ChatRoomStateNotifier extends Notifier<ChatRoomState> {
 
     double alignment = 0.2;
     try {
+      // super_sliver_list marks this helper @visibleForTesting even though it
+      // is the only way to read an item's reveal offset for alignment math.
+      // ignore: invalid_use_of_visible_for_testing_member
       final offset0 = listController.getOffsetToReveal(anchorIdx, 0.0);
+      // ignore: invalid_use_of_visible_for_testing_member
       final offset1 = listController.getOffsetToReveal(anchorIdx, 1.0);
       final span = offset1 - offset0;
       if (span.abs() > 1e-3) {

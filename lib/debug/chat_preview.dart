@@ -29,7 +29,7 @@ const _page = String.fromEnvironment(
 const _dark = bool.fromEnvironment('CHAT_PREVIEW_DARK');
 
 Future<void> main() async {
-  lkmWidgetsFlutterBinding();
+  AppWidgetsFlutterBinding();
   // A separate in-memory preference store keeps installed app settings intact.
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});

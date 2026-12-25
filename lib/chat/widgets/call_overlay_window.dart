@@ -154,7 +154,7 @@ class CallOverlayWindowController {
     await _saveWindowBounds(id);
   }
 
-  /// Called by [lkmWindowObserver] when a native window is disposed.
+  /// Called by [AppWindowObserver] when a native window is disposed.
   void handleWindowClosed(int viewId) {
     if (_windowId != viewId) return;
     _clearWindowState();

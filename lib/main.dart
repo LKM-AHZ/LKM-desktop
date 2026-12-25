@@ -99,7 +99,7 @@ void main(List<String> args) async {
     _earlyLogs.add(record);
   });
 
-  final widgetsBinding = lkmWidgetsFlutterBinding();
+  final widgetsBinding = AppWidgetsFlutterBinding();
   // Cap Flutter's decoded RGBA image cache (off-heap/GPU memory) so feeds and
   // kept-alive tabs don't balloon native RSS.
   PaintingBinding.instance.imageCache.maximumSize = 200;
