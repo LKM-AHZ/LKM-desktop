@@ -155,8 +155,8 @@ auto_route `RootStackRouter`).
   `SolElevation`, `MediaChromeTokens`, etc.) rather than arbitrary spacing and
   radius values.
 - Strings come from EasyLocalization: `assets/i18n/<locale>.json` with
-  `en-US.json` as the fallback (there is no `en.json`). Use `.tr()`; add new
-  keys to `en-US.json`. `.locmanrc` describes the translation file pattern.
+  `en.json` as the fallback. Use `.tr()`; add new keys to `en.json`.
+  `.locmanrc` describes the translation file pattern.
 - Some surfaces have parallel web/native implementations selected by
   conditional imports:
   `import 'x.native.dart' if (dart.library.js_interop) 'x.web.dart';` or a

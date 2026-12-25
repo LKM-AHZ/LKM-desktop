@@ -74,7 +74,7 @@ void main() {
           UncontrolledProviderScope(
             container: container,
             child: EasyLocalization(
-              supportedLocales: const [Locale('en', 'US')],
+              supportedLocales: const [Locale('en')],
               path: 'assets/i18n',
               saveLocale: false,
               child: Builder(
@@ -169,7 +169,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: EasyLocalization(
-            supportedLocales: const [Locale('en', 'US')],
+            supportedLocales: const [Locale('en')],
             path: 'assets/i18n',
             saveLocale: false,
             child: Builder(

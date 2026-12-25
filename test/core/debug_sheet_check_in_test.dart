@@ -66,14 +66,14 @@ void main() {
             }),
           ],
           child: EasyLocalization(
-            supportedLocales: const [Locale('en', 'US')],
+            supportedLocales: const [Locale('en')],
             path: 'assets/i18n',
             saveLocale: false,
             child: Builder(
               builder: (context) => MaterialApp(
                 navigatorKey: router.navigatorKey,
-                locale: const Locale('en', 'US'),
-                supportedLocales: const [Locale('en', 'US')],
+                locale: const Locale('en'),
+                supportedLocales: const [Locale('en')],
                 localizationsDelegates: context.localizationDelegates,
                 // Same shape as main.dart: the overlay wraps the navigator.
                 builder: (context, child) => Overlay(

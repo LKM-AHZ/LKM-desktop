@@ -65,7 +65,7 @@ Future<void> _pumpSettings(
   WidgetTester tester,
   Map<String, Object> prefsValues, {
   Brightness brightness = Brightness.light,
-  Locale locale = const Locale('en', 'US'),
+  Locale locale = const Locale('en'),
 }) async {
   _probedAddresses.clear();
   SharedPreferences.setMockInitialValues(prefsValues);
@@ -363,7 +363,7 @@ void main() {
         tester,
         const {},
         brightness: brightness,
-        locale: const Locale('zh', 'CN'),
+        locale: const Locale('zh'),
       );
       expect(
         find.byKey(const ValueKey('settings-category-panel')),

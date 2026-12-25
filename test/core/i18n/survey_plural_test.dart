@@ -13,10 +13,10 @@ Map<String, dynamic> _load(String locale) =>
 
 Translations _translations(String locale) => Translations(_load(locale));
 
-void _use(Locale locale, Translations fallback) {
+void _use(Locale locale, String file, Translations fallback) {
   Localization.load(
     locale,
-    translations: _translations('${locale.languageCode}-${locale.countryCode}'),
+    translations: _translations(file),
     fallbackTranslations: fallback,
   );
 }
@@ -25,9 +25,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('survey question count pluralizes and localizes', () {
-    final en = _translations('en-US');
+    final en = _translations('en');
 
-    _use(const Locale('en', 'US'), en);
+    _use(const Locale('en'), 'en', en);
     expect(
       'surveyEditorQuestionsConfigured'.plural(0),
       '0 questions configured',
@@ -41,11 +41,11 @@ void main() {
       '3 questions configured',
     );
 
-    _use(const Locale('zh', 'CN'), en);
+    _use(const Locale('zh'), 'zh', en);
     expect('surveyEditorQuestionsConfigured'.plural(1), '已配置 1 个问题');
     expect('surveyEditorQuestionsConfigured'.plural(3), '已配置 3 个问题');
 
-    _use(const Locale('zh', 'TW'), en);
+    _use(const Locale('zh', 'TW'), 'zh-TW', en);
     expect('surveyEditorQuestionsConfigured'.plural(2), '已設定 2 個問題');
   });
 }

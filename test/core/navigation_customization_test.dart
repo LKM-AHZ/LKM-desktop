@@ -29,7 +29,7 @@ Future<ProviderContainer> _open(
   Size size = const Size(390, 900),
   Brightness brightness = Brightness.light,
   double textScale = 1,
-  Locale locale = const Locale('en', 'US'),
+  Locale locale = const Locale('en'),
   Map<String, Object> preferences = const {},
 }) async {
   tester.view.physicalSize = size;
@@ -241,7 +241,7 @@ void main() {
         size: size,
         textScale: scale,
         brightness: brightness,
-        locale: const Locale('zh', 'CN'),
+        locale: const Locale('zh'),
       );
       expect(
         find.byKey(const ValueKey('navigation-editor-save')).hitTestable(),

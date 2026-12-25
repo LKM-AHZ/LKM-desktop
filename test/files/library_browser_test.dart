@@ -86,7 +86,7 @@ Future<void> _open(
   LibraryQuery initial = const LibraryQuery(),
   AsyncValue<ApiPage<LkmFile>> files = const AsyncData(_page),
   ValueChanged<LibraryQuery>? changed,
-  Locale locale = const Locale('en', 'US'),
+  Locale locale = const Locale('en'),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -281,7 +281,7 @@ void main() {
         tester,
         size: Size(width, 900),
         initial: const LibraryQuery(category: 'physics-quantum'),
-        locale: const Locale('zh', 'CN'),
+        locale: const Locale('zh'),
       );
       await tester.pumpAndSettle();
       expect(find.text('基础学科'), findsOneWidget);

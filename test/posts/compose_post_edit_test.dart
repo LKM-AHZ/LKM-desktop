@@ -115,7 +115,7 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(
         EasyLocalization(
-          supportedLocales: const [Locale('en', 'US')],
+          supportedLocales: const [Locale('en')],
           path: 'assets/i18n',
           saveLocale: false,
           child: ProviderScope(
@@ -141,8 +141,8 @@ void main() {
             ],
             child: Builder(
               builder: (context) => mui.MaterialApp(
-                locale: const Locale('en', 'US'),
-                supportedLocales: const [Locale('en', 'US')],
+                locale: const Locale('en'),
+                supportedLocales: const [Locale('en')],
                 localizationsDelegates: [...context.localizationDelegates],
                 theme: mui.ThemeData(
                   colorScheme: mui.ColorScheme.fromSeed(

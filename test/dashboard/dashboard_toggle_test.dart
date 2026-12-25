@@ -87,7 +87,7 @@ Future<void> _pumpApp(
   bool withAccount = false,
   String initialPath = '/',
 }) async {
-  final locale = preview ? const Locale('zh', 'CN') : const Locale('en', 'US');
+  final locale = preview ? const Locale('zh') : const Locale('en');
   SharedPreferences.setMockInitialValues({
     kAppDashboardConfig: jsonEncode({
       'vertical_layouts': [],

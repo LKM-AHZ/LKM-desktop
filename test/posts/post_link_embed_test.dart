@@ -64,7 +64,7 @@ Future<void> _pump(
   await tester.runAsync(() async {
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('en', 'US')],
+        supportedLocales: const [Locale('en')],
         path: 'assets/i18n',
         saveLocale: false,
         child: Builder(
@@ -81,8 +81,8 @@ Future<void> _pump(
             child: mui.MaterialApp(
               navigatorKey: navigatorKey,
               navigatorObservers: [?observer],
-              locale: const Locale('en', 'US'),
-              supportedLocales: const [Locale('en', 'US')],
+              locale: const Locale('en'),
+              supportedLocales: const [Locale('en')],
               localizationsDelegates: context.localizationDelegates,
               theme: mui.ThemeData(
                 colorScheme: mui.ColorScheme.fromSeed(seedColor: Colors.indigo),

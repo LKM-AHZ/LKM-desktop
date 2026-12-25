@@ -117,13 +117,13 @@ Future<void> _pumpMessage(WidgetTester tester, SnChatMessage item) async {
   await tester.runAsync(() async {
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('en', 'US')],
+        supportedLocales: const [Locale('en')],
         path: 'assets/i18n',
         saveLocale: false,
         child: Builder(
           builder: (context) => MaterialApp(
-            locale: const Locale('en', 'US'),
-            supportedLocales: const [Locale('en', 'US')],
+            locale: const Locale('en'),
+            supportedLocales: const [Locale('en')],
             // The markdown body uses material_ui's SelectionArea, which
             // asserts on material_ui's own MaterialLocalizations.
             localizationsDelegates: [

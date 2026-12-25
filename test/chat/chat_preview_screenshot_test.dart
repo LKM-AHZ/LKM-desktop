@@ -119,8 +119,8 @@ Future<_Surface> _pump(
       UncontrolledProviderScope(
         container: container,
         child: EasyLocalization(
-          supportedLocales: const [Locale('zh', 'CN')],
-          startLocale: const Locale('zh', 'CN'),
+          supportedLocales: const [Locale('zh')],
+          startLocale: const Locale('zh'),
           path: 'assets/i18n',
           assetLoader: const _Translations(),
           saveLocale: false,
@@ -294,7 +294,7 @@ void main() {
     await EasyLocalization.ensureInitialized();
     _mockPlatformChannels();
     _translations =
-        jsonDecode(await rootBundle.loadString('assets/i18n/zh-CN.json'))
+        jsonDecode(await rootBundle.loadString('assets/i18n/zh.json'))
             as Map<String, dynamic>;
     await _loadFonts();
   });

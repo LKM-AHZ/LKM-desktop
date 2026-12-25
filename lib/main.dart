@@ -316,12 +316,12 @@ void main(List<String> args) async {
           textDirection: TextDirection.ltr,
           child: EasyLocalization(
             supportedLocales: const [
-              Locale('en', 'US'),
-              Locale('zh', 'CN'),
+              Locale('en'),
               Locale('zh', 'TW'),
+              Locale('zh'),
             ],
             path: 'assets/i18n',
-            fallbackLocale: const Locale('en', 'US'),
+            fallbackLocale: const Locale('en'),
             useFallbackTranslations: true,
             child: child,
           ),

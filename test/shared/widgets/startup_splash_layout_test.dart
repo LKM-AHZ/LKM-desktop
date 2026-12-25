@@ -31,7 +31,7 @@ Future<void> _pump(
   double textScale = 1,
   String status = 'Preparing local notifications',
   bool isErrored = false,
-  Locale locale = const Locale('en', 'US'),
+  Locale locale = const Locale('en'),
   String? actionLabel,
   VoidCallback? onAction,
 }) async {
@@ -40,7 +40,7 @@ Future<void> _pump(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     EasyLocalization(
-      supportedLocales: const [Locale('en', 'US'), Locale('zh', 'CN')],
+      supportedLocales: const [Locale('en'), Locale('zh')],
       startLocale: locale,
       path: 'assets/i18n',
       assetLoader: const _LoadedTranslations(),
@@ -148,7 +148,7 @@ void main() {
       await _pump(
         tester,
         const Size(390, 844),
-        locale: const Locale('zh', 'CN'),
+        locale: const Locale('zh'),
       );
       expect(find.text('理科迷'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -109,7 +109,7 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(
         EasyLocalization(
-          supportedLocales: const [Locale('en', 'US')],
+          supportedLocales: const [Locale('en')],
           path: 'assets/i18n',
           saveLocale: false,
           child: ProviderScope(
@@ -128,14 +128,14 @@ void main() {
             child: Builder(
               builder: (context) => MaterialApp(
                 navigatorKey: navigatorKey,
-                locale: const Locale('en', 'US'),
+                locale: const Locale('en'),
                 // main.dart's compatibility bridge gives every route a legacy
                 // `Material`; dropdown_button2 still needs one.
                 builder: (context, child) => legacy_material.Material(
                   type: legacy_material.MaterialType.transparency,
                   child: child ?? const SizedBox.shrink(),
                 ),
-                supportedLocales: const [Locale('en', 'US')],
+                supportedLocales: const [Locale('en')],
                 localizationsDelegates: context.localizationDelegates,
                 theme: ThemeData(
                   colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),

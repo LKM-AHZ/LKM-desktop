@@ -98,7 +98,7 @@ Future<void> _pump(
   await tester.runAsync(() async {
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('en', 'US')],
+        supportedLocales: const [Locale('en')],
         path: 'assets/i18n',
         saveLocale: false,
         child: UncontrolledProviderScope(

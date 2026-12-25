@@ -75,13 +75,13 @@ Future<double> _rowInset(WidgetTester tester, Size surface) async {
       UncontrolledProviderScope(
         container: container,
         child: EasyLocalization(
-          supportedLocales: const [Locale('en', 'US')],
+          supportedLocales: const [Locale('en')],
           path: 'assets/i18n',
           saveLocale: false,
           child: Builder(
             builder: (context) => MaterialApp(
-              locale: const Locale('en', 'US'),
-              supportedLocales: const [Locale('en', 'US')],
+              locale: const Locale('en'),
+              supportedLocales: const [Locale('en')],
               localizationsDelegates: context.localizationDelegates,
               // The sheet is a modal capped at 640dp, but `MediaQuery` inside
               // it still reports the whole window.

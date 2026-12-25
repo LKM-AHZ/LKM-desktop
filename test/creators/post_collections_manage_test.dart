@@ -123,13 +123,13 @@ Future<void> _pump(WidgetTester tester, _CollectionsBackend backend) async {
           sphereNetworkClientProvider.overrideWithValue(backend.client()),
         ],
         child: EasyLocalization(
-          supportedLocales: const [Locale('en', 'US')],
+          supportedLocales: const [Locale('en')],
           path: 'assets/i18n',
           saveLocale: false,
           child: Builder(
             builder: (context) => MaterialApp.router(
-              locale: const Locale('en', 'US'),
-              supportedLocales: const [Locale('en', 'US')],
+              locale: const Locale('en'),
+              supportedLocales: const [Locale('en')],
               localizationsDelegates: context.localizationDelegates,
               routerConfig: config,
             ),

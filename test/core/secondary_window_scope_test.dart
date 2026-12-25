@@ -105,13 +105,13 @@ Future<void> _pumpLeading(
   await tester.runAsync(() async {
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('en', 'US')],
+        supportedLocales: const [Locale('en')],
         path: 'assets/i18n',
         saveLocale: false,
         child: Builder(
           builder: (context) => MaterialApp(
-            locale: const Locale('en', 'US'),
-            supportedLocales: const [Locale('en', 'US')],
+            locale: const Locale('en'),
+            supportedLocales: const [Locale('en')],
             localizationsDelegates: context.localizationDelegates,
             home: Scaffold(
               appBar: AppBar(

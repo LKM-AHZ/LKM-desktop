@@ -65,8 +65,8 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: EasyLocalization(
-            supportedLocales: const [Locale('en', 'US')],
-            startLocale: const Locale('en', 'US'),
+            supportedLocales: const [Locale('en')],
+            startLocale: const Locale('en'),
             saveLocale: false,
             path: 'assets/i18n',
             assetLoader: const _Translations(),

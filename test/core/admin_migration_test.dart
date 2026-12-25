@@ -95,7 +95,7 @@ Future<void> _pump(WidgetTester tester, AdminApi api, Widget child) async {
   await tester.runAsync(() async {
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('en', 'US')],
+        supportedLocales: const [Locale('en')],
         path: 'assets/i18n',
         saveLocale: false,
         child: ProviderScope(

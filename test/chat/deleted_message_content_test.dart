@@ -82,13 +82,13 @@ Future<void> _pumpContent(WidgetTester tester, SnChatMessage item) async {
   await tester.runAsync(() async {
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('zh', 'CN')],
+        supportedLocales: const [Locale('zh')],
         path: 'assets/i18n',
         saveLocale: false,
         child: Builder(
           builder: (context) => MaterialApp(
-            locale: const Locale('zh', 'CN'),
-            supportedLocales: const [Locale('zh', 'CN')],
+            locale: const Locale('zh'),
+            supportedLocales: const [Locale('zh')],
             localizationsDelegates: context.localizationDelegates,
             home: ProviderScope(
               overrides: [

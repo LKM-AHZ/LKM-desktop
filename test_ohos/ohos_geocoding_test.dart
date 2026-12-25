@@ -35,8 +35,8 @@ void main() {
         };
       });
       try {
-        final cn = Geocoding(locale: const Locale('zh', 'CN'));
-        final en = Geocoding(locale: const Locale('en', 'US'));
+        final cn = Geocoding(locale: const Locale('zh'));
+        final en = Geocoding(locale: const Locale('en'));
         expect(await cn.isPresent(), true);
         final location = (await cn.locationFromAddress('杭州')).single;
         expect(location.latitude, 0.0);

@@ -263,16 +263,16 @@ class ChatWindowApp extends HookConsumerWidget {
 
     return EasyLocalization(
       supportedLocales: const [
-        Locale('en', 'US'),
-        Locale('zh', 'CN'),
+        Locale('en'),
         Locale('zh', 'TW'),
+        Locale('zh'),
         Locale('zh', 'OG'),
         Locale('ja', 'JP'),
         Locale('ko', 'KR'),
         Locale('es', 'ES'),
       ],
       path: 'assets/i18n',
-      fallbackLocale: const Locale('en', 'US'),
+      fallbackLocale: const Locale('en'),
       useFallbackTranslations: true,
       child: Builder(
         builder: (context) => MaterialApp.router(

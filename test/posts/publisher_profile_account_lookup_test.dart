@@ -153,7 +153,7 @@ Future<void> _pump(
   await tester.runAsync(() async {
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('en', 'US')],
+        supportedLocales: const [Locale('en')],
         path: 'assets/i18n',
         saveLocale: false,
         child: Builder(
@@ -220,8 +220,8 @@ void main() {
       publisher,
       accountStatusCalls: accountStatusCalls,
       page: (context) => MaterialApp(
-        locale: const Locale('en', 'US'),
-        supportedLocales: const [Locale('en', 'US')],
+        locale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
         localizationsDelegates: context.localizationDelegates,
         home: Scaffold(body: PublisherProfileContent(name: publisher.name)),
       ),
@@ -252,8 +252,8 @@ void main() {
       publisher,
       accountStatusCalls: <String>[],
       page: (context) => MaterialApp.router(
-        locale: const Locale('en', 'US'),
-        supportedLocales: const [Locale('en', 'US')],
+        locale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
         localizationsDelegates: context.localizationDelegates,
         routerConfig: _StubRouter().config(),
       ),
@@ -286,8 +286,8 @@ void main() {
       publisher,
       accountStatusCalls: accountStatusCalls,
       page: (context) => MaterialApp(
-        locale: const Locale('en', 'US'),
-        supportedLocales: const [Locale('en', 'US')],
+        locale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
         localizationsDelegates: context.localizationDelegates,
         home: Scaffold(body: PublisherProfileContent(name: publisher.name)),
       ),

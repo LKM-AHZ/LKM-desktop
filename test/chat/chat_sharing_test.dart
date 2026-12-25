@@ -60,8 +60,8 @@ Future<void> _pump(
     UncontrolledProviderScope(
       container: container,
       child: EasyLocalization(
-        supportedLocales: const [Locale('zh', 'CN')],
-        startLocale: const Locale('zh', 'CN'),
+        supportedLocales: const [Locale('zh')],
+        startLocale: const Locale('zh'),
         saveLocale: false,
         path: 'assets/i18n',
         assetLoader: const _Translations(),

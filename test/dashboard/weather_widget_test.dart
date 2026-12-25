@@ -12,7 +12,7 @@ class _Translations extends AssetLoader {
   const _Translations();
   @override
   Future<Map<String, dynamic>> load(String path, Locale locale) async =>
-      jsonDecode(File('assets/i18n/en-US.json').readAsStringSync())
+      jsonDecode(File('assets/i18n/en.json').readAsStringSync())
           as Map<String, dynamic>;
 }
 
@@ -57,8 +57,8 @@ void main() {
         });
         await tester.pumpWidget(
           EasyLocalization(
-            supportedLocales: const [Locale('en', 'US')],
-            startLocale: const Locale('en', 'US'),
+            supportedLocales: const [Locale('en')],
+            startLocale: const Locale('en'),
             path: 'unused',
             assetLoader: const _Translations(),
             child: ProviderScope(

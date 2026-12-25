@@ -31,7 +31,7 @@ class _Translations extends AssetLoader {
 
   @override
   Future<Map<String, dynamic>> load(String path, Locale locale) async =>
-      jsonDecode(File('assets/i18n/en-US.json').readAsStringSync())
+      jsonDecode(File('assets/i18n/en.json').readAsStringSync())
           as Map<String, dynamic>;
 }
 
@@ -46,7 +46,7 @@ Future<void> _open(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     EasyLocalization(
-      supportedLocales: const [Locale('en', 'US')],
+      supportedLocales: const [Locale('en')],
       path: 'assets/i18n',
       assetLoader: const _Translations(),
       child: ProviderScope(

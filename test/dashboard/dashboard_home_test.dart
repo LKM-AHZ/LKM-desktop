@@ -109,8 +109,8 @@ Future<(_Router, GlobalKey)> _pump(
     UncontrolledProviderScope(
       container: container,
       child: EasyLocalization(
-        supportedLocales: const [Locale('zh', 'CN')],
-        startLocale: const Locale('zh', 'CN'),
+        supportedLocales: const [Locale('zh')],
+        startLocale: const Locale('zh'),
         path: 'assets/i18n',
         assetLoader: const _Translations(),
         saveLocale: false,
@@ -146,7 +146,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
     _translations =
-        jsonDecode(await rootBundle.loadString('assets/i18n/zh-CN.json'))
+        jsonDecode(await rootBundle.loadString('assets/i18n/zh.json'))
             as Map<String, dynamic>;
     for (final (family, asset) in [
       ('Nunito', 'assets/fonts/Nunito-Regular.ttf'),

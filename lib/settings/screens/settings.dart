@@ -56,13 +56,11 @@ class SettingsScreen extends HookConsumerWidget {
   const SettingsScreen({super.key});
 
   String _getLanguageDisplayName(Locale locale) {
-    switch ('${locale.languageCode}-${locale.countryCode}') {
-      case 'en-US':
+    switch (locale.languageCode) {
+      case 'en':
         return 'English (US)';
-      case 'zh-CN':
-        return '简体中文';
-      case 'zh-TW':
-        return '繁體中文 (台灣)';
+      case 'zh':
+        return locale.countryCode == 'TW' ? '繁體中文 (台灣)' : '简体中文';
       default:
         return '${locale.languageCode}-${locale.countryCode}';
     }

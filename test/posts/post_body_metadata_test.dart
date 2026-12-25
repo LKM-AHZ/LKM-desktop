@@ -21,13 +21,13 @@ SnPost _post({int viewsTotal = 0, int awardedScore = 0}) {
 
 Widget _wrap(Widget child) {
   return EasyLocalization(
-    supportedLocales: const [Locale('en', 'US')],
+    supportedLocales: const [Locale('en')],
     path: 'assets/i18n',
     saveLocale: false,
     child: Builder(
       builder: (context) => mui.MaterialApp(
-        locale: const Locale('en', 'US'),
-        supportedLocales: const [Locale('en', 'US')],
+        locale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
         localizationsDelegates: context.localizationDelegates,
         theme: mui.ThemeData(
           colorScheme: mui.ColorScheme.fromSeed(seedColor: Colors.indigo),

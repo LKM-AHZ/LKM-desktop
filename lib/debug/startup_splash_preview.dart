@@ -33,12 +33,12 @@ Future<void> main() async {
     textDirection: TextDirection.ltr,
     child: EasyLocalization(
       supportedLocales: const [
-        Locale('zh', 'CN'),
-        Locale('en', 'US'),
+        Locale('en'),
         Locale('zh', 'TW'),
+        Locale('zh'),
       ],
-      fallbackLocale: const Locale('en', 'US'),
-      startLocale: const Locale('zh', 'CN'),
+      fallbackLocale: const Locale('en'),
+      startLocale: const Locale('zh'),
       saveLocale: false,
       path: 'assets/i18n',
       child: child,

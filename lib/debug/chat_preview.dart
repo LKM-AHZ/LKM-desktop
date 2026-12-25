@@ -50,9 +50,9 @@ Future<void> main() async {
     child: Directionality(
       textDirection: TextDirection.ltr,
       child: EasyLocalization(
-        supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
-        fallbackLocale: const Locale('en', 'US'),
-        startLocale: const Locale('zh', 'CN'),
+        supportedLocales: const [Locale('zh'), Locale('en')],
+        fallbackLocale: const Locale('en'),
+        startLocale: const Locale('zh'),
         saveLocale: false,
         path: 'assets/i18n',
         child: child,

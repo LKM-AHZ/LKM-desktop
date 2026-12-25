@@ -121,14 +121,14 @@ Future<ProviderContainer> _pump(
       UncontrolledProviderScope(
         container: owner,
         child: EasyLocalization(
-          supportedLocales: const [Locale('en', 'US')],
+          supportedLocales: const [Locale('en')],
           path: 'assets/i18n',
           saveLocale: false,
           child: Builder(
             builder: (context) => MaterialApp(
               localizationsDelegates: context.localizationDelegates,
-              supportedLocales: const [Locale('en', 'US')],
-              locale: const Locale('en', 'US'),
+              supportedLocales: const [Locale('en')],
+              locale: const Locale('en'),
               theme: ThemeData(splashFactory: InkRipple.splashFactory),
               home: RouterScope(
                 controller: router,

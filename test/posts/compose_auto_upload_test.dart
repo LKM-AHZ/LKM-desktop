@@ -120,7 +120,7 @@ void main() {
     final sharedPreferences = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('en', 'US')],
+        supportedLocales: const [Locale('en')],
         path: 'assets/i18n',
         saveLocale: false,
         child: ProviderScope(
