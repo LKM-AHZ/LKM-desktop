@@ -24,7 +24,7 @@ class DeeplinkService {
   StreamSubscription<LkmDeepLinkEvent>? _lkmDeepLinkSub;
   ProtocolListener? _protocolListener;
   static const MethodChannel _nativeChannel = MethodChannel(
-    'ltd.lkmahz.desktop/deeplink',
+    'com.phientist.desktop/deeplink',
   );
   void Function(Uri uri)? _onDeepLink;
   String Function()? _siteUrl;

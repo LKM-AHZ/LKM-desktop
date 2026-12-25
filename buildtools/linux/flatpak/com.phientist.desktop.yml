@@ -1,4 +1,4 @@
-id: ltd.lkmahz.desktop
+id: com.phientist.desktop
 runtime: org.freedesktop.Platform
 runtime-version: '24.08'
 sdk: org.freedesktop.Sdk
@@ -147,16 +147,16 @@ modules:
     build-commands:
       - mkdir -p /app/bin
       - cp -r bundle/* /app/bin/
-      - install -Dm644 ltd.lkmahz.desktop.desktop /app/share/applications/ltd.lkmahz.desktop.desktop
-      - install -Dm644 ltd.lkmahz.desktop.metainfo.xml /app/share/metainfo/ltd.lkmahz.desktop.metainfo.xml
-      - install -Dm644 ltd.lkmahz.desktop.png /app/share/icons/hicolor/256x256/apps/ltd.lkmahz.desktop.png
+      - install -Dm644 com.phientist.desktop.desktop /app/share/applications/com.phientist.desktop.desktop
+      - install -Dm644 com.phientist.desktop.metainfo.xml /app/share/metainfo/com.phientist.desktop.metainfo.xml
+      - install -Dm644 com.phientist.desktop.png /app/share/icons/hicolor/256x256/apps/com.phientist.desktop.png
     sources:
       - type: dir
         path: ../../../build/linux/x64/release/bundle
         dest: bundle
       - type: file
-        path: ltd.lkmahz.desktop.desktop
+        path: com.phientist.desktop.desktop
       - type: file
-        path: ltd.lkmahz.desktop.metainfo.xml
+        path: com.phientist.desktop.metainfo.xml
       - type: file
-        path: ltd.lkmahz.desktop.png
+        path: com.phientist.desktop.png

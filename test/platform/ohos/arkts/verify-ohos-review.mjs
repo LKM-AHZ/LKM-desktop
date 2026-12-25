@@ -30,7 +30,7 @@ const Plugin = loadArkTs(new URL(
 ])).default;
 let link;
 const context = {
-  abilityInfo: { bundleName: 'ltd.lkmahz.desktop' },
+  abilityInfo: { bundleName: 'com.phientist.desktop' },
   async openLink(value, options) {
     if (linkError) throw linkError;
     link = value;
@@ -66,7 +66,7 @@ assert.equal(acknowledged, false);
 completeReview();
 assert.deepEqual(await pending, ['success', null]);
 assert.deepEqual(await invoke('openStoreListing'), ['success', null]);
-assert.equal(link, 'https://appgallery.huawei.com/app/detail?id=ltd.lkmahz.desktop');
+assert.equal(link, 'https://appgallery.huawei.com/app/detail?id=com.phientist.desktop');
 await invoke('openStoreListing', 'example.app&other=value');
 assert.equal(link, 'https://appgallery.huawei.com/app/detail?id=example.app%26other%3Dvalue');
 linkError = { code: 401, message: 'Invalid context' };

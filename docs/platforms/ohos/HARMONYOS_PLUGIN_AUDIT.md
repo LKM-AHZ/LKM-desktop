@@ -156,7 +156,7 @@ OH-Flutter 扩展 `TargetPlatform.ohos`。纯 Dart/Flutter 包也可能因此无
 
 | 通道 | 当前用途 | OHOS 处理 |
 | --- | --- | --- |
-| `ltd.lkmahz.desktop/deeplink` | Apple 侧深链回调 | HAP Ability 接收 Want 并转发 Flutter；现有平台判断不覆盖 OHOS |
+| `com.phientist.desktop/deeplink` | Apple 侧深链回调 | HAP Ability 接收 Want 并转发 Flutter；现有平台判断不覆盖 OHOS |
 | `dev.solsynth.lkm/native_call` | Android 原生来电桥 | 需要鸿蒙来电/后台方案，不能只替换 CallKit 插件 |
 | `dev.solsynth.lkm/widget` | Android/iOS 桌面组件同步 | 当前手机判断会跳过 OHOS；鸿蒙卡片需另做原生入口 |
 | `dev.solsynth.lkm/app_icon` | Apple 更换图标 | 维持平台保护或提供明确回退 |

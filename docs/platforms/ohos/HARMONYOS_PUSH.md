@@ -13,7 +13,7 @@
 
 ## 外部开通与配置
 
-1. 在 AppGallery Connect 为 `ltd.lkmahz.desktop` 创建真实 HarmonyOS 应用，配置签名证书、
+1. 在 AppGallery Connect 为 `com.phientist.desktop` 创建真实 HarmonyOS 应用，配置签名证书、
    应用标识与 Push Kit 能力。将实际应用标识写入宿主配置，不能用 bundleName 代替 appId。
 2. 在华为开发者 API Console 对同一个项目创建服务帐号密钥，安全保管下载 JSON。
 3. 将 JSON 中的真实字段映射到以下服务端环境变量（通过部署平台 Secret 注入，不提交代码库）：

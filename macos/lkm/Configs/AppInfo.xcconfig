@@ -8,7 +8,7 @@
 PRODUCT_NAME = Phientist
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = ltd.lkmahz.desktop
+PRODUCT_BUNDLE_IDENTIFIER = com.phientist.desktop
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 LKM-AHZ. All rights reserved.

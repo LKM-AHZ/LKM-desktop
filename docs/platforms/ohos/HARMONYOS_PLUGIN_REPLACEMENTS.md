@@ -157,7 +157,7 @@ PATH="/usr/bin:$PATH" flutter test --no-pub \
 - 实际依赖解析：已成功；锁文件由 Pub 自动生成，Git 源与本地同版本移植统一由根 override 选择，各包来源见上表。
 - 最新 analyze：0 个 error、7 个 warning、59 个 info，退出码 1；本轮适配和新增测试的集中检查为 0 issue。
 - 最新 Flutter tests：889 通过、21 失败、3 跳过；新增 9 项回归通过。与第六阶段逐项比较，失败清单完全一致，无新增失败。仍未做替换前工具链基线。失败明细见 Linux 构建记录。
-- OHOS 宿主：固定 SDK 模板复用现有 `lib/`，bundleName 为 `ltd.lkmahz.desktop`，API 26。已修复原生资产被误映射为 Linux 的问题，第三阶段业务 debug / release HAP 均已在 Linux 本机构建成功；本轮继续以 release 验证新插件，含 ARM64 AOT 及所需原生库，运行验收尚未完成。最小工程三种模式的 HAP 均成功；业务真机测试尚未完成。
+- OHOS 宿主：固定 SDK 模板复用现有 `lib/`，bundleName 为 `com.phientist.desktop`，API 26。已修复原生资产被误映射为 Linux 的问题，第三阶段业务 debug / release HAP 均已在 Linux 本机构建成功；本轮继续以 release 验证新插件，含 ARM64 AOT 及所需原生库，运行验收尚未完成。最小工程三种模式的 HAP 均成功；业务真机测试尚未完成。
 
 ## SDK 切换状态
 

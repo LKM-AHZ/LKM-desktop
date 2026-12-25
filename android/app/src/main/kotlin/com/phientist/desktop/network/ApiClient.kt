@@ -1,4 +1,4 @@
-package ltd.lkmahz.desktop.network
+package com.phientist.desktop.network
 
 import android.content.Context
 import android.content.SharedPreferences

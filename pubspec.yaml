@@ -338,7 +338,7 @@ msix_config:
   display_name: 理科迷
   publisher_display_name: LKM-AHZ
   publisher: CN=LKM-AHZ
-  identity_name: ltd.lkmahz.desktop
+  identity_name: com.phientist.desktop
   msix_version: 3.9.0.0
   output_path: build
   # Otherwise the package is named after the Dart package ("island").

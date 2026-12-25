@@ -6,7 +6,7 @@ export class DeepLinkBridge implements MethodCallHandler {
   private pending: string[] = [];
   private ready: boolean = false;
   attach(messenger: BinaryMessenger): void {
-    this.channel = new MethodChannel(messenger, 'ltd.lkmahz.desktop/deeplink');
+    this.channel = new MethodChannel(messenger, 'com.phientist.desktop/deeplink');
     this.channel.setMethodCallHandler(this);
   }
   receive(raw: string | undefined): void {

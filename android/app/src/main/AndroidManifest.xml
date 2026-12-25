@@ -157,7 +157,7 @@
 
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="ltd.lkmahz.desktop.provider"
+            android:authorities="com.phientist.desktop.provider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

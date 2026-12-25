@@ -5,7 +5,7 @@
 		<key>AppGroupId</key>
 		<string>$(CUSTOM_GROUP_ID)</string>
 		<key>BUNDLE_ID</key>
-		<string>ltd.lkmahz.desktop</string>
+		<string>com.phientist.desktop</string>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>CFBundleDevelopmentRegion</key>
@@ -62,7 +62,7 @@
 		<key>NSAppIntentsConfiguration</key>
 		<dict>
 			<key>NSAppIntentsPackage</key>
-			<string>ltd.lkmahz.desktop</string>
+			<string>com.phientist.desktop</string>
 		</dict>
 		<key>NSAppIntentsMetadata</key>
 		<dict>

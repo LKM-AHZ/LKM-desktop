@@ -1,4 +1,4 @@
-package ltd.lkmahz.desktop
+package com.phientist.desktop
 
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
@@ -10,7 +10,7 @@ import io.flutter.embedding.android.FlutterFragmentActivity
 
 class MainActivity : FlutterFragmentActivity()
 {
-    private val CHANNEL = "ltd.lkmahz.desktop/notifications"
+    private val CHANNEL = "com.phientist.desktop/notifications"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

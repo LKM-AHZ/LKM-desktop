@@ -1,11 +1,11 @@
-package ltd.lkmahz.desktop.receiver
+package com.phientist.desktop.receiver
 
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.RemoteInput
-import ltd.lkmahz.desktop.network.ApiClient
+import com.phientist.desktop.network.ApiClient
 
 class ReplyReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

@@ -137,7 +137,7 @@ release 检查发现原缓存的 `const_finder` 使用另一 Dart SDK hash，已
 
 ### 业务应用验证
 
-业务应用使用仓库中的 `ohos/` 原生宿主，来自固定 SDK 模板。它通过 FlutterAbility / FlutterPage 加载现有 Flutter 引擎与 `lib/main.dart`，不是 WebView 应用；没有另一份业务实现。bundleName 为 `ltd.lkmahz.desktop`，兼容/目标 API 为 26。
+业务应用使用仓库中的 `ohos/` 原生宿主，来自固定 SDK 模板。它通过 FlutterAbility / FlutterPage 加载现有 Flutter 引擎与 `lib/main.dart`，不是 WebView 应用；没有另一份业务实现。bundleName 为 `com.phientist.desktop`，兼容/目标 API 为 26。
 
 ```bash
 source buildtools/env-ohos.sh

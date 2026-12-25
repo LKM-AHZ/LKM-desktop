@@ -12,7 +12,7 @@
 # ──────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-APP_ID="ltd.lkmahz.desktop"
+APP_ID="com.phientist.desktop"
 BINARY="phientist"
 RUNTIME="org.freedesktop.Platform"
 RUNTIME_VER="24.08"

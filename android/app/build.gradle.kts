@@ -18,7 +18,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "ltd.lkmahz.desktop"
+    namespace = "com.phientist.desktop"
     compileSdk = 37
     ndkVersion = "29.0.13113456"
 
@@ -30,7 +30,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "ltd.lkmahz.desktop"
+        applicationId = "com.phientist.desktop"
         manifestPlaceholders["lkmAppLinkHost"] = providers.gradleProperty("LKM_APP_LINK_HOST")
             .orElse(providers.environmentVariable("LKM_APP_LINK_HOST"))
             .orElse("localhost").get()

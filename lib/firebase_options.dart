@@ -14,65 +14,6 @@ import 'package:flutter/foundation.dart'
 ///   options: DefaultFirebaseOptions.currentPlatform,
 /// );
 /// ```
-const _projectId = String.fromEnvironment(
-  'FIREBASE_PROJECT_ID',
-  defaultValue: 'lkm-0x001',
-);
-const _senderId = String.fromEnvironment(
-  'FIREBASE_MESSAGING_SENDER_ID',
-  defaultValue: '961776991058',
-);
-const _storageBucket = String.fromEnvironment(
-  'FIREBASE_STORAGE_BUCKET',
-  defaultValue: 'lkm-0x001.firebasestorage.app',
-);
-const _webApiKey = String.fromEnvironment(
-  'FIREBASE_WEB_API_KEY',
-  defaultValue: 'AIzaSyCfgOdlcr7h8x8j0WKx_S2wXnGkOopq320',
-);
-const _webAppId = String.fromEnvironment(
-  'FIREBASE_WEB_APP_ID',
-  defaultValue: '1:961776991058:web:3a912c0eb14028e5f4188b',
-);
-const _webAuthDomain = String.fromEnvironment(
-  'FIREBASE_AUTH_DOMAIN',
-  defaultValue: 'lkm-0x001.firebaseapp.com',
-);
-const _webMeasurementId = String.fromEnvironment(
-  'FIREBASE_MEASUREMENT_ID',
-  defaultValue: 'G-JD1YEG9D6F',
-);
-const _androidApiKey = String.fromEnvironment(
-  'FIREBASE_ANDROID_API_KEY',
-  defaultValue: 'AIzaSyDvFNudXYs29uDtcCv6pFR8h5tXBs90FYk',
-);
-const _androidAppId = String.fromEnvironment(
-  'FIREBASE_ANDROID_APP_ID',
-  defaultValue: '1:961776991058:android:a8d3f7995b0b8e86f4188b',
-);
-const _iosApiKey = String.fromEnvironment(
-  'FIREBASE_IOS_API_KEY',
-  defaultValue: 'AIzaSyCzQIyiYKoYHTpGXhN-IjgMML8z797WVD8',
-);
-const _iosAppId = String.fromEnvironment(
-  'FIREBASE_IOS_APP_ID',
-  defaultValue: '1:961776991058:ios:727229d368cc47e1f4188b',
-);
-const _androidClientId = String.fromEnvironment(
-  'FIREBASE_ANDROID_CLIENT_ID',
-  defaultValue:
-      '961776991058-r4iv9qoio57ul7utbfpgfrda2etvtch8.apps.googleusercontent.com',
-);
-const _iosClientId = String.fromEnvironment(
-  'FIREBASE_IOS_CLIENT_ID',
-  defaultValue:
-      '961776991058-stt7et4qvn3cpscl4r61gl1hnlatqkig.apps.googleusercontent.com',
-);
-const _iosBundleId = String.fromEnvironment(
-  'FIREBASE_IOS_BUNDLE_ID',
-  defaultValue: 'dev.solsynth.lkm',
-);
-
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
@@ -97,52 +38,46 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: _webApiKey,
-    appId: _webAppId,
-    messagingSenderId: _senderId,
-    projectId: _projectId,
-    authDomain: _webAuthDomain,
-    storageBucket: _storageBucket,
-    measurementId: _webMeasurementId,
+    apiKey: 'AIzaSyAMezq6igyF0V1B7XRfj-XkfLWKbGwJrb8',
+    appId: '1:150450925494:web:c31078a8fdbabc116a5b17',
+    messagingSenderId: '150450925494',
+    projectId: 'phientist-16375',
+    authDomain: 'phientist-16375.firebaseapp.com',
+    storageBucket: 'phientist-16375.firebasestorage.app',
+    measurementId: 'G-6NF1G72JBQ',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: _androidApiKey,
-    appId: _androidAppId,
-    messagingSenderId: _senderId,
-    projectId: _projectId,
-    storageBucket: _storageBucket,
+    apiKey: 'AIzaSyD8TH7tkaHH_Vj8Mjoy-TI4bnKNQVsH0QE',
+    appId: '1:150450925494:android:60a805633bf268ff6a5b17',
+    messagingSenderId: '150450925494',
+    projectId: 'phientist-16375',
+    storageBucket: 'phientist-16375.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: _iosApiKey,
-    appId: _iosAppId,
-    messagingSenderId: _senderId,
-    projectId: _projectId,
-    storageBucket: _storageBucket,
-    androidClientId: _androidClientId,
-    iosClientId: _iosClientId,
-    iosBundleId: _iosBundleId,
+    apiKey: 'AIzaSyDmJK91NFZU5as7SIoB-fwTm1rw445EIik',
+    appId: '1:150450925494:ios:709bbf49666918866a5b17',
+    messagingSenderId: '150450925494',
+    projectId: 'phientist-16375',
+    storageBucket: 'phientist-16375.firebasestorage.app',
+    iosBundleId: 'com.phientist.desktop',
   );
-
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: _iosApiKey,
-    appId: _iosAppId,
-    messagingSenderId: _senderId,
-    projectId: _projectId,
-    storageBucket: _storageBucket,
-    androidClientId: _androidClientId,
-    iosClientId: _iosClientId,
-    iosBundleId: _iosBundleId,
+    apiKey: 'AIzaSyDmJK91NFZU5as7SIoB-fwTm1rw445EIik',
+    appId: '1:150450925494:ios:709bbf49666918866a5b17',
+    messagingSenderId: '150450925494',
+    projectId: 'phientist-16375',
+    storageBucket: 'phientist-16375.firebasestorage.app',
+    iosBundleId: 'com.phientist.desktop',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: _webApiKey,
-    appId: _webAppId,
-    messagingSenderId: _senderId,
-    projectId: _projectId,
-    authDomain: _webAuthDomain,
-    storageBucket: _storageBucket,
-    measurementId: _webMeasurementId,
+    apiKey: 'AIzaSyAMezq6igyF0V1B7XRfj-XkfLWKbGwJrb8',
+    appId: '1:150450925494:web:30b0acbbd9518d016a5b17',
+    messagingSenderId: '150450925494',
+    projectId: 'phientist-16375',
+    authDomain: 'phientist-16375.firebaseapp.com',
+    storageBucket: 'phientist-16375.firebasestorage.app',
+    measurementId: 'G-8RD2CF7243',
   );
 }

@@ -36,7 +36,7 @@ const Plugin=loadArkTs(new URL('../../../../packages/flutter_local_notifications
  ['@kit.ImageKit',{image}],['@ohos.i18n',{getTimeZone:()=>({getID:()=> 'Asia/Shanghai'})}],['@kit.NotificationKit',{notificationManager}],
  ['@ohos.app.ability.wantAgent',{getWantAgent:async info=>info,OperationType:{START_ABILITY:0},WantAgentFlags:{UPDATE_PRESENT_FLAG:1}}],
 ])).default;
-const plugin=new Plugin();const context={abilityInfo:{bundleName:'ltd.lkmahz.desktop',name:'EntryAbility'}};
+const plugin=new Plugin();const context={abilityInfo:{bundleName:'com.phientist.desktop',name:'EntryAbility'}};
 let listener;
 const binding={getAbility:()=>({context,launchWant:{parameters:{lkmNotification:true,lkmNotificationId:4,lkmNotificationPayload:'lkm://cold'}}}),addOnNewWantListener:value=>listener=value,removeOnNewWantListener:value=>{assert.equal(value,listener);listener=null;}};
 plugin.onAttachedToEngine({getBinaryMessenger:()=>({})});plugin.onAttachedToAbility(binding);
@@ -50,7 +50,7 @@ assert.match((await call('show',{id:1})).message,/permission denied/);
 assert.equal((await call('requestPermissions')).value,true);
 assert.equal((await call('show',{id:1,title:'Title',body:'Body',payload:'lkm://warm'})).value,null);
 assert.equal(shown[0].content.normal.title,'Title');
-assert.equal(shown[0].wantAgent.wants[0].bundleName,'ltd.lkmahz.desktop');
+assert.equal(shown[0].wantAgent.wants[0].bundleName,'com.phientist.desktop');
 assert.equal(shown[0].wantAgent.wants[0].parameters.lkmNotificationPayload,'lkm://warm');
 listener.onNewWant(shown[0].wantAgent.wants[0],{});assert.equal(callbacks.at(-1)[1].get('payload'),'lkm://warm');
 const count=callbacks.length;listener.onNewWant({parameters:{lkmNotification:true,lkmNotificationId:'bad',lkmNotificationPayload:'bad'}},{});assert.equal(callbacks.length,count);

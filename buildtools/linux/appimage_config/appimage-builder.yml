@@ -2,7 +2,7 @@ version: 1
 AppDir:
   path: AppDir
   app_info:
-    id: ltd.lkmahz.desktop
+    id: com.phientist.desktop
     name: Phientist
     icon: icon-padded.png
     version: 1.0
