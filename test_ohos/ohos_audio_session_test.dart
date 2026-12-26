@@ -2,6 +2,8 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'ohos_platform.dart';
+
 void main() {
   testWidgets(
     'OHOS audio focus denial and interruptions preserve the shared API',
@@ -49,6 +51,6 @@ void main() {
       expect(event.begin, isTrue);
       expect(event.type, AudioInterruptionType.pause);
     },
-    variant: TargetPlatformVariant({TargetPlatform.ohos}),
+    variant: TargetPlatformVariant({ohosTargetPlatform}),
   );
 }

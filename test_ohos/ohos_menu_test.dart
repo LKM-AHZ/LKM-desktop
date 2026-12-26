@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:super_native_extensions/raw_menu.dart' as raw;
 import 'package:super_native_extensions/src/menu_flutter.dart';
 
+import 'ohos_platform.dart';
+
 void main() {
   testWidgets('OHOS menus reuse the existing Flutter renderer', (tester) async {
     final context = await raw.MenuContext.instance();
@@ -32,5 +34,5 @@ void main() {
     expect(rendered, isTrue);
     expect(result.itemSelected, isTrue);
     handle.dispose();
-  }, variant: TargetPlatformVariant({TargetPlatform.ohos}));
+  }, variant: TargetPlatformVariant({ohosTargetPlatform}));
 }

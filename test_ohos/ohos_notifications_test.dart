@@ -4,13 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'ohos_platform.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'OHOS notification public API initializes and retains cold/warm payloads',
     () async {
       final previous = LinuxFlutterLocalNotificationsPlugin();
-      debugDefaultTargetPlatformOverride = TargetPlatform.ohos;
+      debugDefaultTargetPlatformOverride = ohosTargetPlatform;
       OhosFlutterLocalNotificationsPlugin.registerWith();
       const channel = MethodChannel(
         'dexterous.com/flutter/local_notifications',

@@ -8,9 +8,11 @@ import 'package:image_picker_ohos/image_picker_ohos.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'ohos_platform.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.ohos);
+  setUp(() => debugDefaultTargetPlatformOverride = ohosTargetPlatform);
   tearDown(() => debugDefaultTargetPlatformOverride = null);
   test(
     'OHOS picker keeps the current image/video API and readable XFiles',

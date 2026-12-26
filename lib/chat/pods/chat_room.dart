@@ -358,15 +358,17 @@ class ChatGlobalSyncNotifier extends _$ChatGlobalSyncNotifier {
         })
         .catchError((Object error, StackTrace stack) {
           _incomingGeneration[room] = generation + 1;
-          if (ref.mounted)
+          if (ref.mounted) {
             ref.read(chatBackendProvider).retryStored(room, session);
+          }
           Logger(
             'ChatSync',
           ).warning('Local chat persistence failed', error, stack);
         })
         .whenComplete(() {
-          if (identical(_incomingQueues[room], queued))
+          if (identical(_incomingQueues[room], queued)) {
             _incomingQueues.remove(room);
+          }
         });
     _incomingQueues[room] = queued;
     _incomingTail = queued;

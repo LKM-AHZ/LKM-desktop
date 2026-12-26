@@ -1,4 +1,3 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -6,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:island/creators/screens/survey/survey_list.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
-import 'package:island/route.gr.dart';
 import 'package:island/surveys/widgets/survey_stats_widget.dart';
 import 'package:island/core/network.dart';
 import 'package:island/shared/widgets/alert.dart';

@@ -2,11 +2,9 @@ import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/creators/signer.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
-import 'package:styled_widget/styled_widget.dart';
 
 class PublisherModal extends HookConsumerWidget {
   const PublisherModal({super.key});

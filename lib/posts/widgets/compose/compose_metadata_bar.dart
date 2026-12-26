@@ -7,7 +7,6 @@ import 'package:island/core/network.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
-import 'package:island/creators/signer.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/posts/pods/post_categories.dart';

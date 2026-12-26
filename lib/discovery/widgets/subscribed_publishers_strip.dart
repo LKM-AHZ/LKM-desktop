@@ -1,4 +1,3 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -7,7 +6,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/discovery/widgets/explore_card.dart';
 import 'package:island/posts/widgets/compose/filters/post_subscription_filter.dart';
-import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/hover_horizontal_scroll_list.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';

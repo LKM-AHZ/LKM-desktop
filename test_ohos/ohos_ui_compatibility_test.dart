@@ -4,18 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pinput/pinput.dart';
 
+import 'ohos_platform.dart';
+
 void main() {
   testWidgets('shared UI supports the OHOS platform and text input', (
     tester,
   ) async {
     expect(
-      VisualDensity.defaultDensityForPlatform(TargetPlatform.ohos),
+      VisualDensity.defaultDensityForPlatform(ohosTargetPlatform),
       VisualDensity.standard,
     );
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(platform: TargetPlatform.ohos),
+        theme: ThemeData(platform: ohosTargetPlatform),
         home: Scaffold(
           body: Column(
             children: [
@@ -36,5 +38,5 @@ void main() {
     await tester.pump();
     expect(find.text('Continue'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  }, variant: TargetPlatformVariant({TargetPlatform.ohos}));
+  }, variant: TargetPlatformVariant({ohosTargetPlatform}));
 }

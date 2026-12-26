@@ -4,6 +4,8 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:island/core/services/timezone/native.dart' as timezone;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'ohos_platform.dart';
+
 void main() {
   testWidgets('OHOS timezone identifiers keep the current TimezoneInfo API', (
     tester,
@@ -34,7 +36,7 @@ void main() {
       timezone.getMachineTz(),
       throwsA(isA<PlatformException>()),
     );
-  }, variant: TargetPlatformVariant({TargetPlatform.ohos}));
+  }, variant: TargetPlatformVariant({ohosTargetPlatform}));
 
   testWidgets('OHOS wakelock wire format matches the current Pigeon API', (
     tester,
@@ -89,5 +91,5 @@ void main() {
         ),
       ),
     );
-  }, variant: TargetPlatformVariant({TargetPlatform.ohos}));
+  }, variant: TargetPlatformVariant({ohosTargetPlatform}));
 }

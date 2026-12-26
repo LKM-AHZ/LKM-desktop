@@ -324,8 +324,9 @@ class CentrifugoClient implements ChatTransport {
       _acknowledged.clear();
       _dirtyCursors.clear();
       for (final wait in _waiting.values) {
-        if (!wait.isCompleted)
+        if (!wait.isCompleted) {
           wait.completeError(StateError('Chat cache reset'));
+        }
       }
     }
     final saved = _preferences?.getInt(_cursorKey(room)) ?? 0;
@@ -377,8 +378,9 @@ class CentrifugoClient implements ChatTransport {
         if (_syncAgain.remove(room)) continue;
         return;
       }
-      if ((_cursors[room] ?? 0) <= cursor)
+      if ((_cursors[room] ?? 0) <= cursor) {
         throw StateError('Chat sync did not advance');
+      }
     }
   }
 
@@ -393,8 +395,9 @@ class CentrifugoClient implements ChatTransport {
   /// Called only after the global message pipeline has committed the local row.
   @override
   void acknowledge(String room, int seq, String session) {
-    if (_closed || session != _sessionId || seq <= (_durable[room] ?? 0))
+    if (_closed || session != _sessionId || seq <= (_durable[room] ?? 0)) {
       return;
+    }
     final pending = _acknowledged.putIfAbsent(room, () => {});
     pending.add(seq);
     var cursor = _durable[room] ?? 0;
@@ -419,8 +422,9 @@ class CentrifugoClient implements ChatTransport {
     _cursors[room] = _durable[room] ?? 0;
     _acknowledged.remove(room);
     final wait = _waiting[room];
-    if (wait != null && !wait.isCompleted)
+    if (wait != null && !wait.isCompleted) {
       wait.completeError(StateError('Local chat persistence failed'));
+    }
   }
 
   void _flushCursors() {

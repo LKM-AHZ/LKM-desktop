@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_review/in_app_review.dart';
 
+import 'ohos_platform.dart';
+
 void main() {
   testWidgets('OHOS reviews use the existing API and native store routing', (
     tester,
@@ -45,5 +47,5 @@ void main() {
       review.openStoreListing(),
       throwsA(isA<PlatformException>()),
     );
-  }, variant: TargetPlatformVariant({TargetPlatform.ohos}));
+  }, variant: TargetPlatformVariant({ohosTargetPlatform}));
 }

@@ -11,7 +11,13 @@ import 'package:native_toolchain_c/native_toolchain_c.dart';
 Future<void> main() async {
   final ndk = Platform.environment['OHOS_NDK_HOME'];
   if (ndk == null) throw StateError('Source buildtools/env-ohos.sh first.');
-  if (Architecture.fromAbi(ffi.Abi.ohosArm64) != Architecture.arm64 ||
+  final ohosArm64 = ffi.Abi.values.firstWhere(
+    (abi) => abi.toString() == 'ohos_arm64',
+    orElse: () => throw StateError(
+      'OH-Flutter SDK with OHOS ABI is required to run this check.',
+    ),
+  );
+  if (Architecture.fromAbi(ohosArm64) != Architecture.arm64 ||
       OS.fromString('ohos') != OS.ohos ||
       OS.ohos.dylibFileName('probe') != 'libprobe.so') {
     throw StateError('OHOS asset protocol or ABI mapping is incorrect.');

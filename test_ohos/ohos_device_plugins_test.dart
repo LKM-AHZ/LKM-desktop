@@ -8,11 +8,13 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:mobile_scanner/src/method_channel/mobile_scanner_method_channel.dart';
 import 'package:quick_actions/quick_actions.dart';
 
+import 'ohos_platform.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.ohos);
+  setUp(() => debugDefaultTargetPlatformOverride = ohosTargetPlatform);
   tearDown(() => debugDefaultTargetPlatformOverride = null);
   test(
     'current quick actions preserves cold/warm launch and shortcut payload',

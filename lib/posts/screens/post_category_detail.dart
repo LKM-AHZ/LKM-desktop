@@ -11,7 +11,6 @@ import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/posts/pods/post_list.dart';
 import 'package:island/posts/widgets/compose/post_list.dart';
 import 'package:island/posts/widgets/compose/publishers_modal.dart';
-import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/response.dart';
