@@ -55,12 +55,18 @@ class SphereApi extends BaseApi {
   // Post collection endpoints
   // ==========================================
 
-  /// Lists collections owned by a publisher.
+  String _collectionBase(String name, {bool personal = false}) {
+    if (personal) return '$_pubBasePath/accounts/$name/collections';
+    return '$_pubBasePath/organizations/$name/collections';
+  }
+
+  /// Lists collections owned by a publisher or personal account.
   Future<List<SnPostCollection>> listPublisherCollections(
-    String publisherName,
-  ) async {
+    String publisherName, {
+    bool personal = false,
+  }) async {
     final response = await get<List<dynamic>>(
-      '$_pubBasePath/publishers/$publisherName/collections',
+      _collectionBase(publisherName, personal: personal),
     );
     return parseList(response, SnPostCollection.fromJson);
   }
@@ -69,9 +75,10 @@ class SphereApi extends BaseApi {
   Future<SnPostCollection> getPublisherCollection({
     required String publisherName,
     required String slug,
+    bool personal = false,
   }) async {
     final response = await get<Map<String, dynamic>>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug',
+      '${_collectionBase(publisherName, personal: personal)}/$slug',
     );
     return SnPostCollection.fromJson(response.data!);
   }
@@ -84,9 +91,10 @@ class SphereApi extends BaseApi {
     String? description,
     String? backgroundId,
     String? iconId,
+    bool personal = false,
   }) async {
     final response = await post<Map<String, dynamic>>(
-      '$_pubBasePath/publishers/$publisherName/collections',
+      _collectionBase(publisherName, personal: personal),
       data: {
         'slug': slug,
         'name': name,
@@ -108,6 +116,7 @@ class SphereApi extends BaseApi {
     bool clearBackground = false,
     String? iconId,
     bool clearIcon = false,
+    bool personal = false,
   }) async {
     final data = <String, dynamic>{};
     if (name != null) data['name'] = name;
@@ -123,7 +132,7 @@ class SphereApi extends BaseApi {
       data['icon_id'] = iconId;
     }
     final response = await patch<Map<String, dynamic>>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug',
+      '${_collectionBase(publisherName, personal: personal)}/$slug',
       data: data,
     );
     return SnPostCollection.fromJson(response.data!);
@@ -133,8 +142,11 @@ class SphereApi extends BaseApi {
   Future<void> deletePublisherCollection({
     required String publisherName,
     required String slug,
+    bool personal = false,
   }) async {
-    await delete('$_pubBasePath/publishers/$publisherName/collections/$slug');
+    await delete(
+      '${_collectionBase(publisherName, personal: personal)}/$slug',
+    );
   }
 
   /// Subscribes the current account to a collection, so newly published posts
@@ -142,9 +154,10 @@ class SphereApi extends BaseApi {
   Future<SnCategorySubscription> subscribeToCollection({
     required String publisherName,
     required String slug,
+    bool personal = false,
   }) async {
     final response = await post<Map<String, dynamic>>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug/subscribe',
+      '${_collectionBase(publisherName, personal: personal)}/$slug/subscribe',
       data: const <String, dynamic>{},
     );
     return SnCategorySubscription.fromJson(response.data!);
@@ -154,9 +167,10 @@ class SphereApi extends BaseApi {
   Future<void> unsubscribeFromCollection({
     required String publisherName,
     required String slug,
+    bool personal = false,
   }) async {
     await post<void>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug/unsubscribe',
+      '${_collectionBase(publisherName, personal: personal)}/$slug/unsubscribe',
     );
   }
 
@@ -165,10 +179,11 @@ class SphereApi extends BaseApi {
   Future<SnCategorySubscription?> getCollectionSubscriptionStatus({
     required String publisherName,
     required String slug,
+    bool personal = false,
   }) async {
     try {
       final response = await get<Map<String, dynamic>>(
-        '$_pubBasePath/publishers/$publisherName/collections/$slug/subscription',
+        '${_collectionBase(publisherName, personal: personal)}/$slug/subscription',
       );
       return SnCategorySubscription.fromJson(response.data!);
     } on DioException catch (e) {
@@ -183,9 +198,10 @@ class SphereApi extends BaseApi {
     required String slug,
     int offset = 0,
     int take = 20,
+    bool personal = false,
   }) async {
     final response = await get<List<dynamic>>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug/posts',
+      '${_collectionBase(publisherName, personal: personal)}/$slug/posts',
       queryParameters: {'offset': offset, 'take': take},
     );
     final totalCount = getTotalCount(response.headers);
@@ -198,9 +214,10 @@ class SphereApi extends BaseApi {
     required String publisherName,
     required String slug,
     required List<String> postIds,
+    bool personal = false,
   }) async {
     await put<void>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug/posts/reorder',
+      '${_collectionBase(publisherName, personal: personal)}/$slug/posts/reorder',
       data: {'post_ids': postIds},
     );
   }
@@ -210,9 +227,10 @@ class SphereApi extends BaseApi {
     required String publisherName,
     required String slug,
     required String postId,
+    bool personal = false,
   }) async {
     final response = await get<Map<String, dynamic>>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug/posts/$postId/prev',
+      '${_collectionBase(publisherName, personal: personal)}/$slug/posts/$postId/prev',
     );
     return SnPost.fromJson(response.data!);
   }
@@ -222,24 +240,24 @@ class SphereApi extends BaseApi {
     required String publisherName,
     required String slug,
     required String postId,
+    bool personal = false,
   }) async {
     final response = await get<Map<String, dynamic>>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug/posts/$postId/next',
+      '${_collectionBase(publisherName, personal: personal)}/$slug/posts/$postId/next',
     );
     return SnPost.fromJson(response.data!);
   }
 
   /// Adds a post to a collection.
-  ///
-  /// If [order] is null, the server appends to the end.
   Future<void> addPostToCollection({
     required String publisherName,
     required String slug,
     required String postId,
     int? order,
+    bool personal = false,
   }) async {
     await post<void>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug/posts',
+      '${_collectionBase(publisherName, personal: personal)}/$slug/posts',
       data: {'post_id': postId, 'order': order}
         ..removeWhere((_, v) => v == null),
     );
@@ -250,9 +268,10 @@ class SphereApi extends BaseApi {
     required String publisherName,
     required String slug,
     required String postId,
+    bool personal = false,
   }) async {
     await delete<void>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug/posts/$postId',
+      '${_collectionBase(publisherName, personal: personal)}/$slug/posts/$postId',
     );
   }
 
@@ -261,9 +280,10 @@ class SphereApi extends BaseApi {
     required String publisherName,
     required String slug,
     required List<String> postIds,
+    bool personal = false,
   }) async {
     await post<void>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug/posts/batch',
+      '${_collectionBase(publisherName, personal: personal)}/$slug/posts/batch',
       data: {'post_ids': postIds},
     );
   }
@@ -273,9 +293,10 @@ class SphereApi extends BaseApi {
     required String publisherName,
     required String slug,
     required List<String> postIds,
+    bool personal = false,
   }) async {
     await post<void>(
-      '$_pubBasePath/publishers/$publisherName/collections/$slug/posts/batch/remove',
+      '${_collectionBase(publisherName, personal: personal)}/$slug/posts/batch/remove',
       data: {'post_ids': postIds},
     );
   }
@@ -643,7 +664,7 @@ class SphereApi extends BaseApi {
   /// [username] - The publisher username.
   Future<SnPublisher> getPublisher(String username) async {
     final response = await get<Map<String, dynamic>>(
-      '$_basePath/publishers/$username',
+      '$_basePath/organizations/$username',
     );
     return SnPublisher.fromJson(response.data!);
   }
@@ -657,7 +678,7 @@ class SphereApi extends BaseApi {
     Map<String, dynamic>? metadata,
   }) async {
     final response = await post<Map<String, dynamic>>(
-      '$_basePath/publishers',
+      '$_basePath/organizations',
       data: {'name': name, ...?metadata},
     );
     return SnPublisher.fromJson(response.data!);
@@ -672,7 +693,7 @@ class SphereApi extends BaseApi {
     required Map<String, dynamic> data,
   }) async {
     final response = await patch<Map<String, dynamic>>(
-      '$_basePath/publishers/$username',
+      '$_basePath/organizations/$username',
       data: data,
     );
     return SnPublisher.fromJson(response.data!);
@@ -682,7 +703,7 @@ class SphereApi extends BaseApi {
   ///
   /// [username] - The publisher username.
   Future<void> deletePublisher(String username) async {
-    await delete('$_basePath/publishers/$username');
+    await delete('$_basePath/organizations/$username');
   }
 
   /// Leaves a publisher (removes the current user as a member).
@@ -691,7 +712,7 @@ class SphereApi extends BaseApi {
   ///
   /// [username] - The publisher username.
   Future<void> leavePublisher(String username) async {
-    await delete('$_basePath/publishers/$username/members/me');
+    await delete('$_basePath/organizations/$username/members/me');
   }
 
   /// Gets posts by a publisher.
@@ -705,7 +726,7 @@ class SphereApi extends BaseApi {
     int take = 20,
   }) async {
     final response = await get<List<dynamic>>(
-      '$_basePath/publishers/$username/posts',
+      '$_basePath/organizations/$username/posts',
       queryParameters: {'offset': offset, 'take': take},
     );
     final totalCount = getTotalCount(response.headers);
@@ -720,7 +741,7 @@ class SphereApi extends BaseApi {
     String username,
   ) async {
     final response = await get<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/subscription',
+      '$_basePath/organizations/$username/subscription',
     );
     return SnPublisherSubscriptionStatus.fromJson(response.data!);
   }
@@ -733,7 +754,7 @@ class SphereApi extends BaseApi {
     String username,
   ) async {
     final response = await post<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/subscribe',
+      '$_basePath/organizations/$username/subscribe',
       data: const <String, dynamic>{},
     );
     return SnPublisherSubscriptionStatus.fromJson(response.data!);
@@ -744,7 +765,7 @@ class SphereApi extends BaseApi {
     String username,
   ) async {
     final response = await post<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/unsubscribe',
+      '$_basePath/organizations/$username/unsubscribe',
     );
     return SnPublisherSubscriptionStatus.fromJson(response.data!);
   }
@@ -755,7 +776,7 @@ class SphereApi extends BaseApi {
     String username,
   ) async {
     final response = await get<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/relationship',
+      '$_basePath/organizations/$username/relationship',
     );
     return SnPublisherRelationship.fromJson(response.data!);
   }
@@ -763,7 +784,7 @@ class SphereApi extends BaseApi {
   /// Blocks a publisher.
   Future<SnPublisherRelationship> blockPublisher(String username) async {
     final response = await post<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/block',
+      '$_basePath/organizations/$username/block',
     );
     return SnPublisherRelationship.fromJson(response.data!);
   }
@@ -771,7 +792,7 @@ class SphereApi extends BaseApi {
   /// Removes a block from a publisher.
   Future<SnPublisherRelationship> unblockPublisher(String username) async {
     final response = await delete<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/block',
+      '$_basePath/organizations/$username/block',
     );
     return SnPublisherRelationship.fromJson(response.data!);
   }
@@ -779,7 +800,7 @@ class SphereApi extends BaseApi {
   /// Mutes a publisher without unsubscribing.
   Future<SnPublisherRelationship> mutePublisher(String username) async {
     final response = await post<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/mute',
+      '$_basePath/organizations/$username/mute',
     );
     return SnPublisherRelationship.fromJson(response.data!);
   }
@@ -787,20 +808,20 @@ class SphereApi extends BaseApi {
   /// Removes a mute from a publisher.
   Future<SnPublisherRelationship> unmutePublisher(String username) async {
     final response = await delete<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/mute',
+      '$_basePath/organizations/$username/mute',
     );
     return SnPublisherRelationship.fromJson(response.data!);
   }
 
   /// Lists the publishers the current account blocks.
   Future<List<SnPublisherSubscription>> getBlockedPublishers() async {
-    final response = await get<List<dynamic>>('$_basePath/publishers/blocked');
+    final response = await get<List<dynamic>>('$_basePath/organizations/blocked');
     return parseList(response, SnPublisherSubscription.fromJson);
   }
 
   /// Lists the publishers the current account mutes.
   Future<List<SnPublisherSubscription>> getMutedPublishers() async {
-    final response = await get<List<dynamic>>('$_basePath/publishers/muted');
+    final response = await get<List<dynamic>>('$_basePath/organizations/muted');
     return parseList(response, SnPublisherSubscription.fromJson);
   }
 
@@ -812,7 +833,7 @@ class SphereApi extends BaseApi {
     String? order,
   }) async {
     final response = await get<List<dynamic>>(
-      '$_basePath/publishers/subscriptions',
+      '$_basePath/organizations/subscriptions',
       queryParameters: {'offset': offset, 'take': take, 'order': ?order},
     );
     final totalCount = getTotalCount(response.headers);
@@ -828,7 +849,7 @@ class SphereApi extends BaseApi {
     String username,
   ) async {
     final response = await get<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/subscription/read-status',
+      '$_basePath/organizations/$username/subscription/read-status',
     );
     return SnPublisherSubscriptionReadStatus.fromJson(response.data!);
   }
@@ -839,7 +860,7 @@ class SphereApi extends BaseApi {
     DateTime? lastReadAt,
   }) async {
     final response = await put<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/subscription/read-status',
+      '$_basePath/organizations/$username/subscription/read-status',
       data: {'last_read_at': lastReadAt?.toUtc().toIso8601String()}
         ..removeWhere((_, value) => value == null),
     );
@@ -849,7 +870,7 @@ class SphereApi extends BaseApi {
   /// Marks every subscription as read.
   Future<int> markAllSubscriptionsRead() async {
     final response = await put<Map<String, dynamic>>(
-      '$_basePath/publishers/subscriptions/read-status',
+      '$_basePath/organizations/subscriptions/read-status',
     );
     return (response.data?['updated_count'] as int?) ?? 0;
   }
@@ -860,7 +881,7 @@ class SphereApi extends BaseApi {
     required bool notify,
   }) async {
     final response = await patch<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/subscription/me/notify',
+      '$_basePath/organizations/$username/subscription/me/notify',
       data: {'notify': notify},
     );
     return SnPublisherSubscription.fromJson(response.data!);
@@ -873,7 +894,7 @@ class SphereApi extends BaseApi {
     int take = 20,
   }) async {
     final response = await get<List<dynamic>>(
-      '$_basePath/publishers/$username/subscribers',
+      '$_basePath/organizations/$username/subscribers',
       queryParameters: {'offset': offset, 'take': take},
     );
     final totalCount = getTotalCount(response.headers);
@@ -886,7 +907,7 @@ class SphereApi extends BaseApi {
     String username,
   ) async {
     final response = await get<List<dynamic>>(
-      '$_basePath/publishers/$username/subscription/requests',
+      '$_basePath/organizations/$username/subscription/requests',
     );
     return parseList(response, SnPublisherSubscription.fromJson);
   }
@@ -897,7 +918,7 @@ class SphereApi extends BaseApi {
     String requestId,
   ) async {
     final response = await post<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/subscription/requests/$requestId/approve',
+      '$_basePath/organizations/$username/subscription/requests/$requestId/approve',
     );
     return SnPublisherSubscription.fromJson(response.data!);
   }
@@ -909,7 +930,7 @@ class SphereApi extends BaseApi {
     String? reason,
   }) async {
     final response = await post<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/subscription/requests/$requestId/reject',
+      '$_basePath/organizations/$username/subscription/requests/$requestId/reject',
       data: {'reason': reason},
     );
     return SnPublisherSubscription.fromJson(response.data!);
@@ -919,7 +940,7 @@ class SphereApi extends BaseApi {
   ///
   /// [name] - The publisher name.
   Future<double> getPublisherRating(String name) async {
-    final response = await get<double>('$_basePath/publishers/$name/rating');
+    final response = await get<double>('$_basePath/organizations/$name/rating');
     return response.data!;
   }
 
@@ -934,7 +955,7 @@ class SphereApi extends BaseApi {
     int offset = 0,
   }) async {
     final response = await get<List<dynamic>>(
-      '$_basePath/publishers/$name/rating/history',
+      '$_basePath/organizations/$name/rating/history',
       queryParameters: {'take': take, 'offset': offset},
     );
     final totalCount = getTotalCount(response.headers);
@@ -949,7 +970,7 @@ class SphereApi extends BaseApi {
     String name,
   ) async {
     final response = await get<Map<String, dynamic>>(
-      '$_basePath/publishers/$name/rating/overview',
+      '$_basePath/organizations/$name/rating/overview',
     );
     return SnPublisherRatingOverview.fromJson(response.data!);
   }
@@ -963,7 +984,7 @@ class SphereApi extends BaseApi {
     int offset = 0,
   }) async {
     final response = await get<List<dynamic>>(
-      '$_basePath/publishers/leaderboard',
+      '$_basePath/organizations/leaderboard',
       queryParameters: {'take': take, 'offset': offset},
     );
     final totalCount = getTotalCount(response.headers);
@@ -978,7 +999,7 @@ class SphereApi extends BaseApi {
     String username,
   ) async {
     final response = await get<List<dynamic>>(
-      '$_basePath/publishers/$username/features',
+      '$_basePath/organizations/$username/features',
     );
     return parseList(response, SnPostFeaturedRecord.fromJson);
   }
@@ -988,7 +1009,7 @@ class SphereApi extends BaseApi {
   /// [username] - The publisher username.
   Future<SnHeatmap> getPublisherHeatmap(String username) async {
     final response = await get<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/heatmap',
+      '$_basePath/organizations/$username/heatmap',
     );
     return SnHeatmap.fromJson(response.data!);
   }
@@ -1105,7 +1126,7 @@ class SphereApi extends BaseApi {
   }) async {
     final response = await post<Map<String, dynamic>>(
       '$_basePath/posts/tags',
-      queryParameters: {'pub': ?publisherName},
+      queryParameters: {'org': ?publisherName},
       data: {'slug': slug, 'name': ?name, 'description': ?description},
     );
     return SnPostTag.fromJson(response.data!);
@@ -1125,7 +1146,7 @@ class SphereApi extends BaseApi {
   }) async {
     final response = await patch<Map<String, dynamic>>(
       '$_basePath/posts/tags/$slug',
-      queryParameters: {'pub': ?publisherName},
+      queryParameters: {'org': ?publisherName},
       data: {'name': ?name, 'description': ?description},
     );
     return SnPostTag.fromJson(response.data!);
@@ -1141,7 +1162,7 @@ class SphereApi extends BaseApi {
   }) async {
     final response = await post<Map<String, dynamic>>(
       '$_basePath/posts/tags/$slug/claim',
-      queryParameters: {'pub': ?publisherName},
+      queryParameters: {'org': ?publisherName},
     );
     return SnPostTag.fromJson(response.data!);
   }
@@ -1158,7 +1179,7 @@ class SphereApi extends BaseApi {
   }) async {
     final response = await post<Map<String, dynamic>>(
       '$_basePath/posts/tags/$slug/release',
-      queryParameters: {'pub': ?publisherName},
+      queryParameters: {'org': ?publisherName},
     );
     return SnPostTag.fromJson(response.data!);
   }
@@ -1177,7 +1198,7 @@ class SphereApi extends BaseApi {
   }) async {
     final response = await patch<Map<String, dynamic>>(
       '$_basePath/posts/tags/$slug/protect',
-      queryParameters: {'pub': ?publisherName},
+      queryParameters: {'org': ?publisherName},
       data: {'is_protected': isProtected},
     );
     return SnPostTag.fromJson(response.data!);
@@ -1190,7 +1211,7 @@ class SphereApi extends BaseApi {
   Future<SnTagQuota> getProtectedTagQuota({String? publisherName}) async {
     final response = await get<Map<String, dynamic>>(
       '$_basePath/posts/tags/quota',
-      queryParameters: {'pub': ?publisherName},
+      queryParameters: {'org': ?publisherName},
     );
     return SnTagQuota.fromJson(response.data!);
   }
@@ -1351,7 +1372,7 @@ class SphereApi extends BaseApi {
   /// [accountId] - The account ID.
   Future<List<SnPublisher>> getAccountPublishers(String accountId) async {
     final response = await get<List<dynamic>>(
-      '$_basePath/publishers/of/$accountId',
+      '$_basePath/organizations/of/$accountId',
     );
     return parseList(response, SnPublisher.fromJson);
   }
@@ -1433,7 +1454,7 @@ class SphereApi extends BaseApi {
     bool? isDiscoverable,
   }) async {
     final response = await patch<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/fediverse',
+      '$_basePath/organizations/$username/fediverse',
       data: {
         if (actorType != null) 'actor_type': actorType,
         if (isLocked != null) 'is_locked': isLocked,
@@ -1446,7 +1467,7 @@ class SphereApi extends BaseApi {
   /// Gets the ActivityPub actor status of a publisher owned by the user.
   Future<SnActorStatusResponse> getPublisherActor(String username) async {
     final response = await get<Map<String, dynamic>>(
-      '$_basePath/publishers/$username/fediverse',
+      '$_basePath/organizations/$username/fediverse',
     );
     return SnActorStatusResponse.fromJson(response.data!);
   }

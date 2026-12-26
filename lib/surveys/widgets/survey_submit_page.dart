@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/creators/screens/survey/survey_list.dart';
+import 'package:island/posts/screens/publisher_profile.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/surveys/widgets/survey_submit.dart';
 import 'package:island/route.gr.dart';
@@ -199,7 +200,7 @@ class _PublisherChip extends StatelessWidget {
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
       side: BorderSide.none,
       onPressed: () {
-        context.router.push(PublisherProfileRoute(name: publisher.name));
+        openPublisherProfile(context, publisher);
       },
     );
   }

@@ -33,7 +33,7 @@ class _CollectionsBackend {
         onRequest: (options, handler) {
           final path = options.path;
           if (options.method == 'GET' &&
-              path == '/sphere/publishers/pub/collections') {
+              path == '/sphere/organizations/pub/collections') {
             handler.resolve(
               Response(
                 requestOptions: options,
@@ -51,7 +51,7 @@ class _CollectionsBackend {
             return;
           }
           if (options.method == 'GET' &&
-              path == '/sphere/publishers/pub/collections/field-notes/posts') {
+              path == '/sphere/organizations/pub/collections/field-notes/posts') {
             handler.resolve(
               Response(
                 requestOptions: options,
@@ -70,7 +70,7 @@ class _CollectionsBackend {
           }
           if (options.method == 'PUT' &&
               path ==
-                  '/sphere/publishers/pub/collections/field-notes/posts/reorder') {
+                  '/sphere/organizations/pub/collections/field-notes/posts/reorder') {
             final body = Map<String, dynamic>.from(options.data as Map);
             reorders.add(List<String>.from(body['post_ids'] as List));
             handler.resolve(Response(requestOptions: options, statusCode: 200));

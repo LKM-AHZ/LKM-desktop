@@ -28,6 +28,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import 'package:island/posts/screens/publisher_profile.dart';
 
 part 'board.g.dart';
 
@@ -1586,7 +1587,7 @@ class _BoardPublisherTile extends StatelessWidget {
 
     return InkWell(
       onTap: () {
-        context.router.push(PublisherProfileRoute(name: publisher.name));
+        openPublisherProfile(context, publisher);
       },
       borderRadius: BorderRadius.circular(8),
       child: Container(

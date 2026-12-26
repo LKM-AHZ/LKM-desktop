@@ -111,7 +111,7 @@ class StickerPacksNotifier extends AsyncNotifier<PaginationState<SnStickerPack>>
         queryParameters: {
           'offset': fetchedCount.toString(),
           'take': pageSize,
-          'pub': arg,
+          'org': arg,
         },
       );
 
@@ -178,7 +178,7 @@ class StickerPackForm extends HookConsumerWidget {
             'prefix': prefixController.text,
             'icon_id': icon.value,
           },
-          queryParameters: {'pub': pubName},
+          queryParameters: {'org': pubName},
           options: Options(method: packId == null ? 'POST' : 'PATCH'),
         );
         if (!context.mounted) return;

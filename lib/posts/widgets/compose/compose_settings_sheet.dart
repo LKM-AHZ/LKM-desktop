@@ -6,7 +6,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/creators/screens/posts/post_collections_manage.dart';
+import 'package:island/posts/pods/post_collections.dart';
 import 'package:island/posts/pods/post_categories.dart';
 import 'package:island/posts/widgets/compose/compose_schedule.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
@@ -64,7 +64,12 @@ class ComposeSettingsSheet extends HookConsumerWidget {
     final isIndividualPublisher = state.currentPublisher.value?.type == 0;
     final publisherCollections =
         publisherName != null && publisherName.isNotEmpty
-        ? ref.watch(publisherCollectionsProvider(publisherName))
+        ? ref.watch(
+            publisherCollectionsProvider((
+              name: publisherName,
+              personal: isIndividualPublisher,
+            )),
+          )
         : null;
 
     final languages = [

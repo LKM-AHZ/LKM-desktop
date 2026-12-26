@@ -11,13 +11,14 @@ import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/hover_horizontal_scroll_list.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:island/posts/screens/publisher_profile.dart';
 
 /// Horizontal strip of subscribed publishers with new-content / live indicators.
 ///
 /// Visual language mirrors the chat list pinned rooms strip: avatar + label,
 /// optional selection ring, and a compact status badge.
 ///
-/// Data comes from `GET /sphere/publishers/subscriptions?order=latest_posted_at`
+/// Data comes from `GET /sphere/organizations/subscriptions?order=latest_posted_at`
 /// and read markers are updated via the subscription read-status APIs.
 class SubscribedPublishersStrip extends HookConsumerWidget {
   final List<String> selectedPublisherNames;
@@ -101,9 +102,7 @@ class SubscribedPublishersStrip extends HookConsumerWidget {
                         isSelected: isSelected,
                       ),
                       onLongPress: () {
-                        context.router.push(
-                          PublisherProfileRoute(name: publisher.name),
-                        );
+                        openPublisherProfile(context, publisher);
                       },
                     ),
                   );

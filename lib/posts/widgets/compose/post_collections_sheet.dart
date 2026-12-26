@@ -17,6 +17,7 @@ class PostCollectionsSheet extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final publisherName = post.publisher?.name;
+    final isPersonal = post.publisher?.type == 0;
     final isLoading = useState(false);
     final collections = useState<List<SnPostCollection>>([]);
 
@@ -31,6 +32,7 @@ class PostCollectionsSheet extends HookConsumerWidget {
         final client = ref.read(sphereNetworkClientProvider);
         final items = await client.sphere.listPublisherCollections(
           publisherName,
+          personal: isPersonal,
         );
         collections.value = items;
       } catch (err) {
@@ -69,12 +71,14 @@ class PostCollectionsSheet extends HookConsumerWidget {
             publisherName: publisherName,
             slug: slug,
             postId: post.id,
+            personal: isPersonal,
           );
         } else {
           await client.sphere.addPostToCollection(
             publisherName: publisherName,
             slug: slug,
             postId: post.id,
+            personal: isPersonal,
           );
         }
         onChanged?.call();

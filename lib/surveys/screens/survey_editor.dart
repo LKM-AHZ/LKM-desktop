@@ -486,12 +486,16 @@ class _SurveyEditorScreenState extends ConsumerState<SurveyEditorScreen> {
       final Response res = await (isUpdate
           ? dio.patch(
               path,
-              queryParameters: {'pub': widget.initialPublisher},
+              queryParameters: widget.initialPublisher == null
+                  ? null
+                  : {'org': widget.initialPublisher},
               data: body,
             )
           : dio.post(
               path,
-              queryParameters: {'pub': widget.initialPublisher},
+              queryParameters: widget.initialPublisher == null
+                  ? null
+                  : {'org': widget.initialPublisher},
               data: body,
             ));
 

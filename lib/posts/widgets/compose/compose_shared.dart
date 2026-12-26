@@ -23,6 +23,7 @@ import 'package:island/core/database.dart';
 import 'package:island/data/database.dart';
 import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/network.dart';
+import 'package:island/creators/signer.dart';
 import 'package:island/tasks/models/app_task.dart';
 import 'package:island/tasks/pods/tasks_notifier.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
@@ -63,6 +64,8 @@ class ComposeState {
   final ValueNotifier<String?> thumbnailId;
   // Collection IDs to assign the post to on creation
   final ValueNotifier<List<String>> collectionIds;
+  // Co-authors credited alongside the signing account
+  final ValueNotifier<List<SnAccount>> coauthors;
   Timer? _autoSaveTimer;
 
   /// Solar block editor (Island Editor-based, Notion-like) over markdown blocks,
@@ -114,8 +117,10 @@ class ComposeState {
     List<Map<String, dynamic>>? embeds,
     String? thumbnailId,
     List<String>? collectionIds,
+    List<SnAccount>? coauthors,
   }) : embeds = ValueNotifier<List<Map<String, dynamic>>>(embeds ?? []),
        thumbnailId = ValueNotifier<String?>(thumbnailId),
+       coauthors = ValueNotifier<List<SnAccount>>(coauthors ?? []),
        collectionIds = ValueNotifier<List<String>>(collectionIds ?? []),
        lastOwnPostPublishedAt = ValueNotifier<DateTime?>(null),
        chainWithPrevious = ValueNotifier<bool>(true),
@@ -295,6 +300,7 @@ class ComposeSubmissionSnapshot {
   final List<Map<String, dynamic>> embeds;
   final String? thumbnailId;
   final List<String> collectionIds;
+  final List<String> coauthorIds;
   final String? originalPostId;
   final String? repliedPostId;
   final String? forwardedPostId;
@@ -321,6 +327,7 @@ class ComposeSubmissionSnapshot {
     required this.embeds,
     required this.thumbnailId,
     required this.collectionIds,
+    required this.coauthorIds,
     required this.originalPostId,
     required this.repliedPostId,
     required this.forwardedPostId,
@@ -448,6 +455,7 @@ class ComposeLogic {
       embeds: embeds,
       thumbnailId: thumbnailId,
       collectionIds: collectionIds,
+      coauthors: List<SnAccount>.from(originalPost?.coauthors ?? const []),
     );
   }
 
@@ -488,6 +496,7 @@ class ComposeLogic {
       embeds: embeds,
       thumbnailId: thumbnailId,
       collectionIds: collectionIds,
+      coauthors: List<SnAccount>.from(draft.coauthors),
     );
   }
 
@@ -517,6 +526,7 @@ class ComposeLogic {
             ?.map((e) => e.toString())
             .toList() ??
         <String>[];
+    state.coauthors.value = List<SnAccount>.from(draft.coauthors);
     state.scheduledAt.value = scheduledTimeOf(draft);
   }
 
@@ -558,6 +568,7 @@ class ComposeLogic {
           .toList(),
       thumbnailId: state.thumbnailId.value,
       collectionIds: List<String>.from(state.collectionIds.value),
+      coauthorIds: state.coauthors.value.map((e) => e.id).toList(),
       originalPostId: serverBackedPostId(originalPost),
       repliedPostId: repliedPost?.id,
       forwardedPostId: forwardedPost?.id,
@@ -847,6 +858,8 @@ class ComposeLogic {
         'embed_view': state.embedView.value!.toJson(),
       if (state.collectionIds.value.isNotEmpty)
         'collection_ids': state.collectionIds.value,
+      if (state.coauthors.value.isNotEmpty)
+        'coauthor_ids': state.coauthors.value.map((e) => e.id).toList(),
       'drafted_at': now,
       'published_at': null,
     };
@@ -854,7 +867,7 @@ class ComposeLogic {
     // Use raw Dio call since we need custom endpoint and query parameters
     final response = await client.dio.request(
       endpoint,
-      queryParameters: {'pub': publisherName},
+      queryParameters: signerQueryParams(state.currentPublisher.value),
       data: payload,
       options: Options(
         method: state.cloudDraftId.value == null ? 'POST' : 'PATCH',
@@ -1729,6 +1742,8 @@ class ComposeLogic {
           'embed_view': state.embedView.value!.toJson(),
         if (state.collectionIds.value.isNotEmpty)
           'collection_ids': state.collectionIds.value,
+        if (state.coauthors.value.isNotEmpty)
+          'coauthor_ids': state.coauthors.value.map((e) => e.id).toList(),
       };
 
       final effectivePayload = payload;
@@ -1762,7 +1777,7 @@ class ComposeLogic {
           // scheduled time instead of saving it back as a draft.
           final response = await client.dio.request(
             '/sphere/posts/${state.cloudDraftId.value}',
-            queryParameters: {'pub': publisherName},
+            queryParameters: signerQueryParams(state.currentPublisher.value),
             data: {...effectivePayload, 'published_at': scheduledAtIso},
             options: Options(method: 'PATCH'),
           );
@@ -1770,7 +1785,7 @@ class ComposeLogic {
         } else {
           await client.dio.request(
             '/sphere/posts/${state.cloudDraftId.value}',
-            queryParameters: {'pub': publisherName},
+            queryParameters: signerQueryParams(state.currentPublisher.value),
             data: {
               ...effectivePayload,
               'drafted_at': DateTime.now().toUtc().toIso8601String(),
@@ -1780,14 +1795,14 @@ class ComposeLogic {
           );
           final publishResp = await client.dio.post(
             '/sphere/posts/${state.cloudDraftId.value}/publish',
-            queryParameters: {'pub': publisherName},
+            queryParameters: signerQueryParams(state.currentPublisher.value),
           );
           post = SnPost.fromJson(publishResp.data);
         }
       } else {
         final response = await client.dio.request(
           endpoint,
-          queryParameters: {'pub': publisherName},
+          queryParameters: signerQueryParams(state.currentPublisher.value),
           data: effectivePayload,
           options: Options(method: isNewPost ? 'POST' : 'PATCH'),
         );
@@ -2089,6 +2104,8 @@ class ComposeLogic {
           'embed_view': snapshot.embedView!.toJson(),
         if (snapshot.collectionIds.isNotEmpty)
           'collection_ids': snapshot.collectionIds,
+        if (snapshot.coauthorIds.isNotEmpty)
+          'coauthor_ids': snapshot.coauthorIds,
         if (snapshot.scheduledAtIso != null)
           'published_at': snapshot.scheduledAtIso
         else if (snapshot.publishNow)
@@ -2108,7 +2125,7 @@ class ComposeLogic {
         if (snapshot.scheduledAtIso != null) {
           final response = await client.dio.request(
             '/sphere/posts/$cloudDraftId',
-            queryParameters: {'pub': publisherName},
+            queryParameters: signerQueryParams(snapshot.publisher),
             data: {
               ...effectivePayload,
               'published_at': snapshot.scheduledAtIso,
@@ -2119,7 +2136,7 @@ class ComposeLogic {
         } else {
           await client.dio.request(
             '/sphere/posts/$cloudDraftId',
-            queryParameters: {'pub': publisherName},
+            queryParameters: signerQueryParams(snapshot.publisher),
             data: {
               ...effectivePayload,
               'drafted_at': DateTime.now().toUtc().toIso8601String(),
@@ -2129,7 +2146,7 @@ class ComposeLogic {
           );
           final publishResp = await client.dio.post(
             '/sphere/posts/$cloudDraftId/publish',
-            queryParameters: {'pub': publisherName},
+            queryParameters: signerQueryParams(snapshot.publisher),
           );
           post = SnPost.fromJson(publishResp.data);
         }
@@ -2138,7 +2155,7 @@ class ComposeLogic {
             '/sphere${isNewPost ? '/posts' : '/posts/${snapshot.originalPostId}'}';
         final response = await client.dio.request(
           endpoint,
-          queryParameters: {'pub': publisherName},
+          queryParameters: signerQueryParams(snapshot.publisher),
           data: effectivePayload,
           options: Options(method: isNewPost ? 'POST' : 'PATCH'),
         );
@@ -2401,6 +2418,7 @@ class ComposeLogic {
     state.submitting.dispose();
     state.attachmentProgress.dispose();
     state.currentPublisher.dispose();
+    state.coauthors.dispose();
     state.tags.dispose();
     state.categories.dispose();
     state.embedView.dispose();

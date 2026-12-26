@@ -36,7 +36,7 @@ class SurveyListNotifier
     final queryParams = {
       'offset': fetchedCount.toString(),
       'take': pageSize,
-      if (arg != null) 'pub': arg,
+      if (arg != null) 'org': arg,
     };
 
     final response = await client.get(

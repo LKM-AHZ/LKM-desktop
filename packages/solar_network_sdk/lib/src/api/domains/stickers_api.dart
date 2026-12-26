@@ -33,7 +33,7 @@ class StickersApi extends BaseApi {
       queryParameters: {
         'offset': offset,
         'take': take,
-        'pub': ?pubName,
+        'org': ?pubName,
         'order': ?order,
         'query': ?query,
       },
@@ -69,7 +69,7 @@ class StickersApi extends BaseApi {
   }) async {
     return post<Map<String, dynamic>>(
       _basePath,
-      queryParameters: {'pub': publisherName},
+      queryParameters: {'org': publisherName},
       data: {
         'icon_id': ?iconId,
         'name': name,

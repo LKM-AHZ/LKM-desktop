@@ -19,6 +19,7 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:island/posts/screens/publisher_profile.dart';
 
 part 'post_category_detail.g.dart';
 
@@ -643,7 +644,7 @@ class _TagDetailCard extends StatelessWidget {
           InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () {
-              context.router.push(PublisherProfileRoute(name: owner.name));
+              openPublisherProfile(context, owner);
             },
             child: Container(
               padding: const EdgeInsets.all(10),

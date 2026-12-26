@@ -45,8 +45,12 @@ class ComposeSurveySheet extends HookConsumerWidget {
                 children: [
                   // Link/Select existing survey list
                   PaginationList(
-                    provider: surveyListNotifierProvider(pub?.name),
-                    notifier: surveyListNotifierProvider(pub?.name).notifier,
+                    provider: surveyListNotifierProvider(
+                      pub?.type == 1 ? pub?.name : null,
+                    ),
+                    notifier: surveyListNotifierProvider(
+                      pub?.type == 1 ? pub?.name : null,
+                    ).notifier,
                     itemBuilder: (context, index, survey) {
                       return ListTile(
                         leading: const Icon(Symbols.how_to_vote, fill: 1),
@@ -142,11 +146,15 @@ class ComposeSurveySheet extends HookConsumerWidget {
                             onPressed: isPushing.value
                                 ? null
                                 : () async {
-                                    if (pub == null) {
+                                    if (selectedPublisher.value == null) {
                                       errorText.value = 'publisherCannotBeEmpty'
                                           .tr();
                                       return;
                                     }
+                                    final orgName =
+                                        selectedPublisher.value!.type == 1
+                                        ? selectedPublisher.value!.name
+                                        : null;
                                     errorText.value = null;
 
                                     isPushing.value = true;
@@ -159,7 +167,7 @@ class ComposeSurveySheet extends HookConsumerWidget {
                                           enableDrag: false,
                                           builder: (context) =>
                                               SurveyEditorScreen(
-                                                initialPublisher: pub?.name,
+                                                initialPublisher: orgName,
                                               ),
                                         );
 

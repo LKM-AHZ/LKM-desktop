@@ -6,7 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/screens/me/account_settings.dart'
     as account_settings;
 import 'package:island/accounts/pods/account_pod.dart';
-import 'package:island/creators/screens/publishers_form.dart';
+import 'package:island/creators/signer.dart';
 import 'package:island/core/network.dart';
 import 'package:island/posts/models/compose.dart';
 import 'package:island/posts/screens/compose_post.dart';
@@ -30,7 +30,7 @@ class PostQuickReply extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final publishers = ref.watch(publishersManagedProvider);
+    final publishers = ref.watch(signersManagedProvider);
     final publishingSettings = ref.watch(
       account_settings.publishingSettingsProvider,
     );
@@ -97,7 +97,7 @@ class PostQuickReply extends HookConsumerWidget {
             else
               'replied_post_id': parent.id,
           },
-          queryParameters: {'pub': currentPublisher.value?.name},
+          queryParameters: signerQueryParams(currentPublisher.value),
         );
         contentController.clear();
         onPosted?.call();

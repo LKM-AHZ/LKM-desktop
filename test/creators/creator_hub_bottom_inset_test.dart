@@ -147,7 +147,7 @@ void main() {
     expect(tester.takeException(), isNull);
     // Rendered from the catalog, not the raw key.
     expect(
-      find.text('Pick / create a publisher to get started.'),
+      find.text('Pick or create an organization to get started.'),
       findsOneWidget,
     );
     expect(find.byIcon(Symbols.add), findsWidgets);

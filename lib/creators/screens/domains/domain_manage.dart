@@ -22,7 +22,7 @@ Future<List<SnPublisherVerifiedDomain>> publisherDomains(
 ) async {
   final client = ref.watch(lkmApiSessionProvider).client;
   return client.getList(
-    '/sphere/publishers/$publisherName/domains',
+    '/sphere/organizations/$publisherName/domains',
     parseItem: SnPublisherVerifiedDomain.fromJson,
   );
 }
@@ -50,7 +50,7 @@ class CreatorDomainManageScreen extends HookConsumerWidget {
         await ref
             .read(lkmApiSessionProvider)
             .client
-            .delete('/sphere/publishers/$pubName/domains/$domainId');
+            .delete('/sphere/organizations/$pubName/domains/$domainId');
         ref.invalidate(publisherDomainsProvider(pubName));
       } catch (err) {
         showErrorAlert(err);
@@ -63,7 +63,7 @@ class CreatorDomainManageScreen extends HookConsumerWidget {
         await ref
             .read(lkmApiSessionProvider)
             .client
-            .post('/sphere/publishers/$pubName/domains/$domainId/recheck');
+            .post('/sphere/organizations/$pubName/domains/$domainId/recheck');
         ref.invalidate(publisherDomainsProvider(pubName));
       } catch (err) {
         showErrorAlert(err);
@@ -221,7 +221,7 @@ class _AddDomainSheet extends HookConsumerWidget {
             .read(lkmApiSessionProvider)
             .client
             .post(
-              '/sphere/publishers/$pubName/domains',
+              '/sphere/organizations/$pubName/domains',
               body: {'domain': domain},
             );
         ref.invalidate(publisherDomainsProvider(pubName));

@@ -5,6 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/network.dart';
+import 'package:island/posts/pods/post_collections.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/core/widgets/content/image_picker_editor.dart';
 import 'package:island/discovery/widgets/explore_card.dart';
@@ -18,11 +19,6 @@ import 'package:island/posts/widgets/compose/post_card_tile.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
-final publisherCollectionsProvider = FutureProvider.autoDispose
-    .family<List<SnPostCollection>, String>((ref, pubName) async {
-      final client = ref.watch(sphereNetworkClientProvider);
-      return client.sphere.listPublisherCollections(pubName);
-    });
 
 final collectionPostsProvider = FutureProvider.autoDispose
     .family<PaginatedResult<SnPost>, (String, String)>((ref, args) async {
@@ -79,11 +75,11 @@ class CreatorPostCollectionsScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final collections = ref.watch(publisherCollectionsProvider(pubName));
+    final collections = ref.watch(publisherCollectionsProvider((name: pubName, personal: false)));
 
     Future<void> reload() async {
-      ref.invalidate(publisherCollectionsProvider(pubName));
-      await ref.read(publisherCollectionsProvider(pubName).future);
+      ref.invalidate(publisherCollectionsProvider((name: pubName, personal: false)));
+      await ref.read(publisherCollectionsProvider((name: pubName, personal: false)).future);
     }
 
     Future<void> editCollection([SnPostCollection? existing]) async {
@@ -94,7 +90,7 @@ class CreatorPostCollectionsScreen extends HookConsumerWidget {
             _CollectionEditorSheet(pubName: pubName, existing: existing),
       );
       if (result != null) {
-        ref.invalidate(publisherCollectionsProvider(pubName));
+        ref.invalidate(publisherCollectionsProvider((name: pubName, personal: false)));
       }
     }
 
@@ -105,7 +101,7 @@ class CreatorPostCollectionsScreen extends HookConsumerWidget {
         builder: (context) =>
             _CollectionDetailSheet(pubName: pubName, collection: collection),
       );
-      ref.invalidate(publisherCollectionsProvider(pubName));
+      ref.invalidate(publisherCollectionsProvider((name: pubName, personal: false)));
     }
 
     Future<void> deleteCollection(SnPostCollection collection) async {
@@ -116,7 +112,7 @@ class CreatorPostCollectionsScreen extends HookConsumerWidget {
         slug: collection.slug,
       );
       if (removed) {
-        ref.invalidate(publisherCollectionsProvider(pubName));
+        ref.invalidate(publisherCollectionsProvider((name: pubName, personal: false)));
       }
     }
 
@@ -184,7 +180,7 @@ class CreatorPostCollectionsScreen extends HookConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => ResponseErrorWidget(
           error: error,
-          onRetry: () => ref.invalidate(publisherCollectionsProvider(pubName)),
+          onRetry: () => ref.invalidate(publisherCollectionsProvider((name: pubName, personal: false))),
         ),
       ),
     );

@@ -21,7 +21,7 @@ Future<List<SnPublisher>> publishersManaged(Ref ref) async {
   final session = ref.watch(lkmApiSessionProvider);
   if (!session.isSignedIn) return const [];
   return session.client.getList(
-    '/sphere/publishers',
+    '/sphere/organizations',
     parseItem: SnPublisher.fromJson,
   );
 }
@@ -31,7 +31,7 @@ Future<SnPublisher?> publisherNullable(Ref ref, String? identifier) async {
   if (identifier == null) return null;
   final client = ref.watch(lkmApiSessionProvider).client;
   return SnPublisher.fromJson(
-    await client.getObject('/sphere/publishers/$identifier'),
+    await client.getObject('/sphere/organizations/$identifier'),
   );
 }
 
@@ -134,8 +134,8 @@ class EditPublisherScreen extends HookConsumerWidget {
           'background_id': background.value,
         };
         final data = name == null
-            ? await client.post('/sphere/publishers/individual', body: body)
-            : await client.patch('/sphere/publishers/$name', body: body);
+            ? await client.post('/sphere/organizations', body: body)
+            : await client.patch('/sphere/organizations/$name', body: body);
         if (context.mounted) {
           context.pop(
             SnPublisher.fromJson(Map<String, dynamic>.from(data as Map)),

@@ -43,6 +43,8 @@ sealed class SnPost with _$SnPost {
     SnRealm? realm,
     @Default('') String publisherId,
     SnPublisher? publisher,
+    @JsonKey(name: 'coauthor_ids') @Default([]) List<String> coauthorIds,
+    @JsonKey(name: 'coauthors') @Default([]) List<SnAccount> coauthors,
     String? fediverseUri,
     int? fediverseType,
     @Default(true) bool isCached,

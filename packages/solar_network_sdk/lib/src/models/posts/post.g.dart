@@ -67,6 +67,16 @@ _SnPost _$SnPostFromJson(Map<String, dynamic> json) => _SnPost(
   publisher: json['publisher'] == null
       ? null
       : SnPublisher.fromJson(json['publisher'] as Map<String, dynamic>),
+  coauthorIds:
+      (json['coauthor_ids'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const [],
+  coauthors:
+      (json['coauthors'] as List<dynamic>?)
+          ?.map((e) => SnAccount.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
   fediverseUri: json['fediverse_uri'] as String?,
   fediverseType: (json['fediverse_type'] as num?)?.toInt(),
   isCached: json['is_cached'] as bool? ?? true,
@@ -167,6 +177,8 @@ Map<String, dynamic> _$SnPostToJson(_SnPost instance) => <String, dynamic>{
   'realm': instance.realm?.toJson(),
   'publisher_id': instance.publisherId,
   'publisher': instance.publisher?.toJson(),
+  'coauthor_ids': instance.coauthorIds,
+  'coauthors': instance.coauthors.map((e) => e.toJson()).toList(),
   'fediverse_uri': instance.fediverseUri,
   'fediverse_type': instance.fediverseType,
   'is_cached': instance.isCached,

@@ -5,8 +5,11 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/creators/screens/publishers_form.dart';
+import 'package:island/accounts/pods/account_pod.dart';
+import 'package:island/accounts/widgets/account/account_picker.dart';
+import 'package:island/creators/signer.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
+import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/posts/pods/post_categories.dart';
 import 'package:island/posts/widgets/compose/compose_settings_sheet.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
@@ -77,28 +80,79 @@ class ComposeAudienceBar extends HookConsumerWidget {
   const ComposeAudienceBar({super.key, required this.state});
 
   Future<void> _selectPublisher(BuildContext context, WidgetRef ref) async {
-    if (state.currentPublisher.value == null) {
-      final value = await showModalBottomSheet<dynamic>(
-        context: context,
-        isScrollControlled: true,
-        useRootNavigator: true,
-        builder: (context) => const NewPublisherScreen(),
-      );
-      if (value is SnPublisher) {
-        state.currentPublisher.value = value;
-        ref.invalidate(publishersManagedProvider);
-      }
-    } else {
-      final value = await showModalBottomSheet<dynamic>(
-        context: context,
-        isScrollControlled: true,
-        useRootNavigator: true,
-        builder: (context) => const PublisherModal(),
-      );
-      if (value is SnPublisher) {
-        state.currentPublisher.value = value;
-      }
+    final value = await showModalBottomSheet<dynamic>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      builder: (context) => const PublisherModal(),
+    );
+    if (value is SnPublisher) {
+      state.currentPublisher.value = value;
     }
+  }
+
+  Future<void> _showCoauthorsSheet(
+    BuildContext context,
+    WidgetRef ref,
+    ComposeState state,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final list = state.coauthors.value;
+          return SheetScaffold(
+            titleText: 'coauthors'.tr(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final account in list)
+                  ListTile(
+                    leading: ProfilePictureWidget(
+                      file: account.profile.picture,
+                      fallbackName: account.nick,
+                    ),
+                    title: Text(account.nick),
+                    subtitle: Text('@${account.name}'),
+                    trailing: IconButton(
+                      icon: const Icon(Symbols.close),
+                      onPressed: () {
+                        state.coauthors.value = list
+                            .where((e) => e.id != account.id)
+                            .toList();
+                        setSheetState(() {});
+                      },
+                    ),
+                  ),
+                ListTile(
+                  leading: const Icon(Symbols.add),
+                  title: Text('addCoauthor'.tr()),
+                  onTap: () async {
+                    final picked = await showModalBottomSheet<SnAccount>(
+                      context: sheetContext,
+                      isScrollControlled: true,
+                      builder: (_) => const AccountPickerSheet(),
+                    );
+                    if (picked == null) return;
+                    final me = ref.read(userInfoProvider).value;
+                    if (me != null && picked.id == me.id) return;
+                    if (state.coauthors.value.any((e) => e.id == picked.id)) {
+                      return;
+                    }
+                    state.coauthors.value = [
+                      ...state.coauthors.value,
+                      picked,
+                    ];
+                    setSheetState(() {});
+                  },
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -108,6 +162,7 @@ class ComposeAudienceBar extends HookConsumerWidget {
     final publisher = useValueListenable(state.currentPublisher);
     final visibility = useValueListenable(state.visibility);
     final scheduledAt = useValueListenable(state.scheduledAt);
+    final coauthors = useValueListenable(state.coauthors);
 
     final isIndividualPublisher = publisher?.type == 0;
     final currentVisOption = _visibilityOptions.firstWhere(
@@ -134,6 +189,26 @@ class ComposeAudienceBar extends HookConsumerWidget {
             ),
             label: publisher?.nick ?? 'publisher'.tr(),
             active: false,
+            showChevron: true,
+          ),
+        ),
+
+        // Co-authors selector
+        InkWell(
+          borderRadius: BorderRadius.circular(SolRadius.chip),
+          onTap: () => _showCoauthorsSheet(context, ref, state),
+          child: _MetadataPill(
+            icon: Icon(
+              Symbols.group,
+              size: 15,
+              color: coauthors.isEmpty
+                  ? colorScheme.onSurfaceVariant
+                  : colorScheme.primary,
+            ),
+            label: coauthors.isEmpty
+                ? 'coauthors'.tr()
+                : '${'coauthors'.tr()} ${coauthors.length}',
+            active: coauthors.isNotEmpty,
             showChevron: true,
           ),
         ),

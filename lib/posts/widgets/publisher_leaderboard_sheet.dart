@@ -39,7 +39,7 @@ class PublisherLeaderboardNotifier
   Future<List<SnPublisherLeaderboardEntry>> fetch() async {
     final client = ref.read(lkmApiSessionProvider).client;
     final page = await client.getPage(
-      '/sphere/publishers/leaderboard',
+      '/sphere/organizations/leaderboard',
       query: {'offset': fetchedCount, 'take': pageSize},
       parseItem: SnPublisherLeaderboardEntry.fromJson,
     );

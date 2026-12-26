@@ -361,12 +361,12 @@ class _CreatorSurveyEditorScreenState
       final Response res = _isEditing
           ? await dio.patch(
               '/sphere/surveys/${_draft.id}',
-              queryParameters: {'pub': widget.publisherName},
+              queryParameters: {'org': widget.publisherName},
               data: body,
             )
           : await dio.post(
               '/sphere/surveys',
-              queryParameters: {'pub': widget.publisherName},
+              queryParameters: {'org': widget.publisherName},
               data: body,
             );
 

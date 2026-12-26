@@ -4,6 +4,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/network.dart';
+import 'package:island/creators/signer.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/posts/models/compose.dart';
 import 'package:island/posts/widgets/compose/block_content_editor.dart';
@@ -130,7 +131,10 @@ class PostComposeForm extends HookConsumerWidget {
       client.dio
           .get(
             '/sphere/posts',
-            queryParameters: {'pub': currentPublisherName, 'take': 1},
+            queryParameters: {
+              ...signerListQuery(composeState.currentPublisher.value),
+              'take': 1,
+            },
           )
           .then((response) {
             if (cancelled) return;

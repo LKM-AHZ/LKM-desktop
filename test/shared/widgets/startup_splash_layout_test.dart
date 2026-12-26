@@ -98,8 +98,8 @@ void main() {
     container.dispose();
     await EasyLocalization.ensureInitialized();
     _translations = {};
-    for (final locale in ['en-US', 'zh-CN']) {
-      _translations[locale.replaceAll('-', '_')] =
+    for (final locale in ['en', 'zh', 'zh-TW']) {
+      _translations[locale] =
           jsonDecode(await rootBundle.loadString('assets/i18n/$locale.json'))
               as Map<String, dynamic>;
     }

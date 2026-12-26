@@ -3,8 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/screens/me/account_settings.dart';
 import 'package:island/core/database.dart';
-import 'package:island/creators/screens/publishers_form.dart'
-    as publishers_form;
+import 'package:island/creators/signer.dart';
 import 'package:island/posts/models/compose.dart';
 import 'package:island/posts/pods/compose_storage_db.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
@@ -22,7 +21,7 @@ class ComposeStateUtils {
     ComposeState state, {
     SnPublisher? preferredPublisher,
   }) {
-    final publishers = ref.watch(publishers_form.publishersManagedProvider);
+    final publishers = ref.watch(signersManagedProvider);
     final publishingSettings = ref.watch(publishingSettingsProvider);
 
     useEffect(() {

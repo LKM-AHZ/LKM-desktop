@@ -13,7 +13,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 part 'post_subscription_filter.g.dart';
 
-/// One row from `GET /sphere/publishers/subscriptions`.
+/// One row from `GET /sphere/organizations/subscriptions`.
 class PublisherSubscriptionLiveItem {
   final SnPublisherSubscriptionCompact subscription;
   final DateTime? lastReadAt;
@@ -52,7 +52,7 @@ class PublisherSubscriptionLiveItem {
   }
 }
 
-/// Response from `GET|PUT /sphere/publishers/{name}/subscription/read-status`.
+/// Response from `GET|PUT /sphere/organizations/{name}/subscription/read-status`.
 class PublisherSubscriptionReadStatus {
   final SnPublisherSubscription? subscription;
   final DateTime? latestContentAt;
@@ -152,7 +152,7 @@ Future<List<PublisherSubscriptionLiveItem>> fetchPublisherSubscriptionsLive(
 
   while (true) {
     final response = await client.dio.get(
-      '/sphere/publishers/subscriptions',
+      '/sphere/organizations/subscriptions',
       queryParameters: {'order': order, 'offset': offset, 'take': pageSize},
     );
 
@@ -199,7 +199,7 @@ Future<List<PublisherSubscriptionLiveItem>> fetchPublisherSubscriptionsLive(
 Future<List<SnPublisherSubscription>> publishersSubscriptions(Ref ref) async {
   final client = ref.read(sphereNetworkClientProvider);
   final response = await client.dio.get(
-    '/sphere/publishers/subscriptions',
+    '/sphere/organizations/subscriptions',
     queryParameters: {'order': 'latest_posted_at', 'offset': 0, 'take': 100},
   );
 
@@ -327,7 +327,7 @@ Future<PublisherSubscriptionReadStatus?> publisherSubscriptionReadStatus(
 ) async {
   final client = ref.read(sphereNetworkClientProvider);
   final response = await client.dio.get(
-    '/sphere/publishers/$publisherName/subscription/read-status',
+    '/sphere/organizations/$publisherName/subscription/read-status',
   );
 
   if (response.data is! Map) return null;
@@ -347,7 +347,7 @@ Future<PublisherSubscriptionReadStatus?> markPublisherAsRead(
   DateTime? lastReadAt,
 }) async {
   final response = await client.dio.put(
-    '/sphere/publishers/$publisherName/subscription/read-status',
+    '/sphere/organizations/$publisherName/subscription/read-status',
     data: {
       if (lastReadAt != null)
         'last_read_at': lastReadAt.toUtc().toIso8601String(),
@@ -363,7 +363,7 @@ Future<PublisherSubscriptionReadStatus?> markPublisherAsRead(
 /// Mark every active subscription as read up to each publisher's latest content.
 Future<int> markAllPublishersAsRead(SolarNetworkClient client) async {
   final response = await client.dio.put(
-    '/sphere/publishers/subscriptions/read-status',
+    '/sphere/organizations/subscriptions/read-status',
   );
 
   if (response.data is! Map) return 0;

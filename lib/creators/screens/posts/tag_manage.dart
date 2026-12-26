@@ -23,7 +23,7 @@ part 'tag_manage.g.dart';
 Future<SnTagQuota> publisherTagQuota(Ref ref, String pubName) async {
   final client = ref.watch(lkmApiSessionProvider).client;
   return SnTagQuota.fromJson(
-    await client.getObject('/sphere/posts/tags/quota', query: {'pub': pubName}),
+    await client.getObject('/sphere/posts/tags/quota', query: {'org': pubName}),
   );
 }
 
@@ -31,7 +31,7 @@ Future<SnTagQuota> publisherTagQuota(Ref ref, String pubName) async {
 Future<SnPublisher> creatorPublisher(Ref ref, String pubName) async {
   final client = ref.watch(lkmApiSessionProvider).client;
   return SnPublisher.fromJson(
-    await client.getObject('/sphere/publishers/$pubName'),
+    await client.getObject('/sphere/organizations/$pubName'),
   );
 }
 
@@ -85,7 +85,7 @@ Future<void> _releaseOwnedTag(
     final client = ref.read(lkmApiSessionProvider).client;
     await client.post(
       '/sphere/posts/tags/$slug/release',
-      query: {'pub': pubName},
+      query: {'org': pubName},
     );
     ref.invalidate(publisherTagQuotaProvider(pubName));
     if (context.mounted) {
@@ -110,7 +110,7 @@ Future<void> _setOwnedTagProtection(
     final client = ref.read(lkmApiSessionProvider).client;
     await client.patch(
       '/sphere/posts/tags/$slug/protect',
-      query: {'pub': pubName},
+      query: {'org': pubName},
       body: {'is_protected': isProtected},
     );
     ref.invalidate(publisherTagQuotaProvider(pubName));
@@ -199,7 +199,7 @@ Future<void> _editOwnedTag(
     final client = ref.read(lkmApiSessionProvider).client;
     await client.patch(
       '/sphere/posts/tags/${tag.slug}',
-      query: {'pub': pubName},
+      query: {'org': pubName},
       body: {'name': name.isEmpty ? null : name, 'description': description},
     );
     ref.invalidate(publisherTagQuotaProvider(pubName));
@@ -250,7 +250,7 @@ Future<void> _openTagForManage(
         showLoadingModal(context);
         await client.post(
           '/sphere/posts/tags/${tag.slug}/claim',
-          query: {'pub': pubName},
+          query: {'org': pubName},
         );
         ref.invalidate(publisherTagQuotaProvider(pubName));
         if (context.mounted) showSnackBar('postTagClaimed'.tr());
@@ -701,7 +701,7 @@ class _CreateTagSheet extends HookConsumerWidget {
           Map<String, dynamic>.from(
             await client.post(
                   '/sphere/posts/tags',
-                  query: {'pub': pubName},
+                  query: {'org': pubName},
                   body: {
                     'slug': slug,
                     'name': nameController.text.trim().isEmpty
@@ -824,7 +824,7 @@ class _ClaimTagSheet extends HookConsumerWidget {
         final client = ref.read(lkmApiSessionProvider).client;
         await client.post(
           '/sphere/posts/tags/$slug/claim',
-          query: {'pub': pubName},
+          query: {'org': pubName},
         );
         if (context.mounted) {
           showSnackBar('postTagClaimed'.tr());

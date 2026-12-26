@@ -85,7 +85,7 @@ class PostListNotifier extends AsyncNotifier<PaginationState<SnPost>>
           'replies': currentFilter.includeReplies,
           'orderDesc': currentFilter.orderDesc,
           if (currentFilter.shuffle) 'shuffle': currentFilter.shuffle,
-          'pub': publisherName,
+          'org': publisherName,
           if (currentFilter.type != null) 'type': currentFilter.type,
           if (currentFilter.tags != null) 'tags': currentFilter.tags,
           if (currentFilter.categories != null)
@@ -140,7 +140,7 @@ class PostListNotifier extends AsyncNotifier<PaginationState<SnPost>>
         'replies': currentFilter.includeReplies,
         'orderDesc': currentFilter.orderDesc,
         if (currentFilter.shuffle) 'shuffle': currentFilter.shuffle,
-        if (currentFilter.pubName != null) 'pub': currentFilter.pubName,
+        if (currentFilter.pubName != null) 'org': currentFilter.pubName,
         if (currentFilter.type != null) 'type': currentFilter.type,
         if (currentFilter.tags != null) 'tags': currentFilter.tags,
         if (currentFilter.categories != null)

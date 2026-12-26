@@ -27,6 +27,7 @@ import 'package:island/shared/widgets/extended_refresh_indicator.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:island/posts/screens/publisher_profile.dart';
 
 const kSearchPostListId = 'search';
 
@@ -543,7 +544,7 @@ class _AccountSearchTab extends HookConsumerWidget {
         final results = await Future.wait<dynamic>([
           ref.read(searchAccountsProvider(query: normalizedQuery).future),
           session.client.getList(
-            '/sphere/publishers/search',
+            '/sphere/organizations/search',
             query: {'query': normalizedQuery},
             parseItem: SnPublisher.fromJson,
           ),
@@ -630,9 +631,7 @@ class _AccountSearchTab extends HookConsumerWidget {
                           right: 12,
                         ),
                         onTap: () {
-                          context.router.push(
-                            PublisherProfileRoute(name: publisher.name),
-                          );
+                          openPublisherProfile(context, publisher);
                         },
                         leading: Stack(
                           clipBehavior: Clip.none,

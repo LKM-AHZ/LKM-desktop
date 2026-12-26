@@ -16,6 +16,7 @@ import 'package:island/shared/widgets/response.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:island/posts/screens/publisher_profile.dart';
 
 final publisherCollectionDetailPostsProvider = FutureProvider.autoDispose
     .family<PaginatedResult<SnPost>, (String, String)>((ref, args) async {
@@ -155,8 +156,7 @@ class PublisherCollectionPublisherInfo extends StatelessWidget {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () =>
-            context.router.push(PublisherProfileRoute(name: data.name)),
+        onTap: () => openPublisherProfile(context, data),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -207,9 +207,7 @@ class PublisherCollectionPublisherInfo extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          onPressed: () => context.router.push(
-                            PublisherProfileRoute(name: data.name),
-                          ),
+                          onPressed: () => openPublisherProfile(context, data),
                           icon: const Icon(Symbols.open_in_new),
                           tooltip: 'open'.tr(),
                         ),

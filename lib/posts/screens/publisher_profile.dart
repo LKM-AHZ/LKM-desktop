@@ -11,6 +11,7 @@ import 'package:island/accounts/widgets/account/badge.dart';
 import 'package:island/accounts/widgets/account/handle_chip.dart';
 import 'package:island/accounts/widgets/account/status.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
+import 'package:island/posts/pods/post_collections.dart';
 import 'package:island/posts/pods/post_list.dart';
 import 'package:island/creators/screens/stickers/stickers.dart';
 import 'package:island/creators/screens/survey/survey_list.dart';
@@ -50,6 +51,10 @@ part 'publisher_profile.g.dart';
 /// Opens the profile of a publisher.
 void openPublisherProfile(BuildContext context, SnPublisher publisher) {
   if (publisher.name.isEmpty) return;
+  if (publisher.type == 0) {
+    context.router.push(AccountProfileRoute(name: publisher.name));
+    return;
+  }
   context.router.push(PublisherProfileRoute(name: publisher.name));
 }
 
@@ -750,7 +755,7 @@ enum _PublisherPublicationTab { posts, collections, stickers, surveys }
 @riverpod
 Future<SnPublisher> publisher(Ref ref, String uname) async {
   final session = ref.watch(lkmApiSessionProvider);
-  final data = await session.client.getObject('/sphere/publishers/$uname');
+  final data = await session.client.getObject('/sphere/organizations/$uname');
   return SnPublisher.fromJson(data);
 }
 
@@ -775,7 +780,7 @@ Future<SnPublisherSubscriptionStatus?> publisherSubscriptionStatus(
   final session = ref.watch(lkmApiSessionProvider);
   try {
     final data = await session.client.getObject(
-      '/sphere/publishers/$pubName/subscription',
+      '/sphere/organizations/$pubName/subscription',
     );
     return SnPublisherSubscriptionStatus.fromJson(data);
   } on ApiException catch (err) {
@@ -792,7 +797,7 @@ Future<SnPublisherSubscriptionStatus?> publisherFollowRequest(
   final session = ref.watch(lkmApiSessionProvider);
   try {
     final data = await session.client.getObject(
-      '/sphere/publishers/$pubName/subscription',
+      '/sphere/organizations/$pubName/subscription',
     );
     return SnPublisherSubscriptionStatus.fromJson(data);
   } on ApiException catch (err) {
@@ -806,7 +811,7 @@ Future<Map<String, bool>> publisherFeatures(Ref ref, String? uname) async {
   if (uname == null) return {};
   final session = ref.watch(lkmApiSessionProvider);
   final data = await session.client.getObject(
-    '/sphere/publishers/$uname/features',
+    '/sphere/organizations/$uname/features',
   );
   return Map<String, bool>.from(data);
 }
@@ -815,7 +820,7 @@ Future<Map<String, bool>> publisherFeatures(Ref ref, String? uname) async {
 Future<SnHeatmap?> publisherHeatmap(Ref ref, String uname) async {
   final session = ref.watch(lkmApiSessionProvider);
   final data = await session.client.getObject(
-    '/sphere/publishers/$uname/heatmap',
+    '/sphere/organizations/$uname/heatmap',
   );
   return SnHeatmap.fromJson(data);
 }
@@ -828,7 +833,7 @@ Future<SnPublisherRatingOverview?> publisherRatingOverview(
   final session = ref.watch(lkmApiSessionProvider);
   try {
     final data = await session.client.getObject(
-      '/sphere/publishers/$pubName/rating/overview',
+      '/sphere/organizations/$pubName/rating/overview',
     );
     return SnPublisherRatingOverview.fromJson(data);
   } on ApiException catch (err) {
@@ -836,12 +841,6 @@ Future<SnPublisherRatingOverview?> publisherRatingOverview(
     rethrow;
   }
 }
-
-final publisherCollectionsProvider = FutureProvider.autoDispose
-    .family<List<SnPostCollection>, String>((ref, pubName) async {
-      final client = ref.watch(sphereNetworkClientProvider);
-      return client.sphere.listPublisherCollections(pubName);
-    });
 
 class _PublisherTabBar extends StatelessWidget {
   final Color? labelColor;
@@ -1042,11 +1041,11 @@ class _PublisherCollectionsTab extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final collections = ref.watch(publisherCollectionsProvider(pubName));
+    final collections = ref.watch(publisherCollectionsProvider((name: pubName, personal: false)));
 
     return RefreshIndicator(
       onRefresh: () =>
-          ref.refresh(publisherCollectionsProvider(pubName).future),
+          ref.refresh(publisherCollectionsProvider((name: pubName, personal: false)).future),
       child: collections.when(
         data: (items) {
           if (items.isEmpty) {
@@ -1085,7 +1084,7 @@ class _PublisherCollectionsTab extends HookConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => ResponseErrorWidget(
           error: error,
-          onRetry: () => ref.invalidate(publisherCollectionsProvider(pubName)),
+          onRetry: () => ref.invalidate(publisherCollectionsProvider((name: pubName, personal: false))),
         ),
       ),
     );
@@ -1416,7 +1415,7 @@ class PublisherProfileContent extends HookConsumerWidget {
       final client = ref.watch(lkmApiSessionProvider).client;
       subscribing.value = true;
       try {
-        await client.post('/sphere/publishers/$name/subscribe');
+        await client.post('/sphere/organizations/$name/subscribe');
         ref.invalidate(publisherSubscriptionStatusProvider(name));
         ref.invalidate(publisherFollowRequestProvider(name));
         HapticFeedback.heavyImpact();
@@ -1438,7 +1437,7 @@ class PublisherProfileContent extends HookConsumerWidget {
       final client = ref.watch(lkmApiSessionProvider).client;
       subscribing.value = true;
       try {
-        await client.post('/sphere/publishers/$name/unsubscribe');
+        await client.post('/sphere/organizations/$name/unsubscribe');
         ref.invalidate(publisherSubscriptionStatusProvider(name));
         HapticFeedback.heavyImpact();
       } catch (err) {
@@ -1452,7 +1451,7 @@ class PublisherProfileContent extends HookConsumerWidget {
       try {
         final client = ref.watch(lkmApiSessionProvider).client;
         await client.patch(
-          '/sphere/publishers/$name/subscription/me/notify',
+          '/sphere/organizations/$name/subscription/me/notify',
           body: {'notify': !currentNotify},
         );
         ref.invalidate(publisherSubscriptionStatusProvider(name));

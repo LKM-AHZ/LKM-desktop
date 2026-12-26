@@ -1866,6 +1866,17 @@ class PostHeader extends HookConsumerWidget {
                                   ?.formatSystem() ??
                               '',
                   ).fontSize(10),
+                  if (item.coauthors.isNotEmpty)
+                    Text(
+                      '${'coauthors'.tr()}: '
+                      '${item.coauthors.map((a) => a.nick).join(', ')}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                 ],
               ),
             ),

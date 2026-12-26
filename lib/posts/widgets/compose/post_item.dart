@@ -86,7 +86,8 @@ class PostActionableItem extends HookConsumerWidget {
     final isAuthor = useMemoized(
       () =>
           user.value != null &&
-          (item.publisher?.accountId == user.value?.id ||
+          ((item.publisher?.type == 0 &&
+                  item.publisher?.id == user.value?.id) ||
               publishersManaged.value?.any((p) => p.id == item.publisher?.id) ==
                   true),
       [user, publishersManaged],

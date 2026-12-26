@@ -1,5 +1,6 @@
 import 'package:island/core/database.dart';
 import 'package:island/core/network.dart';
+import 'package:island/creators/signer.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
@@ -166,7 +167,7 @@ class ComposeStorageNotifier extends _$ComposeStorageNotifier {
 
     final response = await client.dio.request(
       endpoint,
-      queryParameters: {'pub': publisherName},
+      queryParameters: signerQueryParams(draft.publisher),
       data: payload,
       options: Options(method: isCloudDraft ? 'PATCH' : 'POST'),
     );

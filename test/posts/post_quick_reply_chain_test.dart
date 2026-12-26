@@ -84,7 +84,7 @@ class _RecordingAdapter implements HttpClientAdapter {
 SnPublisher _publisher(String id, String name, String nick) {
   return SnPublisher.fromJson({
     'id': id,
-    'type': 0,
+    'type': 1,
     'name': name,
     'nick': nick,
     'created_at': '2026-01-01T00:00:00Z',
@@ -218,7 +218,7 @@ void main() {
     expect(adapter.lastBody?['chained_post_id'], 'head');
     expect(adapter.lastBody?.containsKey('replied_post_id'), isFalse);
     // A chain child inherits the head's publisher over the configured default.
-    expect(adapter.lastQuery?['pub'], 'chained');
+    expect(adapter.lastQuery?['org'], 'chained');
   });
 
   testWidgets('replies on posts it does not own', (tester) async {
@@ -252,7 +252,7 @@ void main() {
 
     expect(adapter.lastBody?['replied_post_id'], 'head');
     expect(adapter.lastBody?.containsKey('chained_post_id'), isFalse);
-    expect(adapter.lastQuery?['pub'], 'default');
+    expect(adapter.lastQuery?['org'], 'default');
   });
 
   testWidgets('recognizes own posts via the linked account id', (tester) async {
