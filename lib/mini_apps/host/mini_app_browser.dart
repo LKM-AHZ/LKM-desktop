@@ -18,7 +18,12 @@ class MiniAppBrowser {
       unawaited(_receive(event));
     }).toJS;
     web.window.addEventListener('message', _listener);
-    frame.setAttribute('sandbox', 'allow-scripts');
+    // 多文件内置包（src）需要与宿主同源，否则不透明源下模块脚本/样式会被 CORS 拦截；
+    // 单文件 srcdoc 小程序继续维持不透明源隔离。
+    frame.setAttribute(
+      'sandbox',
+      _usesSrc ? 'allow-scripts allow-same-origin' : 'allow-scripts',
+    );
     frame.setAttribute('title', title);
     frame.style
       ..width = '100%'
@@ -40,7 +45,8 @@ class MiniAppBrowser {
   Future<void> _receive(web.MessageEvent event) async {
     if (_disposed ||
         !identical(event.source, frame.contentWindow) ||
-        event.origin != 'null') {
+        (event.origin != 'null' &&
+            event.origin != web.window.location.origin)) {
       return;
     }
     try {
@@ -60,7 +66,7 @@ class MiniAppBrowser {
         message['args'],
       );
       if (_disposed) return;
-      // The sandbox has an opaque origin. Validate source before using *.
+      // Validate source before replying: the frame may be opaque or same-origin.
       frame.contentWindow?.postMessage(
         jsonEncode({
           'channel': 'lkm-mini-app',
