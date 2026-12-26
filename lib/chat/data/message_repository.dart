@@ -33,11 +33,7 @@ class MessageRepository {
     required int offset,
     required int limit,
   }) async {
-    return _database.getMessagesForRoom(
-      _roomId,
-      offset: offset,
-      limit: limit,
-    );
+    return _database.getMessagesForRoom(_roomId, offset: offset, limit: limit);
   }
 
   /// Gets a single message from local database.
@@ -139,8 +135,9 @@ class MessageRepository {
       queryParameters: {'offset': offset, 'take': limit},
     );
 
-    final totalCount =
-        int.parse(response.headers['x-total']?.firstOrNull ?? '0');
+    final totalCount = int.parse(
+      response.headers['x-total']?.firstOrNull ?? '0',
+    );
 
     if (offset >= totalCount) {
       return FetchMessagesResult(
@@ -247,10 +244,7 @@ class MessageRepository {
 
   final _prefetchedVoiceUrls = <String>{};
 
-  Future<void> prefetchVoiceMedia(
-    String? mediaUrl, {
-    String? authToken,
-  }) async {
+  Future<void> prefetchVoiceMedia(String? mediaUrl, {String? authToken}) async {
     if (mediaUrl == null || mediaUrl.isEmpty) return;
     if (!_prefetchedVoiceUrls.add(mediaUrl)) return;
 

@@ -14,7 +14,9 @@ final chatClientProvider = FutureProvider<ChatTransport?>((ref) async {
   final host = Uri.parse(serverUrl);
   final endpoint = host.replace(
     scheme: host.scheme == 'https' ? 'wss' : 'ws',
-    path: '/connection/websocket', query: null, fragment: null,
+    path: '/connection/websocket',
+    query: null,
+    fragment: null,
   );
   final client = CentrifugoClient(endpoint: endpoint, api: session.client);
   ref.onDispose(client.close);

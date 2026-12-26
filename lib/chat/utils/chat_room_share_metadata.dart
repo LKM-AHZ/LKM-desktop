@@ -1,5 +1,6 @@
 import 'package:island/core/api/api_client.dart';
-import 'package:island/shared/widgets/content/cloud_files.dart' show avatarFallbackText;
+import 'package:island/shared/widgets/content/cloud_files.dart'
+    show avatarFallbackText;
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 /// Library preview for a file id on the LKM deployment.

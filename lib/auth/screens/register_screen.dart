@@ -254,6 +254,8 @@ class RegisterScreen extends HookConsumerWidget {
                               textInputAction: TextInputAction.next,
                               decoration: InputDecoration(
                                 labelText: 'authFlow.username'.tr(),
+                                helperText: 'authFlow.registerUsernameHint'
+                                    .tr(),
                               ),
                             ),
                             const SizedBox(height: 12),

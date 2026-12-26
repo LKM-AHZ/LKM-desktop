@@ -530,7 +530,9 @@ class MessageItem extends HookConsumerWidget {
                         Navigator.of(context).push(
                           PageRouteBuilder(
                             opaque: false,
-                            barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.54),
+                            barrierColor: Theme.of(
+                              context,
+                            ).colorScheme.scrim.withValues(alpha: 0.54),
                             transitionDuration: const Duration(
                               milliseconds: 260,
                             ),
@@ -883,7 +885,9 @@ class _MessageActionSheetState extends State<MessageActionSheet> {
     await Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
-        barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.54),
+        barrierColor: Theme.of(
+          context,
+        ).colorScheme.scrim.withValues(alpha: 0.54),
         transitionDuration: const Duration(milliseconds: 260),
         reverseTransitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (context, animation, secondaryAnimation) =>
@@ -1350,9 +1354,7 @@ class _MessageTextSelectionView extends HookConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           AccountName(
-                            textOverride: (sender.nick?.isNotEmpty == true)
-                                ? sender.nick
-                                : sender.account.nick,
+                            textOverride: sender.account.nick,
                             account: sender.account,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
@@ -1364,7 +1366,9 @@ class _MessageTextSelectionView extends HookConsumerWidget {
                             sentAt,
                             style: TextStyle(
                               fontSize: 11,
-                              color: colorScheme.onSurface.withValues(alpha: 0.8),
+                              color: colorScheme.onSurface.withValues(
+                                alpha: 0.8,
+                              ),
                             ),
                           ),
                         ],

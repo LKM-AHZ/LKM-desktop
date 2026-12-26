@@ -319,10 +319,7 @@ class ChatOutboxNotifier extends Notifier<Map<String, List<ChatOutboxEntry>>> {
     });
 
     final session = task.request.isVoice
-        ? task.sender.retryVoiceMessage(
-            pendingId,
-            request: task.request,
-          )
+        ? task.sender.retryVoiceMessage(pendingId, request: task.request)
         : task.sender.retryMessage(
             pendingId,
             sender: task.request.sender,

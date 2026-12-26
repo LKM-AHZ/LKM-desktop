@@ -554,9 +554,7 @@ class ChatReactionHistoryListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sender = reaction.sender;
-    final displayName = sender.nick?.isNotEmpty == true
-        ? sender.nick!
-        : sender.account.nick;
+    final displayName = sender.account.nick;
 
     return ListTile(
       leading: ChatRoomMemberRegion(

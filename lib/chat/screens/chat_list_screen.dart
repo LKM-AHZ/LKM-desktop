@@ -8,7 +8,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:island/shared/hooks/material_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/pods/relationship_pod.dart';
 import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
@@ -92,22 +91,12 @@ Map<String, SnFriendOverviewItem> _getOnlineFriends(
   };
 }
 
-String _getRoomTitle(
-  SnChatRoom room,
-  List<SnChatMember> validMembers, {
-  bool useAlias = false,
-  Map<String, String>? aliases,
-}) {
+String _getRoomTitle(SnChatRoom room, List<SnChatMember> validMembers) {
   if (room.type == 1 && room.name == null) {
     if (validMembers.isNotEmpty) {
-      final memberNames = <String>[];
-      for (final member in validMembers) {
-        final alias = aliases?[member.accountId];
-        memberNames.add(
-          (alias != null && alias.isNotEmpty) ? alias : member.account.nick,
-        );
-      }
-      return memberNames.join(', ');
+      return [
+        for (final member in validMembers) member.account.nick,
+      ].join(', ');
     }
     return 'DM';
   }
@@ -255,25 +244,7 @@ class _PinnedChatRoomTile extends HookConsumerWidget {
               .firstOrNull
         : null;
 
-    // Build aliases map for title computation
-    final aliases = useMemoized(() {
-      final map = <String, String>{};
-      for (final member in validMembers) {
-        final aliasAsync = ref.read(
-          relationshipAliasProvider(member.accountId),
-        );
-        if (aliasAsync.hasValue && aliasAsync.value != null) {
-          map[member.accountId] = aliasAsync.value!;
-        }
-      }
-      return map;
-    }, [validMembers]);
-    final titleText = _getRoomTitle(
-      room,
-      validMembers,
-      useAlias: true,
-      aliases: aliases,
-    );
+    final titleText = _getRoomTitle(room, validMembers);
 
     final db = ref.watch(databaseProvider);
     final client = ref.watch(chatApiProvider);

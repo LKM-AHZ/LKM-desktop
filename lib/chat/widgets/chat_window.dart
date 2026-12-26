@@ -6,7 +6,6 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/pods/account_pod.dart';
-import 'package:island/accounts/pods/relationship_pod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/desktop_multiview.dart';
 import 'package:island/core/desktop_window.dart';
@@ -178,8 +177,7 @@ void handleChatWindowClosed(int viewId) {
 /// Title a chat window shows for [room].
 ///
 /// Titled rooms use their name. Direct messages have none, so - like the chat
-/// list - they show the other members' names, preferring relationship aliases
-/// over nicknames.
+/// list - they show the other members' usernames.
 String _chatWindowTitle(WidgetRef ref, SnChatRoom room) {
   final name = room.name;
   if (name != null && name.isNotEmpty) return name;
@@ -193,14 +191,7 @@ String _chatWindowTitle(WidgetRef ref, SnChatRoom room) {
       .toList(growable: false);
   if (members.isEmpty) return 'directMessage'.tr();
 
-  final names = <String>[];
-  for (final member in members) {
-    final alias = ref.watch(relationshipAliasProvider(member.accountId)).value;
-    names.add(
-      (alias != null && alias.isNotEmpty) ? alias : member.account.nick,
-    );
-  }
-  return names.join(', ');
+  return [for (final member in members) member.account.nick].join(', ');
 }
 
 class ChatWindowApp extends HookConsumerWidget {

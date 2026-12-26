@@ -135,9 +135,7 @@ class _SelectionActionButton extends StatelessWidget {
         vertical: 10,
       ),
       minimumSize: Size(compact ? 40 : 0, 40),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
 
     if (compact) {

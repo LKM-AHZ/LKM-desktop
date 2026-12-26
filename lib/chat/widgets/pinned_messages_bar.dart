@@ -224,10 +224,7 @@ class PinnedMessagesBarState extends State<PinnedMessagesBar> {
                                                 child: AccountName(
                                                   account: sender.account,
                                                   textOverride:
-                                                      sender.nick?.isNotEmpty ==
-                                                          true
-                                                      ? sender.nick
-                                                      : sender.account.nick,
+                                                      sender.account.nick,
                                                   style: Theme.of(context)
                                                       .textTheme
                                                       .labelMedium

@@ -347,10 +347,7 @@ class _StatusChip extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: color),
           const Gap(6),
-          Text(
-            label,
-            style: textTheme.labelMedium?.copyWith(color: color),
-          ),
+          Text(label, style: textTheme.labelMedium?.copyWith(color: color)),
         ],
       ),
     );

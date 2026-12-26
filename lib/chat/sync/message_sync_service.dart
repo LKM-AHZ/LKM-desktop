@@ -254,9 +254,7 @@ class MessageSyncService {
             }
           }
         } catch (e) {
-          _logger.warning(
-            'Remote bridge around $messageId stopped early: $e',
-          );
+          _logger.warning('Remote bridge around $messageId stopped early: $e');
         }
       }
     }

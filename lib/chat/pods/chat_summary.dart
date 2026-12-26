@@ -167,11 +167,7 @@ class ChatUnreadCountNotifier extends _$ChatUnreadCountNotifier {
               .read(databaseProvider)
               .getMemberByRoomAndAccount(message.chatRoomId, accountId);
     if (!ref.mounted) return;
-    if (!_unreadEffect(
-      message,
-      accountId: accountId,
-      member: member,
-    ).count) {
+    if (!_unreadEffect(message, accountId: accountId, member: member).count) {
       return;
     }
     await _incrementCounter();
@@ -361,7 +357,6 @@ class ChatSummary extends _$ChatSummary {
     });
   }
 
-
   /// Folds an incoming [message] into [chatId]'s summary.
   ///
   /// Both the room-scoped message notifier and the socket listener report
@@ -412,11 +407,7 @@ class ChatSummary extends _$ChatSummary {
               .getMemberByRoomAndAccount(chatId, accountId);
     if (!ref.mounted) return;
 
-    final effect = _unreadEffect(
-      message,
-      accountId: accountId,
-      member: member,
-    );
+    final effect = _unreadEffect(message, accountId: accountId, member: member);
     final isOpen =
         chatId == ref.read(currentSubscribedChatIdProvider) ||
         ref.read(foregroundChatRoomIdsProvider).contains(chatId);

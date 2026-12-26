@@ -10,7 +10,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/pods/relationship_pod.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
 import 'package:island/chat/e2ee/e2ee_message_display.dart';
 import 'package:island/chat/pods/messages_notifier.dart';
@@ -1866,20 +1865,12 @@ class _SearchRoomHeader extends ConsumerWidget {
     if (room == null) return 'Chat';
 
     // Match [ChatRoomListTile]: direct rooms without a custom name use
-    // peer nicknames (prefer relationship alias when set).
+    // peer usernames.
     if (isDirect && room.name == null) {
       if (validMembers.isEmpty) return 'Direct Message';
-      final names = <String>[];
-      for (final member in validMembers) {
-        final aliasAsync = ref.watch(
-          relationshipAliasProvider(member.accountId),
-        );
-        final alias = aliasAsync.hasValue ? aliasAsync.value : null;
-        names.add(
-          (alias != null && alias.isNotEmpty) ? alias : member.account.nick,
-        );
-      }
-      return names.join(', ');
+      return [
+        for (final member in validMembers) member.account.nick,
+      ].join(', ');
     }
 
     final name = room.name?.trim();

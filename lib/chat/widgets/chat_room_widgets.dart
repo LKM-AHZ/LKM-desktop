@@ -100,8 +100,8 @@ class ChatRoomSubtitle extends HookConsumerWidget {
     final currentUserId = ref.watch(chatSelfIdProvider);
 
     final mutedStyle = theme.textTheme.bodySmall?.copyWith(
-      color: colorScheme.onSurfaceVariant.withValues(alpha: 
-        emphasizeUnread ? 0.95 : 0.78,
+      color: colorScheme.onSurfaceVariant.withValues(
+        alpha: emphasizeUnread ? 0.95 : 0.78,
       ),
       fontWeight: emphasizeUnread ? FontWeight.w500 : FontWeight.w400,
       height: 1.25,
@@ -113,7 +113,9 @@ class ChatRoomSubtitle extends HookConsumerWidget {
     );
     final senderStyle = mutedStyle?.copyWith(
       fontWeight: FontWeight.w600,
-      color: colorScheme.onSurface.withValues(alpha: emphasizeUnread ? 0.88 : 0.72),
+      color: colorScheme.onSurface.withValues(
+        alpha: emphasizeUnread ? 0.88 : 0.72,
+      ),
     );
 
     Widget fallbackDescription() {
@@ -330,7 +332,9 @@ class ChatRoomSubtitle extends HookConsumerWidget {
                   Text(
                     RelativeTime(context).format(lastMessage.createdAt),
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.8,
+                      ),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -406,8 +410,8 @@ class ChatOutboxStatusPreview extends StatelessWidget {
     final textStyle = theme.textTheme.bodySmall?.copyWith(
       color: _isFailed
           ? colorScheme.error
-          : colorScheme.onSurfaceVariant.withValues(alpha: 
-              emphasizeUnread ? 0.95 : 0.82,
+          : colorScheme.onSurfaceVariant.withValues(
+              alpha: emphasizeUnread ? 0.95 : 0.82,
             ),
       fontWeight: FontWeight.w500,
       height: 1.25,

@@ -147,14 +147,16 @@ Map<String, dynamic> chatMemberJson(
     'timeout_until': null,
     'chat_group_id': null,
     'chat_group': null,
-    'last_read_at': sub['read_at'] ?? (lastReadAt is num
-        ? _time(
-            DateTime.fromMillisecondsSinceEpoch(
-              lastReadAt.toInt() * 1000,
-              isUtc: true,
-            ),
-          ).toIso8601String()
-        : null),
+    'last_read_at':
+        sub['read_at'] ??
+        (lastReadAt is num
+            ? _time(
+                DateTime.fromMillisecondsSinceEpoch(
+                  lastReadAt.toInt() * 1000,
+                  isUtc: true,
+                ),
+              ).toIso8601String()
+            : null),
     'status': null,
     'created_at': _timeOrNull(sub['created_at']) ?? now,
     'updated_at': _timeOrNull(sub['updated_at']) ?? now,

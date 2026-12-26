@@ -34,6 +34,7 @@ class MessageItemWrapper extends HookConsumerWidget {
   final int index;
   final String roomId;
   final bool isLastInGroup;
+
   /// Newest message of its sender group: no same-sender bubble below it.
   final bool isFirstInGroup;
   final bool showBubbleAvatar;

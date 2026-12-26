@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:island/chat/backend/chat_backend.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/pods/relationship_pod.dart';
 import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/chat/pods/chat_summary.dart';
@@ -52,9 +51,7 @@ class ChatRoomListTile extends HookConsumerWidget {
     final hasUnread = summary.value?.hasUnread ?? unreadCount > 0;
     final lastMessageAt = summary.value?.lastMessage?.createdAt;
 
-    final currentUserId = ref.watch(
-      chatSelfIdProvider,
-    );
+    final currentUserId = ref.watch(chatSelfIdProvider);
     final validMembers = (room.members ?? <SnChatMember>[])
         .where((member) => member.accountId != currentUserId)
         .toList(growable: false);
@@ -79,17 +76,9 @@ class ChatRoomListTile extends HookConsumerWidget {
     String titleText;
     if (isDirect && room.name == null) {
       if (room.members?.isNotEmpty ?? false) {
-        final memberNames = <String>[];
-        for (final member in validMembers) {
-          final aliasAsync = ref.watch(
-            relationshipAliasProvider(member.accountId),
-          );
-          final alias = aliasAsync.hasValue ? aliasAsync.value : null;
-          memberNames.add(
-            (alias != null && alias.isNotEmpty) ? alias : member.account.nick,
-          );
-        }
-        titleText = memberNames.join(', ');
+        titleText = [
+          for (final member in validMembers) member.account.nick,
+        ].join(', ');
       } else {
         titleText = 'directMessage'.tr();
       }

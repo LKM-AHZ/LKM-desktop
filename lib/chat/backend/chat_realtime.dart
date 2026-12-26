@@ -171,15 +171,29 @@ class ChatRealtimeService extends SolarWebSocketService {
     final message = ChatMessage.fromJson(topic, payload);
     final json = _ref.read(chatBackendProvider).messageJsonFor(message);
     final eventType = message.content['x_type']?.toString();
-    final mutationTypes = {'messages.update', 'messages.sync.file',
-      'messages.sync.finalize', 'messages.sync.links', 'messages.delete',
-      'messages.reaction.added', 'messages.reaction.removed'};
+    final mutationTypes = {
+      'messages.update',
+      'messages.sync.file',
+      'messages.sync.finalize',
+      'messages.sync.links',
+      'messages.delete',
+      'messages.reaction.added',
+      'messages.reaction.removed',
+    };
     final type = mutationTypes.contains(eventType)
-        ? eventType! : 'messages.new';
-    _packets.add(WebSocketPacket(type: type, endpoint: 'messager', data: {
-      ...json, if (payload['transport_session'] != null)
-        'transport_session': payload['transport_session'],
-    }));
+        ? eventType!
+        : 'messages.new';
+    _packets.add(
+      WebSocketPacket(
+        type: type,
+        endpoint: 'messager',
+        data: {
+          ...json,
+          if (payload['transport_session'] != null)
+            'transport_session': payload['transport_session'],
+        },
+      ),
+    );
   }
 
   void _onInfo(Map<String, dynamic> payload) {
@@ -211,7 +225,9 @@ class ChatRealtimeService extends SolarWebSocketService {
             data: {
               'chat_room_id': topic,
               'account_id': from,
-              'last_read_at': payload['read_at'] ?? DateTime.now().toUtc().toIso8601String(),
+              'last_read_at':
+                  payload['read_at'] ??
+                  DateTime.now().toUtc().toIso8601String(),
               'seq': payload['seq'],
             },
           ),

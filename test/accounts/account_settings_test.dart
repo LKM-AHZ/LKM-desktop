@@ -176,7 +176,7 @@ void main() {
       adapter.requests.where((r) => r.path.endsWith('/auth/me')),
       hasLength(1),
     );
-    await tester.tap(find.text('Nickname'));
+    await tester.tap(find.text('Username'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), '  Alice Chen  ');
     await tester.tap(find.text('Confirm'));
@@ -200,7 +200,7 @@ void main() {
     (tester) async {
       final adapter = _AccountAdapter()..failSave = true;
       final owner = await _pump(tester, adapter);
-      await tester.tap(find.text('Nickname'));
+      await tester.tap(find.text('Username'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField), 'Changed');
       await tester.tap(find.text('Confirm'));
@@ -220,7 +220,7 @@ void main() {
   ) async {
     final adapter = _AccountAdapter();
     final owner = await _pump(tester, adapter);
-    await tester.tap(find.text('Nickname'));
+    await tester.tap(find.text('Username'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), '');
     await tester.tap(find.text('Confirm'));

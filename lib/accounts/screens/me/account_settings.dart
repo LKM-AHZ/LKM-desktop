@@ -186,16 +186,21 @@ class _AccountSettingsContent extends HookConsumerWidget {
     });
 
     Future<void> editNickname() async {
+      final currentDisplay = (me.value?.nickname?.trim().isNotEmpty ?? false)
+          ? me.value!.nickname!.trim()
+          : (me.value?.username ?? '');
       final value = await _askText(
         context,
-        title: 'authFlow.nickname'.tr(),
-        label: 'authFlow.nickname'.tr(),
-        initial: me.value?.nickname ?? '',
+        title: 'authFlow.username'.tr(),
+        label: 'authFlow.username'.tr(),
+        initial: currentDisplay,
         helperText: 'authFlow.nicknameHint'.tr(),
         maxLength: 100,
       );
-      if (value == null || value == (me.value?.nickname ?? '').trim()) return;
-      await saveProfile(value);
+      if (value == null) return;
+      final trimmed = value.trim();
+      if (trimmed == currentDisplay) return;
+      await saveProfile(trimmed);
     }
 
     Future<void> uploadAvatar() => run(() async {
@@ -552,7 +557,7 @@ class _AccountSettingsContent extends HookConsumerWidget {
                               context,
                               Symbols.person_edit,
                             ),
-                            title: Text('authFlow.nickname'.tr()),
+                            title: Text('authFlow.username'.tr()),
                             subtitle: Text(
                               account?.displayName ?? 'loading'.tr(),
                               maxLines: 1,
@@ -743,8 +748,7 @@ class _AccountSettingsContent extends HookConsumerWidget {
                               style: theme.textTheme.bodySmall,
                             ),
                             trailing: const Icon(Symbols.chevron_right),
-                            onTap: () =>
-                                openSheet(const BadgeSelectionSheet()),
+                            onTap: () => openSheet(const BadgeSelectionSheet()),
                           ),
                         ],
                       ),
@@ -769,9 +773,8 @@ class _AccountSettingsContent extends HookConsumerWidget {
                               style: theme.textTheme.bodySmall,
                             ),
                             trailing: const Icon(Symbols.chevron_right),
-                            onTap: () => openSheet(
-                              const NotificationPreferencesSheet(),
-                            ),
+                            onTap: () =>
+                                openSheet(const NotificationPreferencesSheet()),
                           ),
                         ],
                       ),

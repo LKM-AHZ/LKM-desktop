@@ -217,7 +217,9 @@ class _ChatThreadPanelState extends ConsumerState<ChatThreadPanel> {
       if (currentIndex != -1) rows.remove(currentIndex);
       rows.removeWhere(
         (key, _) =>
-            key < 0 || key >= _attachments.length || _attachments[key].isOnCloud,
+            key < 0 ||
+            key >= _attachments.length ||
+            _attachments[key].isOnCloud,
       );
       if (rows.isEmpty) {
         _attachmentProgress.remove('chat-upload');

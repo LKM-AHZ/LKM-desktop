@@ -5,7 +5,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_summary.dart';
-import 'package:island/accounts/pods/relationship_pod.dart';
 import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/chat/widgets/chat_member_list_tile.dart';
 import 'package:island/core/theme.dart';
@@ -175,17 +174,9 @@ class RoomAppBar extends ConsumerWidget {
     final isDirect = room.type == 1;
     String title;
     if (isDirect && room.name == null) {
-      // Look up relationship aliases for each member
-      final memberNames = <String>[];
-      for (final member in validMembers) {
-        final aliasAsync = ref.watch(
-          relationshipAliasProvider(member.accountId),
-        );
-        final alias = aliasAsync.hasValue ? aliasAsync.value : null;
-        memberNames.add(
-          (alias != null && alias.isNotEmpty) ? alias : member.account.nick,
-        );
-      }
+      final memberNames = <String>[
+        for (final member in validMembers) member.account.nick,
+      ];
       title = memberNames.join(', ');
     } else {
       title = room.name!;
@@ -218,9 +209,9 @@ class RoomAppBar extends ConsumerWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
               ),
               // The count and the busy line are the same slot showing the
               // same kind of thing, so they cross-fade instead of swapping:

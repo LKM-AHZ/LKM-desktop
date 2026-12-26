@@ -515,7 +515,7 @@ class DesktopCallOverlayBody extends HookConsumerWidget {
         room?.name ??
         (room?.members ?? const [])
             .where((m) => m.accountId != selfChatId)
-            .map((m) => m.nick ?? m.account.nick)
+            .map((m) => m.account.nick)
             .firstOrNull ??
         'call'.tr();
 

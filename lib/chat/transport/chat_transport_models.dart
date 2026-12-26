@@ -15,8 +15,6 @@ class ChatCommandResult {
   final Map<String, dynamic> params;
 
   bool get ok => code < 300 && code != 204;
-
-
 }
 
 /// A `{data: …}` frame — one chat message.
@@ -89,5 +87,3 @@ class ChatEvent {
   final String kind;
   final Map<String, dynamic> payload;
 }
-
-

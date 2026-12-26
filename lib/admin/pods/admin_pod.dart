@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:island/core/api/admin_api.dart';
@@ -19,9 +20,12 @@ final adminApiProvider = Provider<AdminApi>((ref) {
 /// 只读 SharedPreferences 的后台会话探测：不构造 AdminApi，因此不要求社区登录态。
 /// 用于小程序目录这类未登录也会渲染的页面判断是否显示后台类应用。
 final adminHasSessionProvider = Provider<bool>((ref) {
-  final token = ref
-      .watch(sharedPreferencesProvider)
-      .getString(kAdminAccessTokenKey);
+  final prefs = ref.watch(sharedPreferencesProvider);
+  if (kIsWeb) {
+    final base = normalizeApiBase(ref.watch(lkmServerUrlProvider));
+    return prefs.getBool(adminWebSessionStoreKey(base)) ?? false;
+  }
+  final token = prefs.getString(kAdminAccessTokenKey);
   return token != null && token.isNotEmpty;
 });
 
@@ -92,11 +96,12 @@ final adminEventFailuresProvider =
       return ref.watch(adminApiProvider).eventFailures();
     });
 
-final adminChatBansProvider =
-    FutureProvider.autoDispose<List<AdminChatBan>>((ref) {
-      if (!ref.watch(adminSignedInProvider)) return const [];
-      return ref.watch(adminApiProvider).chatBans();
-    });
+final adminChatBansProvider = FutureProvider.autoDispose<List<AdminChatBan>>((
+  ref,
+) {
+  if (!ref.watch(adminSignedInProvider)) return const [];
+  return ref.watch(adminApiProvider).chatBans();
+});
 
 final adminPointsReportProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) {
@@ -181,7 +186,9 @@ final adminRecentReportsProvider =
 final adminBoardApplicationsProvider =
     FutureProvider.autoDispose<ApiPage<ReviewApplication>>((ref) {
       final session = ref.watch(lkmApiSessionProvider);
-      return session.run(() => ref.watch(reviewApiProvider).boardApplications());
+      return session.run(
+        () => ref.watch(reviewApiProvider).boardApplications(),
+      );
     });
 final adminColumnApplicationsProvider =
     FutureProvider.autoDispose<ApiPage<ReviewApplication>>((ref) {
@@ -208,11 +215,12 @@ final adminExamsProvider = FutureProvider.autoDispose<ApiPage<Exam>>((ref) {
   final session = ref.watch(lkmApiSessionProvider);
   return session.run(() => ref.watch(examApiProvider).adminExams());
 });
-final adminExamGroupsProvider =
-    FutureProvider.autoDispose<ApiPage<ExamGroup>>((ref) {
-      final session = ref.watch(lkmApiSessionProvider);
-      return session.run(() => ref.watch(examApiProvider).adminGroups());
-    });
+final adminExamGroupsProvider = FutureProvider.autoDispose<ApiPage<ExamGroup>>((
+  ref,
+) {
+  final session = ref.watch(lkmApiSessionProvider);
+  return session.run(() => ref.watch(examApiProvider).adminGroups());
+});
 final adminExamAttemptsProvider =
     FutureProvider.autoDispose<ApiPage<AdminExamAttempt>>((ref) {
       final session = ref.watch(lkmApiSessionProvider);
@@ -227,7 +235,8 @@ final adminExamQuestionsProvider =
     });
 
 /// Native bot overview card (`GET /admin/bot/overview`, admin cookie).
-final adminBotOverviewProvider =
-    FutureProvider.autoDispose<AdminBotOverview>((ref) {
-      return ref.watch(adminApiProvider).botOverview();
-    });
+final adminBotOverviewProvider = FutureProvider.autoDispose<AdminBotOverview>((
+  ref,
+) {
+  return ref.watch(adminApiProvider).botOverview();
+});

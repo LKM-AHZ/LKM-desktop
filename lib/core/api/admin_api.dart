@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
@@ -11,11 +12,17 @@ export 'admin_models.dart';
 ///
 /// The admin panel is a **separate** cookie session from the bearer session
 /// (`/admin/auth/*` is served by the auth process, every `/admin/*` endpoint
-/// reads `admin_session` only). The desktop has no cookie jar, so the two
+/// reads `admin_session` only). Native builds have no cookie jar, so the two
 /// cookie values are persisted here and replayed as an explicit `Cookie`
-/// header.
+/// header. On web the browser owns the HttpOnly cookies (JS cannot read
+/// `set-cookie`) and attaches them automatically; only a non-secret "signed
+/// in" marker is kept so reloads still enter the panel.
 const String kAdminAccessTokenKey = 'lkm_admin_access_token';
 const String kAdminRefreshTokenKey = 'lkm_admin_refresh_token';
+const String kAdminWebSessionKey = 'lkm_admin_web_session';
+
+String adminWebSessionStoreKey(String baseUrl) =>
+    '$kAdminWebSessionKey:$baseUrl';
 
 const String _accessCookie = 'admin_session';
 const String _refreshCookie = 'admin_refresh';
@@ -298,8 +305,9 @@ class AdminBatchReviewResult {
           ? raw
                 .whereType<Map>()
                 .map(
-                  (e) =>
-                      AdminBatchReviewItem.fromJson(Map<String, dynamic>.from(e)),
+                  (e) => AdminBatchReviewItem.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
                 )
                 .toList(growable: false)
           : const [],
@@ -432,7 +440,8 @@ class AdminBotListResult {
           ? raw
                 .whereType<Map>()
                 .map(
-                  (e) => AdminBotListItem.fromJson(Map<String, dynamic>.from(e)),
+                  (e) =>
+                      AdminBotListItem.fromJson(Map<String, dynamic>.from(e)),
                 )
                 .toList(growable: false)
           : const [],
@@ -487,17 +496,25 @@ class AdminApi {
 
   String? _access;
   String? _refresh;
+  bool _webSession = false;
   Future<void>? _refreshInFlight;
 
-  bool get isSignedIn => _access != null && _refresh != null;
+  bool get isSignedIn =>
+      kIsWeb ? _webSession : (_access != null && _refresh != null);
 
   // Sessions belong to a deployment. Legacy unscoped pairs cannot safely be
   // assigned to a server, so restoration deliberately requires a fresh login.
   String get accessStoreKey => '$kAdminAccessTokenKey:${_client.baseUrl}';
   String get refreshStoreKey => '$kAdminRefreshTokenKey:${_client.baseUrl}';
+  String get webSessionStoreKey => adminWebSessionStoreKey(_client.baseUrl);
 
   /// Loads a persisted pair, if one exists.
   void restore() {
+    if (kIsWeb) {
+      _webSession = _prefs.getBool(webSessionStoreKey) ?? false;
+      if (!_webSession) _clearLocal();
+      return;
+    }
     _access = _prefs.getString(accessStoreKey);
     _refresh = _prefs.getString(refreshStoreKey);
     if (_access == null || _refresh == null) _clearLocal();
@@ -791,10 +808,7 @@ class AdminApi {
   /// `GET /admin/bot/logs/history` — recent log lines.
   Future<List<Map<String, dynamic>>> botLogHistory() async {
     final json = await _authed(
-      () => _client.getObject(
-        '/admin/bot/logs/history',
-        headers: _headers(),
-      ),
+      () => _client.getObject('/admin/bot/logs/history', headers: _headers()),
     );
     final raw = json['logs'];
     return raw is List
@@ -805,23 +819,21 @@ class AdminApi {
         : const <Map<String, dynamic>>[];
   }
 
-  Future<List<AdminBotResource>> botPlatforms() => _authed(
-    () async {
-      final json = await _client.getObject(
-        '/admin/bot/platforms',
-        headers: _headers(),
-      );
-      final raw = json['items'];
-      return raw is List
-          ? raw
-                .whereType<Map>()
-                .map(
-                  (e) => AdminBotResource.fromJson(Map<String, dynamic>.from(e)),
-                )
-                .toList(growable: false)
-          : const <AdminBotResource>[];
-    },
-  );
+  Future<List<AdminBotResource>> botPlatforms() => _authed(() async {
+    final json = await _client.getObject(
+      '/admin/bot/platforms',
+      headers: _headers(),
+    );
+    final raw = json['items'];
+    return raw is List
+        ? raw
+              .whereType<Map>()
+              .map(
+                (e) => AdminBotResource.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList(growable: false)
+        : const <AdminBotResource>[];
+  });
 
   Future<void> botUpdatePlatform(String id, {required bool enabled}) async {
     await _authed(
@@ -833,23 +845,21 @@ class AdminApi {
     );
   }
 
-  Future<List<AdminBotResource>> botProviders() => _authed(
-    () async {
-      final json = await _client.getObject(
-        '/admin/bot/providers',
-        headers: _headers(),
-      );
-      final raw = json['items'];
-      return raw is List
-          ? raw
-                .whereType<Map>()
-                .map(
-                  (e) => AdminBotResource.fromJson(Map<String, dynamic>.from(e)),
-                )
-                .toList(growable: false)
-          : const <AdminBotResource>[];
-    },
-  );
+  Future<List<AdminBotResource>> botProviders() => _authed(() async {
+    final json = await _client.getObject(
+      '/admin/bot/providers',
+      headers: _headers(),
+    );
+    final raw = json['items'];
+    return raw is List
+        ? raw
+              .whereType<Map>()
+              .map(
+                (e) => AdminBotResource.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList(growable: false)
+        : const <AdminBotResource>[];
+  });
 
   Future<void> botUpdateProvider(String id, {required bool enabled}) async {
     await _authed(
@@ -921,10 +931,7 @@ class AdminApi {
     final response = await _client.dio.get<List<int>>(
       '/admin/bot/logs/export',
       queryParameters: {'redact': redact},
-      options: Options(
-        responseType: ResponseType.bytes,
-        headers: _headers(),
-      ),
+      options: Options(responseType: ResponseType.bytes, headers: _headers()),
     );
     return response.data ?? const [];
   }
@@ -956,19 +963,17 @@ class AdminApi {
   );
 
   /// `GET /admin/points-report` — daily points buckets (TimescaleDB cagg).
-  Future<Map<String, dynamic>> pointsReport({
-    int days = 30,
-    String? reason,
-  }) => _authed(
-    () => _client.getObject(
-      '/admin/points-report',
-      query: {
-        'days': days,
-        if (reason != null && reason.isNotEmpty) 'reason': reason,
-      },
-      headers: _headers(),
-    ),
-  );
+  Future<Map<String, dynamic>> pointsReport({int days = 30, String? reason}) =>
+      _authed(
+        () => _client.getObject(
+          '/admin/points-report',
+          query: {
+            'days': days,
+            if (reason != null && reason.isNotEmpty) 'reason': reason,
+          },
+          headers: _headers(),
+        ),
+      );
 
   /// `GET /admin/user-dim` — offline user dimension table (may lag).
   Future<ApiPage<AdminDimUser>> userDim({
@@ -1017,8 +1022,7 @@ class AdminApi {
     if (raw is! List) return const <AdminChatBan>[];
     return [
       for (final row in raw)
-        if (row is Map)
-          AdminChatBan.fromJson(Map<String, dynamic>.from(row)),
+        if (row is Map) AdminChatBan.fromJson(Map<String, dynamic>.from(row)),
     ];
   });
 
@@ -1039,11 +1043,7 @@ class AdminApi {
     return _authed(
       () => _client.getPage(
         '/admin/content/items',
-        query: {
-          'page': page,
-          'limit': limit,
-          'content_type': ?contentType,
-        },
+        query: {'page': page, 'limit': limit, 'content_type': ?contentType},
         headers: _headers(),
         parseItem: AdminContentItem.fromJson,
       ),
@@ -1068,10 +1068,7 @@ class AdminApi {
 
   Future<void> deleteContentItem(String id) async {
     await _authed(
-      () => _client.delete(
-        '/admin/content/item/$id',
-        headers: _headers(),
-      ),
+      () => _client.delete('/admin/content/item/$id', headers: _headers()),
     );
   }
 
@@ -1085,11 +1082,7 @@ class AdminApi {
     return _authed(
       () => _client.getPage(
         '/admin/reports',
-        query: {
-          'page': page,
-          'limit': limit,
-          'status': ?status,
-        },
+        query: {'page': page, 'limit': limit, 'status': ?status},
         headers: _headers(),
         parseItem: AdminReport.fromJson,
       ),
@@ -1159,10 +1152,7 @@ class AdminApi {
 
   Future<void> deleteRule(String id) async {
     await _authed(
-      () => _client.delete(
-        '/admin/moderation/rules/$id',
-        headers: _headers(),
-      ),
+      () => _client.delete('/admin/moderation/rules/$id', headers: _headers()),
     );
   }
 
@@ -1210,8 +1200,7 @@ class AdminApi {
         body: {
           'file_ids': fileIds,
           'status': status,
-          if (comment != null && comment.isNotEmpty)
-            'review_comment': comment,
+          if (comment != null && comment.isNotEmpty) 'review_comment': comment,
         },
       ),
     );
@@ -1310,25 +1299,20 @@ class AdminApi {
 
   Future<void> requeueDlq(String id) async {
     await _authed(
-      () => _client.post(
-        '/admin/dlq/$id/requeue',
-        headers: _headers(),
-      ),
+      () => _client.post('/admin/dlq/$id/requeue', headers: _headers()),
     );
   }
 
   Future<void> discardDlq(String id) async {
     await _authed(
-      () => _client.post(
-        '/admin/dlq/$id/discard',
-        headers: _headers(),
-      ),
+      () => _client.post('/admin/dlq/$id/discard', headers: _headers()),
     );
   }
 
   // --- session internals ---------------------------------------------------
 
   Map<String, String> _headers({bool refresh = false}) {
+    if (kIsWeb) return const {};
     final parts = <String>[
       if (_access != null) '$_accessCookie=$_access',
       if (refresh && _refresh != null) '$_refreshCookie=$_refresh',
@@ -1357,7 +1341,8 @@ class AdminApi {
     if (access == null) return;
     final expiry = _jwtExpiry(access);
     if (expiry == null ||
-        expiry.difference(DateTime.now().toUtc()) < const Duration(minutes: 1)) {
+        expiry.difference(DateTime.now().toUtc()) <
+            const Duration(minutes: 1)) {
       await _refreshOnce();
     }
   }
@@ -1374,7 +1359,7 @@ class AdminApi {
 
   Future<void> _doRefresh() async {
     final refreshToken = _refresh;
-    if (refreshToken == null) {
+    if (!kIsWeb && refreshToken == null) {
       await _clearRemote();
       throw const ApiException(
         code: ApiCode.forbidden,
@@ -1389,7 +1374,9 @@ class AdminApi {
         '/admin/auth/refresh',
         options: Options(
           validateStatus: (_) => true,
-          headers: {'Cookie': '$_refreshCookie=$refreshToken'},
+          headers: kIsWeb
+              ? const {}
+              : {'Cookie': '$_refreshCookie=$refreshToken'},
         ),
       );
     } catch (_) {
@@ -1415,6 +1402,11 @@ class AdminApi {
   }
 
   void _adoptCookies(Response<dynamic> response) {
+    if (kIsWeb) {
+      _webSession = true;
+      _prefs.setBool(webSessionStoreKey, true);
+      return;
+    }
     final raw = response.headers['set-cookie'];
     if (raw == null) return;
     var access = _access;
@@ -1438,11 +1430,13 @@ class AdminApi {
     _clearLocal();
     await _prefs.remove(accessStoreKey);
     await _prefs.remove(refreshStoreKey);
+    await _prefs.remove(webSessionStoreKey);
   }
 
   void _clearLocal() {
     _access = null;
     _refresh = null;
+    _webSession = false;
   }
 
   /// Unwraps the `{code,message,data}` envelope without applying the bearer
@@ -1491,7 +1485,9 @@ class AdminApi {
     final parts = token.split('.');
     if (parts.length != 3) return null;
     try {
-      final decoded = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+      final decoded = utf8.decode(
+        base64Url.decode(base64Url.normalize(parts[1])),
+      );
       final payload = jsonDecode(decoded);
       if (payload is! Map) return null;
       final exp = payload['exp'];

@@ -347,19 +347,27 @@ class ChatGlobalSyncNotifier extends _$ChatGlobalSyncNotifier {
     // writes globally while retaining room-specific retry generations.
     final previous = _incomingTail;
     late final Future<void> queued;
-    queued = previous.then((_) async {
-      if (!ref.mounted || generation != (_incomingGeneration[room] ?? 0) ||
-          !ref.read(chatBackendProvider).acceptsStoredSession(session)) {
-        return;
-      }
-      await _handleWebSocketMessage(packet);
-    }).catchError((Object error, StackTrace stack) {
-      _incomingGeneration[room] = generation + 1;
-      if (ref.mounted) ref.read(chatBackendProvider).retryStored(room, session);
-      Logger('ChatSync').warning('Local chat persistence failed', error, stack);
-    }).whenComplete(() {
-      if (identical(_incomingQueues[room], queued)) _incomingQueues.remove(room);
-    });
+    queued = previous
+        .then((_) async {
+          if (!ref.mounted ||
+              generation != (_incomingGeneration[room] ?? 0) ||
+              !ref.read(chatBackendProvider).acceptsStoredSession(session)) {
+            return;
+          }
+          await _handleWebSocketMessage(packet);
+        })
+        .catchError((Object error, StackTrace stack) {
+          _incomingGeneration[room] = generation + 1;
+          if (ref.mounted)
+            ref.read(chatBackendProvider).retryStored(room, session);
+          Logger(
+            'ChatSync',
+          ).warning('Local chat persistence failed', error, stack);
+        })
+        .whenComplete(() {
+          if (identical(_incomingQueues[room], queued))
+            _incomingQueues.remove(room);
+        });
     _incomingQueues[room] = queued;
     _incomingTail = queued;
   }
@@ -369,7 +377,9 @@ class ChatGlobalSyncNotifier extends _$ChatGlobalSyncNotifier {
     final seq = packet.data?['room_sequence'];
     final room = packet.data?['chat_room_id'];
     if (ref.mounted && session is String && seq is num && room is String) {
-      ref.read(chatBackendProvider).acknowledgeStored(room, seq.toInt(), session);
+      ref
+          .read(chatBackendProvider)
+          .acknowledgeStored(room, seq.toInt(), session);
     }
   }
 
@@ -1188,9 +1198,9 @@ class ChatGlobalSyncNotifier extends _$ChatGlobalSyncNotifier {
               syncedLatestByRoom[msg.chatRoomId] = decryptedMsg;
             }
             if (newToStore && countedMessageIds.add(msg.id)) {
-              newMessagesByRoom.putIfAbsent(msg.chatRoomId, () => []).add(
-                decryptedMsg,
-              );
+              newMessagesByRoom
+                  .putIfAbsent(msg.chatRoomId, () => [])
+                  .add(decryptedMsg);
             }
           }
 
@@ -1572,10 +1582,7 @@ class ChatRoomIdentityNotifier extends _$ChatRoomIdentityNotifier {
               await db.saveMember(remoteMember);
               // Update state with fresh data
               state = AsyncData(
-                await db.getMemberByRoomAndAccount(
-                  identifier,
-                  selfChatId,
-                ),
+                await db.getMemberByRoomAndAccount(identifier, selfChatId),
               );
             } catch (_) {}
           }).ignore();
@@ -1584,7 +1591,11 @@ class ChatRoomIdentityNotifier extends _$ChatRoomIdentityNotifier {
         }
       }
     } catch (e, stackTrace) {
-      Logger.root.info("[Chat] Unable to obtain the current chat identity...", e, stackTrace);
+      Logger.root.info(
+        "[Chat] Unable to obtain the current chat identity...",
+        e,
+        stackTrace,
+      );
     }
 
     // Fallback to API

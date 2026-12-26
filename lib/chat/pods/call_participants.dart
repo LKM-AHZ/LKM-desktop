@@ -50,15 +50,20 @@ class CallParticipantAccountCache extends _$CallParticipantAccountCache {
     try {
       // LiveKit identities are chat uids, not usernames; resolve them through
       // the LKM chat profile bridge instead of the Solar account API.
-      final profiles = await ref
-          .read(chatSupportApiProvider)
-          .resolveProfiles([identity]);
+      final profiles = await ref.read(chatSupportApiProvider).resolveProfiles([
+        identity,
+      ]);
       final profile =
-          profiles[identity] ?? (profiles.isEmpty ? null : profiles.values.first);
+          profiles[identity] ??
+          (profiles.isEmpty ? null : profiles.values.first);
       if (profile == null) throw StateError('未找到通话参与者资料');
       final uid = profile.chatUid.isNotEmpty ? profile.chatUid : identity;
       final account = SnAccount.fromJson(
-        chatAccountJson(uid: uid, name: profile.name, avatar: profile.avatarUrl),
+        chatAccountJson(
+          uid: uid,
+          name: profile.name,
+          avatar: profile.avatarUrl,
+        ),
       );
       _cache[identity] = AsyncData(account);
       _lastFetchTime[identity] = DateTime.now();

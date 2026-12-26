@@ -86,7 +86,7 @@ _CallDockModel _resolveCallDockModel(
       room?.name ??
       (room?.members ?? const [])
           .where((m) => m.accountId != userInfo?.id)
-          .map((m) => m.nick ?? m.account.nick)
+          .map((m) => m.account.nick)
           .firstOrNull ??
       'call'.tr();
 

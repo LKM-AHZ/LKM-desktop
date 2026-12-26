@@ -238,7 +238,10 @@ class ChatSupportApi {
   Future<Map<String, ChatProfile>> resolveProfilesByAccountIds(
     List<String> accountIds,
   ) async {
-    final unique = {for (final id in accountIds) if (id.isNotEmpty) id};
+    final unique = {
+      for (final id in accountIds)
+        if (id.isNotEmpty) id,
+    };
     if (unique.isEmpty) return const {};
     final data = await _client.post(
       '/chat/profiles/resolve',
@@ -331,7 +334,8 @@ class ChatSupportApi {
   }
 
   /// Promotes [uid] to admin or demotes them back to member. Owner-only.
-  Future<void> setMemberRole(String roomId, String uid, SnChatRole role) async {    await _client.patch(
+  Future<void> setMemberRole(String roomId, String uid, SnChatRole role) async {
+    await _client.patch(
       '/chat/rooms/${Uri.encodeComponent(roomId)}/members/'
       '${Uri.encodeComponent(uid)}/role',
       body: {'role': role.name},
@@ -348,7 +352,10 @@ class ChatSupportApi {
 
   /// Publishes (or, with an empty string, withdraws) the room announcement.
   /// Owner and admins only; the server enforces it.
-  Future<Map<String, dynamic>> setAnnouncement(String roomId, String text) async {
+  Future<Map<String, dynamic>> setAnnouncement(
+    String roomId,
+    String text,
+  ) async {
     final data = await _client.put(
       '/chat/rooms/${Uri.encodeComponent(roomId)}/announcement',
       body: {'announcement': text},
@@ -358,7 +365,10 @@ class ChatSupportApi {
 
   /// Turns the room-wide mute on or off. Members cannot send while it is on;
   /// owner and admins are unaffected.
-  Future<Map<String, dynamic>> setMuteAll(String roomId, {required bool enabled}) async {
+  Future<Map<String, dynamic>> setMuteAll(
+    String roomId, {
+    required bool enabled,
+  }) async {
     final data = await _client.put(
       '/chat/rooms/${Uri.encodeComponent(roomId)}/mute-all',
       body: {'enabled': enabled},

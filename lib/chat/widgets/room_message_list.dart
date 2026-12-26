@@ -282,7 +282,10 @@ class RoomMessageList extends HookConsumerWidget {
       // the bottom one, so each side pads by the height the page measured for
       // that chrome. Without it the newest message would rest under the
       // composer, and scrolled-to-the-top rows under the header.
-      padding: EdgeInsets.only(top: topInset, bottom: bottomInset + SolSpace.sm),
+      padding: EdgeInsets.only(
+        top: topInset,
+        bottom: bottomInset + SolSpace.sm,
+      ),
       itemCount: displayMessages.length,
       findChildIndexCallback: (key) {
         if (displayMessages.isEmpty) return null;

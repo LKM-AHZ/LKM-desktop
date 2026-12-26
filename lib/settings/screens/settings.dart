@@ -190,6 +190,7 @@ class SettingsScreen extends HookConsumerWidget {
           'passkey',
           'email',
           'authFlow.nickname',
+          'authFlow.username',
           'authFlow.uploadAvatar',
           'authFlow.twoFactor',
           'accountProfileTitle',

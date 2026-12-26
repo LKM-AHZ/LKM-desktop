@@ -77,8 +77,9 @@ class ChatReadSyncNotifier extends AsyncNotifier<void> {
 
     final currentUserId = ref.read(chatSelfIdProvider);
     if (accountId == currentUserId &&
-        (data['seq'] is! num || (data['seq'] as num).toInt() >=
-          ref.read(chatBackendProvider).unreadSeqFor(roomId))) {
+        (data['seq'] is! num ||
+            (data['seq'] as num).toInt() >=
+                ref.read(chatBackendProvider).unreadSeqFor(roomId))) {
       await ref.read(chatSummaryProvider.notifier).clearUnreadCount(roomId);
     }
 
@@ -492,8 +493,7 @@ class ChatActivityStatus {
     required this.progress,
   });
 
-  String get senderName =>
-      (sender.nick?.isNotEmpty == true) ? sender.nick! : sender.account.nick;
+  String get senderName => sender.account.nick;
 
   bool get isUploading => activityType == 'uploading';
 }

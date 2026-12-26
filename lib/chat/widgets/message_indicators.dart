@@ -41,9 +41,9 @@ class MessageIndicators extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final children = <Widget>[];
-    final mutedStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: textColor.withValues(alpha: 0.7),
-    );
+    final mutedStyle = Theme.of(
+      context,
+    ).textTheme.labelSmall?.copyWith(color: textColor.withValues(alpha: 0.7));
 
     if (editedAt != null) {
       children.add(Text('edited'.tr().toLowerCase(), style: mutedStyle));
@@ -465,7 +465,7 @@ class _ReadersSheet extends StatelessWidget {
             ),
             title: AccountName(
               account: member.account,
-              textOverride: member.nick,
+              textOverride: member.account.nick,
             ),
             subtitle: Text('@${member.account.name}'),
           );

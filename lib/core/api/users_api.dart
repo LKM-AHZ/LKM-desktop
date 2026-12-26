@@ -19,23 +19,28 @@ class LkmUserProfile {
   const LkmUserProfile({
     required this.userId,
     required this.role,
+    this.username,
     this.nickname,
     this.avatar,
   });
 
   final String userId;
   final String role;
+  final String? username;
   final String? nickname;
   final String? avatar;
 
   String get displayName => (nickname != null && nickname!.trim().isNotEmpty)
       ? nickname!.trim()
+      : (username != null && username!.trim().isNotEmpty)
+      ? username!.trim()
       : userId;
 
   factory LkmUserProfile.fromJson(Map<String, dynamic> json) {
     return LkmUserProfile(
       userId: '${json['user_id'] ?? ''}',
       role: '${json['role'] ?? 'member'}',
+      username: json['username'] as String?,
       nickname: json['nickname'] as String?,
       avatar: json['avatar'] as String?,
     );

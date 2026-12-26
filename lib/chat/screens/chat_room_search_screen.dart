@@ -33,7 +33,11 @@ class ChatRoomSearchScreen extends HookConsumerWidget {
     final joining = useState<String?>(null);
     final debounce = useRef<Timer?>(null);
 
-    useEffect(() => () => debounce.value?.cancel(), const []);
+    useEffect(
+      () =>
+          () => debounce.value?.cancel(),
+      const [],
+    );
 
     Future<void> runSearch(String query) async {
       if (query.trim().isEmpty) {
@@ -70,7 +74,9 @@ class ChatRoomSearchScreen extends HookConsumerWidget {
       try {
         // `members/me` is the joined affordance used everywhere else: the
         // backend turns it into a subscribe, which joins and then syncs.
-        await ref.read(chatApiProvider).post('/messager/chat/$topic/members/me');
+        await ref
+            .read(chatApiProvider)
+            .post('/messager/chat/$topic/members/me');
         ref.invalidate(chatRoomJoinedProvider);
         ref.invalidate(chatRoomProvider(topic));
         ref.invalidate(chatRoomIdentityProvider(topic));
@@ -86,9 +92,7 @@ class ChatRoomSearchScreen extends HookConsumerWidget {
     }
 
     return AppScaffold(
-      appBar: AppBar(
-        title: Text('chatJoinByNumber'.tr()),
-      ),
+      appBar: AppBar(title: Text('chatJoinByNumber'.tr())),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

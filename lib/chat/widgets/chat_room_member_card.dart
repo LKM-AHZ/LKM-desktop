@@ -191,33 +191,10 @@ class ChatRoomMemberCard extends HookConsumerWidget {
                       // Name row
                       Row(
                         children: [
-                          if (effectiveMember.nick?.isNotEmpty == true)
-                            Tooltip(
-                              message: 'originalNick'.tr(
-                                args: [effectiveMember.account.nick],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AccountName(
-                                    account: effectiveMember.account,
-                                    textOverride: effectiveMember.nick,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const Gap(4),
-                                  const Icon(Symbols.edit, size: 14),
-                                ],
-                              ),
-                            )
-                          else
-                            AccountName(
-                              account: effectiveMember.account,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                          AccountName(
+                            account: effectiveMember.account,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ],
                       ),
                       // Username
@@ -598,7 +575,7 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
   }
 
   Future<void> _transferOwnership(BuildContext context, WidgetRef ref) async {
-    final name = member.nick ?? member.account.nick;
+    final name = member.account.nick;
     final confirmed = await showConfirmAlert(
       'chatTransferOwnershipHint'.tr(args: [name]),
       'chatTransferOwnership'.tr(),
@@ -709,8 +686,8 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
         activeTimeoutUntil != null &&
         activeTimeoutUntil.isAfter(DateTime.now());
     // 房间 owner 是群主的权威来源；成员行上的 role 在转让之前与之一致。
-    final targetRole = ref.watch(chatRoomProvider(roomId)).value?.accountId ==
-            member.accountId
+    final targetRole =
+        ref.watch(chatRoomProvider(roomId)).value?.accountId == member.accountId
         ? SnChatRole.owner
         : member.role;
     final selfRole = ref.watch(chatRoomIdentityProvider(roomId)).value?.role;
@@ -723,7 +700,9 @@ class _ChatRoomMemberActionSheet extends HookConsumerWidget {
             (selfRole != null && selfRole.canManage(targetRole)));
     // 任命/罢免管理员与转让群主只属于群主，且不能作用于群主本人。
     final canAssignRoles =
-        selfRole == SnChatRole.owner && !isSelf && targetRole != SnChatRole.owner;
+        selfRole == SnChatRole.owner &&
+        !isSelf &&
+        targetRole != SnChatRole.owner;
 
     final timeoutActions = <Widget>[
       if (hasActiveTimeout)

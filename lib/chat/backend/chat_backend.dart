@@ -60,7 +60,6 @@ class ChatBackend {
     return client;
   }
 
-
   String? get selfUid {
     final client = _ref.read(chatClientProvider).value;
     return client?.userId == null ? null : chatUid(client!.userId!);
@@ -347,7 +346,12 @@ class ChatBackend {
 
   Future<SnChatMessage?> fetchSequence(String topic, int seq) async {
     await _ensureClient();
-    final rows = await _client.history(topic, since: seq, before: seq + 1, limit: 1);
+    final rows = await _client.history(
+      topic,
+      since: seq,
+      before: seq + 1,
+      limit: 1,
+    );
     return rows.isEmpty ? null : _toRemote(topic, rows.single);
   }
 
@@ -369,11 +373,15 @@ class ChatBackend {
     await _ensureClient();
     final message = await _client.send(
       topic,
-      chatContentFromPayload({
-        'type': 'placeholder',
-        'content': '',
-        'meta': {'placeholder_kind': kind},
-      }, senderName: selfName, senderAvatar: selfAvatar),
+      chatContentFromPayload(
+        {
+          'type': 'placeholder',
+          'content': '',
+          'meta': {'placeholder_kind': kind},
+        },
+        senderName: selfName,
+        senderAvatar: selfAvatar,
+      ),
     );
     return _toRemote(topic, message);
   }
@@ -549,11 +557,11 @@ class ChatBackend {
         final uid = '${member['account_id'] ?? ''}';
         final profile = profiles[uid];
         if (profile == null) continue;
-        final account = Map<String, dynamic>.from(
-          _asMap(member['account']) ?? const {},
-        )..['id'] = profile.accountId
-         ..['name'] = profile.name
-         ..['nick'] = profile.name;
+        final account =
+            Map<String, dynamic>.from(_asMap(member['account']) ?? const {})
+              ..['id'] = profile.accountId
+              ..['name'] = profile.name
+              ..['nick'] = profile.name;
         final profileMap = Map<String, dynamic>.from(
           _asMap(account['profile']) ?? const {},
         );
@@ -571,7 +579,10 @@ class ChatBackend {
   }
 
   void _onClientEvent(ChatEvent event) {
-    if (event.kind == 'closed') { _online.clear(); return; }
+    if (event.kind == 'closed') {
+      _online.clear();
+      return;
+    }
     if (event.kind == 'meta' && event.payload['topic'] == 'me') {
       final rows = event.payload['sub'];
       if (rows is List) {
@@ -659,8 +670,6 @@ class ChatBackend {
       selfUid: selfUid,
     );
   }
-
-
 }
 
 Map<String, dynamic>? _asMap(dynamic raw) {

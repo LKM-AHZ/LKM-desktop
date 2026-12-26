@@ -5767,11 +5767,12 @@
     "files": "文件库"
   },
   "authFlow": {
-    "nicknameHint": "留空时使用用户名，最多 100 个字符。",
+    "nicknameHint": "显示在应用内（包括聊天室）的用户名，最多 100 个字符；留空时使用账号名。",
     "valueTooLong": "最多输入 {} 个字符。",
     "avatarTooLarge": "请选择不超过 2 MB 的图片。",
     "avatarEmpty": "所选图片为空。",
-    "accountSettingsHint": "管理昵称、头像、账号绑定与登录安全。",
+    "accountSettingsHint": "管理用户名、头像、账号绑定与登录安全。",
+    "registerUsernameHint": "注册后不可更改，也会作为 @用户名 显示。",
     "registerTitle": "创建账号",
     "registerSubtitle": "使用用户名和密码注册理科迷账号。",
     "modeNormal": "用户名 + 联系方式",

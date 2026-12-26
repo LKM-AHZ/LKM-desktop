@@ -155,8 +155,7 @@ class ChatApiInterceptor extends Interceptor {
         await _backend.createRoom(
           name: '${body['name'] ?? ''}',
           public: {
-            if (body['description'] != null)
-              'note': '${body['description']}',
+            if (body['description'] != null) 'note': '${body['description']}',
             if (body['is_public'] != null)
               'is_public': body['is_public'] == true,
           },
@@ -164,7 +163,8 @@ class ChatApiInterceptor extends Interceptor {
       );
     }
     if (path == '/messager/chat/direct' && method == 'POST') {
-      final accountId = '${body['related_user_id'] ?? body['account_id'] ?? ''}';
+      final accountId =
+          '${body['related_user_id'] ?? body['account_id'] ?? ''}';
       final uid = await _ref.read(chatSupportApiProvider).resolveUid(accountId);
       if (uid == null) {
         throw StateError('对方尚未开通聊天');
@@ -329,11 +329,13 @@ class ChatApiInterceptor extends Interceptor {
       return const _ApiResult(null);
     }
     if (rest == 'devices/me/joined' && method == 'POST') {
-      await _ref.read(chatSupportApiProvider).registerMlsDevice(
-        roomId: topic,
-        deviceId: '${body['mls_device_id'] ?? ''}',
-        epoch: body['epoch'] is num ? (body['epoch'] as num).toInt() : 0,
-      );
+      await _ref
+          .read(chatSupportApiProvider)
+          .registerMlsDevice(
+            roomId: topic,
+            deviceId: '${body['mls_device_id'] ?? ''}',
+            epoch: body['epoch'] is num ? (body['epoch'] as num).toInt() : 0,
+          );
       return const _ApiResult(null);
     }
     final memberMatch = RegExp(
@@ -376,10 +378,9 @@ class ChatApiInterceptor extends Interceptor {
       return const _ApiResult(null);
     }
     if (rest.endsWith('/group')) {
-      await _ref.read(chatSupportApiProvider).setRoomGroup(
-        topic,
-        body['group_id']?.toString(),
-      );
+      await _ref
+          .read(chatSupportApiProvider)
+          .setRoomGroup(topic, body['group_id']?.toString());
       return const _ApiResult(null);
     }
 
@@ -479,30 +480,50 @@ class ChatApiInterceptor extends Interceptor {
 
     if (rest == 'pins') {
       if (method == 'GET') {
-        final response = await _ref.read(accountDioProvider).get(
-          '/chat/rooms/$topic/pins', queryParameters: {
-            'include_expired': options.queryParameters['include_expired'] == true ||
-                '${options.queryParameters['include_expired']}' == 'true',
-          });
+        final response = await _ref
+            .read(accountDioProvider)
+            .get(
+              '/chat/rooms/$topic/pins',
+              queryParameters: {
+                'include_expired':
+                    options.queryParameters['include_expired'] == true ||
+                    '${options.queryParameters['include_expired']}' == 'true',
+              },
+            );
         return _ApiResult(response.data);
       }
       if (method == 'POST') {
         final messageId = '${body['message_id'] ?? ''}';
         final snapshot = await _messageSnapshot(topic, messageId);
-        await _ref.read(accountDioProvider).post('/chat/rooms/$topic/pins', data: {
-          'message_id': messageId, 'expires_at': ?body['expires_at'], 'message': ?snapshot,
-        });
-        await _backend.sendEvent(topic, type: 'messages.pinned',
-          meta: {'message_id': messageId, ...body});
+        await _ref
+            .read(accountDioProvider)
+            .post(
+              '/chat/rooms/$topic/pins',
+              data: {
+                'message_id': messageId,
+                'expires_at': ?body['expires_at'],
+                'message': ?snapshot,
+              },
+            );
+        await _backend.sendEvent(
+          topic,
+          type: 'messages.pinned',
+          meta: {'message_id': messageId, ...body},
+        );
         return const _ApiResult(null);
       }
     }
     if (rest.startsWith('pins/') && method == 'DELETE') {
       final pinId = rest.substring('pins/'.length);
-      final response = await _ref.read(accountDioProvider).delete('/chat/rooms/$topic/pins/$pinId');
+      final response = await _ref
+          .read(accountDioProvider)
+          .delete('/chat/rooms/$topic/pins/$pinId');
       final data = response.data as Map;
-      await _backend.sendEvent(topic, type: 'messages.unpinned',
-        meta: {'message_id': data['message_id']});
+      await _backend.sendEvent(
+        topic,
+        type: 'messages.unpinned',
+        meta: {'message_id': data['message_id']},
+      );
       return const _ApiResult(null);
     }
 
@@ -562,9 +583,7 @@ class ChatApiInterceptor extends Interceptor {
     try {
       final states = await _ref.read(chatSupportApiProvider).roomsMls();
       final byId = {for (final state in states) '${state['room_id']}': state};
-      return [
-        for (final room in rooms) _applyMls(room, byId['${room['id']}']),
-      ];
+      return [for (final room in rooms) _applyMls(room, byId['${room['id']}'])];
     } catch (_) {
       return rooms;
     }
@@ -593,7 +612,9 @@ class ChatApiInterceptor extends Interceptor {
       final states = await _ref
           .read(chatSupportApiProvider)
           .memberStates(topic);
-      final byUid = {for (final state in states) '${state['account_id']}': state};
+      final byUid = {
+        for (final state in states) '${state['account_id']}': state,
+      };
       return [
         for (final member in members)
           _applyMemberState(member, byUid['${member['account_id']}']),
@@ -618,10 +639,7 @@ class ChatApiInterceptor extends Interceptor {
       'timeout_until': state['timeout_until'] ?? member['timeout_until'],
       if (nick is String && nick.isNotEmpty) 'nick': nick,
       if (nick is String && nick.isNotEmpty && account is Map)
-        'account': {
-          ...Map<String, dynamic>.from(account),
-          'nick': nick,
-        },
+        'account': {...Map<String, dynamic>.from(account), 'nick': nick},
     };
   }
 
@@ -643,10 +661,7 @@ class ChatApiInterceptor extends Interceptor {
         'chat_room_id': invite.roomId,
         'chat_room': room,
         'account_id': invite.inviterId,
-        'account': chatAccountJson(
-          uid: invite.inviterId,
-          name: inviter,
-        ),
+        'account': chatAccountJson(uid: invite.inviterId, name: inviter),
         'nick': invite.inviterName,
         'notify': 3,
         'joined_at': null,
@@ -771,7 +786,11 @@ class ChatApiInterceptor extends Interceptor {
         'type': 'user',
         // Trailing space so the next word does not glue onto the handle.
         'keyword': '@$display ',
-        'data': {...account, 'id': uid, 'role': '${member['role'] ?? 'member'}'},
+        'data': {
+          ...account,
+          'id': uid,
+          'role': '${member['role'] ?? 'member'}',
+        },
       });
       if (suggestions.length >= 20) break;
     }
@@ -780,8 +799,10 @@ class ChatApiInterceptor extends Interceptor {
 }
 
 /// The name a mention is written with: room nick first, then account nick.
-String _mentionName(Map<String, dynamic> member, Map<String, dynamic> account) =>
-    mentionDisplayName(member, account);
+String _mentionName(
+  Map<String, dynamic> member,
+  Map<String, dynamic> account,
+) => mentionDisplayName(member, account);
 
 /// A governance response (`room_json`) in the Solar room shape the UI reads.
 Map<String, dynamic> _roomResult(Map<String, dynamic> room) =>

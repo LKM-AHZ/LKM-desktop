@@ -224,7 +224,7 @@ class CallScreen extends HookConsumerWidget {
         roomForTitle.name ??
         (roomForTitle.members ?? [])
             .where((m) => m.accountId != currentUserId)
-            .map((m) => m.nick ?? m.account.nick)
+            .map((m) => m.account.nick)
             .firstOrNull ??
         'call'.tr();
     // Prefer callState over livekit room state to avoid stale 'connecting'
@@ -290,9 +290,7 @@ class CallScreen extends HookConsumerWidget {
         await apiClient.post(
           '/messager/chat/realtime/${room.id}/invite/${target.accountId}',
         );
-        showSnackBar(
-          'inviteSentTo'.tr(args: [target.nick ?? target.account.nick]),
-        );
+        showSnackBar('inviteSentTo'.tr(args: [target.account.nick]));
       } catch (err) {
         showErrorAlert(err);
       }
@@ -562,9 +560,7 @@ class _CallMessagePreviewBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final senderName = message.sender.nick?.isNotEmpty == true
-        ? message.sender.nick!
-        : message.sender.account.nick;
+    final senderName = message.sender.account.nick;
     final preview = _formatCallMessagePreview(message);
 
     return PillSurface(

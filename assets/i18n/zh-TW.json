@@ -5663,6 +5663,9 @@
     "files": "文件庫"
   },
   "authFlow": {
+    "nicknameHint": "顯示在應用內（包括聊天室）的使用者名稱，最多 100 個字元；留空時使用帳號名稱。",
+    "accountSettingsHint": "管理使用者名稱、頭像、帳號綁定與登入安全。",
+    "registerUsernameHint": "註冊後不可更改，也會作為 @使用者名稱 顯示。",
     "registerTitle": "建立帳號",
     "registerSubtitle": "使用使用者名稱和密碼註冊理科迷帳號。",
     "modeNormal": "使用者名稱 + 聯絡方式",

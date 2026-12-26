@@ -221,9 +221,7 @@ class MessageSender {
         pending.id,
         content: request.content,
         attachmentsId: cloudAttachments.map((file) => file.id).toList(),
-        attachments: [
-          for (final file in cloudAttachments) file.toJson(),
-        ],
+        attachments: [for (final file in cloudAttachments) file.toJson()],
       );
 
       final sent = LocalChatMessage.fromRemoteMessage(
@@ -329,7 +327,11 @@ class MessageSender {
     unawaited(
       _runSend(
         events,
-        () => _retryVoiceMessage(pendingMessageId, request: request, events: events),
+        () => _retryVoiceMessage(
+          pendingMessageId,
+          request: request,
+          events: events,
+        ),
       ),
     );
     return events.session;

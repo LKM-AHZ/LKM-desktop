@@ -447,10 +447,8 @@ class _VoiceMessageContent extends HookConsumerWidget {
   /// Display name for the docked player: the sender, not the file name.
   String get _senderName {
     final sender = item.sender;
-    final raw = sender.nick?.isNotEmpty == true
-        ? sender.nick
-        : sender.account.nick;
-    final name = raw?.trim() ?? '';
+    final raw = sender.account.nick;
+    final name = raw.trim();
     return name.isEmpty ? 'Audio' : name;
   }
 

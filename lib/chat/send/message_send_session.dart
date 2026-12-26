@@ -40,6 +40,7 @@ class MessageSendRequest {
   final bool isVoice;
   final String? voiceFilePath;
   final int? voiceDurationMs;
+
   /// Account ids written as `@name` in [content]; the server uses these to
   /// decide who gets a "mentioned you" push.
   final List<String> membersMentioned;

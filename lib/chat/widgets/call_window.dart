@@ -381,7 +381,7 @@ class _CallWindowHome extends HookConsumerWidget {
         args.roomName ??
         (roomForTitle?.members ?? [])
             .where((m) => m.accountId != selfChatId)
-            .map((m) => m.nick ?? m.account.nick)
+            .map((m) => m.account.nick)
             .firstOrNull ??
         'Call';
 
@@ -528,7 +528,7 @@ class _CallBody extends HookConsumerWidget {
         args.roomName ??
         (roomForTitle?.members ?? [])
             .where((m) => m.accountId != selfChatId)
-            .map((m) => m.nick ?? m.account.nick)
+            .map((m) => m.account.nick)
             .firstOrNull ??
         'Call';
 
@@ -698,9 +698,7 @@ class _CallBody extends HookConsumerWidget {
       await apiClient.post(
         '/messager/chat/realtime/${room.id}/invite/${target.accountId}',
       );
-      showSnackBar(
-        'inviteSentTo'.tr(args: [target.nick ?? target.account.nick]),
-      );
+      showSnackBar('inviteSentTo'.tr(args: [target.account.nick]));
     } catch (e) {
       showErrorAlert(e);
     }

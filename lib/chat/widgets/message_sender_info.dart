@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island/accounts/pods/relationship_pod.dart';
 import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/chat/widgets/chat_room_member_card.dart';
 import 'package:island/chat/widgets/online_avatar_badge.dart';
@@ -44,17 +43,7 @@ class MessageSenderInfo extends HookConsumerWidget {
     }
 
     final s = sender!;
-
-    // Get relationship alias
-    final aliasAsync = ref.watch(relationshipAliasProvider(s.accountId));
-    final alias = aliasAsync.hasValue ? aliasAsync.value : null;
-
-    // Priority: chat nick > relationship alias > account nick
-    final displayName = (s.nick?.isNotEmpty == true)
-        ? s.nick!
-        : (alias != null && alias.isNotEmpty)
-        ? alias
-        : s.account.nick;
+    final displayName = s.account.nick;
 
     final timestamp = DateTime.now().difference(createdAt).inDays > 365
         ? DateFormat('yyyy/MM/dd HH:mm').format(createdAt.toLocal())

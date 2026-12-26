@@ -327,7 +327,7 @@ class _ProfileInfoCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(SolRadius.chip),
                     ),
                     child: Text(
-                      '@${profile.userId}',
+                      '@${profile.username ?? profile.userId}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(

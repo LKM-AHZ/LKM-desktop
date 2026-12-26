@@ -177,9 +177,7 @@ class _PinnedMessageTile extends StatelessWidget {
                         Flexible(
                           child: AccountName(
                             account: sender.account,
-                            textOverride: sender.nick?.isNotEmpty == true
-                                ? sender.nick
-                                : sender.account.nick,
+                            textOverride: sender.account.nick,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(fontWeight: FontWeight.w600),
                             hideVerificationMark: true,

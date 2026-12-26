@@ -411,7 +411,7 @@ class _CallOverlayPanelState extends ConsumerState<_CallOverlayPanel>
           r.name ??
           (r.members ?? [])
               .where((element) => element.accountId != selfChatId)
-              .map((element) => element.nick ?? element.account.nick)
+              .map((element) => element.account.nick)
               .firstOrNull ??
           'unnamed'.tr();
     }
@@ -1030,7 +1030,9 @@ class _CallOverlayBarState extends ConsumerState<CallOverlayBar> {
   @override
   Widget build(BuildContext context) {
     final callFlags = ref.watch(
-      callProvider.select((s) => (s.isConnected, s.isReconnecting, s.hasJoined)),
+      callProvider.select(
+        (s) => (s.isConnected, s.isReconnecting, s.hasJoined),
+      ),
     );
     final activeParticipantCount = ref.watch(
       activeCallParticipantCountProvider(widget.room.id),
