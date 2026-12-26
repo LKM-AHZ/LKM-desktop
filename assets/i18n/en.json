@@ -5903,6 +5903,8 @@
     "totpSetupTitle": "Set up two-factor authentication",
     "recoveryCodesHint": "Save these recovery codes now. They are shown once.",
     "saved": "I saved them",
+    "expiresIn": "Expires in {}",
+    "expired": "Expired. Please start over.",
     "myContent": "My content",
     "myFollowing": "My follows",
     "tabQuestions": "Questions",

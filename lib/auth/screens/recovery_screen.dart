@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:island/auth/pods/login_controller.dart';
+import 'package:island/auth/widgets/expiry_countdown.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/auth_api.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
@@ -184,6 +185,7 @@ class RecoveryScreen extends HookConsumerWidget {
                     : stage.value == 2
                     ? _TotpStep(
                         totp: totp,
+                        expiresAt: jwtExpiry(tempToken.value),
                         busy: busy.value,
                         error: error.value,
                         onSubmit: verifyTotp,
@@ -345,30 +347,37 @@ class RecoveryScreen extends HookConsumerWidget {
 class _TotpStep extends StatelessWidget {
   const _TotpStep({
     required this.totp,
+    required this.expiresAt,
     required this.busy,
     required this.error,
     required this.onSubmit,
   });
 
   final TextEditingController totp;
+  final DateTime? expiresAt;
   final bool busy;
   final String? error;
   final VoidCallback onSubmit;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'authFlow.totpTitle'.tr(),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+        Text('authFlow.totpTitle'.tr(), style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
-        Text(
-          'authFlow.totpHint'.tr(),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+        Text('authFlow.totpHint'.tr(), style: theme.textTheme.bodySmall),
+        if (expiresAt != null) ...[
+          const SizedBox(height: 8),
+          ExpiryCountdown(
+            expiresAt: expiresAt!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            errorColor: theme.colorScheme.error,
+          ),
+        ],
         const SizedBox(height: 16),
         TextField(
           controller: totp,

@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:island/auth/pods/login_controller.dart';
+import 'package:island/auth/widgets/expiry_countdown.dart';
 import 'package:island/core/api/auth_api.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/api_client.dart';
@@ -21,6 +22,11 @@ class TotpSetupDialog extends HookConsumerWidget {
     final code = useTextEditingController();
     final busy = useState(false);
     final error = useState<String?>(null);
+    final expiresAt = useMemoized(() => jwtExpiry(authResult?.tempToken), [
+      authResult?.tempToken,
+    ]);
+    final remaining = useRemainingUntil(expiresAt);
+    final expired = remaining == Duration.zero;
 
     useEffect(() {
       Future.microtask(() async {
@@ -131,8 +137,24 @@ class TotpSetupDialog extends HookConsumerWidget {
                         ),
                         const SizedBox(height: 12),
                       ],
+                      if (remaining != null) ...[
+                        Text(
+                          expiryLabel(remaining),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: expired
+                                    ? Theme.of(context).colorScheme.error
+                                    : Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       TextField(
                         controller: code,
+                        enabled: !expired,
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
                           labelText: 'authFlow.totpCode'.tr(),
@@ -160,7 +182,9 @@ class TotpSetupDialog extends HookConsumerWidget {
           ),
           if (completed.value == null)
             FilledButton(
-              onPressed: busy.value || setup.value == null ? null : verify,
+              onPressed: busy.value || setup.value == null || expired
+                  ? null
+                  : verify,
               child: Text('authFlow.verify'.tr()),
             )
           else

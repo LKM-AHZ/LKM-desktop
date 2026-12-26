@@ -41,11 +41,27 @@ class MiniAppManifest {
   String name(String locale) => _localized(names, locale);
   String description(String locale) => _localized(descriptions, locale);
 
-  static String _localized(Map<String, String> values, String locale) =>
-      values[locale] ??
-      values[locale.split('-').first] ??
-      values['en-US'] ??
-      values.values.first;
+  static String _localized(Map<String, String> values, String locale) {
+    final tag = locale.replaceAll('_', '-').toLowerCase();
+    final parts = tag.split('-');
+    final language = parts.first;
+    String? regionMatch;
+    String? languageMatch;
+    for (final entry in values.entries) {
+      final key = entry.key.replaceAll('_', '-').toLowerCase();
+      if (key == tag) return entry.value;
+      if (parts.length > 1 && key.endsWith('-${parts.last}')) {
+        regionMatch ??= entry.value;
+      }
+      if (key == language || key.startsWith('$language-')) {
+        languageMatch ??= entry.value;
+      }
+    }
+    return regionMatch ??
+        languageMatch ??
+        values['en-US'] ??
+        values.values.first;
+  }
 
   factory MiniAppManifest.fromJson(Map<String, dynamic> json) {
     final id = json['id'];

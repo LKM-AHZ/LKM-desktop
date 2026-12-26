@@ -21,6 +21,11 @@ void main() {
       for (final app in apps) {
         expect(File(app.asset).existsSync(), isTrue);
         expect(app.name('zh-CN'), isNotEmpty);
+        // EasyLocalization's simplified Chinese locale tag is "zh", not
+        // "zh-CN"; it must resolve to the zh-CN label instead of en-US.
+        expect(app.name('zh'), app.name('zh-CN'));
+        expect(app.name('zh'), isNot(app.name('en-US')));
+        expect(app.name('zh-Hant-TW'), app.name('zh-TW'));
         expect(app.description('en-US'), isNotEmpty);
         expect(app.name('fr-FR'), app.name('en-US'));
       }

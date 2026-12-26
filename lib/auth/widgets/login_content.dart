@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:island/auth/pods/login_controller.dart';
+import 'package:island/auth/widgets/expiry_countdown.dart';
 import 'package:island/auth/widgets/totp_setup_dialog.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/auth_api.dart';
@@ -26,6 +27,7 @@ class LoginContent extends ConsumerStatefulWidget {
 
 class _LoginContentState extends ConsumerState<LoginContent> {
   var _mode = _LoginMode.password;
+  var _passwordVisible = false;
 
   final _account = TextEditingController();
   final _password = TextEditingController();
@@ -277,7 +279,12 @@ class _LoginContentState extends ConsumerState<LoginContent> {
   /// GitHub OAuth landed on a 2FA-required account: collect the TOTP code.
   List<Widget> _oauthTotpFields(LoginState state) {
     final controller = ref.read(loginControllerProvider.notifier);
+    final expiresAt = jwtExpiry(state.oauthTempToken);
     return [
+      if (expiresAt != null) ...[
+        _expiryCountdown(expiresAt),
+        const SizedBox(height: 8),
+      ],
       _field(
         controller: _code,
         label: (state.recoveryMode ? 'lkmRecoveryCodeLabel' : 'lkmTotpLabel')
@@ -367,7 +374,12 @@ class _LoginContentState extends ConsumerState<LoginContent> {
         ];
       case 'totp':
         final recovery = state.recoveryMode;
+        final expiresAt = state.challenge?.expiresAt;
         return [
+          if (expiresAt != null) ...[
+            _expiryCountdown(expiresAt),
+            const SizedBox(height: 8),
+          ],
           _field(
             controller: _code,
             label: recovery ? 'lkmRecoveryCodeLabel'.tr() : 'lkmTotpLabel'.tr(),
@@ -418,6 +430,17 @@ class _LoginContentState extends ConsumerState<LoginContent> {
     }
   }
 
+  Widget _expiryCountdown(DateTime expiresAt) {
+    final theme = Theme.of(context);
+    return ExpiryCountdown(
+      expiresAt: expiresAt,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+      errorColor: theme.colorScheme.error,
+    );
+  }
+
   Widget _field({
     required TextEditingController controller,
     required String label,
@@ -427,7 +450,7 @@ class _LoginContentState extends ConsumerState<LoginContent> {
   }) {
     return TextField(
       controller: controller,
-      obscureText: obscure,
+      obscureText: obscure && !_passwordVisible,
       autocorrect: false,
       enableSuggestions: !obscure,
       textInputAction: onSubmitted == null
@@ -437,6 +460,17 @@ class _LoginContentState extends ConsumerState<LoginContent> {
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon),
+        suffixIcon: obscure
+            ? IconButton(
+                onPressed: () =>
+                    setState(() => _passwordVisible = !_passwordVisible),
+                icon: Icon(
+                  _passwordVisible
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                ),
+              )
+            : null,
         border: const OutlineInputBorder(),
         isDense: true,
       ),

@@ -5874,6 +5874,8 @@
     "totpSetupTitle": "设置两步验证",
     "recoveryCodesHint": "请立即保存这些恢复码，它们只显示一次。",
     "saved": "我已保存",
+    "expiresIn": "有效期剩余 {}",
+    "expired": "已失效，请重新操作。",
     "myContent": "我的内容",
     "myFollowing": "我的关注",
     "tabQuestions": "提问",

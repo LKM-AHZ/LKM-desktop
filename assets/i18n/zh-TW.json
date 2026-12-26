@@ -5765,6 +5765,8 @@
     "totpSetupTitle": "設定兩步驗證",
     "recoveryCodesHint": "請立即儲存這些恢復碼，它們只顯示一次。",
     "saved": "我已儲存",
+    "expiresIn": "有效期剩餘 {}",
+    "expired": "已失效，請重新操作。",
     "myContent": "我的內容",
     "myFollowing": "我的追蹤",
     "tabQuestions": "提問",

@@ -228,6 +228,7 @@ class _AdminLoginView extends HookConsumerWidget {
     final code = useTextEditingController();
     final busy = useState(false);
     final error = useState<String?>(null);
+    final showPassword = useState(false);
     final usePassword = useState(false);
     final session = ref.watch(lkmApiSessionProvider);
     final me = ref.watch(lkmMeProvider);
@@ -355,11 +356,20 @@ class _AdminLoginView extends HookConsumerWidget {
                       TextField(
                         controller: password,
                         enabled: !busy.value,
-                        obscureText: true,
+                        obscureText: !showPassword.value,
                         onSubmitted: (_) => submit(),
                         decoration: InputDecoration(
                           labelText: 'adminPanel.password'.tr(),
                           prefixIcon: const Icon(Symbols.lock),
+                          suffixIcon: IconButton(
+                            onPressed: () =>
+                                showPassword.value = !showPassword.value,
+                            icon: Icon(
+                              showPassword.value
+                                  ? Symbols.visibility_off
+                                  : Symbols.visibility,
+                            ),
+                          ),
                         ),
                       ),
                     ],
