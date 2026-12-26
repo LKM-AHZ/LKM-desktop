@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -41,9 +42,9 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 /// Synthetic DioException carrying a server-style ApiError payload, so the
 /// debug tools can preview the localized error dialog (code chip included).
 DioException _testApiError() {
-  const body = <String, dynamic>{
+  final body = <String, dynamic>{
     'code': 'POST_ALREADY_BOOSTED',
-    'message': 'This is a test error message for debugging purposes.',
+    'message': 'debugTestErrorBody'.tr(),
     'status': 409,
     'traceId': '00-debug-trace-0001',
   };
@@ -196,11 +197,11 @@ Future<void> _showSetTokenDialog(BuildContext context, WidgetRef ref) async {
     context: ref.read(routerProvider).navigatorKey.currentState!.context,
     builder: (BuildContext context) {
       return AlertDialog(
-        title: const Text('Set access token'),
+        title: Text('debugSetAccessToken'.tr()),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'Enter access token',
+          decoration: InputDecoration(
+            hintText: 'debugSetTokenHint'.tr(),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(12)),
             ),
@@ -209,13 +210,13 @@ Future<void> _showSetTokenDialog(BuildContext context, WidgetRef ref) async {
         ),
         actions: <Widget>[
           TextButton(
-            child: const Text('Cancel'),
+            child: Text('cancel'.tr()),
             onPressed: () {
               Navigator.of(context).pop();
             },
           ),
           TextButton(
-            child: const Text('Set'),
+            child: Text('debugSetButton'.tr()),
             onPressed: () async {
               final token = controller.text.trim();
               if (token.isNotEmpty) {
@@ -241,11 +242,11 @@ Future<String?> _promptForRoomId(BuildContext context, String title) async {
     context: context,
     builder: (BuildContext context) {
       return AlertDialog(
-        title: Text('Room ID for $title'),
+        title: Text('debugRoomIdTitle'.tr(args: [title])),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'Enter chat room ID',
+          decoration: InputDecoration(
+            hintText: 'debugRoomIdHint'.tr(),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(12)),
             ),
@@ -254,13 +255,13 @@ Future<String?> _promptForRoomId(BuildContext context, String title) async {
         ),
         actions: <Widget>[
           TextButton(
-            child: const Text('Cancel'),
+            child: Text('cancel'.tr()),
             onPressed: () {
               Navigator.of(context).pop();
             },
           ),
           TextButton(
-            child: const Text('Start'),
+            child: Text('start'.tr()),
             onPressed: () {
               final roomId = controller.text.trim();
               if (roomId.isNotEmpty) {
@@ -277,7 +278,7 @@ Future<String?> _promptForRoomId(BuildContext context, String title) async {
 void _startDebugProgressTask(WidgetRef ref) {
   final tasks = ref.read(tasksProvider.notifier);
   final taskId = tasks.addTask(
-    title: 'Debug upload task',
+    title: 'debugTaskUploadTitle'.tr(),
     type: AppTaskType.driveUpload,
     status: AppTaskStatus.inProgress,
     metadata: {
@@ -295,7 +296,7 @@ void _startDebugProgressTask(WidgetRef ref) {
         taskId,
         status: AppTaskStatus.inProgress,
         progress: i / 5,
-        statusMessage: 'Uploading debug payload ${i * 20}%',
+        statusMessage: 'debugTaskUploadProgress'.tr(args: ['${i * 20}']),
         metadata: {
           'fileSize': 16 * 1024 * 1024,
           'totalChunks': 8,
@@ -308,7 +309,7 @@ void _startDebugProgressTask(WidgetRef ref) {
       taskId,
       status: AppTaskStatus.completed,
       progress: 1,
-      statusMessage: 'Debug upload completed',
+      statusMessage: 'debugTaskUploadComplete'.tr(),
       metadata: {
         'fileSize': 16 * 1024 * 1024,
         'totalChunks': 8,
@@ -322,7 +323,7 @@ void _startDebugProgressTask(WidgetRef ref) {
 void _addDebugSuccessTask(WidgetRef ref) {
   final tasks = ref.read(tasksProvider.notifier);
   final taskId = tasks.addTask(
-    title: 'Debug completed task',
+    title: 'debugTaskSuccessTitle'.tr(),
     type: AppTaskType.postPublish,
     status: AppTaskStatus.inProgress,
   );
@@ -330,14 +331,14 @@ void _addDebugSuccessTask(WidgetRef ref) {
     taskId,
     status: AppTaskStatus.completed,
     progress: 1,
-    statusMessage: 'Debug task finished',
+    statusMessage: 'debugTaskSuccessMessage'.tr(),
   );
 }
 
 void _addDebugFailedTask(WidgetRef ref) {
   final tasks = ref.read(tasksProvider.notifier);
   final taskId = tasks.addTask(
-    title: 'Debug failed task',
+    title: 'debugTaskFailedTitle'.tr(),
     type: AppTaskType.driveDownload,
     status: AppTaskStatus.inProgress,
   );
@@ -345,8 +346,8 @@ void _addDebugFailedTask(WidgetRef ref) {
     taskId,
     status: AppTaskStatus.failed,
     progress: 0.62,
-    statusMessage: 'Debug download failed',
-    errorMessage: 'Injected failure for overlay testing.',
+    statusMessage: 'debugTaskFailedMessage'.tr(),
+    errorMessage: 'debugTaskFailedError'.tr(),
     metadata: {
       'totalBytes': 20 * 1024 * 1024,
       'downloadedBytes': (20 * 1024 * 1024 * 0.62).round(),
@@ -603,7 +604,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
             ),
             const Gap(6),
             Text(
-              'Debug',
+              'debugTitle'.tr(),
               style: theme.textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -658,7 +659,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
           Icon(Symbols.bug_report, size: 18, color: theme.colorScheme.primary),
           const SizedBox(width: 8),
           Text(
-            'Debug',
+            'debugTitle'.tr(),
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w600,
             ),
@@ -666,13 +667,13 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
           const Spacer(),
           _HeaderButton(
             icon: _isCollapsed ? Symbols.open_in_full : Symbols.minimize,
-            tooltip: _isCollapsed ? 'Expand' : 'Minimize',
+            tooltip: _isCollapsed ? 'expand'.tr() : 'debugMinimize'.tr(),
             onTap: _toggleCollapsed,
           ),
           const SizedBox(width: 2),
           _HeaderButton(
             icon: Symbols.close,
-            tooltip: 'Close',
+            tooltip: 'close'.tr(),
             onTap: () {
               hideDebugOverlay();
             },
@@ -686,34 +687,35 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 4),
       children: [
-        _DebugItem(
-          icon: Symbols.update,
-          title: 'Force update',
-          onTap: () async {
-            final svc = UpdateService(
-              channel: ref.read(updateChannelProvider),
-              productId: kDistributionProductId,
-            );
-            showLoadingModal(context);
-            final release = await svc.fetchLatestRelease();
-            if (!context.mounted) return;
-            hideLoadingModal(context);
-            if (release != null) {
-              await svc.showUpdateSheet(
-                ref.read(routerProvider).navigatorKey.currentContext!,
-                release,
+        if (!kIsWeb && !isWindowsPackagedBuild && kDistributionProductId.isNotEmpty)
+          _DebugItem(
+            icon: Symbols.update,
+            title: 'debugForceUpdate'.tr(),
+            onTap: () async {
+              final svc = UpdateService(
+                channel: ref.read(updateChannelProvider),
+                productId: kDistributionProductId,
               );
-            } else {
-              showInfoAlert(
-                'Currently cannot get update from Solsynth Express.',
-                'Unable to check for updates',
-              );
-            }
-          },
-        ),
+              showLoadingModal(context);
+              final release = await svc.fetchLatestRelease();
+              if (!context.mounted) return;
+              hideLoadingModal(context);
+              if (release != null) {
+                await svc.showUpdateSheet(
+                  ref.read(routerProvider).navigatorKey.currentContext!,
+                  release,
+                );
+              } else {
+                showInfoAlert(
+                  'debugUpdateUnavailableBody'.tr(),
+                  'debugUpdateUnavailableTitle'.tr(),
+                );
+              }
+            },
+          ),
         _DebugItem(
           icon: Symbols.slideshow,
-          title: 'Show onboarding',
+          title: 'debugShowOnboarding'.tr(),
           onTap: () async {
             await showAppOnboardingSheet(
               ref.read(routerProvider).navigatorKey.currentContext!,
@@ -723,21 +725,21 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Symbols.splitscreen,
-          title: 'Force show startup splash',
+          title: 'debugForceShowSplash'.tr(),
           onTap: () {
             ref.read(forcedStartupSplashProvider.notifier).setVisible(true);
           },
         ),
         _DebugItem(
           icon: Symbols.visibility_off,
-          title: 'Hide startup splash',
+          title: 'debugHideSplash'.tr(),
           onTap: () {
             ref.read(forcedStartupSplashProvider.notifier).setVisible(false);
           },
         ),
         _DebugItem(
           icon: Symbols.check_circle,
-          title: 'Show startup splash (after done)',
+          title: 'debugShowSplashAfterDone'.tr(),
           onTap: () {
             ref
                 .read(forcedStartupSplashProvider.notifier)
@@ -747,7 +749,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         _Divider(),
         _DebugItem(
           icon: Symbols.wifi,
-          title: 'Connection status',
+          title: 'debugConnectionStatus'.tr(),
           onTap: () {
             showModalBottomSheet(
               context: ref.read(routerProvider).navigatorKey.currentContext!,
@@ -758,7 +760,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Symbols.terminal,
-          title: 'Log Viewer',
+          title: 'debugLogViewer'.tr(),
           onTap: () {
             toggleLogOverlay();
           },
@@ -766,41 +768,41 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         _Divider(),
         _DebugItem(
           icon: Symbols.error,
-          title: 'Test error alert',
+          title: 'debugTestErrorAlert'.tr(),
           onTap: () {
             showErrorAlert(
-              'This is a test error message for debugging purposes.',
+              'debugTestErrorBody'.tr(),
             );
           },
         ),
         _DebugItem(
           icon: Symbols.info,
-          title: 'Test info alert',
+          title: 'debugTestInfoAlert'.tr(),
           onTap: () {
             showInfoAlert(
-              'This is a test info message for debugging purposes.',
-              'Test Alert',
+              'debugTestInfoBody'.tr(),
+              'debugTestAlertTitle'.tr(),
             );
           },
         ),
         _DebugItem(
           icon: Symbols.chat_bubble,
-          title: 'Test snackbar',
+          title: 'debugTestSnackbar'.tr(),
           onTap: () {
-            showSnackBar('This is a test snackbar message.');
+            showSnackBar('debugTestSnackbarBody'.tr());
           },
         ),
         _DebugItem(
           icon: Symbols.notifications,
-          title: 'Test notification overlay',
+          title: 'debugTestNotificationOverlay'.tr(),
           onTap: () {
             final notification = SnNotification(
               createdAt: DateTime.now(),
               id: 'local_${DateTime.now().millisecondsSinceEpoch}',
               topic: 'local',
-              title: 'Test Notification',
+              title: 'debugTestNotificationTitle'.tr(),
               subtitle: '',
-              body: 'This is a test notification for debugging.',
+              body: 'debugTestNotificationBody'.tr(),
               meta: const {},
               viewedAt: null,
               accountId: 'local',
@@ -808,30 +810,31 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
             ref.read(notificationStateProvider.notifier).add(notification);
           },
         ),
-        _DebugItem(
-          icon: Symbols.notifications_active,
-          title: 'Test local notification',
-          onTap: () {
-            local_notify.showDebugLocalNotification(ref);
-          },
-        ),
+        if (!kIsWeb)
+          _DebugItem(
+            icon: Symbols.notifications_active,
+            title: 'debugTestLocalNotification'.tr(),
+            onTap: () {
+              local_notify.showDebugLocalNotification(ref);
+            },
+          ),
         _DebugItem(
           icon: Symbols.progress_activity,
-          title: 'Test task overlay progress',
+          title: 'debugTestTaskProgress'.tr(),
           onTap: () {
             _startDebugProgressTask(ref);
           },
         ),
         _DebugItem(
           icon: Symbols.check_circle,
-          title: 'Test task overlay success',
+          title: 'debugTestTaskSuccess'.tr(),
           onTap: () {
             _addDebugSuccessTask(ref);
           },
         ),
         _DebugItem(
           icon: Symbols.error,
-          title: 'Test task overlay failure',
+          title: 'debugTestTaskFailure'.tr(),
           onTap: () {
             _addDebugFailedTask(ref);
           },
@@ -839,7 +842,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         _Divider(),
         _DebugItem(
           icon: Symbols.person_add,
-          title: 'Test friend online update',
+          title: 'debugTestFriendOnline'.tr(),
           onTap: () {
             final event = FriendStatusChangeEvent(
               account: _createTestAccount(
@@ -871,7 +874,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Symbols.person_remove,
-          title: 'Test friend offline update',
+          title: 'debugTestFriendOffline'.tr(),
           onTap: () {
             final event = FriendStatusChangeEvent(
               account: _createTestAccount(
@@ -886,7 +889,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Symbols.sports_esports,
-          title: 'Test friend gaming activity',
+          title: 'debugTestFriendGaming'.tr(),
           onTap: () {
             final event = FriendStatusChangeEvent(
               account: _createTestAccount(
@@ -922,7 +925,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Symbols.music_note,
-          title: 'Test friend music activity',
+          title: 'debugTestFriendMusic'.tr(),
           onTap: () {
             final event = FriendStatusChangeEvent(
               account: _createTestAccount(
@@ -958,7 +961,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Symbols.do_not_disturb_on,
-          title: 'Test friend busy status',
+          title: 'debugTestFriendBusy'.tr(),
           onTap: () {
             final event = FriendStatusChangeEvent(
               account: _createTestAccount(
@@ -972,7 +975,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
                 isOnline: true,
                 isCustomized: true,
                 type: 1,
-                label: 'In a meeting',
+                label: 'debugFriendBusyLabel'.tr(),
                 symbol: 'calendar',
                 meta: null,
                 clearedAt: null,
@@ -990,12 +993,12 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Symbols.military_tech,
-          title: 'Test achievement celebration',
+          title: 'debugTestAchievement'.tr(),
           onTap: () {
             final notifier = ref.read(progressionWebSocketProvider.notifier);
             notifier.testShowCompletion(
               kind: 'achievement',
-              title: 'First Post',
+              title: 'debugAchievementTitle'.tr(),
               reward: const SnProgressRewardDefinition(
                 experience: 100,
                 sourcePoints: 50,
@@ -1005,19 +1008,19 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Symbols.assignment,
-          title: 'Test quest completed',
+          title: 'debugTestQuest'.tr(),
           onTap: () {
             final notifier = ref.read(progressionWebSocketProvider.notifier);
             notifier.testShowCompletion(
               kind: 'quest',
-              title: 'Daily Check-in',
+              title: 'debugQuestTitle'.tr(),
               reward: const SnProgressRewardDefinition(experience: 50),
             );
           },
         ),
         _DebugItem(
           icon: Symbols.temple_buddhist,
-          title: 'Test check-in draw (auto)',
+          title: 'debugTestCheckInAuto'.tr(),
           onTap: () => _showCheckInDebugSheet(
             ref.read(routerProvider).navigatorKey.currentContext!,
             autoDraw: true,
@@ -1025,7 +1028,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Symbols.local_fire_department,
-          title: 'Test check-in draw (manual)',
+          title: 'debugTestCheckInManual'.tr(),
           onTap: () => _showCheckInDebugSheet(
             ref.read(routerProvider).navigatorKey.currentContext!,
             autoDraw: false,
@@ -1033,69 +1036,52 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Symbols.lock,
-          title: 'Test key package depleted',
+          title: 'debugTestKeyPackageDepleted'.tr(),
           onTap: () {
             final notifier = ref.read(mlsStatePopupProvider.notifier);
             notifier.testShowRefill(
               mlsDeviceId: 'test-device-123',
-              deviceLabel: 'Test iPhone',
+              deviceLabel: 'debugTestIphone'.tr(),
               currentCount: 1,
             );
           },
         ),
         _DebugItem(
           icon: Symbols.login,
-          title: 'Test external join popup',
+          title: 'debugTestExternalJoin'.tr(),
           onTap: () {
             final notifier = ref.read(mlsStatePopupProvider.notifier);
-            notifier.testShowExternalJoin(deviceLabel: 'Test iPhone');
+            notifier.testShowExternalJoin(deviceLabel: 'debugTestIphone'.tr());
           },
         ),
         _DebugItem(
           icon: Symbols.sync,
-          title: 'Test epoch recovery popup',
+          title: 'debugTestEpochRecovery'.tr(),
           onTap: () {
             final notifier = ref.read(mlsStatePopupProvider.notifier);
-            notifier.testShowRecoveringEpoch(deviceLabel: 'Test iPhone');
-          },
-        ),
-        _DebugItem(
-          icon: Symbols.cloud,
-          title: 'Test server WS packet',
-          onTap: () async {
-            try {
-              final dio = ref.read(apiClientProvider);
-              await dio.post(
-                '/stargate/admin/progression/test-ws-packet',
-                queryParameters: {'kind': 'achievement'},
-              );
-              if (!context.mounted) return;
-              showSnackBar('Server WS packet sent');
-            } catch (e) {
-              if (!context.mounted) return;
-              showErrorAlert(e);
-            }
+            notifier.testShowRecoveringEpoch(deviceLabel: 'debugTestIphone'.tr());
           },
         ),
         _Divider(),
         _DebugItem(
           icon: Symbols.copy_all,
-          title: 'Copy access token',
+          title: 'debugCopyAccessToken'.tr(),
           onTap: () async {
-            final tk = ref.watch(tokenProvider);
-            Clipboard.setData(ClipboardData(text: tk!.token));
+            final token = ref.read(tokenProvider)?.token;
+            if (token == null) return;
+            Clipboard.setData(ClipboardData(text: token));
           },
         ),
         _DebugItem(
           icon: Symbols.edit,
-          title: 'Set access token',
+          title: 'debugSetAccessToken'.tr(),
           onTap: () async {
             await _showSetTokenDialog(context, ref);
           },
         ),
         _DebugItem(
           icon: Symbols.refresh,
-          title: 'Force refresh token',
+          title: 'debugForceRefreshToken'.tr(),
           onTap: () async {
             try {
               await forceRefreshToken(
@@ -1103,7 +1089,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
                 serverUrl: ref.read(serverUrlProvider),
               );
               if (!context.mounted) return;
-              showSnackBar('Token refreshed');
+              showSnackBar('debugTokenRefreshed'.tr());
             } on RefreshTokenExpiredException catch (e) {
               showErrorAlert(e.message);
             } catch (e) {
@@ -1115,14 +1101,14 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         _Divider(),
         _DebugItem(
           icon: Symbols.delete,
-          title: 'Reset database',
+          title: 'debugResetDatabase'.tr(),
           onTap: () async {
             resetDatabase(ref);
           },
         ),
         _DebugItem(
           icon: Symbols.security,
-          title: 'MLS Diagnostics',
+          title: 'debugMlsDiagnostics'.tr(),
           onTap: () async {
             try {
               showLoadingModal(context);
@@ -1140,31 +1126,31 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
                   .getCurrentAccountId();
 
               final info = StringBuffer();
-              info.writeln('MLS Diagnostics');
+              info.writeln('debugMlsDiagnostics'.tr());
               info.writeln('─' * 30);
-              info.writeln('Engine Initialized: ${engine.isInitialized}');
-              info.writeln('Device ID: ${deviceId ?? "null"}');
-              info.writeln('Account ID: ${accountId ?? "null"}');
+              info.writeln('debugMlsEngineInitialized'.tr(args: [engine.isInitialized.toString()]));
+              info.writeln('debugMlsDeviceId'.tr(args: [deviceId ?? 'null']));
+              info.writeln('debugMlsAccountId'.tr(args: [accountId ?? 'null']));
               final signerPubStr = base64Encode(signerPub);
               info.writeln(
-                'Signer Public Key: ${signerPubStr.length > 20 ? "${signerPubStr.substring(0, 20)}..." : signerPubStr}',
+                'debugMlsSignerKey'.tr(args: [signerPubStr.length > 20 ? '${signerPubStr.substring(0, 20)}...' : signerPubStr]),
               );
-              info.writeln('Local KeyPackages: $kpCount');
+              info.writeln('debugMlsLocalKeyPackages'.tr(args: ['$kpCount']));
 
               if (accountId != null) {
                 final serverKps = await mlsClient.identityManager
                     .getDeviceKeyPackages(accountId);
-                info.writeln('Server KeyPackages: ${serverKps.length}');
+                info.writeln('debugMlsServerKeyPackages'.tr(args: ['${serverKps.length}']));
                 for (final kp in serverKps) {
                   info.writeln(
-                    '  Device: ${kp['device_id']}, KP: ${kp['key_package'] != null ? "yes" : "no"}',
+                    'debugMlsDeviceLine'.tr(args: ['${kp['device_id']}', kp['key_package'] != null ? 'yes'.tr() : 'no'.tr()]),
                   );
                 }
               }
 
               if (!context.mounted) return;
               hideLoadingModal(context);
-              showInfoAlert(info.toString(), 'MLS Diagnostics');
+              showInfoAlert(info.toString(), 'debugMlsDiagnostics'.tr());
             } catch (e) {
               if (!context.mounted) return;
               hideLoadingModal(context);
@@ -1174,12 +1160,11 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
         ),
         _DebugItem(
           icon: Icons.delete_outline,
-          title: 'Clear MLS storage',
+          title: 'debugClearMlsStorage'.tr(),
           onTap: () async {
             final confirmed = await showConfirmAlert(
-              'This will delete all MLS group states, credentials, and key packages. '
-                  'You will need to re-register your device and re-bootstrap all groups.',
-              'Clear MLS Storage?',
+              'debugMlsStorageClearBody'.tr(),
+              'debugMlsStorageClearedTitle'.tr(),
               isDanger: true,
             );
             if (confirmed == true) {
@@ -1187,21 +1172,21 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
               await storage.clearAll();
               MlsEngineService.resetInstance();
               showInfoAlert(
-                'MLS storage cleared. Please restart the app.',
-                'Done',
+                'debugMlsStorageCleared'.tr(),
+                'done'.tr(),
               );
             }
           },
         ),
         _DebugItem(
           icon: Symbols.mail,
-          title: 'Fetch pending E2EE envelopes',
+          title: 'debugFetchPendingEnvelopes'.tr(),
           onTap: () async {
             try {
               final mlsClient = ref.read(mlsClientProvider);
               await mlsClient.fetchAndProcessPendingEnvelopes();
               if (!context.mounted) return;
-              showSnackBar('Pending envelopes processed');
+              showSnackBar('debugEnvelopesProcessed'.tr());
             } catch (e) {
               if (!context.mounted) return;
               showErrorAlert(e);
@@ -1212,16 +1197,16 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
           _Divider(),
           _DebugItem(
             icon: Symbols.call,
-            title: '[CallKit] Fake Incoming Call',
+            title: 'debugCallKitIncoming'.tr(),
             onTap: () async {
               try {
-                final roomId = await _promptForRoomId(context, 'Incoming Call');
+                final roomId = await _promptForRoomId(context, 'debugCallIncomingTitle'.tr());
                 if (roomId == null) return;
                 await ref
                     .read(nativeCallBridgeProvider.notifier)
-                    .showIncomingCall(roomId: roomId, callerName: 'Test User');
+                    .showIncomingCall(roomId: roomId, callerName: 'debugTestUser'.tr());
                 if (!context.mounted) return;
-                showSnackBar('Fake incoming call triggered for room: $roomId');
+                showSnackBar('debugCallIncomingTriggered'.tr(args: [roomId]));
               } catch (e) {
                 if (!context.mounted) return;
                 showErrorAlert(e);
@@ -1230,19 +1215,19 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
           ),
           _DebugItem(
             icon: Symbols.call_end,
-            title: '[CallKit] Fake Outgoing Call',
+            title: 'debugCallKitOutgoing'.tr(),
             onTap: () async {
               try {
-                final roomId = await _promptForRoomId(context, 'Outgoing Call');
+                final roomId = await _promptForRoomId(context, 'debugCallOutgoingTitle'.tr());
                 if (roomId == null) return;
                 await ref
                     .read(nativeCallBridgeProvider.notifier)
                     .startOutgoingCall(
                       roomId: roomId,
-                      callerName: 'Debug Call',
+                      callerName: 'debugDebugCall'.tr(),
                     );
                 if (!context.mounted) return;
-                showSnackBar('Fake outgoing call triggered for room: $roomId');
+                showSnackBar('debugCallOutgoingTriggered'.tr(args: [roomId]));
               } catch (e) {
                 if (!context.mounted) return;
                 showErrorAlert(e);
@@ -1251,7 +1236,7 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
           ),
           _DebugItem(
             icon: Symbols.copy_all,
-            title: '[CallKit] Copy VoIP Token',
+            title: 'debugCallKitCopyToken'.tr(),
             onTap: () async {
               try {
                 final token =
@@ -1259,10 +1244,10 @@ class _DraggableDebugPanelState extends ConsumerState<_DraggableDebugPanel>
                 if (token != null) {
                   await Clipboard.setData(ClipboardData(text: token));
                   if (!context.mounted) return;
-                  showSnackBar('VoIP token copied');
+                  showSnackBar('debugVoipCopied'.tr());
                 } else {
                   if (!context.mounted) return;
-                  showSnackBar('No VoIP token available');
+                  showSnackBar('debugVoipUnavailable'.tr());
                 }
               } catch (e) {
                 if (!context.mounted) return;
@@ -1367,8 +1352,10 @@ class DebugSheet extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final canForceUpdate =
+        !kIsWeb && !isWindowsPackagedBuild && kDistributionProductId.isNotEmpty;
     return SheetScaffold(
-      titleText: 'Debug',
+      titleText: 'debugTitle'.tr(),
       heightFactor: 0.6,
       child: SingleChildScrollView(
         child: Column(
@@ -1379,7 +1366,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.progress_activity),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test task overlay progress'),
+              title: Text('debugTestTaskProgress'.tr()),
               onTap: () {
                 _startDebugProgressTask(ref);
                 Navigator.pop(context);
@@ -1390,7 +1377,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.check_circle),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test task overlay success'),
+              title: Text('debugTestTaskSuccess'.tr()),
               onTap: () {
                 _addDebugSuccessTask(ref);
                 Navigator.pop(context);
@@ -1401,44 +1388,45 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.error),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test task overlay failure'),
+              title: Text('debugTestTaskFailure'.tr()),
               onTap: () {
                 _addDebugFailedTask(ref);
                 Navigator.pop(context);
               },
             ),
             const Divider(height: 8),
-            ListTile(
-              minTileHeight: 48,
-              leading: const Icon(Symbols.update),
-              trailing: const Icon(Symbols.chevron_right),
-              title: Text('Force update'),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              onTap: () async {
-                final svc = UpdateService(
-                  channel: ref.read(updateChannelProvider),
-                  productId: kDistributionProductId,
-                );
-                showLoadingModal(context);
-                final release = await svc.fetchLatestRelease();
-                if (!context.mounted) return;
-                hideLoadingModal(context);
-                if (release != null) {
-                  await svc.showUpdateSheet(context, release);
-                } else {
-                  showInfoAlert(
-                    'Currently cannot get update from Solsynth Express.',
-                    'Unable to check for updates',
+            if (canForceUpdate)
+              ListTile(
+                minTileHeight: 48,
+                leading: const Icon(Symbols.update),
+                trailing: const Icon(Symbols.chevron_right),
+                title: Text('debugForceUpdate'.tr()),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                onTap: () async {
+                  final svc = UpdateService(
+                    channel: ref.read(updateChannelProvider),
+                    productId: kDistributionProductId,
                   );
-                }
-              },
-            ),
+                  showLoadingModal(context);
+                  final release = await svc.fetchLatestRelease();
+                  if (!context.mounted) return;
+                  hideLoadingModal(context);
+                  if (release != null) {
+                    await svc.showUpdateSheet(context, release);
+                  } else {
+                    showInfoAlert(
+                      'debugUpdateUnavailableBody'.tr(),
+                      'debugUpdateUnavailableTitle'.tr(),
+                    );
+                  }
+                },
+              ),
             const Divider(height: 8),
             ListTile(
               minTileHeight: 48,
               leading: const Icon(Symbols.slideshow),
               trailing: const Icon(Symbols.chevron_right),
-              title: const Text('Show onboarding'),
+              title: Text('debugShowOnboarding'.tr()),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               onTap: () async {
                 await showAppOnboardingSheet(
@@ -1451,7 +1439,7 @@ class DebugSheet extends HookConsumerWidget {
               minTileHeight: 48,
               leading: const Icon(Symbols.splitscreen),
               trailing: const Icon(Symbols.chevron_right),
-              title: const Text('Force show startup splash'),
+              title: Text('debugForceShowSplash'.tr()),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               onTap: () {
                 ref.read(forcedStartupSplashProvider.notifier).setVisible(true);
@@ -1461,7 +1449,7 @@ class DebugSheet extends HookConsumerWidget {
               minTileHeight: 48,
               leading: const Icon(Symbols.visibility_off),
               trailing: const Icon(Symbols.chevron_right),
-              title: const Text('Hide startup splash'),
+              title: Text('debugHideSplash'.tr()),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               onTap: () {
                 ref
@@ -1473,7 +1461,7 @@ class DebugSheet extends HookConsumerWidget {
               minTileHeight: 48,
               leading: const Icon(Symbols.check_circle),
               trailing: const Icon(Symbols.chevron_right),
-              title: const Text('Show startup splash (after done)'),
+              title: Text('debugShowSplashAfterDone'.tr()),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               onTap: () {
                 ref
@@ -1486,7 +1474,7 @@ class DebugSheet extends HookConsumerWidget {
               minTileHeight: 48,
               leading: const Icon(Symbols.wifi),
               trailing: const Icon(Symbols.chevron_right),
-              title: Text('Connection status'),
+              title: Text('debugConnectionStatus'.tr()),
               contentPadding: EdgeInsets.symmetric(horizontal: 24),
               onTap: () {
                 showModalBottomSheet(
@@ -1500,7 +1488,7 @@ class DebugSheet extends HookConsumerWidget {
               minTileHeight: 48,
               leading: const Icon(Symbols.terminal),
               trailing: const Icon(Symbols.chevron_right),
-              title: const Text('Log Viewer'),
+              title: Text('debugLogViewer'.tr()),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               onTap: () {
                 toggleLogOverlay();
@@ -1512,7 +1500,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.error),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test error alert'),
+              title: Text('debugTestErrorAlert'.tr()),
               onTap: () {
                 showErrorAlert(_testApiError());
               },
@@ -1522,11 +1510,11 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.info),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test info alert'),
+              title: Text('debugTestInfoAlert'.tr()),
               onTap: () {
                 showInfoAlert(
-                  'This is a test info message for debugging purposes.',
-                  'Test Alert',
+                  'debugTestInfoBody'.tr(),
+                  'debugTestAlertTitle'.tr(),
                 );
               },
             ),
@@ -1535,9 +1523,9 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.chat_bubble),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test snackbar'),
+              title: Text('debugTestSnackbar'.tr()),
               onTap: () {
-                showSnackBar('This is a test snackbar message.');
+                showSnackBar('debugTestSnackbarBody'.tr());
                 Navigator.pop(context);
               },
             ),
@@ -1546,15 +1534,15 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.notifications),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test notification overlay'),
+              title: Text('debugTestNotificationOverlay'.tr()),
               onTap: () {
                 final notification = SnNotification(
                   createdAt: DateTime.now(),
                   id: 'local_${DateTime.now().millisecondsSinceEpoch}',
                   topic: 'local',
-                  title: 'Test Notification',
+                  title: 'debugTestNotificationTitle'.tr(),
                   subtitle: '',
-                  body: 'This is a test notification for debugging.',
+                  body: 'debugTestNotificationBody'.tr(),
                   meta: const {},
                   viewedAt: null,
                   accountId: 'local',
@@ -1563,24 +1551,25 @@ class DebugSheet extends HookConsumerWidget {
                 Navigator.pop(context);
               },
             ),
-            ListTile(
-              minTileHeight: 48,
-              leading: const Icon(Symbols.notifications_active),
-              trailing: const Icon(Symbols.chevron_right),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test local notification'),
-              onTap: () {
-                local_notify.showDebugLocalNotification(ref);
-                Navigator.pop(context);
-              },
-            ),
+            if (!kIsWeb)
+              ListTile(
+                minTileHeight: 48,
+                leading: const Icon(Symbols.notifications_active),
+                trailing: const Icon(Symbols.chevron_right),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                title: Text('debugTestLocalNotification'.tr()),
+                onTap: () {
+                  local_notify.showDebugLocalNotification(ref);
+                  Navigator.pop(context);
+                },
+              ),
             const Divider(height: 8),
             ListTile(
               minTileHeight: 48,
               leading: const Icon(Symbols.person_add),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test friend online update'),
+              title: Text('debugTestFriendOnline'.tr()),
               onTap: () {
                 final event = FriendStatusChangeEvent(
                   account: _createTestAccount(
@@ -1617,7 +1606,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.person_remove),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test friend offline update'),
+              title: Text('debugTestFriendOffline'.tr()),
               onTap: () {
                 final event = FriendStatusChangeEvent(
                   account: _createTestAccount(
@@ -1637,7 +1626,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.sports_esports),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test friend gaming activity'),
+              title: Text('debugTestFriendGaming'.tr()),
               onTap: () {
                 final event = FriendStatusChangeEvent(
                   account: _createTestAccount(
@@ -1678,7 +1667,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.music_note),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test friend music activity'),
+              title: Text('debugTestFriendMusic'.tr()),
               onTap: () {
                 final event = FriendStatusChangeEvent(
                   account: _createTestAccount(
@@ -1722,7 +1711,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.do_not_disturb_on),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test friend busy status'),
+              title: Text('debugTestFriendBusy'.tr()),
               onTap: () {
                 final event = FriendStatusChangeEvent(
                   account: _createTestAccount(
@@ -1736,7 +1725,7 @@ class DebugSheet extends HookConsumerWidget {
                     isOnline: true,
                     isCustomized: true,
                     type: 1,
-                    label: 'In a meeting',
+                    label: 'debugFriendBusyLabel'.tr(),
                     symbol: 'calendar',
                     meta: null,
                     clearedAt: null,
@@ -1759,14 +1748,14 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.military_tech),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test achievement celebration'),
+              title: Text('debugTestAchievement'.tr()),
               onTap: () {
                 final notifier = ref.read(
                   progressionWebSocketProvider.notifier,
                 );
                 notifier.testShowCompletion(
                   kind: 'achievement',
-                  title: 'First Post',
+                  title: 'debugAchievementTitle'.tr(),
                   reward: const SnProgressRewardDefinition(
                     experience: 100,
                     sourcePoints: 50,
@@ -1779,14 +1768,14 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.assignment),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test quest completed'),
+              title: Text('debugTestQuest'.tr()),
               onTap: () {
                 final notifier = ref.read(
                   progressionWebSocketProvider.notifier,
                 );
                 notifier.testShowCompletion(
                   kind: 'quest',
-                  title: 'Daily Check-in',
+                  title: 'debugQuestTitle'.tr(),
                   reward: const SnProgressRewardDefinition(experience: 50),
                 );
               },
@@ -1796,7 +1785,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.temple_buddhist),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test check-in draw (auto)'),
+              title: Text('debugTestCheckInAuto'.tr()),
               onTap: () => _showCheckInDebugSheet(context, autoDraw: true),
             ),
             ListTile(
@@ -1804,7 +1793,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.local_fire_department),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test check-in draw (manual)'),
+              title: Text('debugTestCheckInManual'.tr()),
               onTap: () => _showCheckInDebugSheet(context, autoDraw: false),
             ),
             ListTile(
@@ -1812,12 +1801,12 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.lock),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test key package depleted'),
+              title: Text('debugTestKeyPackageDepleted'.tr()),
               onTap: () {
                 final notifier = ref.read(mlsStatePopupProvider.notifier);
                 notifier.testShowRefill(
                   mlsDeviceId: 'test-device-123',
-                  deviceLabel: 'Test iPhone',
+                  deviceLabel: 'debugTestIphone'.tr(),
                   currentCount: 1,
                 );
               },
@@ -1827,10 +1816,10 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.login),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test external join popup'),
+              title: Text('debugTestExternalJoin'.tr()),
               onTap: () {
                 final notifier = ref.read(mlsStatePopupProvider.notifier);
-                notifier.testShowExternalJoin(deviceLabel: 'Test iPhone');
+                notifier.testShowExternalJoin(deviceLabel: 'debugTestIphone'.tr());
               },
             ),
             ListTile(
@@ -1838,31 +1827,10 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.sync),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test epoch recovery popup'),
+              title: Text('debugTestEpochRecovery'.tr()),
               onTap: () {
                 final notifier = ref.read(mlsStatePopupProvider.notifier);
-                notifier.testShowRecoveringEpoch(deviceLabel: 'Test iPhone');
-              },
-            ),
-            ListTile(
-              minTileHeight: 48,
-              leading: const Icon(Symbols.cloud),
-              trailing: const Icon(Symbols.chevron_right),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Test server WS packet'),
-              onTap: () async {
-                try {
-                  final dio = ref.read(apiClientProvider);
-                  await dio.post(
-                    '/stargate/admin/progression/test-ws-packet',
-                    queryParameters: {'kind': 'achievement'},
-                  );
-                  if (!context.mounted) return;
-                  showSnackBar('Server WS packet sent');
-                } catch (e) {
-                  if (!context.mounted) return;
-                  showErrorAlert(e);
-                }
+                notifier.testShowRecoveringEpoch(deviceLabel: 'debugTestIphone'.tr());
               },
             ),
             const Divider(height: 8),
@@ -1871,10 +1839,11 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.copy_all),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: EdgeInsets.symmetric(horizontal: 24),
-              title: Text('Copy access token'),
+              title: Text('debugCopyAccessToken'.tr()),
               onTap: () async {
-                final tk = ref.watch(tokenProvider);
-                Clipboard.setData(ClipboardData(text: tk!.token));
+                final token = ref.read(tokenProvider)?.token;
+                if (token == null) return;
+                Clipboard.setData(ClipboardData(text: token));
               },
             ),
             ListTile(
@@ -1882,7 +1851,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.edit),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: EdgeInsets.symmetric(horizontal: 24),
-              title: Text('Set access token'),
+              title: Text('debugSetAccessToken'.tr()),
               onTap: () async {
                 await _showSetTokenDialog(context, ref);
               },
@@ -1892,7 +1861,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.refresh),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: EdgeInsets.symmetric(horizontal: 24),
-              title: Text('Force refresh token'),
+              title: Text('debugForceRefreshToken'.tr()),
               onTap: () async {
                 try {
                   await forceRefreshToken(
@@ -1900,7 +1869,7 @@ class DebugSheet extends HookConsumerWidget {
                     serverUrl: ref.read(serverUrlProvider),
                   );
                   if (!context.mounted) return;
-                  showSnackBar('Token refreshed');
+                  showSnackBar('debugTokenRefreshed'.tr());
                 } on RefreshTokenExpiredException catch (e) {
                   showErrorAlert(e.message);
                 } catch (e) {
@@ -1915,7 +1884,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.delete),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: EdgeInsets.symmetric(horizontal: 24),
-              title: Text('Reset database'),
+              title: Text('debugResetDatabase'.tr()),
               onTap: () async {
                 resetDatabase(ref);
               },
@@ -1925,7 +1894,7 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.info),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('MLS Diagnostics'),
+              title: Text('debugMlsDiagnostics'.tr()),
               onTap: () async {
                 try {
                   showLoadingModal(context);
@@ -1943,31 +1912,31 @@ class DebugSheet extends HookConsumerWidget {
                       .getCurrentAccountId();
 
                   final info = StringBuffer();
-                  info.writeln('MLS Diagnostics');
+                  info.writeln('debugMlsDiagnostics'.tr());
                   info.writeln('─' * 30);
-                  info.writeln('Engine Initialized: ${engine.isInitialized}');
-                  info.writeln('Device ID: ${deviceId ?? "null"}');
-                  info.writeln('Account ID: ${accountId ?? "null"}');
+                  info.writeln('debugMlsEngineInitialized'.tr(args: [engine.isInitialized.toString()]));
+                  info.writeln('debugMlsDeviceId'.tr(args: [deviceId ?? 'null']));
+                  info.writeln('debugMlsAccountId'.tr(args: [accountId ?? 'null']));
                   final signerPubStr = base64Encode(signerPub);
                   info.writeln(
-                    'Signer Public Key: ${signerPubStr.length > 20 ? "${signerPubStr.substring(0, 20)}..." : signerPubStr}',
+                    'debugMlsSignerKey'.tr(args: [signerPubStr.length > 20 ? '${signerPubStr.substring(0, 20)}...' : signerPubStr]),
                   );
-                  info.writeln('Local KeyPackages: $kpCount');
+                  info.writeln('debugMlsLocalKeyPackages'.tr(args: ['$kpCount']));
 
                   if (accountId != null) {
                     final serverKps = await mlsClient.identityManager
                         .getDeviceKeyPackages(accountId);
-                    info.writeln('Server KeyPackages: ${serverKps.length}');
+                    info.writeln('debugMlsServerKeyPackages'.tr(args: ['${serverKps.length}']));
                     for (final kp in serverKps) {
                       info.writeln(
-                        '  Device: ${kp['device_id']}, KP: ${kp['key_package'] != null ? "yes" : "no"}',
+                        'debugMlsDeviceLine'.tr(args: ['${kp['device_id']}', kp['key_package'] != null ? 'yes'.tr() : 'no'.tr()]),
                       );
                     }
                   }
 
                   if (!context.mounted) return;
                   hideLoadingModal(context);
-                  showInfoAlert(info.toString(), 'MLS Diagnostics');
+                  showInfoAlert(info.toString(), 'debugMlsDiagnostics'.tr());
                 } catch (e) {
                   if (!context.mounted) return;
                   hideLoadingModal(context);
@@ -1980,12 +1949,11 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.security),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Clear MLS storage'),
+              title: Text('debugClearMlsStorage'.tr()),
               onTap: () async {
                 final confirmed = await showConfirmAlert(
-                  'This will delete all MLS group states, credentials, and key packages. '
-                      'You will need to re-register your device and re-bootstrap all groups.',
-                  'Clear MLS Storage?',
+                  'debugMlsStorageClearBody'.tr(),
+                  'debugMlsStorageClearedTitle'.tr(),
                   isDanger: true,
                 );
                 if (confirmed == true) {
@@ -2006,8 +1974,8 @@ class DebugSheet extends HookConsumerWidget {
                   }
 
                   showInfoAlert(
-                    'MLS storage cleared and device/account ID preserved. Please restart the app.',
-                    'Done',
+                    'debugMlsStorageClearedPreserved'.tr(),
+                    'done'.tr(),
                   );
                 }
               },
@@ -2017,13 +1985,13 @@ class DebugSheet extends HookConsumerWidget {
               leading: const Icon(Symbols.mail),
               trailing: const Icon(Symbols.chevron_right),
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Fetch pending E2EE envelopes'),
+              title: Text('debugFetchPendingEnvelopes'.tr()),
               onTap: () async {
                 try {
                   final mlsClient = ref.read(mlsClientProvider);
                   await mlsClient.fetchAndProcessPendingEnvelopes();
                   if (!context.mounted) return;
-                  showSnackBar('Pending envelopes processed');
+                  showSnackBar('debugEnvelopesProcessed'.tr());
                 } catch (e) {
                   if (!context.mounted) return;
                   showErrorAlert(e);
@@ -2037,23 +2005,23 @@ class DebugSheet extends HookConsumerWidget {
                 leading: const Icon(Symbols.call),
                 trailing: const Icon(Symbols.chevron_right),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                title: const Text('[CallKit] Fake Incoming Call'),
+                title: Text('debugCallKitIncoming'.tr()),
                 onTap: () async {
                   try {
                     final roomId = await _promptForRoomId(
                       context,
-                      'Incoming Call',
+                      'debugCallIncomingTitle'.tr(),
                     );
                     if (roomId == null) return;
                     await ref
                         .read(nativeCallBridgeProvider.notifier)
                         .showIncomingCall(
                           roomId: roomId,
-                          callerName: 'Test User',
+                          callerName: 'debugTestUser'.tr(),
                         );
                     if (!context.mounted) return;
                     showSnackBar(
-                      'Fake incoming call triggered for room: $roomId',
+                      'debugCallIncomingTriggered'.tr(args: [roomId]),
                     );
                   } catch (e) {
                     if (!context.mounted) return;
@@ -2066,23 +2034,23 @@ class DebugSheet extends HookConsumerWidget {
                 leading: const Icon(Symbols.call_end),
                 trailing: const Icon(Symbols.chevron_right),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                title: const Text('[CallKit] Fake Outgoing Call'),
+                title: Text('debugCallKitOutgoing'.tr()),
                 onTap: () async {
                   try {
                     final roomId = await _promptForRoomId(
                       context,
-                      'Outgoing Call',
+                      'debugCallOutgoingTitle'.tr(),
                     );
                     if (roomId == null) return;
                     await ref
                         .read(nativeCallBridgeProvider.notifier)
                         .startOutgoingCall(
                           roomId: roomId,
-                          callerName: 'Debug Call',
+                          callerName: 'debugDebugCall'.tr(),
                         );
                     if (!context.mounted) return;
                     showSnackBar(
-                      'Fake outgoing call triggered for room: $roomId',
+                      'debugCallOutgoingTriggered'.tr(args: [roomId]),
                     );
                   } catch (e) {
                     if (!context.mounted) return;
@@ -2095,7 +2063,7 @@ class DebugSheet extends HookConsumerWidget {
                 leading: const Icon(Symbols.copy_all),
                 trailing: const Icon(Symbols.chevron_right),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                title: const Text('[CallKit] Copy VoIP Token'),
+                title: Text('debugCallKitCopyToken'.tr()),
                 onTap: () async {
                   try {
                     final token =
@@ -2103,10 +2071,10 @@ class DebugSheet extends HookConsumerWidget {
                     if (token != null) {
                       await Clipboard.setData(ClipboardData(text: token));
                       if (!context.mounted) return;
-                      showSnackBar('VoIP token copied');
+                      showSnackBar('debugVoipCopied'.tr());
                     } else {
                       if (!context.mounted) return;
-                      showSnackBar('No VoIP token available');
+                      showSnackBar('debugVoipUnavailable'.tr());
                     }
                   } catch (e) {
                     if (!context.mounted) return;
