@@ -528,6 +528,38 @@ class AdminApi {
     }
   }
 
+  /// Exchanges the signed-in app account's admin bearer + TOTP for an admin
+  /// cookie session, skipping the admin password prompt.
+  Future<AdminSessionInfo> loginWithTotp(
+    String code, {
+    required String bearerToken,
+  }) async {
+    final response = await _client.dio.post<dynamic>(
+      '/admin/auth/2fa',
+      data: {'code': code},
+      options: Options(
+        validateStatus: (_) => true,
+        headers: {'Authorization': 'Bearer $bearerToken'},
+      ),
+    );
+    _unwrap(response, 'POST', '/admin/auth/2fa');
+    _adoptCookies(response);
+    if (!isSignedIn) {
+      throw ApiException(
+        code: ApiCode.forbidden,
+        message: '后台登录未返回会话',
+        method: 'POST',
+        path: '/admin/auth/2fa',
+      );
+    }
+    try {
+      return await me();
+    } catch (_) {
+      await _clearRemote();
+      rethrow;
+    }
+  }
+
   Future<AdminSessionInfo> me() async {
     return _authed(() async {
       final json = await _client.getObject(

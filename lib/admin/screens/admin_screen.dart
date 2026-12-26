@@ -25,6 +25,7 @@ import 'package:island/admin/widgets/admin_widgets.dart';
 import 'package:island/admin/widgets/admin_workspace.dart';
 import 'package:island/core/api/admin_api.dart';
 import 'package:island/core/api/api_client.dart';
+import 'package:island/community/pods/user_pod.dart';
 import 'package:island/shared/hooks/material_hooks.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 
@@ -224,8 +225,14 @@ class _AdminLoginView extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final username = useTextEditingController();
     final password = useTextEditingController();
+    final code = useTextEditingController();
     final busy = useState(false);
     final error = useState<String?>(null);
+    final usePassword = useState(false);
+    final session = ref.watch(lkmApiSessionProvider);
+    final me = ref.watch(lkmMeProvider);
+    final canTotp = session.isSignedIn && me.value?.accountLevel == 'admin';
+    final totpMode = canTotp && !usePassword.value;
 
     Future<void> submit() async {
       if (busy.value) return;
@@ -239,6 +246,35 @@ class _AdminLoginView extends HookConsumerWidget {
         await ref
             .read(adminApiProvider)
             .login(username.text.trim(), password.text);
+        if (!context.mounted) return;
+        ref.read(adminSignedInProvider.notifier).set(true);
+        ref.invalidate(adminMeProvider);
+      } on ApiException catch (e) {
+        error.value = e.message;
+      } catch (e) {
+        error.value = '$e';
+      } finally {
+        busy.value = false;
+      }
+    }
+
+    Future<void> submitTotp() async {
+      if (busy.value) return;
+      if (code.text.trim().isEmpty) {
+        error.value = 'adminPanel.mfaCodeRequired'.tr();
+        return;
+      }
+      busy.value = true;
+      error.value = null;
+      try {
+        final token = await session.currentAccessToken();
+        if (token == null || token.isEmpty) {
+          error.value = 'adminPanel.loginRequired'.tr();
+          return;
+        }
+        await ref
+            .read(adminApiProvider)
+            .loginWithTotp(code.text.trim(), bearerToken: token);
         if (!context.mounted) return;
         ref.read(adminSignedInProvider.notifier).set(true);
         ref.invalidate(adminMeProvider);
@@ -276,37 +312,57 @@ class _AdminLoginView extends HookConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'adminPanel.loginTitle'.tr(),
+                      (totpMode
+                              ? 'adminPanel.totpLoginTitle'
+                              : 'adminPanel.loginTitle')
+                          .tr(),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'adminPanel.loginHint'.tr(),
+                      (totpMode
+                              ? 'adminPanel.totpLoginHint'
+                              : 'adminPanel.loginHint')
+                          .tr(),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 20),
-                    TextField(
-                      controller: username,
-                      enabled: !busy.value,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: 'adminPanel.username'.tr(),
-                        prefixIcon: const Icon(Symbols.person),
+                    if (totpMode)
+                      TextField(
+                        controller: code,
+                        enabled: !busy.value,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        onSubmitted: (_) => submitTotp(),
+                        decoration: InputDecoration(
+                          labelText: 'adminPanel.mfaCode'.tr(),
+                          prefixIcon: const Icon(Symbols.key),
+                        ),
+                      )
+                    else ...[
+                      TextField(
+                        controller: username,
+                        enabled: !busy.value,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: 'adminPanel.username'.tr(),
+                          prefixIcon: const Icon(Symbols.person),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: password,
-                      enabled: !busy.value,
-                      obscureText: true,
-                      onSubmitted: (_) => submit(),
-                      decoration: InputDecoration(
-                        labelText: 'adminPanel.password'.tr(),
-                        prefixIcon: const Icon(Symbols.lock),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: password,
+                        enabled: !busy.value,
+                        obscureText: true,
+                        onSubmitted: (_) => submit(),
+                        decoration: InputDecoration(
+                          labelText: 'adminPanel.password'.tr(),
+                          prefixIcon: const Icon(Symbols.lock),
+                        ),
                       ),
-                    ),
+                    ],
                     if (error.value != null) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -318,15 +374,41 @@ class _AdminLoginView extends HookConsumerWidget {
                     ],
                     const SizedBox(height: 20),
                     FilledButton(
-                      onPressed: busy.value ? null : submit,
+                      onPressed: busy.value
+                          ? null
+                          : totpMode
+                          ? submitTotp
+                          : submit,
                       child: busy.value
                           ? const SizedBox(
                               width: 18,
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text('adminPanel.signIn'.tr()),
+                          : Text(
+                              (totpMode
+                                      ? 'adminPanel.verify'
+                                      : 'adminPanel.signIn')
+                                  .tr(),
+                            ),
                     ),
+                    if (canTotp) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: busy.value
+                            ? null
+                            : () {
+                                error.value = null;
+                                usePassword.value = !usePassword.value;
+                              },
+                        child: Text(
+                          (totpMode
+                                  ? 'adminPanel.usePasswordLogin'
+                                  : 'adminPanel.useTotpLogin')
+                              .tr(),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

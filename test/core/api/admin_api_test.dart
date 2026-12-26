@@ -139,6 +139,37 @@ void main() {
     expect(api.isSignedIn, isFalse);
   });
 
+  test('front-session TOTP login exchanges bearer for admin cookies', () async {
+    final access = _token();
+    final adapter = _Adapter((options) {
+      if (options.path == '/admin/auth/2fa') {
+        expect(options.data, {'code': '123456'});
+        expect(options.headers['Authorization'], 'Bearer front-token');
+        return _envelope(
+          {'id': 'u1', 'account_level': 'admin', 'mfa_verified': true},
+          headers: _cookies(access, 'refresh-totp'),
+        );
+      }
+      expect(options.path, '/admin/auth/me');
+      expect(options.headers['Cookie'], 'admin_session=$access');
+      return _envelope({
+        'id': 'u1',
+        'account_level': 'admin',
+        'role': 'super_admin',
+        'permissions': ['admin.dashboard'],
+      });
+    });
+    final api = await _api(adapter);
+
+    final me = await api.loginWithTotp('123456', bearerToken: 'front-token');
+
+    expect(api.isSignedIn, isTrue);
+    expect(me.accountLevel, 'admin');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(api.accessStoreKey), access);
+    expect(prefs.getString(api.refreshStoreKey), 'refresh-totp');
+  });
+
   test('expired admin session refreshes once and replays the call', () async {
     // Both carry a future `exp`, so the local pre-check does not rotate; the
     // server is the one rejecting the stale cookie.
