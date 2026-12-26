@@ -129,7 +129,8 @@ class AdminDashboardTab extends ConsumerWidget {
                       'reports' when me?.can('admin.reports_view') == true =>
                         'adminPanel.tabReports',
                       'admission_users'
-                          when me?.can('admin.users_review') == true =>
+                          when me?.can('admin.users_review') == true &&
+                              me?.admissionMode == 'apply' =>
                         'adminMore.admission',
                       _ => null,
                     };

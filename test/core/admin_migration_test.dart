@@ -425,4 +425,15 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  test('admin session info carries admission mode (default open)', () {
+    expect(AdminSessionInfo.fromJson({'id': 'a1'}).admissionMode, 'open');
+    expect(
+      AdminSessionInfo.fromJson({
+        'id': 'a1',
+        'admission_mode': 'apply',
+      }).admissionMode,
+      'apply',
+    );
+  });
 }

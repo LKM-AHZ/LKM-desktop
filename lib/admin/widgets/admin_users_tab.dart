@@ -295,11 +295,8 @@ class _UserRolesDialog extends HookConsumerWidget {
       final api = ref.read(adminApiProvider);
       final all = await api.assignableRoles();
       final mine = await api.userRoles(user.id);
-      return (
-        all.where((role) => role.startsWith('${user.level}:')).toList(),
-        mine.toSet(),
-      );
-    }, [user.id, user.level, revision.value]);
+      return (all, mine.toSet());
+    }, [user.id, revision.value]);
 
     Future<void> change(String role, {required bool assign}) async {
       if (busy.value) return;
@@ -317,6 +314,8 @@ class _UserRolesDialog extends HookConsumerWidget {
         if (context.mounted && saved == true) {
           picked.value = null;
           revision.value++;
+          ref.invalidate(adminUsersProvider);
+          ref.invalidate(adminRecentUsersProvider);
         }
       } catch (error) {
         if (context.mounted) {

@@ -6459,7 +6459,7 @@
     "userCount": "共 {} 位成员",
     "joined": "加入于 {}",
     "manageRoles": "管理角色",
-    "rolesHint": "可分配同一账号层级的角色。变更后，成员需要重新登录。",
+    "rolesHint": "可分配权限不超过当前管理员的角色；跨账号层级的角色会同步调整账号层级。变更后，成员需要重新登录。",
     "assignedRoles": "已分配角色",
     "level_local": "本地账号",
     "level_normal": "普通成员",

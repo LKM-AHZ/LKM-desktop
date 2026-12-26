@@ -6201,7 +6201,7 @@
     "userCount": "共 {} 位成員",
     "joined": "加入於 {}",
     "manageRoles": "管理角色",
-    "rolesHint": "可分配相同帳號層級的角色。變更後，成員需要重新登入。",
+    "rolesHint": "可分配權限不超過目前管理員的角色；跨帳號層級的角色會同步調整帳號層級。變更後，成員需要重新登入。",
     "assignedRoles": "已分配角色",
     "level_local": "本機帳號",
     "level_normal": "一般成員",

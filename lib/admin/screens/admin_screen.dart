@@ -121,7 +121,7 @@ List<_AdminTab> _tabsFor(AdminSessionInfo info) => [
     ),
   if (info.can('admin.users_manage'))
     _AdminTab('adminMore.users', Symbols.group, (_) => const AdminUsersTab()),
-  if (info.can('admin.users_review'))
+  if (info.can('admin.users_review') && info.admissionMode == 'apply')
     _AdminTab(
       'adminMore.admission',
       Symbols.how_to_reg,

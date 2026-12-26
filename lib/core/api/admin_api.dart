@@ -36,12 +36,16 @@ class AdminSessionInfo {
     required this.accountLevel,
     required this.role,
     required this.permissions,
+    this.admissionMode = 'open',
   });
 
   final String id;
   final String accountLevel;
   final String role;
   final List<String> permissions;
+
+  /// `open` | `apply`：apply 是申请制注册，才需要「准入待审」入口。
+  final String admissionMode;
 
   bool can(String permission) => permissions.contains(permission);
 
@@ -54,6 +58,7 @@ class AdminSessionInfo {
       permissions: raw is List
           ? raw.whereType<String>().toList(growable: false)
           : const [],
+      admissionMode: '${json['admission_mode'] ?? 'open'}',
     );
   }
 }

@@ -6489,7 +6489,7 @@
     "userCount": "{} members",
     "joined": "Joined {}",
     "manageRoles": "Manage roles",
-    "rolesHint": "Assign roles within this account level. Changes require the member to sign in again.",
+    "rolesHint": "Assign roles whose permissions do not exceed yours. Cross-level roles also change the account level. Changes require the member to sign in again.",
     "assignedRoles": "Assigned roles",
     "level_local": "Local",
     "level_normal": "Member",
