@@ -8,7 +8,6 @@ import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/api_session.dart';
 import 'package:island/core/server_compatibility.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 class _CapabilityAdapter implements HttpClientAdapter {
   _CapabilityAdapter({required this.modulesAvailable});
