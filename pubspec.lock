@@ -446,7 +446,7 @@ packages:
     source: git
     version: "13.3.0"
   device_info_plus_platform_interface:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: device_info_plus_platform_interface
       sha256: "04b173a92e2d9161dfead145667037c8d834db725ce2e7b942bfe18fd2f45a46"
@@ -1182,10 +1182,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_staggered_grid_view
-      sha256: "19e7abb550c96fbfeb546b23f3ff356ee7c59a019a651f8f102a4ba9b7349395"
+      sha256: da4d1c9dab0324a10d08f1f27d37b0cee5930fa456aa98a2e033d890e6e2e80c
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.0"
+    version: "0.9.0"
   flutter_svg:
     dependency: "direct main"
     description:
@@ -2644,34 +2644,10 @@ packages:
     dependency: "direct main"
     description:
       name: protocol_handler
-      sha256: dc2e2dcb1e0e313c3f43827ec3fa6d98adee6e17edc0c3923ac67efee87479a9
+      sha256: "18dd4d1cf570fea36dbc221a18230067d9f2adfc068852ab01d94006309518d0"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.0"
-  protocol_handler_android:
-    dependency: transitive
-    description:
-      name: protocol_handler_android
-      sha256: "82eb860ca42149e400328f54b85140329a1766d982e94705b68271f6ca73895c"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.0"
-  protocol_handler_ios:
-    dependency: transitive
-    description:
-      name: protocol_handler_ios
-      sha256: "0d3a56b8c1926002cb1e32b46b56874759f4dcc8183d389b670864ac041b6ec2"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.0"
-  protocol_handler_macos:
-    dependency: transitive
-    description:
-      name: protocol_handler_macos
-      sha256: "6eb8687a84e7da3afbc5660ce046f29d7ecf7976db45a9dadeae6c87147dd710"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.0"
+    version: "0.3.1"
   protocol_handler_platform_interface:
     dependency: transitive
     description:
@@ -2860,7 +2836,7 @@ packages:
     source: hosted
     version: "5.0.0"
   riverpod:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: riverpod
       sha256: "24cbce92e87088cae0dd06caac3876c0b3abfd084901e7a93a3254d6daf4937d"
@@ -3140,10 +3116,10 @@ packages:
     dependency: "direct main"
     description:
       name: slide_countdown
-      sha256: "363914f96389502467d4dc9c0f26e88f93df3d8e37de2d5ff05b16d981fe973d"
+      sha256: "6f804f860e6fd0d228ec3384ec8daaa05d35b1dbb5a07123deb340f0c0adb6d9"
       url: "https://pub.dev"
     source: hosted
-    version: "2.0.2"
+    version: "3.0.0"
   snow_fall_animation:
     dependency: "direct main"
     description:

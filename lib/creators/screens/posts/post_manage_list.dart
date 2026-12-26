@@ -8,7 +8,10 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/services/time.dart';
 import 'package:island/core/network.dart';
+import 'package:island/core/theme.dart';
+import 'package:island/creators/widgets/analytics_summary_view.dart';
 import 'package:island/posts/pods/post_list.dart';
+import 'package:island/posts/screens/post_detail.dart' show postProvider;
 import 'package:island/posts/widgets/compose/post_card_tile.dart';
 import 'package:island/posts/widgets/compose/filters/post_filter.dart';
 import 'package:island/posts/widgets/compose/post_item.dart';
@@ -18,6 +21,7 @@ import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/app_scaffold.dart' hide PageBackButton;
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
+import 'package:island/shared/widgets/response.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
@@ -98,23 +102,23 @@ class CreatorPostListScreen extends HookConsumerWidget {
             ? IconButton(
                 onPressed: exitSelectionMode,
                 icon: const Icon(Symbols.close),
-                tooltip: 'Cancel selection',
+                tooltip: 'cancelSelection'.tr(),
               )
             : const AutoLeadingButton(),
         title: selectionMode
-            ? Text('${selectedIds.value.length} selected')
+            ? Text('selectedCount'.tr(args: ['${selectedIds.value.length}']))
             : Text('posts').tr(),
         actions: [
           if (!selectionMode)
             IconButton(
               onPressed: enterSelectionMode,
               icon: const Icon(Symbols.select_all),
-              tooltip: 'Select posts',
+              tooltip: 'selectPosts'.tr(),
             ),
           if (selectionMode)
             PopupMenuButton<_BatchAction>(
               icon: const Icon(Symbols.more_vert),
-              tooltip: 'Batch actions',
+              tooltip: 'batchActions'.tr(),
               onSelected: (action) async {
                 final ids = selectedIds.value.toList();
                 switch (action) {
@@ -122,7 +126,7 @@ class CreatorPostListScreen extends HookConsumerWidget {
                     selectAllLoaded();
                   case _BatchAction.delete:
                     final confirmed = await showConfirmAlert(
-                      'Delete selected posts?',
+                      'deleteSelectedPostsConfirm'.tr(),
                       'deletePost'.tr(),
                       isDanger: true,
                     );
@@ -163,25 +167,23 @@ class CreatorPostListScreen extends HookConsumerWidget {
                 PopupMenuItem(
                   value: _BatchAction.selectAllLoaded,
                   enabled: loadedPosts.isNotEmpty,
-                  child: const Text('Select all loaded'),
+                  child: Text('selectAllLoaded'.tr()),
                 ),
-                const PopupMenuDivider(),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _BatchAction.changeVisibility,
-                  child: Text('Change visibility'),
+                  child: Text('changeVisibility'.tr()),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _BatchAction.addToCollections,
-                  child: Text('Add to collections'),
+                  child: Text('addToCollections'.tr()),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _BatchAction.removeFromCollections,
-                  child: Text('Remove from collections'),
+                  child: Text('removeFromCollections'.tr()),
                 ),
-                const PopupMenuDivider(),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _BatchAction.delete,
-                  child: Text('Delete selected'),
+                  child: Text('deleteSelected'.tr()),
                 ),
               ],
             ),
@@ -192,7 +194,9 @@ class CreatorPostListScreen extends HookConsumerWidget {
                   ? Symbols.filter_list_off
                   : Symbols.filter_list,
             ),
-            tooltip: isFilterVisible.value ? 'Hide filters' : 'Show filters',
+            tooltip: isFilterVisible.value
+                ? 'hideFilters'.tr()
+                : 'showFilters'.tr(),
           ),
           const Gap(8),
         ],
@@ -264,7 +268,7 @@ class CreatorPostListScreen extends HookConsumerWidget {
                           if (!next.add(post.id)) next.remove(post.id);
                           selectedIds.value = next;
                         }
-                      : () => _showPostDetailSheet(context, post),
+                      : () => _openPostDetailPage(context, post),
                   onSelectionToggle: () {
                     final next = Set<String>.from(selectedIds.value);
                     if (!next.add(post.id)) next.remove(post.id);
@@ -335,12 +339,13 @@ class CreatorPostListScreen extends HookConsumerWidget {
     clearSelection();
   }
 
-  void _showPostDetailSheet(BuildContext context, SnPost post) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      builder: (context) => _PostDetailSheet(post: post),
+  void _openPostDetailPage(BuildContext context, SnPost post) {
+    context.router.push(
+      CreatorPostManageDetailRoute(
+        pubName: pubName,
+        postId: post.id,
+        initialPost: post,
+      ),
     );
   }
 }
@@ -358,26 +363,26 @@ class _BatchVisibilitySheetState extends State<_BatchVisibilitySheet> {
   @override
   Widget build(BuildContext context) {
     return SheetScaffold(
-      titleText: 'Change visibility',
+      titleText: 'changeVisibility'.tr(),
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SolSpace.xl),
         children: [
           for (final option in [
-            (0, 'Public'),
-            (1, 'Friends'),
-            (2, 'Unlisted'),
-            (3, 'Private'),
+            (0, 'public'),
+            (1, 'friends'),
+            (2, 'unlisted'),
+            (3, 'private'),
           ])
             RadioListTile<int>(
               value: option.$1,
               groupValue: _selected,
               onChanged: (value) => setState(() => _selected = value ?? 0),
-              title: Text(option.$2),
+              title: Text(option.$2.tr()),
             ),
-          const Gap(12),
+          const Gap(SolSpace.md),
           FilledButton(
             onPressed: () => Navigator.pop(context, _selected),
-            child: const Text('Apply'),
+            child: Text('apply'.tr()),
           ),
         ],
       ),
@@ -453,7 +458,7 @@ class _BatchCollectionSheet extends HookConsumerWidget {
     }
 
     return SheetScaffold(
-      titleText: 'Collections',
+      titleText: 'collections'.tr(),
       actions: [
         IconButton(
           onPressed: isLoading.value ? null : load,
@@ -480,13 +485,13 @@ class _BatchCollectionSheet extends HookConsumerWidget {
                           onPressed: isLoading.value
                               ? null
                               : () => addToCollection(c),
-                          child: const Text('Add'),
+                          child: Text('add'.tr()),
                         ),
                         TextButton(
                           onPressed: isLoading.value
                               ? null
                               : () => removeFromCollection(c),
-                          child: const Text('Remove'),
+                          child: Text('remove'.tr()),
                         ),
                       ],
                     ),
@@ -506,127 +511,183 @@ enum _BatchAction {
   delete,
 }
 
-class _PostDetailSheet extends StatelessWidget {
-  final SnPost post;
+@RoutePage()
+class CreatorPostManageDetailScreen extends ConsumerWidget {
+  final String pubName;
+  final String postId;
+  final SnPost? initialPost;
 
-  const _PostDetailSheet({required this.post});
+  const CreatorPostManageDetailScreen({
+    super.key,
+    @PathParam('pubName') required this.pubName,
+    @PathParam('postId') required this.postId,
+    this.initialPost,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return SheetScaffold(
-      titleText: 'postDetail'.tr(),
-      heightFactor: 0.85,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PostHeader(
-              item: post,
-              isFullPost: true,
-              isCompact: false,
-              renderingPadding: EdgeInsets.zero,
-            ),
-            const Gap(12),
-            PostBody(
-              item: post,
-              isFullPost: true,
-              isTextSelectable: true,
-              renderingPadding: EdgeInsets.zero,
-            ),
-            const Gap(16),
-            _buildAnalyticsCard(context, post),
-            if (post.reactionsCount.isNotEmpty) ...[
-              const Gap(16),
-              _buildReactionsCard(context, post),
-            ],
-            const Gap(16),
-            _buildMetricsCard(context, post),
-            const Gap(16),
-            _buildActionsSection(context, post),
-          ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final postState = ref.watch(postProvider(postId));
+    final post = postState.value ?? initialPost;
+    final title = post?.title?.trim();
+
+    void refresh() {
+      ref.invalidate(postProvider(postId));
+    }
+
+    return AppScaffold(
+      appBar: AppBar(
+        leading: const AutoLeadingButton(),
+        title: Text(
+          title != null && title.isNotEmpty ? title : 'postDetail'.tr(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Symbols.refresh),
+            tooltip: 'refresh'.tr(),
+            onPressed: refresh,
+          ),
+          const Gap(SolSpace.sm),
+        ],
       ),
+      body: post == null
+          ? postState.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => Center(
+                child: ResponseErrorWidget(error: error, onRetry: refresh),
+              ),
+              data: (value) => Center(
+                child: Text(
+                  value == null ? 'postNotFound'.tr() : 'postDetail'.tr(),
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ),
+            )
+          : SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                SolSpace.lg,
+                SolSpace.lg,
+                SolSpace.lg,
+                SolSpace.xxl + MediaQuery.paddingOf(context).bottom,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PostHeader(
+                        item: post,
+                        isFullPost: true,
+                        isCompact: false,
+                        renderingPadding: EdgeInsets.zero,
+                      ),
+                      const Gap(SolSpace.md),
+                      PostBody(
+                        item: post,
+                        isFullPost: true,
+                        isTextSelectable: true,
+                        renderingPadding: EdgeInsets.zero,
+                      ),
+                      const Gap(SolSpace.xl),
+                      _buildAnalyticsCard(context, post),
+                      if (post.reactionsCount.isNotEmpty) ...[
+                        const Gap(SolSpace.lg),
+                        _buildReactionsCard(context, post),
+                      ],
+                      const Gap(SolSpace.lg),
+                      _buildMetricsCard(context, post),
+                      const Gap(SolSpace.lg),
+                      _buildActionsSection(context, post),
+                    ],
+                  ),
+                ),
+              ),
+            ),
     );
   }
 
   Widget _buildAnalyticsCard(BuildContext context, SnPost post) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Card(
       elevation: 0,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      margin: EdgeInsets.zero,
+      color: scheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(borderRadius: SolRadius.cardRadius),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Analytics', style: Theme.of(context).textTheme.titleSmall),
-            const Gap(12),
+            PostAnalyticsSection(postId: post.id),
+            const Gap(SolSpace.lg),
             Row(
               children: [
                 _buildMetricChip(
                   context,
                   Symbols.visibility,
                   '${post.viewsUnique}',
-                  'Unique',
+                  'postMetricUnique'.tr(),
                 ),
-                const Gap(8),
+                const Gap(SolSpace.sm),
                 _buildMetricChip(
                   context,
                   Icons.bar_chart,
                   '${post.viewsTotal}',
-                  'Total',
+                  'total'.tr(),
                 ),
-                const Gap(8),
+                const Gap(SolSpace.sm),
                 _buildMetricChip(
                   context,
                   Symbols.thumb_up,
                   '${post.upvotes}',
-                  'Up',
+                  'postMetricUp'.tr(),
                 ),
-                const Gap(8),
+                const Gap(SolSpace.sm),
                 _buildMetricChip(
                   context,
                   Symbols.thumb_down,
                   '${post.downvotes}',
-                  'Down',
+                  'postMetricDown'.tr(),
                 ),
               ],
             ),
-            const Gap(8),
+            const Gap(SolSpace.md),
             Row(
               children: [
                 Icon(
                   Symbols.chat_bubble,
                   size: 14,
-                  color: Theme.of(context).colorScheme.secondary,
+                  color: scheme.onSurfaceVariant,
                 ),
-                const Gap(4),
+                const Gap(SolSpace.xs),
                 Text(
-                  '${post.repliesCount} replies',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.secondary,
+                  'postRepliesSummary'.tr(args: ['${post.repliesCount}']),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
-            const Gap(8),
+            const Gap(SolSpace.sm),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Created: ${post.createdAt?.formatSystem() ?? '-'}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context).colorScheme.secondary,
+                  'postCreatedLine'.tr(
+                    args: [post.createdAt?.formatSystem() ?? '-'],
+                  ),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
                 if (post.editedAt != null)
                   Text(
-                    'Edited: ${post.editedAt!.formatSystem()}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Theme.of(context).colorScheme.secondary,
+                    'postEditedLine'.tr(args: [post.editedAt!.formatSystem()]),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
               ],
@@ -638,16 +699,24 @@ class _PostDetailSheet extends StatelessWidget {
   }
 
   Widget _buildReactionsCard(BuildContext context, SnPost post) {
+    final theme = Theme.of(context);
     return Card(
       elevation: 0,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(borderRadius: SolRadius.cardRadius),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Reactions', style: Theme.of(context).textTheme.titleSmall),
-            const Gap(10),
+            Text(
+              'postMetricReactions'.tr(),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const Gap(SolSpace.md),
             PostReactionList(
               item: post,
               reactions: post.reactionsCount,
@@ -664,48 +733,48 @@ class _PostDetailSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final details = <({String label, String value, IconData icon})>[
       (
-        label: 'Published',
+        label: 'postMetricPublished'.tr(),
         value: post.publishedAt?.formatSystem() ?? '-',
         icon: Symbols.schedule,
       ),
       (
-        label: 'Created',
+        label: 'postMetricCreated'.tr(),
         value: post.createdAt?.formatSystem() ?? '-',
         icon: Symbols.event,
       ),
       (
-        label: 'Edited',
+        label: 'edited'.tr(),
         value: post.editedAt?.formatSystem() ?? '-',
         icon: Symbols.edit,
       ),
       (
-        label: 'Visibility',
+        label: 'visibility'.tr(),
         value: PostVisibilityHelpers.getVisibilityText(post.visibility).tr(),
         icon: PostVisibilityHelpers.getVisibilityIcon(post.visibility),
       ),
       (
-        label: 'Replies',
+        label: 'replies'.tr(),
         value: '${post.repliesCount}',
         icon: Symbols.chat_bubble,
       ),
       (
-        label: 'Attachments',
+        label: 'attachments'.tr(),
         value: '${post.attachments.length}',
         icon: Symbols.attach_file,
       ),
-      (label: 'Tags', value: '${post.tags.length}', icon: Symbols.label),
+      (label: 'tags'.tr(), value: '${post.tags.length}', icon: Symbols.label),
       (
-        label: 'Categories',
+        label: 'categories'.tr(),
         value: '${post.categories.length}',
         icon: Symbols.category,
       ),
       (
-        label: 'Featured',
+        label: 'postMetricFeatured'.tr(),
         value: '${post.featuredRecords.length}',
         icon: Symbols.highlight,
       ),
       (
-        label: 'Score',
+        label: 'postMetricScore'.tr(),
         value: '${post.awardedScore}',
         icon: Symbols.emoji_events,
       ),
@@ -713,62 +782,76 @@ class _PostDetailSheet extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      color: theme.colorScheme.surfaceContainerHighest,
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(borderRadius: SolRadius.cardRadius),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Details', style: theme.textTheme.titleSmall),
-            const Gap(10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final detail in details)
-                  Container(
-                    constraints: const BoxConstraints(minWidth: 140),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          detail.icon,
-                          size: 14,
-                          color: theme.colorScheme.secondary,
+            Text(
+              'details'.tr(),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const Gap(SolSpace.md),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 600 ? 5 : 2;
+                const spacing = SolSpace.sm;
+                final itemWidth =
+                    (constraints.maxWidth - spacing * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    for (final detail in details)
+                      Container(
+                        width: itemWidth,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: SolSpace.md,
+                          vertical: SolSpace.sm,
                         ),
-                        const Gap(8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                detail.label,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.colorScheme.secondary,
-                                ),
-                              ),
-                              Text(
-                                detail.value,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(SolRadius.sm),
                         ),
-                      ],
-                    ),
-                  ),
-              ],
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              detail.icon,
+                              size: 14,
+                              color: theme.colorScheme.secondary,
+                            ),
+                            const Gap(SolSpace.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    detail.label,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  Text(
+                                    detail.value,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             if (post.tags.isNotEmpty || post.categories.isNotEmpty) ...[
               const Gap(12),
@@ -777,7 +860,10 @@ class _PostDetailSheet extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    Text('Tags:', style: theme.textTheme.labelSmall),
+                    Text(
+                      'postMetricTagsColon'.tr(),
+                      style: theme.textTheme.labelSmall,
+                    ),
                     for (final tag in post.tags)
                       Chip(
                         avatar: tag.isProtected
@@ -793,7 +879,10 @@ class _PostDetailSheet extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    Text('Categories:', style: theme.textTheme.labelSmall),
+                    Text(
+                      'postMetricCategoriesColon'.tr(),
+                      style: theme.textTheme.labelSmall,
+                    ),
                     for (final category in post.categories)
                       Chip(label: Text(category.categoryTranslationKey.tr())),
                   ],
@@ -816,8 +905,8 @@ class _PostDetailSheet extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(8),
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(SolRadius.sm),
         ),
         child: Column(
           children: [

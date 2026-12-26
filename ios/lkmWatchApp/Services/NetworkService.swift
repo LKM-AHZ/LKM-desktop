@@ -185,11 +185,18 @@ class NetworkService {
     }
 
     init() {
-        let config = URLSessionConfiguration.ephemeral
+        let config = URLSessionConfiguration.default
         config.waitsForConnectivity = true
+        config.timeoutIntervalForRequest = 30
+        config.httpMaximumConnectionsPerHost = 6
         let base = URLSession(configuration: config)
         baseSession = base
         session = AuthorizedSession(session: base, auth: StandaloneAuthService.shared)
+    }
+
+    deinit {
+        disconnectWebSocket()
+        baseSession.finishTasksAndInvalidate()
     }
 
     // Add a serial queue for WebSocket operations
@@ -1135,7 +1142,26 @@ class NetworkService {
 
         let (data, response) = try await session.data(for: request)
         try validateJSONResponse(response, data: data, endpoint: "fetchChatSummary")
-        return try Self.decodeJSON([String: SnChatSummary].self, from: data)
+        guard let rawMap = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return [:]
+        }
+        var result: [String: SnChatSummary] = [:]
+        result.reserveCapacity(rawMap.count)
+        for (roomId, rawValue) in rawMap {
+            guard let entryDict = rawValue as? [String: Any] else { continue }
+            if let entryData = try? JSONSerialization.data(withJSONObject: entryDict),
+               let summary = try? Self.decodeJSON(SnChatSummary.self, from: entryData) {
+                result[roomId] = summary
+            } else {
+                // Resilient per-room fallback (matches Flutter's _tryParseSummary):
+                // if one room's last_message fails to decode, keep its unread count
+                // without discarding every other room's summary.
+                let unread = entryDict["unread_count"] as? Int ?? 0
+                result[roomId] = SnChatSummary(unreadCount: unread, lastMessage: nil)
+                print("[NetworkService] fetchChatSummary: failed to decode summary for room \(roomId)")
+            }
+        }
+        return result
     }
 
     func fetchChatRooms(token: String, serverUrl: String, offset: Int = 0, take: Int = 100) async throws -> ChatRoomsResponse {
@@ -1835,9 +1861,10 @@ class NetworkService {
     // MARK: - WebSocket
 
     private var webSocketTask: URLSessionWebSocketTask?
-    private var heartbeatTimer: Timer?
-    private var reconnectTimer: Timer?
+    private var heartbeatTimer: DispatchSourceTimer?
+    private var reconnectTimer: DispatchSourceTimer?
     private var isDisconnectingManually = false
+    private var reconnectAttempt = 0
 
     private var lastToken: String?
     private var lastServerUrl: String?
@@ -1845,49 +1872,42 @@ class NetworkService {
     private var heartbeatAt: Date?
     var heartbeatDelay: TimeInterval?
 
-    private let connectLock = NSLock()
-    
     private let packetSubject = PassthroughSubject<WebSocketPacket, Error>()
-    private let stateSubject = CurrentValueSubject<WebSocketState, Never>(.disconnected) // Changed to CurrentValueSubject
-    
-    private var currentConnectionState: WebSocketState = .disconnected { // New property
+    private let stateSubject = CurrentValueSubject<WebSocketState, Never>(.disconnected)
+
+    private var currentConnectionState: WebSocketState = .disconnected {
         didSet {
-            // Only send updates if the state has actually changed
             if oldValue != currentConnectionState {
                 stateSubject.send(currentConnectionState)
             }
         }
     }
-    
+
     var packetStream: AnyPublisher<WebSocketPacket, Error> {
         packetSubject.eraseToAnyPublisher()
     }
-    
+
     var stateStream: AnyPublisher<WebSocketState, Never> {
         stateSubject.eraseToAnyPublisher()
     }
-    
+
     func connectWebSocket(token: String, serverUrl: String) {
         webSocketQueue.async { [weak self] in
-            guard let self = self else { return }
+            guard let self else { return }
 
-            self.connectLock.lock()
-            defer { self.connectLock.unlock() }
-            
-            // Prevent redundant connection attempts
             if self.currentConnectionState == .connecting || self.currentConnectionState == .connected {
-                print("[WebSocket] Already connecting or connected, ignoring new connect request.")
                 return
             }
-            
-            self.currentConnectionState = .connecting
 
-            // Ensure any existing task is cancelled before starting a new one
+            self.reconnectTimer?.cancel()
+            self.reconnectTimer = nil
+            self.heartbeatTimer?.cancel()
+            self.heartbeatTimer = nil
+
+            self.currentConnectionState = .connecting
             self.webSocketTask?.cancel(with: .goingAway, reason: nil)
             self.webSocketTask = nil
-
-            self.isDisconnectingManually = false // Reset this flag for a new connection attempt
-
+            self.isDisconnectingManually = false
             self.lastToken = token
             self.lastServerUrl = serverUrl
 
@@ -1908,66 +1928,70 @@ class NetworkService {
             var request = URLRequest(url: url)
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-            
-            print("[WebSocket] Trying connecting to \(url)")
-            
-            self.webSocketTask = self.baseSession.webSocketTask(with: request)
-            self.webSocketTask?.resume()
 
-            self.listenForWebSocketMessages()
+            let task = self.baseSession.webSocketTask(with: request)
+            self.webSocketTask = task
+            task.resume()
+
+            self.listenForWebSocketMessages(task: task)
             self.scheduleHeartbeat()
-            self.currentConnectionState = .connected
-        }
-    }
-
-    private func listenForWebSocketMessages() {
-        // Ensure webSocketTask is still valid before attempting to receive
-        guard let task = webSocketTask else {
-            print("[WebSocket] listenForWebSocketMessages: webSocketTask is nil, stopping listen.")
-            return
-        }
-        
-        task.receive { [weak self] result in
-            guard let self = self else { return }
-            
-            switch result {
-            case .failure(let error):
-                print("[WebSocket] Error in receiving message: \(error)")
-                // Only attempt to reconnect if not manually disconnecting
-                if !self.isDisconnectingManually {
-                    self.currentConnectionState = .error(error.localizedDescription)
-                    self.scheduleReconnect()
-                } else {
-                    // If manually disconnecting, just ensure state is disconnected
-                    self.currentConnectionState = .disconnected
-                }
-            case .success(let message):
-                switch message {
-                case .string(let text):
-                    self.handleWebSocketMessage(text: text)
-                case .data(let data):
-                    if let text = String(data: data, encoding: .utf8) {
-                        self.handleWebSocketMessage(text: text)
+            // Send an immediate ping to confirm the upgrade succeeded and transition to .connected
+            task.sendPing { [weak self] error in
+                self?.webSocketQueue.async {
+                    guard let self, self.webSocketTask === task else { return }
+                    if let error {
+                        if !self.isDisconnectingManually {
+                            self.currentConnectionState = .error(error.localizedDescription)
+                            self.scheduleReconnect()
+                        }
+                    } else {
+                        self.reconnectAttempt = 0
+                        self.currentConnectionState = .connected
                     }
-                @unknown default:
-                    break
-                }
-                // Continue listening for next message only if task is still valid
-                if self.webSocketTask === task { // Check if it's the same task
-                    self.listenForWebSocketMessages()
-                } else {
-                    print("[WebSocket] listenForWebSocketMessages: Task changed, stopping listen for old task.")
                 }
             }
         }
     }
-    
-    private func handleWebSocketMessage(text: String) {
-        guard let data = text.data(using: .utf8) else {
-            print("[WebSocket] Could not convert message to data")
-            return
+
+    private func listenForWebSocketMessages(task: URLSessionWebSocketTask) {
+        task.receive { [weak self] result in
+            guard let self else { return }
+            self.webSocketQueue.async {
+                guard self.webSocketTask === task else { return }
+
+                switch result {
+                case .failure(let error):
+                    if !self.isDisconnectingManually {
+                        self.currentConnectionState = .error(error.localizedDescription)
+                        self.scheduleReconnect()
+                    } else {
+                        self.currentConnectionState = .disconnected
+                    }
+                case .success(let message):
+                    self.reconnectAttempt = 0
+                    if self.currentConnectionState != .connected {
+                        self.currentConnectionState = .connected
+                    }
+                    switch message {
+                    case .string(let text):
+                        self.handleWebSocketMessage(text: text)
+                    case .data(let data):
+                        if let text = String(data: data, encoding: .utf8) {
+                            self.handleWebSocketMessage(text: text)
+                        }
+                    @unknown default:
+                        break
+                    }
+                    if self.webSocketTask === task {
+                        self.listenForWebSocketMessages(task: task)
+                    }
+                }
+            }
         }
-        
+    }
+
+    private func handleWebSocketMessage(text: String) {
+        guard let data = text.data(using: .utf8) else { return }
         do {
             if let json = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
                let type = json["type"] as? String
@@ -1978,41 +2002,42 @@ class NetworkService {
                     endpoint: json["endpoint"] as? String,
                     errorMessage: json["errorMessage"] as? String
                 )
-                
-                print("[WebSocket] Received packet: \(packet.type) \(packet.errorMessage ?? "")")
-                
+
                 if packet.type == "error.dupe" {
                     self.currentConnectionState = .duplicateDevice
-                    self.disconnectWebSocket()
+                    self.disconnectWebSocketLocked()
                     return
                 }
-                
+
                 if packet.type == "pong" {
                     if let beatAt = self.heartbeatAt {
-                        let now = Date()
-                        self.heartbeatDelay = now.timeIntervalSince(beatAt)
-                        print("[WebSocket] Server respond last heartbeat for \((self.heartbeatDelay ?? 0) * 1000) ms")
+                        self.heartbeatDelay = Date().timeIntervalSince(beatAt)
                     }
                 }
-                
+
                 self.packetSubject.send(packet)
             }
         } catch {
             print("[WebSocket] Could not parse message json: \(error.localizedDescription)")
         }
     }
-    
+
+    /// Exponential backoff reconnect on `webSocketQueue` (no RunLoop required).
     private func scheduleReconnect() {
-        reconnectTimer?.invalidate()
-        reconnectTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
-            guard let self = self, let serverUrl = self.lastServerUrl else { return }
-            print("[WebSocket] Attempting to reconnect...")
+        reconnectTimer?.cancel()
+        reconnectTimer = nil
+        guard !isDisconnectingManually else { return }
 
-            // No need to call disconnectWebSocket here, connectWebSocket will handle cancelling old task
-            self.isDisconnectingManually = false // Reset for the new connection attempt
+        let delay = min(30.0, pow(2.0, Double(min(reconnectAttempt, 5))))
+        reconnectAttempt += 1
 
-            // When a standalone session exists the access token may have
-            // expired; refresh it first so reconnect uses a live bearer.
+        let timer = DispatchSource.makeTimerSource(queue: webSocketQueue)
+        timer.schedule(deadline: .now() + delay)
+        timer.setEventHandler { [weak self] in
+            guard let self, !self.isDisconnectingManually, let serverUrl = self.lastServerUrl else { return }
+            self.reconnectTimer?.cancel()
+            self.reconnectTimer = nil
+
             Task { @MainActor in
                 let auth = StandaloneAuthService.shared
                 guard auth.hasStoredSession else {
@@ -2023,37 +2048,43 @@ class NetworkService {
                 }
                 do {
                     let fresh = try await auth.validAccessToken(serverUrl: serverUrl)
-                    self.lastToken = fresh
+                    self.webSocketQueue.async { self.lastToken = fresh }
                     self.connectWebSocket(token: fresh, serverUrl: serverUrl)
                 } catch {
-                    print("[WebSocket] Token refresh failed before reconnect: \(error)")
-                    // A session that can never be refreshed has to land on
-                    // sign-in, not leave the socket down and every call 401-ing.
                     if let authError = error as? StandaloneAuthError, authError.isTerminalSession {
                         self.onSessionExpired?()
+                    } else {
+                        self.webSocketQueue.async { self.scheduleReconnect() }
                     }
                 }
             }
         }
+        reconnectTimer = timer
+        timer.resume()
     }
-    
+
     private func scheduleHeartbeat() {
-        heartbeatTimer?.invalidate()
-        heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 60.0, repeats: true) { [weak self] _ in
+        heartbeatTimer?.cancel()
+        let timer = DispatchSource.makeTimerSource(queue: webSocketQueue)
+        timer.schedule(deadline: .now() + 45.0, repeating: 45.0)
+        timer.setEventHandler { [weak self] in
             self?.beatTheHeart()
         }
+        heartbeatTimer = timer
+        timer.resume()
     }
-    
+
     private func beatTheHeart() {
         heartbeatAt = Date()
-        print("[WebSocket] We\'re beating the heart! \(String(describing: self.heartbeatAt))")
         sendWebSocketMessage(message: "{\"type\":\"ping\"}")
     }
-    
+
     func sendWebSocketMessage(message: String) {
-        webSocketTask?.send(.string(message)) { error in
-            if let error = error {
-                print("[WebSocket] Error sending message: \(error.localizedDescription)")
+        webSocketQueue.async { [weak self] in
+            self?.webSocketTask?.send(.string(message)) { error in
+                if let error {
+                    print("[WebSocket] Error sending message: \(error.localizedDescription)")
+                }
             }
         }
     }
@@ -2155,290 +2186,20 @@ class NetworkService {
     }
     
     func disconnectWebSocket() {
+        webSocketQueue.async { [weak self] in
+            self?.disconnectWebSocketLocked()
+        }
+    }
+
+    private func disconnectWebSocketLocked() {
         isDisconnectingManually = true
-        reconnectTimer?.invalidate()
-        heartbeatTimer?.invalidate()
-        
-        // Cancel the task and then nil it out
+        reconnectTimer?.cancel()
+        reconnectTimer = nil
+        heartbeatTimer?.cancel()
+        heartbeatTimer = nil
+
         webSocketTask?.cancel(with: .goingAway, reason: nil)
-        webSocketTask = nil // Set to nil immediately after cancelling
-        
-        self.currentConnectionState = .disconnected
-    }
-
-    // MARK: - Persona Core (Agent Chat) API
-
-    /// GET /persona/agents — list available agents.
-    func fetchAgentList(token: String, serverUrl: String) async throws -> [SnAgent] {
-        guard let baseURL = URL(string: serverUrl) else { throw URLError(.badURL) }
-        let url = baseURL.appendingPathComponent("/persona/agents")
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("lkmWatch/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
-        try validateJSONResponse(response, data: data, endpoint: "fetchAgentList")
-        return try Self.decodeJSON([SnAgent].self, from: data)
-    }
-
-    /// GET /persona/conversations — list persisted conversations.
-    func fetchAgentConversations(token: String, serverUrl: String, take: Int = 50, offset: Int = 0) async throws -> [SnAgentConversation] {
-        guard let baseURL = URL(string: serverUrl) else { throw URLError(.badURL) }
-        var components = URLComponents(
-            url: baseURL.appendingPathComponent("/persona/conversations"),
-            resolvingAgainstBaseURL: false
-        )!
-        components.queryItems = [
-            URLQueryItem(name: "offset", value: "\(offset)"),
-            URLQueryItem(name: "take", value: "\(take)"),
-        ]
-        var request = URLRequest(url: components.url!)
-        request.httpMethod = "GET"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("lkmWatch/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
-        try validateJSONResponse(response, data: data, endpoint: "fetchAgentConversations")
-        return try Self.decodeJSON([SnAgentConversation].self, from: data)
-    }
-
-    /// POST /persona/conversations — create a new conversation.
-    func createAgentConversation(agentId: String, title: String = "", token: String, serverUrl: String) async throws -> String {
-        guard let baseURL = URL(string: serverUrl) else { throw URLError(.badURL) }
-        let url = baseURL.appendingPathComponent("/persona/conversations")
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("lkmWatch/1.0", forHTTPHeaderField: "User-Agent")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["agent_id": agentId, "title": title])
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
-        }
-        let dict = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        guard let id = dict?["id"] as? String else { throw URLError(.badServerResponse) }
-        return id
-    }
-
-    /// GET /persona/conversations/{id}/messages — load conversation history.
-    func fetchAgentMessages(conversationId: String, token: String, serverUrl: String, take: Int = 200, offset: Int = 0) async throws -> [SnAgentMessage] {
-        guard let baseURL = URL(string: serverUrl) else { throw URLError(.badURL) }
-        var components = URLComponents(
-            url: baseURL.appendingPathComponent("/persona/conversations/\(conversationId)/messages"),
-            resolvingAgainstBaseURL: false
-        )!
-        components.queryItems = [
-            URLQueryItem(name: "take", value: "\(take)"),
-            URLQueryItem(name: "offset", value: "\(offset)"),
-        ]
-        var request = URLRequest(url: components.url!)
-        request.httpMethod = "GET"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("lkmWatch/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await session.data(for: request)
-        return try Self.decodeJSON([SnAgentMessage].self, from: data)
-    }
-
-    /// POST /persona/conversations/{id}/runs — send a message and stream
-    /// the response via SSE. The caller parses `event:` / `data:` lines from
-    /// the returned `URLSession.AsyncBytes` stream.
-    ///
-    /// Event types:
-    /// - `message.delta` → `{ "delta": "..." }`
-    /// - `reasoning.delta` → `{ "delta": "..." }`
-    /// - `tool_call.delta` → `{ "id", "name", "arguments" }`
-    /// - `tool_call.completed` → `{ "id", "name", "arguments", "result" }`
-    /// - `message.completed` → `{ "content": "..." }`
-    /// - `run.failed` → `{ "error": "..." }`
-    func runAgentConversation(
-        conversationId: String,
-        message: String,
-        token: String,
-        serverUrl: String,
-        onChunk: @escaping @Sendable (String) -> Void,
-        onReasoning: @escaping @Sendable (String) -> Void,
-        onToolCall: @escaping @Sendable (String, String, [String: Any]) -> Void,
-        onToolResult: @escaping @Sendable (String, String, [String: Any], String) -> Void,
-        onCompleted: @escaping @Sendable (String) -> Void,
-        onError: @escaping @Sendable (String) -> Void
-    ) async throws {
-        guard let baseURL = URL(string: serverUrl) else { throw URLError(.badURL) }
-        let url = baseURL.appendingPathComponent("/persona/conversations/\(conversationId)/runs")
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("lkmWatch/1.0", forHTTPHeaderField: "User-Agent")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "message": message,
-            "stream": true,
-        ])
-
-        let (bytes, response) = try await session.bytes(for: request)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
-        }
-
-        // SSE framing: accumulate bytes into lines. A blank line dispatches
-        // the current event. Each line is either "event: xxx" or "data: xxx".
-        var currentEvent = ""
-        var currentDataLines: [String] = []
-        var lineBuffer = Data()
-
-        for try await byte in bytes {
-            if byte == 0x0A { // \n
-                if lineBuffer.isEmpty {
-                    // Blank line → dispatch accumulated event
-                    let payload = currentDataLines.joined(separator: "\n")
-                    if !payload.isEmpty {
-                        Self.dispatchAgentSSE(
-                            eventType: currentEvent,
-                            payload: payload,
-                            onChunk: onChunk,
-                            onReasoning: onReasoning,
-                            onToolCall: onToolCall,
-                            onToolResult: onToolResult,
-                            onCompleted: onCompleted,
-                            onError: onError
-                        )
-                    }
-                    currentEvent = ""
-                    currentDataLines = []
-                } else if let line = String(data: lineBuffer, encoding: .utf8) {
-                    if line.hasPrefix("event: ") {
-                        currentEvent = String(line.dropFirst(7))
-                    } else if line.hasPrefix("data: ") {
-                        currentDataLines.append(String(line.dropFirst(6)))
-                    } else if line.hasPrefix("data:") {
-                        // Tolerate no space after colon
-                        currentDataLines.append(String(line.dropFirst(5)))
-                    }
-                }
-                lineBuffer = Data()
-            } else if byte != 0x0D { // skip \r
-                lineBuffer.append(byte)
-            }
-        }
-
-        // Flush any remaining partial line
-        if !lineBuffer.isEmpty || !currentDataLines.isEmpty {
-            let payload = currentDataLines.joined(separator: "\n")
-            if !payload.isEmpty {
-                Self.dispatchAgentSSE(
-                    eventType: currentEvent,
-                    payload: payload,
-                    onChunk: onChunk,
-                    onReasoning: onReasoning,
-                    onToolCall: onToolCall,
-                    onToolResult: onToolResult,
-                    onCompleted: onCompleted,
-                    onError: onError
-                )
-            }
-        }
-    }
-
-    /// Dispatch a parsed SSE event to the appropriate callback.
-    private static func dispatchAgentSSE(
-        eventType: String,
-        payload: String,
-        onChunk: @escaping @Sendable (String) -> Void,
-        onReasoning: @escaping @Sendable (String) -> Void,
-        onToolCall: @escaping @Sendable (String, String, [String: Any]) -> Void,
-        onToolResult: @escaping @Sendable (String, String, [String: Any], String) -> Void,
-        onCompleted: @escaping @Sendable (String) -> Void,
-        onError: @escaping @Sendable (String) -> Void
-    ) {
-        guard let jsonData = payload.data(using: .utf8),
-              let dict = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] else {
-            return
-        }
-
-        switch eventType {
-        case "message.delta":
-            if let delta = dict["delta"] as? String, !delta.isEmpty {
-                onChunk(delta)
-            }
-        case "reasoning.delta":
-            if let delta = dict["delta"] as? String, !delta.isEmpty {
-                onReasoning(delta)
-            }
-        case "tool_call.delta":
-            let name = dict["name"] as? String ?? ""
-            let id = dict["id"] as? String ?? ""
-            var args: [String: Any] = [:]
-            if let raw = dict["arguments"] as? [String: Any] {
-                args = raw
-            } else if let rawStr = dict["arguments"] as? String,
-                      let decoded = try? JSONSerialization.jsonObject(with: Data(rawStr.utf8)) as? [String: Any] {
-                args = decoded
-            }
-            if !name.isEmpty { onToolCall(id, name, args) }
-        case "tool_call.completed":
-            let name = dict["name"] as? String ?? ""
-            let id = dict["id"] as? String ?? ""
-            let result = dict["result"] as? String ?? ""
-            var args: [String: Any] = [:]
-            if let raw = dict["arguments"] as? [String: Any] {
-                args = raw
-            } else if let rawStr = dict["arguments"] as? String,
-                      let decoded = try? JSONSerialization.jsonObject(with: Data(rawStr.utf8)) as? [String: Any] {
-                args = decoded
-            }
-            if !name.isEmpty { onToolResult(id, name, args, result) }
-        case "message.completed":
-            let content = dict["content"] as? String ?? ""
-            if !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                onCompleted(content)
-            }
-        case "run.failed":
-            let error = dict["error"] as? String ?? "Conversation run failed."
-            onError(error)
-        default:
-            break
-        }
-    }
-
-    // MARK: - Wallet
-
-    /// GET /stargate/wallets — default wallet for the current user.
-    func fetchWallet(token: String, serverUrl: String) async throws -> SnWatchWallet? {
-        guard let baseURL = URL(string: serverUrl) else { throw URLError(.badURL) }
-        let url = baseURL.appendingPathComponent("/stargate/wallets")
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("lkmWatch/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        if httpResponse.statusCode == 404 { return nil }
-        guard (200...299).contains(httpResponse.statusCode) else { throw URLError(.badServerResponse) }
-        return try Self.decodeJSON(SnWatchWallet.self, from: data)
-    }
-
-    /// GET /stargate/wallets/transactions — recent transactions.
-    func fetchTransactions(offset: Int = 0, take: Int = 20, token: String, serverUrl: String) async throws -> [SnWatchTransaction] {
-        guard let baseURL = URL(string: serverUrl) else { throw URLError(.badURL) }
-        var components = URLComponents(
-            url: baseURL.appendingPathComponent("/stargate/wallets/transactions"),
-            resolvingAgainstBaseURL: false
-        )!
-        components.queryItems = [
-            URLQueryItem(name: "offset", value: "\(offset)"),
-            URLQueryItem(name: "take", value: "\(take)"),
-        ]
-        var request = URLRequest(url: components.url!)
-        request.httpMethod = "GET"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("lkmWatch/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await session.data(for: request)
-        return try Self.decodeJSON([SnWatchTransaction].self, from: data)
+        webSocketTask = nil
+        currentConnectionState = .disconnected
     }
 }

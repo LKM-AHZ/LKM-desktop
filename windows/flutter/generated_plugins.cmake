@@ -24,7 +24,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   passkeys_windows
   pasteboard
   permission_handler_windows
-  protocol_handler_windows
+  protocol_handler
   record_windows
   screen_retriever_windows
   super_native_extensions

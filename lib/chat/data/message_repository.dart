@@ -166,6 +166,59 @@ class MessageRepository {
     );
   }
 
+  /// Fetches a range of messages using cursor/around bounds (`GET /messages/range`).
+  ///
+  /// Returns `null` when the server does not support the range endpoint or the
+  /// anchor message cannot be resolved so callers can fall back cleanly.
+  Future<FetchMessageRangeResult?> fetchRemoteMessageRange({
+    String? around,
+    String? before,
+    String? after,
+    int? take,
+    int? beforeCount,
+    int? afterCount,
+    String? direction,
+  }) async {
+    final query = <String, dynamic>{
+      'around': ?around,
+      'before': ?before,
+      'after': ?after,
+      'take': ?take,
+      'before_count': ?beforeCount,
+      'after_count': ?afterCount,
+      'direction': ?direction,
+    };
+    try {
+      final response = await _apiClient.get(
+        '/messager/chat/$_roomId/messages/range',
+        queryParameters: query,
+      );
+      final body = response.data;
+      if (body is! Map<String, dynamic> || body['messages'] is! List) {
+        return null;
+      }
+      final rawMessages = body['messages'] as List<dynamic>;
+      final messages = <SnChatMessage>[];
+      for (final json in rawMessages) {
+        final message = _tryParseMessage(json);
+        if (message != null) {
+          messages.add(message);
+        }
+      }
+      return FetchMessageRangeResult(
+        messages: messages,
+        hasOlder: body['has_older'] == true,
+        hasNewer: body['has_newer'] == true,
+      );
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == 400 || status == 404 || status == 405 || status == 501) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
   /// Fetches a single message from the API.
   Future<SnChatMessage?> fetchRemoteMessage(String messageId) async {
     try {
@@ -276,5 +329,18 @@ class FetchMessagesResult {
     required this.messages,
     required this.totalCount,
     required this.hasMore,
+  });
+}
+
+/// Result of fetching a cursor/around message range from remote.
+class FetchMessageRangeResult {
+  final List<SnChatMessage> messages;
+  final bool hasOlder;
+  final bool hasNewer;
+
+  const FetchMessageRangeResult({
+    required this.messages,
+    required this.hasOlder,
+    required this.hasNewer,
   });
 }

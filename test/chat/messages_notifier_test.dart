@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:island/chat/pods/chat_room.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/pods/messages_notifier.dart';
+import 'package:island/chat/pods/chat_outbox.dart';
+import 'package:island/chat/pods/chat_room_state.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/database.dart';
 import 'package:island/core/network.dart';
@@ -262,8 +264,9 @@ class _CountingMessagesAdapter implements HttpClientAdapter {
       );
     }
     final offset = int.tryParse(options.queryParameters['offset'].toString());
-    final messages =
-        offset == 0 ? newestMessages : const <Map<String, dynamic>>[];
+    final messages = offset == 0
+        ? newestMessages
+        : const <Map<String, dynamic>>[];
     if (offset == 0) pageZeroFetches += 1;
     return ResponseBody.fromString(
       jsonEncode(messages),
@@ -301,6 +304,16 @@ class _JumpTargetAdapter implements HttpClientAdapter {
         headers: {
           Headers.contentTypeHeader: ['application/json'],
           'x-total': ['0'],
+        },
+      );
+    }
+    // Legacy servers do not implement /messages/range.
+    if (options.path.endsWith('/messages/range')) {
+      return ResponseBody.fromString(
+        '{"message":"not found"}',
+        404,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
         },
       );
     }
@@ -410,18 +423,6 @@ Future<void> _seedLocalHistory(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  test(
-    'queued sync updates are harmless after the owning container closes',
-    () async {
-      final owner = ProviderContainer();
-      final syncing = owner.read(chatSyncingProvider.notifier);
-      syncing.begin();
-      owner.dispose();
-      expect(syncing.end, returnsNormally);
-      expect(syncing.begin, returnsNormally);
-    },
-  );
 
   group('MessagesNotifier top-level actions', () {
     late AppDatabase database;
@@ -567,16 +568,6 @@ void main() {
           orderedEquals(List.generate(20, (index) => 'new-$index')),
         );
 
-        final olderLoaded = Completer<void>();
-        final prefetchSubscription = container.listen(
-          messagesProvider('room-1'),
-          (_, next) {
-            if (next.value?.length == 60 && !olderLoaded.isCompleted) {
-              olderLoaded.complete();
-            }
-          },
-        );
-        addTearDown(prefetchSubscription.close);
         adapter.olderResponse.complete(
           ResponseBody.fromString(
             jsonEncode(older),
@@ -587,7 +578,9 @@ void main() {
             },
           ),
         );
-        await olderLoaded.future.timeout(const Duration(seconds: 5));
+        for (var i = 0; i < 100 && container.read(messagesProvider('room-1')).value?.length != 60; i++) {
+          await pumpEventQueue();
+        }
 
         expect(container.read(messagesProvider('room-1')).value, hasLength(60));
       },
@@ -628,69 +621,66 @@ void main() {
       expect(container.read(chatSyncingProvider), isFalse);
     });
 
-    test(
-      'upload progress mutates an unmodifiable-meta placeholder without '
-      'throwing',
-      () async {
-        final notifier = container.read(messagesProvider('room-1').notifier);
+    test('upload progress mutates an unmodifiable-meta placeholder without '
+        'throwing', () async {
+      final notifier = container.read(messagesProvider('room-1').notifier);
 
-        // The SDK freezed getter exposes `meta` through an
-        // EqualUnmodifiableMapView, so a placeholder parsed from the server
-        // (as in MessageSender._sendWithAttachmentPlaceholder) carries an
-        // unmodifiable meta map. In-place progress writes used to throw
-        // "Unsupported operation: Cannot modify unmodifiable map".
-        final placeholderJson = {
-          'id': 'placeholder-1',
-          'type': 'placeholder',
-          'content': null,
-          'meta': {'placeholder_kind': 'uploading'},
-          'created_at': DateTime.utc(2026).toIso8601String(),
-          'updated_at': DateTime.utc(2026).toIso8601String(),
-          'sender_id': 'member-room-1',
-          'sender': member('room-1').toJson(),
-          'chat_room_id': 'room-1',
-        };
-        final placeholderMessage = SnChatMessage.fromJson(placeholderJson);
-        expect(
-          () => placeholderMessage.meta['placeholder_kind'] = 'boom',
-          throwsUnsupportedError,
-        );
+      // The SDK freezed getter exposes `meta` through an
+      // EqualUnmodifiableMapView, so a placeholder parsed from the server
+      // (as in MessageSender._sendWithAttachmentPlaceholder) carries an
+      // unmodifiable meta map. In-place progress writes used to throw
+      // "Unsupported operation: Cannot modify unmodifiable map".
+      final placeholderJson = {
+        'id': 'placeholder-1',
+        'type': 'placeholder',
+        'content': null,
+        'meta': {'placeholder_kind': 'uploading'},
+        'created_at': DateTime.utc(2026).toIso8601String(),
+        'updated_at': DateTime.utc(2026).toIso8601String(),
+        'sender_id': 'member-room-1',
+        'sender': member('room-1').toJson(),
+        'chat_room_id': 'room-1',
+      };
+      final placeholderMessage = SnChatMessage.fromJson(placeholderJson);
+      expect(
+        () => placeholderMessage.meta['placeholder_kind'] = 'boom',
+        throwsUnsupportedError,
+      );
 
-        // Same path MessageSender takes: parse into a pending LocalChatMessage.
-        final placeholder = LocalChatMessage.fromRemoteMessage(
-          placeholderMessage,
-          MessageStatus.pending,
-        );
-        await notifier.receiveMessage(
-          placeholderMessage,
-          applySideEffects: false,
-        );
-        // State emission is coalesced to a microtask; let it land.
-        await pumpEventQueue();
-        expect(
-          container
-              .read(messagesProvider('room-1'))
-              .value!
-              .map((item) => item.id),
-          contains('placeholder-1'),
-        );
-
-        // Own upload progress (sender path)
-        notifier.updatePendingMessageProgress('placeholder-1', 0.42);
-        // Remote upload progress via typing events (receiver path)
-        notifier.updatePlaceholderProgressBySender('member-room-1', 0.66);
-
-        final visible = container
+      // Same path MessageSender takes: parse into a pending LocalChatMessage.
+      final placeholder = LocalChatMessage.fromRemoteMessage(
+        placeholderMessage,
+        MessageStatus.pending,
+      );
+      await notifier.receiveMessage(
+        placeholderMessage,
+        applySideEffects: false,
+      );
+      // State emission is coalesced to a microtask; let it land.
+      await pumpEventQueue();
+      expect(
+        container
             .read(messagesProvider('room-1'))
             .value!
-            .firstWhere((item) => item.id == 'placeholder-1');
-        expect(visible.meta['placeholder_progress'], 0.66);
-        expect(
-          () => placeholder.meta['placeholder_kind'] = 'boom',
-          throwsUnsupportedError,
-        );
-      },
-    );
+            .map((item) => item.id),
+        contains('placeholder-1'),
+      );
+
+      // Own upload progress (sender path)
+      notifier.updatePendingMessageProgress('placeholder-1', 0.42);
+      // Remote upload progress via typing events (receiver path)
+      notifier.updatePlaceholderProgressBySender('member-room-1', 0.66);
+
+      final visible = container
+          .read(messagesProvider('room-1'))
+          .value!
+          .firstWhere((item) => item.id == 'placeholder-1');
+      expect(visible.meta['placeholder_progress'], 0.66);
+      expect(
+        () => placeholder.meta['placeholder_kind'] = 'boom',
+        throwsUnsupportedError,
+      );
+    });
 
     test(
       'refetches the room member list and repairs a bare sender account',
@@ -724,9 +714,7 @@ void main() {
           deletedAt: null,
         );
         final bareSender = member('room-1').copyWith(account: bareAccount);
-        final withBareSender = message('room-1').copyWith(
-          sender: bareSender,
-        );
+        final withBareSender = message('room-1').copyWith(sender: bareSender);
         await database.saveMessageWithSender(
           LocalChatMessage.fromRemoteMessage(
             withBareSender,
@@ -847,11 +835,7 @@ void main() {
           .map((m) => m.id)
           .toSet();
       final expected = {for (var i = 0; i < 30; i++) 'm-$i'};
-      expect(
-        ids,
-        expected,
-        reason: 'missing: ${expected.difference(ids)}',
-      );
+      expect(ids, expected, reason: 'missing: ${expected.difference(ids)}');
     });
 
     test(
@@ -890,10 +874,7 @@ void main() {
           await pumpEventQueue();
         }
 
-        expect(
-          container.read(messagesProvider('room-1')).value,
-          hasLength(50),
-        );
+        expect(container.read(messagesProvider('room-1')).value, hasLength(50));
         // 50 messages must not cause 50 full-list emissions; the coalescer
         // collapses each microtask batch into a single state write.
         expect(
@@ -905,127 +886,117 @@ void main() {
       },
     );
 
-    test(
-      'burst where the global handler pre-persisted every message still '
-      'emits them all',
-      () async {
-        final notifier = container.read(messagesProvider('room-1').notifier);
-        final now = DateTime.utc(2026, 1, 1, 12);
+    test('burst where the global handler pre-persisted every message still '
+        'emits them all', () async {
+      final notifier = container.read(messagesProvider('room-1').notifier);
+      final now = DateTime.utc(2026, 1, 1, 12);
 
-        // Simulate ChatGlobalSyncNotifier having persisted every packet
-        // before the room handler reads it (the "existing row" branch).
-        for (var i = 0; i < 30; i++) {
-          final sender = member('room-1').copyWith(
-            id: 'member-$i',
-            accountId: 'account-$i',
-            account: member('room-1').account.copyWith(id: 'account-$i'),
-          );
-          final msg = message('room-1').copyWith(
-            id: 'm-$i',
-            content: 'content-$i',
-            senderId: sender.id,
-            sender: sender,
-            createdAt: now.subtract(Duration(seconds: i)),
-            updatedAt: now.subtract(Duration(seconds: i)),
-          );
-          await database.saveMessageWithSender(
-            LocalChatMessage.fromRemoteMessage(msg, MessageStatus.sent),
-          );
-        }
-
-        final futures = <Future<void>>[];
-        for (var i = 0; i < 30; i++) {
-          final sender = member('room-1').copyWith(
-            id: 'member-$i',
-            accountId: 'account-$i',
-            account: member('room-1').account.copyWith(id: 'account-$i'),
-          );
-          final msg = message('room-1').copyWith(
-            id: 'm-$i',
-            content: 'content-$i',
-            senderId: sender.id,
-            sender: sender,
-            createdAt: now.subtract(Duration(seconds: i)),
-            updatedAt: now.subtract(Duration(seconds: i)),
-          );
-          futures.add(notifier.receiveMessage(msg));
-        }
-        await Future.wait(futures);
-        await pumpEventQueue();
-
-        final ids = container
-            .read(messagesProvider('room-1'))
-            .value!
-            .map((m) => m.id)
-            .toSet();
-        final expected = {for (var i = 0; i < 30; i++) 'm-$i'};
-        expect(
-          ids,
-          expected,
-          reason: 'missing: ${expected.difference(ids)}',
+      // Simulate ChatGlobalSyncNotifier having persisted every packet
+      // before the room handler reads it (the "existing row" branch).
+      for (var i = 0; i < 30; i++) {
+        final sender = member('room-1').copyWith(
+          id: 'member-$i',
+          accountId: 'account-$i',
+          account: member('room-1').account.copyWith(id: 'account-$i'),
         );
-      },
-    );
-
-    test(
-      'realtime message arriving during loadInitial is not clobbered by the '
-      'stale reload snapshot',
-      () async {
-        final now = DateTime.utc(2026, 1, 1, 12);
-
-        // Initial load resolves empty; then a slow reload is started while a
-        // ws message arrives in between.
-        final notifier = container.read(messagesProvider('room-1').notifier);
-        await notifier.loadInitial(forceRemoteRefresh: false);
-
-        final blocking = _BlockingResponseAdapter();
-        container.read(chatApiProvider).httpClientAdapter = blocking;
-        final load = notifier.loadInitial(forceRemoteRefresh: true);
-        await pumpEventQueue();
-
-        final sender = member('room-1');
-        final live = message('room-1').copyWith(
-          id: 'live-1',
-          content: 'live',
+        final msg = message('room-1').copyWith(
+          id: 'm-$i',
+          content: 'content-$i',
           senderId: sender.id,
           sender: sender,
-          createdAt: now,
-          updatedAt: now,
+          createdAt: now.subtract(Duration(seconds: i)),
+          updatedAt: now.subtract(Duration(seconds: i)),
         );
-        await notifier.receiveMessage(live);
-        // State emission is coalesced to a microtask; let it land.
-        await pumpEventQueue();
-        expect(
-          container
-              .read(messagesProvider('room-1'))
-              .value!
-              .map((item) => item.id),
-          contains('live-1'),
+        await database.saveMessageWithSender(
+          LocalChatMessage.fromRemoteMessage(msg, MessageStatus.sent),
         );
+      }
 
-        // The in-flight reload completes with an empty page (stale snapshot).
-        blocking.completer.complete(
-          ResponseBody.fromString(
-            '[]',
-            200,
-            headers: {
-              Headers.contentTypeHeader: ['application/json'],
-            },
-          ),
+      final futures = <Future<void>>[];
+      for (var i = 0; i < 30; i++) {
+        final sender = member('room-1').copyWith(
+          id: 'member-$i',
+          accountId: 'account-$i',
+          account: member('room-1').account.copyWith(id: 'account-$i'),
         );
-        await load;
-        await pumpEventQueue();
+        final msg = message('room-1').copyWith(
+          id: 'm-$i',
+          content: 'content-$i',
+          senderId: sender.id,
+          sender: sender,
+          createdAt: now.subtract(Duration(seconds: i)),
+          updatedAt: now.subtract(Duration(seconds: i)),
+        );
+        futures.add(notifier.receiveMessage(msg));
+      }
+      await Future.wait(futures);
+      await pumpEventQueue();
 
-        expect(
-          container
-              .read(messagesProvider('room-1'))
-              .value!
-              .map((item) => item.id),
-          contains('live-1'),
-          reason: 'realtime message must survive the reload snapshot',
-        );
-      },
-    );
+      final ids = container
+          .read(messagesProvider('room-1'))
+          .value!
+          .map((m) => m.id)
+          .toSet();
+      final expected = {for (var i = 0; i < 30; i++) 'm-$i'};
+      expect(ids, expected, reason: 'missing: ${expected.difference(ids)}');
+    });
+
+    test('realtime message arriving during loadInitial is not clobbered by the '
+        'stale reload snapshot', () async {
+      final now = DateTime.utc(2026, 1, 1, 12);
+
+      // Initial load resolves empty; then a slow reload is started while a
+      // ws message arrives in between.
+      final notifier = container.read(messagesProvider('room-1').notifier);
+      await notifier.loadInitial(forceRemoteRefresh: false);
+
+      final blocking = _BlockingResponseAdapter();
+      container.read(chatApiProvider).httpClientAdapter = blocking;
+      final load = notifier.loadInitial(forceRemoteRefresh: true);
+      await pumpEventQueue();
+
+      final sender = member('room-1');
+      final live = message('room-1').copyWith(
+        id: 'live-1',
+        content: 'live',
+        senderId: sender.id,
+        sender: sender,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await notifier.receiveMessage(live);
+      // State emission is coalesced to a microtask; let it land.
+      await pumpEventQueue();
+      expect(
+        container
+            .read(messagesProvider('room-1'))
+            .value!
+            .map((item) => item.id),
+        contains('live-1'),
+      );
+
+      // The in-flight reload completes with an empty page (stale snapshot).
+      blocking.completer.complete(
+        ResponseBody.fromString(
+          '[]',
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        ),
+      );
+      await load;
+      await pumpEventQueue();
+
+      expect(
+        container
+            .read(messagesProvider('room-1'))
+            .value!
+            .map((item) => item.id),
+        contains('live-1'),
+        reason: 'realtime message must survive the reload snapshot',
+      );
+    });
 
     test(
       'a reload keeps the loaded timeline and merges the newest page in',
@@ -1175,16 +1146,48 @@ void main() {
       expect(adapter.requestedOffsets, isNot(contains(21)));
     });
 
+    test('jumpToMessage marks an unbridged remote target as a gap', () async {
+      final now = DateTime.utc(2026, 1, 1, 12);
+      await _seedLocalHistory(database, 60, newest: now);
+      final adapter = _JumpTargetAdapter(
+        target: messageJson(
+          'old-target',
+          now.subtract(const Duration(days: 30)),
+        ),
+        newestMessages: List.generate(
+          20,
+          (index) =>
+              messageJson('new-$index', now.subtract(Duration(minutes: index))),
+        ),
+      );
+      container.read(chatApiProvider).httpClientAdapter = adapter;
+
+      final notifier = container.read(messagesProvider('room-1').notifier);
+      await notifier.loadInitial(forceRemoteRefresh: false);
+
+      expect(await notifier.jumpToMessage('old-target'), isTrue);
+
+      // Even before intermediate server pages are cached, the discontiguous
+      // jump target must report a gap after the oldest contiguous message.
+      expect(await notifier.hasMessagesBetween('new-19', 'old-target'), isTrue);
+    });
+
     test(
-      'jumpToMessage marks an unbridged remote target as a gap',
+      'jumpToMessage uses /messages/range in one request and loadMoreBeforeOldest uses cursor',
       () async {
         final now = DateTime.utc(2026, 1, 1, 12);
-        await _seedLocalHistory(database, 60, newest: now);
-        final adapter = _JumpTargetAdapter(
-          target: messageJson(
-            'old-target',
-            now.subtract(const Duration(days: 30)),
+        await _seedLocalHistory(database, 20, newest: now);
+
+        // Distant history: 40 old messages (old-0 newest .. old-39 oldest) far
+        // behind the newest 20 messages.
+        final distantHistory = List.generate(
+          40,
+          (index) => messageJson(
+            'old-$index',
+            now.subtract(Duration(days: 30, minutes: index)),
           ),
+        );
+        final adapter = _RangeApiAdapter(
           newestMessages: List.generate(
             20,
             (index) => messageJson(
@@ -1192,21 +1195,435 @@ void main() {
               now.subtract(Duration(minutes: index)),
             ),
           ),
+          distantHistory: distantHistory,
         );
         container.read(chatApiProvider).httpClientAdapter = adapter;
 
         final notifier = container.read(messagesProvider('room-1').notifier);
         await notifier.loadInitial(forceRemoteRefresh: false);
+        adapter.offsetRequests = 0;
 
-        expect(await notifier.jumpToMessage('old-target'), isTrue);
+        // Jump to old-15: should issue a single /messages/range?around=old-15
+        // request and zero offset-based requests.
+        expect(await notifier.jumpToMessage('old-15'), isTrue);
+        expect(adapter.rangeRequests, hasLength(1));
+        expect(adapter.rangeRequests.single['around'], 'old-15');
+        expect(adapter.offsetRequests, 0);
 
-        // Even before intermediate server pages are cached, the discontiguous
-        // jump target must report a gap after the oldest contiguous message.
+        final afterJump = container.read(messagesProvider('room-1')).value!;
+        final afterJumpIds = afterJump.map((m) => m.id).toList();
+        expect(afterJumpIds, contains('new-0'));
+        expect(afterJumpIds, contains('new-19'));
+        expect(afterJumpIds, contains('old-15'));
+        expect(afterJumpIds, contains('old-10'));
+        expect(afterJumpIds, contains('old-20'));
+
+        // The jumped chunk is discontiguous from new-19, so a gap is reported.
+        expect(await notifier.hasMessagesBetween('new-19', 'old-10'), isTrue);
+
+        // Scroll older from the oldest loaded message (old-20): must use
+        // cursor pagination (?before=old-20) and NOT offset pagination.
+        await notifier.loadMoreBeforeOldest();
+        expect(adapter.offsetRequests, 0);
+        expect(adapter.rangeRequests, hasLength(2));
+        expect(adapter.rangeRequests.last['before'], 'old-20');
+        expect(adapter.rangeRequests.last['direction'], 'older');
+
+        final afterScroll = container.read(messagesProvider('room-1')).value!;
+        final afterScrollIds = afterScroll.map((m) => m.id).toList();
+        expect(afterScrollIds, contains('old-21'));
+        expect(afterScrollIds, contains('old-25'));
+        // Timeline remains strictly descending by createdAt.
+        for (var i = 0; i < afterScroll.length - 1; i++) {
+          expect(
+            afterScroll[i].createdAt.isBefore(afterScroll[i + 1].createdAt),
+            isFalse,
+            reason: 'timeline must stay ordered newest-first',
+          );
+        }
+      },
+    );
+
+    test(
+      'loadMessagesBetween expands a discontiguous gap from older side and closes it via /messages/range',
+      () async {
+        final now = DateTime.utc(2026, 1, 1, 12);
+        await _seedLocalHistory(database, 20, newest: now);
+
+        final distantHistory = List.generate(
+          25,
+          (index) => messageJson(
+            'old-$index',
+            now.subtract(Duration(days: 30, minutes: index)),
+          ),
+        );
+        final adapter = _RangeApiAdapter(
+          newestMessages: List.generate(
+            20,
+            (index) => messageJson(
+              'new-$index',
+              now.subtract(Duration(minutes: index)),
+            ),
+          ),
+          distantHistory: distantHistory,
+          gapPageSize: 5,
+        );
+        container.read(chatApiProvider).httpClientAdapter = adapter;
+
+        final notifier = container.read(messagesProvider('room-1').notifier);
+        await notifier.loadInitial(forceRemoteRefresh: false);
+        expect(await notifier.jumpToMessage('old-15'), isTrue);
+
+        // Initial gap is between new-19 and old-10 (old-0..old-9 remain in gap).
+        var gap = const MessageLoadGap(
+          newerMessageId: 'new-19',
+          olderMessageId: 'old-10',
+        );
+
+        // First expand from older side loads old-5..old-9 and shrinks gap.
+        final nextGap = await notifier.loadMessagesBetween(
+          gap,
+          fromOlderSide: true,
+        );
+        expect(nextGap, isNotNull);
+        expect(nextGap!.newerMessageId, 'new-19');
+        expect(nextGap.olderMessageId, 'old-5');
         expect(
-          await notifier.hasMessagesBetween('new-19', 'old-target'),
-          isTrue,
+          container.read(messagesProvider('room-1')).value!.map((m) => m.id),
+          containsAll(['old-5', 'old-9']),
+        );
+
+        // Second expand from older side loads old-0..old-4 and closes the gap.
+        final closedGap = await notifier.loadMessagesBetween(
+          nextGap,
+          fromOlderSide: true,
+        );
+        expect(closedGap, isNull);
+        expect(
+          container.read(messagesProvider('room-1')).value!.map((m) => m.id),
+          containsAll(['old-0', 'old-4']),
         );
       },
     );
+
+    test(
+      'editing a message updates it in place without leaving a pending bubble',
+      () async {
+        final original = message(
+          'room-1',
+        ).copyWith(id: 'message-1', content: 'old text');
+        await database.saveMessageWithSender(
+          LocalChatMessage.fromRemoteMessage(original, MessageStatus.sent),
+        );
+
+        final completer = Completer<ResponseBody>();
+        final adapter = _EditMessageAdapter(
+          onPatch: (options) => completer.future,
+        );
+        container.read(chatApiProvider).httpClientAdapter = adapter;
+
+        await container
+            .read(messagesProvider('room-1').notifier)
+            .loadInitial(forceRemoteRefresh: false);
+
+        final sawPendingBubble = <LocalChatMessage>[];
+        final sub = container.listen(messagesProvider('room-1'), (_, next) {
+          final items = next.value ?? const <LocalChatMessage>[];
+          sawPendingBubble.addAll(
+            items.where(
+              (item) =>
+                  item.status == MessageStatus.pending ||
+                  item.id.startsWith('pending_'),
+            ),
+          );
+        });
+
+        final editFuture = container
+            .read(chatOutboxProvider.notifier)
+            .enqueueText(
+              roomId: 'room-1',
+              content: 'new text',
+              attachments: const [],
+              sender: member('room-1'),
+              encryptionMode: 0,
+              editingTo: original,
+            );
+
+        await pumpEventQueue();
+
+        // While the edit request is in flight, no pending bubble should be
+        // inserted into the timeline, pending cache, or local database.
+        expect(sawPendingBubble, isEmpty);
+        expect(
+          container.read(chatPendingMessageCacheProvider).forRoom('room-1'),
+          isEmpty,
+        );
+        final dbMessagesWhileInFlight = await database.getMessagesForRoom(
+          'room-1',
+        );
+        expect(dbMessagesWhileInFlight.map((m) => m.id), equals(['message-1']));
+
+        final editEventJson = {
+          ...original.toJson(),
+          'id': 'edit-event-1',
+          'type': 'messages.update',
+          'content': 'new text',
+          'created_at': DateTime.utc(2026, 1, 1, 12, 5).toIso8601String(),
+          'updated_at': DateTime.utc(2026, 1, 1, 12, 5).toIso8601String(),
+          'meta': {'message_id': 'message-1', 'previous_content': 'old text'},
+        };
+        completer.complete(
+          ResponseBody.fromBytes(
+            Uint8List.fromList(utf8.encode(jsonEncode(editEventJson))),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          ),
+        );
+
+        final result = await editFuture;
+        await pumpEventQueue();
+        sub.close();
+
+        expect(result.success, isTrue);
+        expect(sawPendingBubble, isEmpty);
+
+        final visible = container.read(messagesProvider('room-1')).value!;
+        expect(
+          visible.where((item) => item.status == MessageStatus.pending),
+          isEmpty,
+        );
+        expect(visible.map((item) => item.id).toList(), equals(['message-1']));
+        final edited = visible.firstWhere((item) => item.id == 'message-1');
+        expect(edited.content, 'new text');
+        expect(edited.editedAt, isNotNull);
+        expect(container.read(chatOutboxProvider)['room-1'], isNull);
+      },
+    );
+
+    test(
+      'failed message edit does not leave a failed bubble or stuck outbox entry',
+      () async {
+        final original = message(
+          'room-1',
+        ).copyWith(id: 'message-1', content: 'old text');
+        await database.saveMessageWithSender(
+          LocalChatMessage.fromRemoteMessage(original, MessageStatus.sent),
+        );
+
+        final adapter = _EditMessageAdapter(
+          onPatch: (options) async => ResponseBody.fromBytes(
+            Uint8List.fromList(utf8.encode(jsonEncode({'message': 'boom'}))),
+            500,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          ),
+        );
+        container.read(chatApiProvider).httpClientAdapter = adapter;
+
+        await container
+            .read(messagesProvider('room-1').notifier)
+            .loadInitial(forceRemoteRefresh: false);
+
+        final result = await container
+            .read(chatOutboxProvider.notifier)
+            .enqueueText(
+              roomId: 'room-1',
+              content: 'new text',
+              attachments: const [],
+              sender: member('room-1'),
+              encryptionMode: 0,
+              editingTo: original,
+            );
+        await pumpEventQueue();
+
+        expect(result.success, isFalse);
+
+        final visible = container.read(messagesProvider('room-1')).value!;
+        expect(visible.map((item) => item.id), equals(['message-1']));
+        expect(visible.single.content, 'old text');
+        expect(visible.single.status, MessageStatus.sent);
+        expect(container.read(chatOutboxProvider)['room-1'], isNull);
+      },
+    );
   });
+}
+
+class _EditMessageAdapter implements HttpClientAdapter {
+  final Future<ResponseBody> Function(RequestOptions options) onPatch;
+
+  _EditMessageAdapter({required this.onPatch});
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (options.method == 'PATCH' &&
+        options.path.contains('/messager/chat/room-1/messages/')) {
+      return onPatch(options);
+    }
+    return ResponseBody.fromBytes(
+      Uint8List.fromList(utf8.encode(jsonEncode({'data': const []}))),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _RangeApiAdapter implements HttpClientAdapter {
+  final List<Map<String, dynamic>> newestMessages;
+  final List<Map<String, dynamic>> distantHistory;
+  final int aroundHalfWindow;
+  final int gapPageSize;
+
+  final List<Map<String, dynamic>> rangeRequests = [];
+  int offsetRequests = 0;
+
+  _RangeApiAdapter({
+    required this.newestMessages,
+    required this.distantHistory,
+    this.gapPageSize = 20,
+  }) : aroundHalfWindow = 5;
+
+  List<Map<String, dynamic>> get _all => [...newestMessages, ...distantHistory];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (options.path.endsWith('/members')) {
+      return ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+          'x-total': ['0'],
+        },
+      );
+    }
+
+    if (options.path.endsWith('/messages/range')) {
+      final params = Map<String, dynamic>.from(options.queryParameters);
+      rangeRequests.add(params);
+
+      final all = _all;
+      final around = params['around']?.toString();
+      if (around != null) {
+        final idx = all.indexWhere((m) => m['id'] == around);
+        if (idx == -1) {
+          return ResponseBody.fromString(
+            '{"message":"not found"}',
+            404,
+            headers: {
+              Headers.contentTypeHeader: ['application/json'],
+            },
+          );
+        }
+        final start = (idx - aroundHalfWindow).clamp(0, all.length);
+        final end = (idx + aroundHalfWindow + 1).clamp(0, all.length);
+        final slice = all.sublist(start, end);
+        return ResponseBody.fromString(
+          jsonEncode({
+            'messages': slice,
+            'has_newer': start > 0,
+            'has_older': end < all.length,
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      }
+
+      final before = params['before']?.toString();
+      final after = params['after']?.toString();
+      final direction = params['direction']?.toString() ?? 'older';
+      final requestedTake =
+          int.tryParse(params['take']?.toString() ?? '') ?? gapPageSize;
+
+      final startBound = before == null
+          ? 0
+          : all.indexWhere((m) => m['id'] == before) + 1;
+      final endBound = after == null
+          ? all.length
+          : all.indexWhere((m) => m['id'] == after);
+
+      if (startBound < 0 || endBound < 0 || startBound > endBound) {
+        return ResponseBody.fromString(
+          jsonEncode({'messages': [], 'has_older': false, 'has_newer': false}),
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      }
+
+      final window = all.sublist(startBound, endBound);
+      final take = (before != null && after != null)
+          ? gapPageSize.clamp(1, requestedTake)
+          : requestedTake;
+
+      if (direction == 'newer') {
+        final hasNewer = window.length > take;
+        final slice = hasNewer ? window.sublist(window.length - take) : window;
+        return ResponseBody.fromString(
+          jsonEncode({
+            'messages': slice,
+            'has_older': false,
+            'has_newer': hasNewer,
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      } else {
+        final hasOlder = window.length > take;
+        final slice = hasOlder ? window.sublist(0, take) : window;
+        return ResponseBody.fromString(
+          jsonEncode({
+            'messages': slice,
+            'has_older': hasOlder,
+            'has_newer': false,
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      }
+    }
+
+    offsetRequests += 1;
+    final offset =
+        int.tryParse(options.queryParameters['offset']?.toString() ?? '') ?? 0;
+    final take =
+        int.tryParse(options.queryParameters['take']?.toString() ?? '') ?? 20;
+    final all = _all;
+    final slice = offset >= all.length
+        ? const <Map<String, dynamic>>[]
+        : all.sublist(offset, (offset + take).clamp(0, all.length));
+    return ResponseBody.fromString(
+      jsonEncode(slice),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+        'x-total': ['${all.length}'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

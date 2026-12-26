@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
+import 'distribution_certificate_pins.g.dart';
 import 'models.dart';
+import 'pinned_http_client_adapter.dart';
 
 /// REST client for the public marketplace, update, and artifact contracts.
 class SolsynthExpressApi {
@@ -12,19 +14,26 @@ class SolsynthExpressApi {
     required this.productId,
     Dio? dio,
     this.apiKey,
-  }) : _dio =
-           dio ??
-           Dio(
-             BaseOptions(
-               headers: {
-                 'Accept': 'application/json',
-                 'User-Agent': 'solsynth-express-dart',
-               },
-               connectTimeout: const Duration(seconds: 10),
-               receiveTimeout: const Duration(seconds: 30),
-             ),
-           ),
+  }) : _dio = dio ?? _createDio(),
        baseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), '');
+
+  static Dio _createDio() {
+    final client = Dio(
+      BaseOptions(
+        headers: {
+          'Accept': 'application/json',
+          'User-Agent': 'solsynth-express-dart',
+        },
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    );
+    final adapter = createPinnedHttpClientAdapter(distributionCertificatePins);
+    if (adapter != null) {
+      client.httpClientAdapter = adapter;
+    }
+    return client;
+  }
 
   final Dio _dio;
   final String baseUrl;

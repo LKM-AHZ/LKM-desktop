@@ -9,8 +9,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network/api_error.dart';
 import 'package:island/core/session_cookie.dart';
+import 'package:island/core/network/api_certificate_pins.g.dart';
 import 'package:island/core/network/media_proxy_server.dart';
 import 'package:island/core/network/relay.dart';
+import 'package:island/core/risk_captcha.dart';
+import 'package:island/core/ai_authorization.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:dio/dio.dart';
@@ -22,6 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:solsynth_express/api.dart' show distributionCertificatePins;
 
 part 'network.g.dart';
 
@@ -304,13 +308,24 @@ String relayLogSuffix({
   return carried ? ' via ${route.id}' : '';
 }
 
+/// Certificate pins enforced for the hosts this app talks to.
+///
+/// `api.solian.app` covers the configured API and WebSocket gateway, and
+/// `dx.solian.app` covers update and marketplace traffic even on clients that
+/// build their own Dio. Other hosts are left unpinned, so a user-configured
+/// server keeps its own trust handling.
+const Map<String, List<String>> kAppCertificatePins = {
+  ...apiCertificatePins,
+  ...distributionCertificatePins,
+};
+
 /// Composes the connection factory installed on every [HttpClient].
 ///
 /// A selected [relay] wins for traffic to the configured server host and port —
 /// only the socket moves, so SNI, `Host`, and certificate verification stay on
 /// the real server — while the IP override keeps handling everything else.
-/// Returns null to leave the platform transport untouched when neither is
-/// configured.
+/// Returns null to leave the platform transport untouched when no relay, IP
+/// override, or certificate pin is configured.
 ///
 /// [relay] is read for every dial rather than captured: an `HttpClient` keeps
 /// the overrides it was created with, so a client built while a relay was
@@ -328,6 +343,7 @@ HttpOverrides? createAppHttpOverrides({
   NetworkConnectionFactory? fallback,
   void Function(RelayRoute route, RelayDialFailure failure, Object error)?
   onRelayFailure,
+  Map<String, List<String>> pinsByHost = kAppCertificatePins,
 }) {
   final ipFactory =
       fallback ??
@@ -339,7 +355,7 @@ HttpOverrides? createAppHttpOverrides({
       );
   final selected = relay?.call();
   final hasRelay = selected != null && selected.isValid;
-  if (ipFactory == null && !hasRelay) {
+  if (ipFactory == null && !hasRelay && pinsByHost.isEmpty) {
     return null;
   }
 
@@ -350,20 +366,29 @@ HttpOverrides? createAppHttpOverrides({
   // client, so the relay path keeps that posture to avoid breaking the
   // self-signed setups the override exists for.
   final trust = ipFactory != null;
+  Future<ConnectionTask<Socket>> relayFactory(
+    Uri uri,
+    String? proxyHost,
+    int? proxyPort,
+  ) {
+    final route = relay?.call();
+    return createRelayConnectionFactory(
+      serverHost: serverHost,
+      serverPort: serverPort,
+      route: route,
+      fallback: ipFactory,
+      allowUntrustedCertificate: trust,
+      onRelayFailure: route == null
+          ? null
+          : (failure, error) => onRelayFailure?.call(route, failure, error),
+    )(uri, proxyHost, proxyPort);
+  }
+
   return ConnectionFactoryHttpOverrides(
-    connectionFactory: (uri, proxyHost, proxyPort) {
-      final route = relay?.call();
-      return createRelayConnectionFactory(
-        serverHost: serverHost,
-        serverPort: serverPort,
-        route: route,
-        fallback: ipFactory,
-        allowUntrustedCertificate: trust,
-        onRelayFailure: route == null
-            ? null
-            : (failure, error) => onRelayFailure?.call(route, failure, error),
-      )(uri, proxyHost, proxyPort);
-    },
+    connectionFactory: pinNetworkConnectionFactory(
+      inner: relayFactory,
+      pinsByHost: pinsByHost,
+    ),
   );
 }
 
@@ -564,17 +589,20 @@ final mediaIpOverrideConnectionFactoryProvider =
       }
 
       final hasRelay = relay != null && relay.isValid;
-      if (ipFactory == null && !hasRelay) {
+      if (ipFactory == null && !hasRelay && kAppCertificatePins.isEmpty) {
         return null;
       }
 
       final server = Uri.tryParse(serverUrl) ?? Uri();
-      return createRelayConnectionFactory(
-        serverHost: server.host,
-        serverPort: relayRequestPort(server),
-        route: relay,
-        fallback: ipFactory,
-        allowUntrustedCertificate: true,
+      return pinNetworkConnectionFactory(
+        inner: createRelayConnectionFactory(
+          serverHost: server.host,
+          serverPort: relayRequestPort(server),
+          route: relay,
+          fallback: ipFactory,
+          allowUntrustedCertificate: true,
+        ),
+        pinsByHost: kAppCertificatePins,
       );
     });
 
@@ -704,6 +732,7 @@ final stargateApiClientProvider = Provider<Dio>((ref) {
                 options.headers['User-Agent'] = userAgent.value;
               }
             }
+            attachRiskCaptchaHeader(ref, options);
 
             return handler.next(options);
           },
@@ -744,6 +773,16 @@ final stargateApiClientProvider = Provider<Dio>((ref) {
         return handler.next(response);
       },
       onError: (error, handler) async {
+        final aiAuth = aiAuthorizationRequestFromError(error);
+        if (aiAuth != null) {
+          unawaited(
+            maybePromptAIAuthorization(
+              prefs: ref.read(sharedPreferencesProvider),
+              dio: ref.read(apiClientProvider),
+              request: aiAuth,
+            ),
+          );
+        }
         if (_isTokenExpiredError(error)) {
           final retried = await _retryAfterTokenExpired(
             ref: ref,
@@ -753,6 +792,14 @@ final stargateApiClientProvider = Provider<Dio>((ref) {
           if (retried != null) {
             return handler.resolve(retried);
           }
+        }
+        final riskRetried = await retryAfterRiskCaptcha(
+          ref: ref,
+          dio: dio,
+          error: error,
+        );
+        if (riskRetried != null) {
+          return handler.resolve(riskRetried);
         }
         if (error.response?.statusCode == 503) {
           final networkStatusNotifier = ref.read(
@@ -778,7 +825,8 @@ final stargateApiClientProvider = Provider<Dio>((ref) {
       ],
       retryEvaluator: (err, _) =>
           err.requestOptions.method == 'GET' &&
-          err.response?.statusCode != 401,
+          err.response?.statusCode != 401 &&
+          err.response?.statusCode != 423,
     ),
   ]);
 
@@ -826,6 +874,7 @@ final apiClientProvider = Provider<Dio>((ref) {
                 options.headers['User-Agent'] = userAgent.value;
               }
             }
+            attachRiskCaptchaHeader(ref, options);
 
             return handler.next(options);
           },
@@ -868,6 +917,16 @@ final apiClientProvider = Provider<Dio>((ref) {
         return handler.next(response);
       },
       onError: (error, handler) async {
+        final aiAuth = aiAuthorizationRequestFromError(error);
+        if (aiAuth != null) {
+          unawaited(
+            maybePromptAIAuthorization(
+              prefs: ref.read(sharedPreferencesProvider),
+              dio: dio,
+              request: aiAuth,
+            ),
+          );
+        }
         if (_isTokenExpiredError(error)) {
           final retried = await _retryAfterTokenExpired(
             ref: ref,
@@ -877,6 +936,14 @@ final apiClientProvider = Provider<Dio>((ref) {
           if (retried != null) {
             return handler.resolve(retried);
           }
+        }
+        final riskRetried = await retryAfterRiskCaptcha(
+          ref: ref,
+          dio: dio,
+          error: error,
+        );
+        if (riskRetried != null) {
+          return handler.resolve(riskRetried);
         }
         if (error.response?.statusCode == 503) {
           final networkStatusNotifier = ref.read(
@@ -901,7 +968,8 @@ final apiClientProvider = Provider<Dio>((ref) {
       ],
       retryEvaluator: (err, _) =>
           err.requestOptions.method == 'GET' &&
-          err.response?.statusCode != 401,
+          err.response?.statusCode != 401 &&
+          err.response?.statusCode != 423,
     ),
   ]);
 

@@ -64,7 +64,7 @@ final class PublisherProvider
   }
 }
 
-String _$publisherHash() => r'9ea6c29615186b53617e3fb55bcae1bc8cef0337';
+String _$publisherHash() => r'9858c2c5e7e87a43a5f20cc925af4fc4bfe9ec05';
 
 final class PublisherFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnPublisher>, String> {
@@ -221,7 +221,7 @@ final class PublisherSubscriptionStatusProvider
 }
 
 String _$publisherSubscriptionStatusHash() =>
-    r'25a47ebdb0a57c445da4785a4f3ecf4623ba1ec2';
+    r'6c0ab3370ecc88b10065b069c54f8e497787e33f';
 
 final class PublisherSubscriptionStatusFamily extends $Family
     with
@@ -304,7 +304,7 @@ final class PublisherFollowRequestProvider
 }
 
 String _$publisherFollowRequestHash() =>
-    r'f310474df58a100b45b393257e49915e17868019';
+    r'1d4ee1976255ea820ec8dc3887f23288683d2794';
 
 final class PublisherFollowRequestFamily extends $Family
     with
@@ -385,7 +385,7 @@ final class PublisherFeaturesProvider
   }
 }
 
-String _$publisherFeaturesHash() => r'6293fee9a839cc9f92a2bd127fdffe5cab92078b';
+String _$publisherFeaturesHash() => r'bfb24832f1d210d9284826703980b64a4d964519';
 
 final class PublisherFeaturesFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<Map<String, bool>>, String?> {
@@ -459,7 +459,7 @@ final class PublisherHeatmapProvider
   }
 }
 
-String _$publisherHeatmapHash() => r'6851e09f66a64ae30c999dd636fcf00bdf174aff';
+String _$publisherHeatmapHash() => r'8107f1789954ba42276f94c2f765b03e396fdc05';
 
 final class PublisherHeatmapFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnHeatmap?>, String> {
@@ -538,7 +538,7 @@ final class PublisherRatingOverviewProvider
 }
 
 String _$publisherRatingOverviewHash() =>
-    r'b1e59e23fc978dbcd29b91150fa4e09beca8f092';
+    r'36119b4e439b377b2cd6b11b96a9f1804db7cf54';
 
 final class PublisherRatingOverviewFamily extends $Family
     with

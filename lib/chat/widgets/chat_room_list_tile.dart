@@ -1,9 +1,13 @@
+import 'dart:math' as math;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:island/chat/backend/chat_backend.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/utils/account_status_utils.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
+import 'package:island/chat/pods/active_calls.dart';
+import 'package:island/chat/pods/call.dart';
 import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/chat/widgets/chat_room_widgets.dart';
 import 'package:island/core/theme.dart';
@@ -52,6 +56,27 @@ class ChatRoomListTile extends HookConsumerWidget {
     final lastMessageAt = summary.value?.lastMessage?.createdAt;
 
     final currentUserId = ref.watch(chatSelfIdProvider);
+    final remoteCallStatus = ref.watch(
+      activeCallsProvider.select((calls) => calls.value?[room.id]),
+    );
+    final isCurrentCallRoom = ref.watch(
+      callProvider.select((callState) {
+        if (!callState.isConnected) return false;
+        return ref.read(callProvider.notifier).roomId == room.id;
+      }),
+    );
+    final liveLocalParticipantCount = isCurrentCallRoom
+        ? ref.watch(
+            callProvider.select((_) {
+              final count = ref.read(callProvider.notifier).participants.length;
+              return count > 0 ? count : 1;
+            }),
+          )
+        : 0;
+    final callParticipantCount = math.max(
+      remoteCallStatus?.participantCount ?? 0,
+      liveLocalParticipantCount,
+    );
     final validMembers = (room.members ?? <SnChatMember>[])
         .where((member) => member.accountId != currentUserId)
         .toList(growable: false);
@@ -201,6 +226,15 @@ class ChatRoomListTile extends HookConsumerWidget {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
+                          if (callParticipantCount > 0) ...[
+                            _ChatRoomCallStatusBadge(
+                              participantCount: callParticipantCount,
+                              participants:
+                                  remoteCallStatus?.participants ?? const [],
+                              isCurrentCallRoom: isCurrentCallRoom,
+                            ),
+                            const SizedBox(width: SolSpace.xs),
+                          ],
                           Expanded(
                             child: ChatRoomSubtitle(
                               room: room,
@@ -224,6 +258,70 @@ class ChatRoomListTile extends HookConsumerWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatRoomCallStatusBadge extends StatelessWidget {
+  final int participantCount;
+  final List<ActiveCallParticipant> participants;
+  final bool isCurrentCallRoom;
+
+  const _ChatRoomCallStatusBadge({
+    required this.participantCount,
+    required this.participants,
+    required this.isCurrentCallRoom,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final backgroundColor = isCurrentCallRoom
+        ? colorScheme.primary
+        : colorScheme.primaryContainer;
+    final foregroundColor = isCurrentCallRoom
+        ? colorScheme.onPrimary
+        : colorScheme.onPrimaryContainer;
+
+    final names = participants
+        .map((p) => p.displayName)
+        .where((name) => name.isNotEmpty)
+        .toList(growable: false);
+    final tooltipMessage = names.isNotEmpty
+        ? 'callInProgressWith'.tr(args: [names.join(', ')])
+        : 'callInProgressCount'.tr(args: ['$participantCount']);
+
+    return Tooltip(
+      message: tooltipMessage,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: SolRadius.pillRadius,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(
+              Symbols.call,
+              size: 12,
+              fill: 1,
+              color: foregroundColor,
+            ),
+            const SizedBox(width: 3),
+            Text(
+              '$participantCount',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: foregroundColor,
+                fontWeight: FontWeight.w600,
+                height: 1.1,
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -48,7 +48,7 @@ final class PublishersManagedProvider
   }
 }
 
-String _$publishersManagedHash() => r'64144fd14dd9b3a7f99de21cc50f0f89610fdde7';
+String _$publishersManagedHash() => r'9205792310fc3b3c943bac9feb6b0d292a620aac';
 
 @ProviderFor(publisherNullable)
 final publisherNullableProvider = PublisherNullableFamily._();
@@ -105,7 +105,7 @@ final class PublisherNullableProvider
   }
 }
 
-String _$publisherNullableHash() => r'c9828fa70617fe3aaa2a4fb6e2071b67de2c0051';
+String _$publisherNullableHash() => r'19025263c85ff91856740f74011385ad22c9b48d';
 
 final class PublisherNullableFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnPublisher?>, String?> {

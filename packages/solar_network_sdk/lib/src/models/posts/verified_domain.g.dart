@@ -23,6 +23,11 @@ _SnPublisherVerifiedDomain _$SnPublisherVerifiedDomainFromJson(
       : DateTime.parse(json['last_checked_at'] as String),
   failedAttempts: (json['failed_attempts'] as num?)?.toInt() ?? 0,
   lastError: json['last_error'] as String? ?? null,
+  feedUrl: json['feed_url'] as String? ?? null,
+  feedSyncedAt: json['feed_synced_at'] == null
+      ? null
+      : DateTime.parse(json['feed_synced_at'] as String),
+  feedLastError: json['feed_last_error'] as String? ?? null,
   createdAt: json['created_at'] == null
       ? null
       : DateTime.parse(json['created_at'] as String),
@@ -42,6 +47,9 @@ Map<String, dynamic> _$SnPublisherVerifiedDomainToJson(
   'last_checked_at': instance.lastCheckedAt?.toIso8601String(),
   'failed_attempts': instance.failedAttempts,
   'last_error': instance.lastError,
+  'feed_url': instance.feedUrl,
+  'feed_synced_at': instance.feedSyncedAt?.toIso8601String(),
+  'feed_last_error': instance.feedLastError,
   'created_at': instance.createdAt?.toIso8601String(),
   'updated_at': instance.updatedAt?.toIso8601String(),
 };

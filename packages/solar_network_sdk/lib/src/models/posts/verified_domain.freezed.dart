@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SnPublisherVerifiedDomain {
 
- String get id;@JsonKey(name: 'publisher_id') String get publisherId; String get domain; DomainVerificationStatus get status;@JsonKey(name: 'verified_at') DateTime? get verifiedAt;@JsonKey(name: 'last_checked_at') DateTime? get lastCheckedAt;@JsonKey(name: 'failed_attempts') int get failedAttempts;@JsonKey(name: 'last_error') String? get lastError;@JsonKey(name: 'created_at') DateTime? get createdAt;@JsonKey(name: 'updated_at') DateTime? get updatedAt;
+ String get id;@JsonKey(name: 'publisher_id') String get publisherId; String get domain; DomainVerificationStatus get status;@JsonKey(name: 'verified_at') DateTime? get verifiedAt;@JsonKey(name: 'last_checked_at') DateTime? get lastCheckedAt;@JsonKey(name: 'failed_attempts') int get failedAttempts;@JsonKey(name: 'last_error') String? get lastError;@JsonKey(name: 'feed_url') String? get feedUrl;@JsonKey(name: 'feed_synced_at') DateTime? get feedSyncedAt;@JsonKey(name: 'feed_last_error') String? get feedLastError;@JsonKey(name: 'created_at') DateTime? get createdAt;@JsonKey(name: 'updated_at') DateTime? get updatedAt;
 /// Create a copy of SnPublisherVerifiedDomain
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $SnPublisherVerifiedDomainCopyWith<SnPublisherVerifiedDomain> get copyWith => _$
 @override
 bool operator ==(Object other) {
   final _this = this as SnPublisherVerifiedDomain;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SnPublisherVerifiedDomain&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.publisherId, _this.publisherId) || other.publisherId == _this.publisherId)&&(identical(other.domain, _this.domain) || other.domain == _this.domain)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.verifiedAt, _this.verifiedAt) || other.verifiedAt == _this.verifiedAt)&&(identical(other.lastCheckedAt, _this.lastCheckedAt) || other.lastCheckedAt == _this.lastCheckedAt)&&(identical(other.failedAttempts, _this.failedAttempts) || other.failedAttempts == _this.failedAttempts)&&(identical(other.lastError, _this.lastError) || other.lastError == _this.lastError)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SnPublisherVerifiedDomain&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.publisherId, _this.publisherId) || other.publisherId == _this.publisherId)&&(identical(other.domain, _this.domain) || other.domain == _this.domain)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.verifiedAt, _this.verifiedAt) || other.verifiedAt == _this.verifiedAt)&&(identical(other.lastCheckedAt, _this.lastCheckedAt) || other.lastCheckedAt == _this.lastCheckedAt)&&(identical(other.failedAttempts, _this.failedAttempts) || other.failedAttempts == _this.failedAttempts)&&(identical(other.lastError, _this.lastError) || other.lastError == _this.lastError)&&(identical(other.feedUrl, _this.feedUrl) || other.feedUrl == _this.feedUrl)&&(identical(other.feedSyncedAt, _this.feedSyncedAt) || other.feedSyncedAt == _this.feedSyncedAt)&&(identical(other.feedLastError, _this.feedLastError) || other.feedLastError == _this.feedLastError)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SnPublisherVerifiedDomain;
-  return Object.hash(runtimeType,_this.id,_this.publisherId,_this.domain,_this.status,_this.verifiedAt,_this.lastCheckedAt,_this.failedAttempts,_this.lastError,_this.createdAt,_this.updatedAt);
+  return Object.hash(runtimeType,_this.id,_this.publisherId,_this.domain,_this.status,_this.verifiedAt,_this.lastCheckedAt,_this.failedAttempts,_this.lastError,_this.feedUrl,_this.feedSyncedAt,_this.feedLastError,_this.createdAt,_this.updatedAt);
 }
 
 @override
 String toString() {
   final _this = this as SnPublisherVerifiedDomain;
-  return 'SnPublisherVerifiedDomain(id: ${_this.id}, publisherId: ${_this.publisherId}, domain: ${_this.domain}, status: ${_this.status}, verifiedAt: ${_this.verifiedAt}, lastCheckedAt: ${_this.lastCheckedAt}, failedAttempts: ${_this.failedAttempts}, lastError: ${_this.lastError}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt})';
+  return 'SnPublisherVerifiedDomain(id: ${_this.id}, publisherId: ${_this.publisherId}, domain: ${_this.domain}, status: ${_this.status}, verifiedAt: ${_this.verifiedAt}, lastCheckedAt: ${_this.lastCheckedAt}, failedAttempts: ${_this.failedAttempts}, lastError: ${_this.lastError}, feedUrl: ${_this.feedUrl}, feedSyncedAt: ${_this.feedSyncedAt}, feedLastError: ${_this.feedLastError}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $SnPublisherVerifiedDomainCopyWith<$Res>  {
   factory $SnPublisherVerifiedDomainCopyWith(SnPublisherVerifiedDomain value, $Res Function(SnPublisherVerifiedDomain) _then) = _$SnPublisherVerifiedDomainCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(name: 'publisher_id') String publisherId, String domain, DomainVerificationStatus status,@JsonKey(name: 'verified_at') DateTime? verifiedAt,@JsonKey(name: 'last_checked_at') DateTime? lastCheckedAt,@JsonKey(name: 'failed_attempts') int failedAttempts,@JsonKey(name: 'last_error') String? lastError,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt
+ String id,@JsonKey(name: 'publisher_id') String publisherId, String domain, DomainVerificationStatus status,@JsonKey(name: 'verified_at') DateTime? verifiedAt,@JsonKey(name: 'last_checked_at') DateTime? lastCheckedAt,@JsonKey(name: 'failed_attempts') int failedAttempts,@JsonKey(name: 'last_error') String? lastError,@JsonKey(name: 'feed_url') String? feedUrl,@JsonKey(name: 'feed_synced_at') DateTime? feedSyncedAt,@JsonKey(name: 'feed_last_error') String? feedLastError,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt
 });
 
 
@@ -71,7 +71,7 @@ class _$SnPublisherVerifiedDomainCopyWithImpl<$Res>
 
 /// Create a copy of SnPublisherVerifiedDomain
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? publisherId = null,Object? domain = null,Object? status = null,Object? verifiedAt = freezed,Object? lastCheckedAt = freezed,Object? failedAttempts = null,Object? lastError = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? publisherId = null,Object? domain = null,Object? status = null,Object? verifiedAt = freezed,Object? lastCheckedAt = freezed,Object? failedAttempts = null,Object? lastError = freezed,Object? feedUrl = freezed,Object? feedSyncedAt = freezed,Object? feedLastError = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
   return _then(SnPublisherVerifiedDomain(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,publisherId: null == publisherId ? _self.publisherId : publisherId // ignore: cast_nullable_to_non_nullable
@@ -81,6 +81,9 @@ as DomainVerificationStatus,verifiedAt: freezed == verifiedAt ? _self.verifiedAt
 as DateTime?,lastCheckedAt: freezed == lastCheckedAt ? _self.lastCheckedAt : lastCheckedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,failedAttempts: null == failedAttempts ? _self.failedAttempts : failedAttempts // ignore: cast_nullable_to_non_nullable
 as int,lastError: freezed == lastError ? _self.lastError : lastError // ignore: cast_nullable_to_non_nullable
+as String?,feedUrl: freezed == feedUrl ? _self.feedUrl : feedUrl // ignore: cast_nullable_to_non_nullable
+as String?,feedSyncedAt: freezed == feedSyncedAt ? _self.feedSyncedAt : feedSyncedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,feedLastError: freezed == feedLastError ? _self.feedLastError : feedLastError // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
@@ -165,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'publisher_id')  String publisherId,  String domain,  DomainVerificationStatus status, @JsonKey(name: 'verified_at')  DateTime? verifiedAt, @JsonKey(name: 'last_checked_at')  DateTime? lastCheckedAt, @JsonKey(name: 'failed_attempts')  int failedAttempts, @JsonKey(name: 'last_error')  String? lastError, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'publisher_id')  String publisherId,  String domain,  DomainVerificationStatus status, @JsonKey(name: 'verified_at')  DateTime? verifiedAt, @JsonKey(name: 'last_checked_at')  DateTime? lastCheckedAt, @JsonKey(name: 'failed_attempts')  int failedAttempts, @JsonKey(name: 'last_error')  String? lastError, @JsonKey(name: 'feed_url')  String? feedUrl, @JsonKey(name: 'feed_synced_at')  DateTime? feedSyncedAt, @JsonKey(name: 'feed_last_error')  String? feedLastError, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SnPublisherVerifiedDomain() when $default != null:
-return $default(_that.id,_that.publisherId,_that.domain,_that.status,_that.verifiedAt,_that.lastCheckedAt,_that.failedAttempts,_that.lastError,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.publisherId,_that.domain,_that.status,_that.verifiedAt,_that.lastCheckedAt,_that.failedAttempts,_that.lastError,_that.feedUrl,_that.feedSyncedAt,_that.feedLastError,_that.createdAt,_that.updatedAt);case _:
   return orElse();
 
 }
@@ -186,10 +189,10 @@ return $default(_that.id,_that.publisherId,_that.domain,_that.status,_that.verif
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'publisher_id')  String publisherId,  String domain,  DomainVerificationStatus status, @JsonKey(name: 'verified_at')  DateTime? verifiedAt, @JsonKey(name: 'last_checked_at')  DateTime? lastCheckedAt, @JsonKey(name: 'failed_attempts')  int failedAttempts, @JsonKey(name: 'last_error')  String? lastError, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'publisher_id')  String publisherId,  String domain,  DomainVerificationStatus status, @JsonKey(name: 'verified_at')  DateTime? verifiedAt, @JsonKey(name: 'last_checked_at')  DateTime? lastCheckedAt, @JsonKey(name: 'failed_attempts')  int failedAttempts, @JsonKey(name: 'last_error')  String? lastError, @JsonKey(name: 'feed_url')  String? feedUrl, @JsonKey(name: 'feed_synced_at')  DateTime? feedSyncedAt, @JsonKey(name: 'feed_last_error')  String? feedLastError, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)  $default,) {final _that = this;
 switch (_that) {
 case _SnPublisherVerifiedDomain():
-return $default(_that.id,_that.publisherId,_that.domain,_that.status,_that.verifiedAt,_that.lastCheckedAt,_that.failedAttempts,_that.lastError,_that.createdAt,_that.updatedAt);}
+return $default(_that.id,_that.publisherId,_that.domain,_that.status,_that.verifiedAt,_that.lastCheckedAt,_that.failedAttempts,_that.lastError,_that.feedUrl,_that.feedSyncedAt,_that.feedLastError,_that.createdAt,_that.updatedAt);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -203,10 +206,10 @@ return $default(_that.id,_that.publisherId,_that.domain,_that.status,_that.verif
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'publisher_id')  String publisherId,  String domain,  DomainVerificationStatus status, @JsonKey(name: 'verified_at')  DateTime? verifiedAt, @JsonKey(name: 'last_checked_at')  DateTime? lastCheckedAt, @JsonKey(name: 'failed_attempts')  int failedAttempts, @JsonKey(name: 'last_error')  String? lastError, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'publisher_id')  String publisherId,  String domain,  DomainVerificationStatus status, @JsonKey(name: 'verified_at')  DateTime? verifiedAt, @JsonKey(name: 'last_checked_at')  DateTime? lastCheckedAt, @JsonKey(name: 'failed_attempts')  int failedAttempts, @JsonKey(name: 'last_error')  String? lastError, @JsonKey(name: 'feed_url')  String? feedUrl, @JsonKey(name: 'feed_synced_at')  DateTime? feedSyncedAt, @JsonKey(name: 'feed_last_error')  String? feedLastError, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _SnPublisherVerifiedDomain() when $default != null:
-return $default(_that.id,_that.publisherId,_that.domain,_that.status,_that.verifiedAt,_that.lastCheckedAt,_that.failedAttempts,_that.lastError,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.publisherId,_that.domain,_that.status,_that.verifiedAt,_that.lastCheckedAt,_that.failedAttempts,_that.lastError,_that.feedUrl,_that.feedSyncedAt,_that.feedLastError,_that.createdAt,_that.updatedAt);case _:
   return null;
 
 }
@@ -218,7 +221,7 @@ return $default(_that.id,_that.publisherId,_that.domain,_that.status,_that.verif
 @JsonSerializable()
 
 class _SnPublisherVerifiedDomain implements SnPublisherVerifiedDomain {
-  const _SnPublisherVerifiedDomain({required this.id, @JsonKey(name: 'publisher_id') required this.publisherId, required this.domain, this.status = DomainVerificationStatus.pending, @JsonKey(name: 'verified_at') this.verifiedAt = null, @JsonKey(name: 'last_checked_at') this.lastCheckedAt, @JsonKey(name: 'failed_attempts') this.failedAttempts = 0, @JsonKey(name: 'last_error') this.lastError = null, @JsonKey(name: 'created_at') this.createdAt = null, @JsonKey(name: 'updated_at') this.updatedAt = null});
+  const _SnPublisherVerifiedDomain({required this.id, @JsonKey(name: 'publisher_id') required this.publisherId, required this.domain, this.status = DomainVerificationStatus.pending, @JsonKey(name: 'verified_at') this.verifiedAt = null, @JsonKey(name: 'last_checked_at') this.lastCheckedAt, @JsonKey(name: 'failed_attempts') this.failedAttempts = 0, @JsonKey(name: 'last_error') this.lastError = null, @JsonKey(name: 'feed_url') this.feedUrl = null, @JsonKey(name: 'feed_synced_at') this.feedSyncedAt = null, @JsonKey(name: 'feed_last_error') this.feedLastError = null, @JsonKey(name: 'created_at') this.createdAt = null, @JsonKey(name: 'updated_at') this.updatedAt = null});
   factory _SnPublisherVerifiedDomain.fromJson(Map<String, dynamic> json) => _$SnPublisherVerifiedDomainFromJson(json);
 
 @override final  String id;
@@ -229,6 +232,9 @@ class _SnPublisherVerifiedDomain implements SnPublisherVerifiedDomain {
 @override@JsonKey(name: 'last_checked_at') final  DateTime? lastCheckedAt;
 @override@JsonKey(name: 'failed_attempts') final  int failedAttempts;
 @override@JsonKey(name: 'last_error') final  String? lastError;
+@override@JsonKey(name: 'feed_url') final  String? feedUrl;
+@override@JsonKey(name: 'feed_synced_at') final  DateTime? feedSyncedAt;
+@override@JsonKey(name: 'feed_last_error') final  String? feedLastError;
 @override@JsonKey(name: 'created_at') final  DateTime? createdAt;
 @override@JsonKey(name: 'updated_at') final  DateTime? updatedAt;
 
@@ -245,18 +251,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SnPublisherVerifiedDomain&&(identical(other.id, id) || other.id == id)&&(identical(other.publisherId, publisherId) || other.publisherId == publisherId)&&(identical(other.domain, domain) || other.domain == domain)&&(identical(other.status, status) || other.status == status)&&(identical(other.verifiedAt, verifiedAt) || other.verifiedAt == verifiedAt)&&(identical(other.lastCheckedAt, lastCheckedAt) || other.lastCheckedAt == lastCheckedAt)&&(identical(other.failedAttempts, failedAttempts) || other.failedAttempts == failedAttempts)&&(identical(other.lastError, lastError) || other.lastError == lastError)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SnPublisherVerifiedDomain&&(identical(other.id, id) || other.id == id)&&(identical(other.publisherId, publisherId) || other.publisherId == publisherId)&&(identical(other.domain, domain) || other.domain == domain)&&(identical(other.status, status) || other.status == status)&&(identical(other.verifiedAt, verifiedAt) || other.verifiedAt == verifiedAt)&&(identical(other.lastCheckedAt, lastCheckedAt) || other.lastCheckedAt == lastCheckedAt)&&(identical(other.failedAttempts, failedAttempts) || other.failedAttempts == failedAttempts)&&(identical(other.lastError, lastError) || other.lastError == lastError)&&(identical(other.feedUrl, feedUrl) || other.feedUrl == feedUrl)&&(identical(other.feedSyncedAt, feedSyncedAt) || other.feedSyncedAt == feedSyncedAt)&&(identical(other.feedLastError, feedLastError) || other.feedLastError == feedLastError)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,publisherId,domain,status,verifiedAt,lastCheckedAt,failedAttempts,lastError,createdAt,updatedAt);
+    return Object.hash(runtimeType,id,publisherId,domain,status,verifiedAt,lastCheckedAt,failedAttempts,lastError,feedUrl,feedSyncedAt,feedLastError,createdAt,updatedAt);
 }
 
 @override
 String toString() {
-    return 'SnPublisherVerifiedDomain(id: $id, publisherId: $publisherId, domain: $domain, status: $status, verifiedAt: $verifiedAt, lastCheckedAt: $lastCheckedAt, failedAttempts: $failedAttempts, lastError: $lastError, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'SnPublisherVerifiedDomain(id: $id, publisherId: $publisherId, domain: $domain, status: $status, verifiedAt: $verifiedAt, lastCheckedAt: $lastCheckedAt, failedAttempts: $failedAttempts, lastError: $lastError, feedUrl: $feedUrl, feedSyncedAt: $feedSyncedAt, feedLastError: $feedLastError, createdAt: $createdAt, updatedAt: $updatedAt)';
 }
 
 
@@ -267,7 +273,7 @@ abstract mixin class _$SnPublisherVerifiedDomainCopyWith<$Res> implements $SnPub
   factory _$SnPublisherVerifiedDomainCopyWith(_SnPublisherVerifiedDomain value, $Res Function(_SnPublisherVerifiedDomain) _then) = __$SnPublisherVerifiedDomainCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(name: 'publisher_id') String publisherId, String domain, DomainVerificationStatus status,@JsonKey(name: 'verified_at') DateTime? verifiedAt,@JsonKey(name: 'last_checked_at') DateTime? lastCheckedAt,@JsonKey(name: 'failed_attempts') int failedAttempts,@JsonKey(name: 'last_error') String? lastError,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt
+ String id,@JsonKey(name: 'publisher_id') String publisherId, String domain, DomainVerificationStatus status,@JsonKey(name: 'verified_at') DateTime? verifiedAt,@JsonKey(name: 'last_checked_at') DateTime? lastCheckedAt,@JsonKey(name: 'failed_attempts') int failedAttempts,@JsonKey(name: 'last_error') String? lastError,@JsonKey(name: 'feed_url') String? feedUrl,@JsonKey(name: 'feed_synced_at') DateTime? feedSyncedAt,@JsonKey(name: 'feed_last_error') String? feedLastError,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt
 });
 
 
@@ -284,7 +290,7 @@ class __$SnPublisherVerifiedDomainCopyWithImpl<$Res>
 
 /// Create a copy of SnPublisherVerifiedDomain
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? publisherId = null,Object? domain = null,Object? status = null,Object? verifiedAt = freezed,Object? lastCheckedAt = freezed,Object? failedAttempts = null,Object? lastError = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? publisherId = null,Object? domain = null,Object? status = null,Object? verifiedAt = freezed,Object? lastCheckedAt = freezed,Object? failedAttempts = null,Object? lastError = freezed,Object? feedUrl = freezed,Object? feedSyncedAt = freezed,Object? feedLastError = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
   return _then(_SnPublisherVerifiedDomain(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,publisherId: null == publisherId ? _self.publisherId : publisherId // ignore: cast_nullable_to_non_nullable
@@ -294,6 +300,9 @@ as DomainVerificationStatus,verifiedAt: freezed == verifiedAt ? _self.verifiedAt
 as DateTime?,lastCheckedAt: freezed == lastCheckedAt ? _self.lastCheckedAt : lastCheckedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,failedAttempts: null == failedAttempts ? _self.failedAttempts : failedAttempts // ignore: cast_nullable_to_non_nullable
 as int,lastError: freezed == lastError ? _self.lastError : lastError // ignore: cast_nullable_to_non_nullable
+as String?,feedUrl: freezed == feedUrl ? _self.feedUrl : feedUrl // ignore: cast_nullable_to_non_nullable
+as String?,feedSyncedAt: freezed == feedSyncedAt ? _self.feedSyncedAt : feedSyncedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,feedLastError: freezed == feedLastError ? _self.feedLastError : feedLastError // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,

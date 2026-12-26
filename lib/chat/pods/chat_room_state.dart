@@ -62,6 +62,7 @@ class ChatRoomState {
   // has revealed it. The list widget resolves the render index, so the index
   // is never stored here.
   final String? pendingJumpMessageId;
+  final bool isJumpLoading;
   final MessageLoadGap? messageLoadGap;
 
   // Read receipt state
@@ -80,6 +81,7 @@ class ChatRoomState {
     this.embeds = const [],
     this.threadReplyTarget,
     this.pendingJumpMessageId,
+    this.isJumpLoading = false,
     this.messageLoadGap,
     required this.roomOpenTime,
     this.lastReadAnchorMessageId,
@@ -98,6 +100,7 @@ class ChatRoomState {
     SnChatMessage? threadReplyTarget,
     String? pendingJumpMessageId,
     bool clearPendingJump = false,
+    bool? isJumpLoading,
     MessageLoadGap? messageLoadGap,
     DateTime? roomOpenTime,
     String? lastReadAnchorMessageId,
@@ -132,6 +135,9 @@ class ChatRoomState {
       pendingJumpMessageId: clearPendingJump
           ? null
           : (pendingJumpMessageId ?? this.pendingJumpMessageId),
+      isJumpLoading: clearPendingJump
+          ? false
+          : (isJumpLoading ?? this.isJumpLoading),
       messageLoadGap: clearMessageLoadGap
           ? null
           : (messageLoadGap ?? this.messageLoadGap),
@@ -294,7 +300,10 @@ class ChatRoomStateNotifier extends Notifier<ChatRoomState> {
 
     // Read fresh notifier each time to avoid using disposed instance
     final notifier = ref.read(messagesProvider(roomId).notifier);
-    notifier.loadMore().whenComplete(() {
+    final load = state.messageLoadGap != null
+        ? notifier.loadMoreBeforeOldest()
+        : notifier.loadMore();
+    load.whenComplete(() {
       _autoFillInProgress = false;
     });
   }
@@ -750,15 +759,24 @@ class ChatRoomStateNotifier extends Notifier<ChatRoomState> {
     required String messageId,
     required Future<bool> Function(String) jumpToMessage,
     required Future<bool> Function(String, String) hasMessagesBetween,
+    bool isInitialJump = false,
   }) async {
     if (state.pendingJumpMessageId != null) return;
-    state = state.copyWith(pendingJumpMessageId: messageId);
-    _armPendingJumpWatchdog(messageId);
-
+    final existingGap = state.messageLoadGap;
     final before =
         ref.read(messagesProvider(roomId)).value ?? const <LocalChatMessage>[];
+    final alreadyInMemory = before.any((message) => message.id == messageId);
+    state = state.copyWith(
+      pendingJumpMessageId: messageId,
+      isJumpLoading: isInitialJump || !alreadyInMemory,
+    );
+    _armPendingJumpWatchdog(messageId);
+
+    final beforeTopLevel = before
+        .where((message) => message.threadId == null)
+        .toList();
     // Already rendered: the list widget reveals it as soon as it resolves the id.
-    if (before.any((message) => message.id == messageId)) return;
+    if (alreadyInMemory) return;
 
     final found = await jumpToMessage(messageId);
     if (!ref.mounted) return;
@@ -769,16 +787,20 @@ class ChatRoomStateNotifier extends Notifier<ChatRoomState> {
     state = state.copyWith(clearMessageLoadGap: true);
 
     // Record the hole the jump left between the previously loaded newest
-    // region and the window loaded around the target.
-    if (before.isEmpty) return;
-    final updated =
-        ref.read(messagesProvider(roomId)).value ?? const <LocalChatMessage>[];
-    final newerIndex = updated.indexWhere(
-      (message) => message.id == before.last.id,
+    // contiguous region and the window loaded around the target.
+    if (beforeTopLevel.isEmpty) return;
+    final newestSectionTailId =
+        existingGap?.newerMessageId ?? beforeTopLevel.last.id;
+    final updatedTopLevel =
+        (ref.read(messagesProvider(roomId)).value ?? const <LocalChatMessage>[])
+            .where((message) => message.threadId == null)
+            .toList();
+    final newerIndex = updatedTopLevel.indexWhere(
+      (message) => message.id == newestSectionTailId,
     );
-    if (newerIndex == -1 || newerIndex + 1 >= updated.length) return;
-    final newerMessageId = updated[newerIndex].id;
-    final olderMessageId = updated[newerIndex + 1].id;
+    if (newerIndex == -1 || newerIndex + 1 >= updatedTopLevel.length) return;
+    final newerMessageId = updatedTopLevel[newerIndex].id;
+    final olderMessageId = updatedTopLevel[newerIndex + 1].id;
     if (!await hasMessagesBetween(newerMessageId, olderMessageId) ||
         !ref.mounted) {
       return;
@@ -824,25 +846,29 @@ class ChatRoomStateNotifier extends Notifier<ChatRoomState> {
         _settleScheduled = false;
         return;
       }
-      if (!listController.isAttached) {
-        _clearPendingJump(messageId);
+      if (!listController.isAttached ||
+          listController.numberOfItems == 0 ||
+          displayIndex >= listController.numberOfItems) {
+        if (_settleFrames >= _kMaxJumpSettleFrames) {
+          _clearPendingJump(messageId);
+          return;
+        }
+        _settleFrames += 1;
+        _revealJumpFrame(messageId, displayIndex);
+        WidgetsBinding.instance.scheduleFrame();
         return;
       }
       final maxIndex = listController.numberOfItems - 1;
-      if (maxIndex < 0) {
-        _clearPendingJump(messageId);
-        return;
-      }
       final target = displayIndex.clamp(0, maxIndex);
       final range = listController.visibleRange;
       final onScreen =
           range != null && target >= range.$1 && target <= range.$2;
       if (onScreen) {
-        if (_settleFrames > 0) {
-          // We already jumped across history on prior frames to bring the row
-          // into view; now that it is built and measured, snap it directly to
-          // center so no multi-hundred-millisecond animation can be interrupted
-          // by gap or scroll pagination.
+        if (_settleFrames > 0 || state.isJumpLoading) {
+          // We already jumped across history on prior frames (or behind the
+          // jump loading overlay) to bring the row into view; now that it is
+          // built and measured, snap it directly to center so no animation can
+          // be interrupted by gap or scroll pagination.
           listController.jumpToItem(
             index: target,
             scrollController: scrollController,
@@ -884,6 +910,7 @@ class ChatRoomStateNotifier extends Notifier<ChatRoomState> {
         alignment: 0.5,
       );
       _revealJumpFrame(messageId, displayIndex);
+      WidgetsBinding.instance.scheduleFrame();
     });
   }
 
@@ -948,10 +975,13 @@ class ChatRoomStateNotifier extends Notifier<ChatRoomState> {
     final maxIdx = listController.numberOfItems - 1;
     if (maxIdx < 0) return false;
 
+    final olderVisibleCount = range.$2 - olderIdx;
+    final newerVisibleCount = newerIdx == -1 ? 0 : newerIdx - range.$1;
     final fromOlderSide =
         range.$2 >= olderIdx &&
         (newerIdx == -1 ||
             range.$1 >= newerIdx ||
+            olderVisibleCount >= newerVisibleCount ||
             olderIdx >= messages.length - 1);
     if (!fromOlderSide) return false;
 
@@ -1012,6 +1042,7 @@ class ChatRoomStateNotifier extends Notifier<ChatRoomState> {
         return;
       }
       _restoreAnchorFrame(displayIndex, alignment, attempt + 1);
+      WidgetsBinding.instance.scheduleFrame();
     });
   }
 

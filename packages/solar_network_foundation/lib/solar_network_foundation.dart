@@ -8,6 +8,7 @@ export 'src/solar_editor/solar_editor.dart'
     SolarMentionInlineSyntax,
     SolarHighlightInlineSyntax,
     SolarSpoilerInlineSyntax;
+export 'src/security/certificate_pinning.dart';
 export 'src/cloud_files.dart';
 export 'src/cloud_file_widgets.dart';
 export 'src/format.dart';

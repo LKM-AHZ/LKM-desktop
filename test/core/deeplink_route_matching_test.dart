@@ -62,6 +62,8 @@ void main() {
         '/account/me/update',
         '/account/me/leveling/extra',
         '/chat/room-1/unknown',
+        '/realms/solsynth/chats/develop',
+        '/realms/solsynth/chats/develop/invite',
       ]) {
         expect(isKnownInAppRoutePath(router, path), isFalse, reason: path);
       }

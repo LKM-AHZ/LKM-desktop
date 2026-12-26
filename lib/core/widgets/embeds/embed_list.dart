@@ -985,11 +985,11 @@ class _CalendarEventEmbedCard extends ConsumerWidget {
                               ),
                               child: Text(
                                 isPast
-                                    ? 'countdownPast'.tr(
-                                        args: ['${daysDiff.abs()}d'],
+                                    ? 'countdownDaysPast'.tr(
+                                        args: ['${daysDiff.abs()}'],
                                       )
-                                    : 'countdownFuture'.tr(
-                                        args: ['${daysDiff}d'],
+                                    : 'countdownDaysFuture'.tr(
+                                        args: ['$daysDiff'],
                                       ),
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: isPast

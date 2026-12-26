@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:island/auth/widgets/captcha/captcha.config.dart';
+import 'package:island/auth/captcha.config.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 
 class CaptchaScreenContent extends ConsumerWidget {

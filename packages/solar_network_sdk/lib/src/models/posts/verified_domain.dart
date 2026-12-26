@@ -25,6 +25,9 @@ sealed class SnPublisherVerifiedDomain with _$SnPublisherVerifiedDomain {
     @JsonKey(name: 'last_checked_at') DateTime? lastCheckedAt,
     @JsonKey(name: 'failed_attempts') @Default(0) int failedAttempts,
     @JsonKey(name: 'last_error') @Default(null) String? lastError,
+    @JsonKey(name: 'feed_url') @Default(null) String? feedUrl,
+    @JsonKey(name: 'feed_synced_at') @Default(null) DateTime? feedSyncedAt,
+    @JsonKey(name: 'feed_last_error') @Default(null) String? feedLastError,
     @JsonKey(name: 'created_at') @Default(null) DateTime? createdAt,
     @JsonKey(name: 'updated_at') @Default(null) DateTime? updatedAt,
   }) = _SnPublisherVerifiedDomain;

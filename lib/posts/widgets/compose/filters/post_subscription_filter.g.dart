@@ -49,7 +49,7 @@ final class PublishersSubscriptionsProvider
 }
 
 String _$publishersSubscriptionsHash() =>
-    r'fc027750830e5cf22095ea8c34bc4121692d0018';
+    r'b08c76438fd898d4e5061c2ff81109556a6ed38b';
 
 @ProviderFor(categoriesSubscriptions)
 final categoriesSubscriptionsProvider = CategoriesSubscriptionsProvider._();
@@ -153,7 +153,7 @@ final class PublisherSubscriptionReadStatusProvider
 }
 
 String _$publisherSubscriptionReadStatusHash() =>
-    r'c4fdd693680edcdaeb6571d3d11efa66eaf6620a';
+    r'5dc0b7e944cf7c25742f015dac75bf8841cb5904';
 
 final class PublisherSubscriptionReadStatusFamily extends $Family
     with

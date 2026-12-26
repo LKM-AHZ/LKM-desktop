@@ -37,7 +37,7 @@ final class ChatGlobalSyncNotifierProvider
 }
 
 String _$chatGlobalSyncNotifierHash() =>
-    r'862a93351388d1bf1ad6aca8d62dcff730485d7d';
+    r'9673eb61578617e4eb4526d46c68305f2618cb21';
 
 /// Global chat sync notifier that syncs messages from all chat rooms
 
@@ -84,7 +84,7 @@ final class ChatRoomJoinedNotifierProvider
 }
 
 String _$chatRoomJoinedNotifierHash() =>
-    r'6e94090713459d52ea82d062be46505efa200999';
+    r'a16cee135b7c7bb69786864c54f3c1e9e1182ef1';
 
 abstract class _$ChatRoomJoinedNotifier
     extends $StreamNotifier<List<SnChatRoom>> {

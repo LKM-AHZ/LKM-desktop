@@ -12,3 +12,4 @@ export 'src/window_frame.dart';
 export 'src/glass_effects.dart';
 export 'src/pill_surface.dart';
 export 'src/segmented_list.dart';
+export 'src/scroll_edge_fade.dart';

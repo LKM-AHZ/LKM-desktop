@@ -65,7 +65,7 @@ final class StickerPackContentProvider
 }
 
 String _$stickerPackContentHash() =>
-    r'db075d1ceed422ddffdcd443764412211c03e2c9';
+    r'fbaa8e7c362a83bd444e0c86d91e2ba7ef6a845a';
 
 final class StickerPackContentFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<SnSticker>>, String> {
@@ -140,7 +140,7 @@ final class StickerPackStickerProvider
 }
 
 String _$stickerPackStickerHash() =>
-    r'3fdc1a678ff40bec0fc038b92d561a7e35bddd74';
+    r'7974690b2395f377ddc4831e88cfa1a219c91bf3';
 
 final class StickerPackStickerFamily extends $Family
     with

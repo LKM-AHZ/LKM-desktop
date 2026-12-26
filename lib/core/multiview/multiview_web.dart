@@ -23,7 +23,16 @@ enum CloseMode { none, softCascade, forceSecondary, destroy }
 enum TitleBarStyle { normal, hidden }
 
 /// Edge or corner used when starting a native resize drag.
-enum ResizeEdge { top, left, right, bottom, topLeft, bottomLeft, topRight, bottomRight }
+enum ResizeEdge {
+  top,
+  left,
+  right,
+  bottom,
+  topLeft,
+  bottomLeft,
+  topRight,
+  bottomRight,
+}
 
 /// Inert stand-in for `multiview_desktop`'s per-window options.
 class WindowOptions {
@@ -262,8 +271,7 @@ class MultiViewDesktop {
 
   static const MultiViewDesktop main = MultiViewDesktop._(_kMainViewId);
 
-  static const MultiViewDesktopScreen screen =
-      MultiViewDesktopScreen.instance;
+  static const MultiViewDesktopScreen screen = MultiViewDesktopScreen.instance;
 
   MultiViewDesktopMacos get macos => const MultiViewDesktopMacos();
 
@@ -301,7 +309,9 @@ class MultiViewDesktop {
 
   void setTitleBarStyle(
     TitleBarStyle style, {
-    bool? windowButtonVisibility,
+    bool closeVisibility = true,
+    bool maximizeVisibility = true,
+    bool minimizeVisibility = true,
   }) {}
 
   void setOpacity(double opacity) {}
@@ -321,6 +331,8 @@ class MultiViewDesktop {
   void hideCurrentAppTabFromTaskbar(bool isHide) {}
 
   Rect getBounds() => Rect.zero;
+
+  Rect getPhysicalBounds() => Rect.zero;
 
   Size getSize() => Size.zero;
 

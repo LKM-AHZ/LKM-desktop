@@ -30,12 +30,12 @@ import 'package:island/accounts/screens/progress.dart' as _i58;
 import 'package:island/accounts/screens/punishments.dart' as _i61;
 import 'package:island/accounts/screens/relationship.dart' as _i64;
 import 'package:island/admin/screens/admin_screen.dart' as _i9;
+import 'package:island/auth/captcha.dart' as _i19;
 import 'package:island/auth/screens/authorize_screen.dart' as _i13;
 import 'package:island/auth/screens/login.dart' as _i49;
 import 'package:island/auth/screens/onboarding_screen.dart' as _i53;
 import 'package:island/auth/screens/recovery_screen.dart' as _i62;
 import 'package:island/auth/screens/register_screen.dart' as _i63;
-import 'package:island/auth/widgets/captcha/captcha.dart' as _i19;
 import 'package:island/chat/screens/call_screen.dart' as _i18;
 import 'package:island/chat/screens/chat_detail_screen.dart' as _i21;
 import 'package:island/chat/screens/chat_list_screen.dart' as _i22;
@@ -1433,6 +1433,86 @@ class CreatorPostListRouteArgs {
 
   @override
   int get hashCode => key.hashCode ^ pubName.hashCode;
+}
+
+/// generated route for
+/// [_i30.CreatorPostManageDetailScreen]
+class CreatorPostManageDetailRoute
+    extends _i75.PageRouteInfo<CreatorPostManageDetailRouteArgs> {
+  CreatorPostManageDetailRoute({
+    _i76.Key? key,
+    required String pubName,
+    required String postId,
+    _i77.SnPost? initialPost,
+    List<_i75.PageRouteInfo>? children,
+  }) : super(
+         CreatorPostManageDetailRoute.name,
+         args: CreatorPostManageDetailRouteArgs(
+           key: key,
+           pubName: pubName,
+           postId: postId,
+           initialPost: initialPost,
+         ),
+         rawPathParams: {'pubName': pubName, 'postId': postId},
+         initialChildren: children,
+       );
+
+  static const String name = 'CreatorPostManageDetailRoute';
+
+  static _i75.PageInfo page = _i75.PageInfo(
+    name,
+    builder: (data) {
+      final pathParams = data.inheritedPathParams;
+      final args = data.argsAs<CreatorPostManageDetailRouteArgs>(
+        orElse: () => CreatorPostManageDetailRouteArgs(
+          pubName: pathParams.getString('pubName'),
+          postId: pathParams.getString('postId'),
+        ),
+      );
+      return _i30.CreatorPostManageDetailScreen(
+        key: args.key,
+        pubName: args.pubName,
+        postId: args.postId,
+        initialPost: args.initialPost,
+      );
+    },
+  );
+}
+
+class CreatorPostManageDetailRouteArgs {
+  const CreatorPostManageDetailRouteArgs({
+    this.key,
+    required this.pubName,
+    required this.postId,
+    this.initialPost,
+  });
+
+  final _i76.Key? key;
+
+  final String pubName;
+
+  final String postId;
+
+  final _i77.SnPost? initialPost;
+
+  @override
+  String toString() {
+    return 'CreatorPostManageDetailRouteArgs{key: $key, pubName: $pubName, postId: $postId, initialPost: $initialPost}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! CreatorPostManageDetailRouteArgs) return false;
+    return key == other.key &&
+        pubName == other.pubName &&
+        postId == other.postId &&
+        initialPost == other.initialPost;
+  }
+
+  @override
+  int get hashCode =>
+      key.hashCode ^ pubName.hashCode ^ postId.hashCode ^ initialPost.hashCode;
 }
 
 /// generated route for

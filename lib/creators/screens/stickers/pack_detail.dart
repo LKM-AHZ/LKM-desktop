@@ -26,7 +26,7 @@ part 'pack_detail.freezed.dart';
 
 @riverpod
 Future<List<SnSticker>> stickerPackContent(Ref ref, String packId) async {
-  final apiClient = ref.read(sphereNetworkClientProvider).dio;
+  final apiClient = ref.watch(sphereNetworkClientProvider).dio;
   final resp = await apiClient.get('/sphere/stickers/$packId/content');
   return resp.data
       .map<SnSticker>((e) => SnSticker.fromJson(e))
@@ -91,7 +91,7 @@ class StickerPackDetailContent extends HookConsumerWidget {
 
     try {
       showLoadingModal(context);
-      final apiClient = ref.read(sphereNetworkClientProvider).dio;
+      final apiClient = ref.watch(sphereNetworkClientProvider).dio;
       await apiClient.delete('/sphere/stickers/$id/content/${sticker.id}');
       ref.invalidate(stickerPackContentProvider(id));
     } catch (err) {
@@ -149,7 +149,7 @@ class StickerPackDetailContent extends HookConsumerWidget {
         context: context,
         isScrollControlled: true,
         builder: (context) => SheetScaffold(
-          titleText: 'Batch edit stickers',
+          titleText: 'stickerBatchEditTitle'.tr(),
           child: StickerBatchEditForm(
             packId: id,
             stickerIds: selectedStickerIds.value.toList(),
@@ -203,7 +203,7 @@ class StickerPackDetailContent extends HookConsumerWidget {
               ).opacity(0.85),
             ],
           ).padding(horizontal: 24, vertical: 24),
-          const Divider(height: 1),
+          const Gap(8),
           Expanded(
             child: packContent.when(
               data: (stickers) => RefreshIndicator(
@@ -219,8 +219,9 @@ class StickerPackDetailContent extends HookConsumerWidget {
                   updatePendingOrder,
                 ),
               ),
-              error: (err, _) =>
-                  Text('Error: $err').textAlignment(TextAlign.center).center(),
+              error: (err, _) => Text(
+                'errorGeneric'.tr(args: ['$err']),
+              ).textAlignment(TextAlign.center).center(),
               loading: () => const CircularProgressIndicator().center(),
             ),
           ),
@@ -229,30 +230,27 @@ class StickerPackDetailContent extends HookConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                border: Border(
-                  top: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
               ),
               child: SafeArea(
                 top: false,
                 child: Row(
                   children: [
                     Text(
-                      '${pendingOrder.value!.length} stickers reordered',
+                      'stickerReorderedCount'.tr(
+                        args: ['${pendingOrder.value!.length}'],
+                      ),
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const Spacer(),
                     TextButton(
                       onPressed: () => pendingOrder.value = null,
-                      child: const Text('Reset'),
+                      child: Text('reset'.tr()),
                     ),
                     const Gap(8),
                     FilledButton.icon(
                       onPressed: savePendingOrder,
                       icon: const Icon(Symbols.save, size: 18),
-                      label: const Text('Save Order'),
+                      label: Text('stickerSaveOrder'.tr()),
                     ),
                   ],
                 ),
@@ -263,30 +261,27 @@ class StickerPackDetailContent extends HookConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                border: Border(
-                  top: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
               ),
               child: SafeArea(
                 top: false,
                 child: Row(
                   children: [
                     Text(
-                      '${selectedStickerIds.value.length} selected',
+                      'stickerSelectedCount'.tr(
+                        args: ['${selectedStickerIds.value.length}'],
+                      ),
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const Spacer(),
                     TextButton(
                       onPressed: () => selectedStickerIds.value = {},
-                      child: const Text('Clear'),
+                      child: Text('clear'.tr()),
                     ),
                     const Gap(8),
                     FilledButton.icon(
                       onPressed: openBatchEditSheet,
                       icon: const Icon(Symbols.tune, size: 18),
-                      label: const Text('Batch edit'),
+                      label: Text('stickerBatchEdit'.tr()),
                     ),
                   ],
                 ),
@@ -294,8 +289,9 @@ class StickerPackDetailContent extends HookConsumerWidget {
             ),
         ],
       ),
-      error: (err, _) =>
-          Text('Error: $err').textAlignment(TextAlign.center).center(),
+      error: (err, _) => Text(
+        'errorGeneric'.tr(args: ['$err']),
+      ).textAlignment(TextAlign.center).center(),
       loading: () => const CircularProgressIndicator().center(),
     );
   }
@@ -331,32 +327,44 @@ class StickerPackDetailContent extends HookConsumerWidget {
                 columnSpacing: 20,
                 horizontalMargin: 16,
                 headingRowHeight: 40,
-                columns: const [
+                columns: [
                   DataColumn(
                     label: _TableHeaderIcon(
                       icon: Symbols.image,
-                      label: 'Preview',
+                      label: 'preview'.tr(),
                     ),
                   ),
                   DataColumn(
-                    label: _TableHeaderIcon(icon: Symbols.title, label: 'Name'),
+                    label: _TableHeaderIcon(
+                      icon: Symbols.title,
+                      label: 'name'.tr(),
+                    ),
                   ),
                   DataColumn(
-                    label: _TableHeaderIcon(icon: Symbols.tag, label: 'Slug'),
+                    label: _TableHeaderIcon(
+                      icon: Symbols.tag,
+                      label: 'slug'.tr(),
+                    ),
                   ),
                   DataColumn(
-                    label: _TableHeaderIcon(icon: Icons.tag, label: 'Code'),
+                    label: _TableHeaderIcon(
+                      icon: Icons.tag,
+                      label: 'stickerCode'.tr(),
+                    ),
                   ),
                   DataColumn(
                     label: _TableHeaderIcon(
                       icon: Symbols.zoom_out_map,
-                      label: 'Size',
+                      label: 'stickerSize'.tr(),
                     ),
                   ),
                   DataColumn(
-                    label: _TableHeaderIcon(icon: Symbols.mood, label: 'Mode'),
+                    label: _TableHeaderIcon(
+                      icon: Symbols.mood,
+                      label: 'stickerMode'.tr(),
+                    ),
                   ),
-                  DataColumn(label: SizedBox.shrink()),
+                  const DataColumn(label: SizedBox.shrink()),
                 ],
                 rows: (() {
                   final orderedIds = pendingOrder.value;
@@ -458,7 +466,7 @@ class StickerPackDetailContent extends HookConsumerWidget {
                                   ),
                                   onPressed: () =>
                                       updatePendingOrder(idx, idx - 1),
-                                  tooltip: 'Move up',
+                                  tooltip: 'moveUp'.tr(),
                                   visualDensity: VisualDensity.compact,
                                 ),
                               if (idx < displayList.length - 1)
@@ -469,7 +477,7 @@ class StickerPackDetailContent extends HookConsumerWidget {
                                   ),
                                   onPressed: () =>
                                       updatePendingOrder(idx, idx + 1),
-                                  tooltip: 'Move down',
+                                  tooltip: 'moveDown'.tr(),
                                   visualDensity: VisualDensity.compact,
                                 ),
                               IconButton(
@@ -615,7 +623,7 @@ class StickerPackActionMenu extends HookConsumerWidget {
               isDanger: true,
             ).then((confirm) {
               if (confirm) {
-                final client = ref.read(sphereNetworkClientProvider).dio;
+                final client = ref.watch(sphereNetworkClientProvider).dio;
                 client.delete('/sphere/stickers/$packId');
                 ref.invalidate(stickerPacksProvider);
                 if (context.mounted) context.router.pop(true);
@@ -669,7 +677,7 @@ class StickerForm extends HookConsumerWidget {
 
     Future<void> submit() async {
       if (!(formKey.currentState?.validate() ?? false)) return;
-      final apiClient = ref.read(sphereNetworkClientProvider).dio;
+      final apiClient = ref.watch(sphereNetworkClientProvider).dio;
       submitting.value = true;
       try {
         final data = <String, dynamic>{};
@@ -760,9 +768,9 @@ class StickerForm extends HookConsumerWidget {
             children: [
               TextFormField(
                 controller: nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  helperText: 'Optional descriptive name for autocomplete.',
+                decoration: InputDecoration(
+                  labelText: 'name'.tr(),
+                  helperText: 'stickerNameHint'.tr(),
                 ),
                 onTapOutside: (_) =>
                     FocusManager.instance.primaryFocus?.unfocus(),
@@ -784,11 +792,15 @@ class StickerForm extends HookConsumerWidget {
               ),
               DropdownButtonFormField<String>(
                 initialValue: _stickerSizeOption(size.value),
-                decoration: const InputDecoration(labelText: 'Size'),
+                decoration: InputDecoration(labelText: 'stickerSize'.tr()),
                 items: _stickerSizeOptions
                     .map(
-                      (value) =>
-                          DropdownMenuItem(value: value, child: Text(value)),
+                      (value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(
+                          _stickerSizeLabel(_stickerSizeValue(value)),
+                        ),
+                      ),
                     )
                     .toList(),
                 onChanged: submitting.value
@@ -801,11 +813,15 @@ class StickerForm extends HookConsumerWidget {
               ),
               DropdownButtonFormField<String>(
                 initialValue: _stickerModeOption(mode.value),
-                decoration: const InputDecoration(labelText: 'Mode'),
+                decoration: InputDecoration(labelText: 'stickerMode'.tr()),
                 items: _stickerModeOptions
                     .map(
-                      (value) =>
-                          DropdownMenuItem(value: value, child: Text(value)),
+                      (value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(
+                          _stickerModeLabel(_stickerModeValue(value)),
+                        ),
+                      ),
                     )
                     .toList(),
                 onChanged: submitting.value
@@ -853,11 +869,11 @@ class StickerBatchEditForm extends HookConsumerWidget {
 
     Future<void> submit() async {
       if (!applySize.value && !applyMode.value) {
-        showErrorAlert('Select at least one setting to update.');
+        showErrorAlert('stickerBatchNeedSetting'.tr());
         return;
       }
 
-      final apiClient = ref.read(sphereNetworkClientProvider).dio;
+      final apiClient = ref.watch(sphereNetworkClientProvider).dio;
       submitting.value = true;
       try {
         final data = <String, dynamic>{'sticker_ids': stickerIds};
@@ -870,7 +886,7 @@ class StickerBatchEditForm extends HookConsumerWidget {
         );
 
         if (!context.mounted) return;
-        showSnackBar('Batch sticker settings updated.');
+        showSnackBar('stickerBatchUpdated'.tr());
         Navigator.pop(context, true);
       } catch (err) {
         showErrorAlert(err);
@@ -882,7 +898,7 @@ class StickerBatchEditForm extends HookConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('${stickerIds.length} stickers selected'),
+        Text('stickerSelectedCount'.tr(args: ['${stickerIds.length}'])),
         const Gap(12),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
@@ -890,14 +906,17 @@ class StickerBatchEditForm extends HookConsumerWidget {
           onChanged: submitting.value
               ? null
               : (value) => applySize.value = value ?? false,
-          title: const Text('Update size'),
+          title: Text('stickerUpdateSize'.tr()),
         ),
         DropdownButtonFormField<String>(
           initialValue: _stickerSizeOption(size.value),
-          decoration: const InputDecoration(labelText: 'Size'),
+          decoration: InputDecoration(labelText: 'stickerSize'.tr()),
           items: _stickerSizeOptions
               .map(
-                (value) => DropdownMenuItem(value: value, child: Text(value)),
+                (value) => DropdownMenuItem(
+                  value: value,
+                  child: Text(_stickerSizeLabel(_stickerSizeValue(value))),
+                ),
               )
               .toList(),
           onChanged: !applySize.value || submitting.value
@@ -913,14 +932,17 @@ class StickerBatchEditForm extends HookConsumerWidget {
           onChanged: submitting.value
               ? null
               : (value) => applyMode.value = value ?? false,
-          title: const Text('Update mode'),
+          title: Text('stickerUpdateMode'.tr()),
         ),
         DropdownButtonFormField<String>(
           initialValue: _stickerModeOption(mode.value),
-          decoration: const InputDecoration(labelText: 'Mode'),
+          decoration: InputDecoration(labelText: 'stickerMode'.tr()),
           items: _stickerModeOptions
               .map(
-                (value) => DropdownMenuItem(value: value, child: Text(value)),
+                (value) => DropdownMenuItem(
+                  value: value,
+                  child: Text(_stickerModeLabel(_stickerModeValue(value))),
+                ),
               )
               .toList(),
           onChanged: !applyMode.value || submitting.value
@@ -935,7 +957,7 @@ class StickerBatchEditForm extends HookConsumerWidget {
           child: FilledButton.icon(
             onPressed: submitting.value ? null : submit,
             icon: const Icon(Symbols.save),
-            label: const Text('Apply'),
+            label: Text('apply'.tr()),
           ),
         ),
       ],
@@ -957,7 +979,7 @@ Future<SnSticker?> stickerPackSticker(
   StickerWithPackQuery? query,
 ) async {
   if (query == null) return null;
-  final apiClient = ref.read(sphereNetworkClientProvider).dio;
+  final apiClient = ref.watch(sphereNetworkClientProvider).dio;
   final resp = await apiClient.get(
     '/sphere/stickers/${query.packId}/content/${query.id}',
   );

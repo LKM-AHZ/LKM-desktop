@@ -7,6 +7,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/desktop_multiview.dart';
+import 'package:island/core/desktop_window.dart';
 import 'package:island/core/desktop_window_scope.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/files/screens/file_detail.dart';
@@ -54,6 +55,7 @@ Future<int> openFileDetailWindow({
       windowButtonVisibility: true,
     ),
   );
+  desktopSetWindowTitleBarStyle(viewId, useNativeFrame);
   Logger.root.info('[FileDetailWindow] Opened window $viewId for file $id');
   return viewId;
 }

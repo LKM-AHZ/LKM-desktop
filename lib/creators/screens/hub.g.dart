@@ -66,7 +66,7 @@ final class PublisherStatsProvider
   }
 }
 
-String _$publisherStatsHash() => r'57152f25dd7281da555191012f76a3a484c442b3';
+String _$publisherStatsHash() => r'bce355b63ee13a467ee777d906ea7232232901c5';
 
 final class PublisherStatsFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnPublisherStats?>, String?> {
@@ -140,7 +140,7 @@ final class PublisherHeatmapProvider
   }
 }
 
-String _$publisherHeatmapHash() => r'42610502ddb47cf0387800e47de7430380635e57';
+String _$publisherHeatmapHash() => r'db8124a5caf8c1b9c9621f41f2dd4e84c1b8c332';
 
 final class PublisherHeatmapFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnHeatmap?>, String?> {
@@ -219,7 +219,7 @@ final class PublisherRatingOverviewProvider
 }
 
 String _$publisherRatingOverviewHash() =>
-    r'f6404b3e3b230a690edf3c542156f544c23f4056';
+    r'129c02a917a78ce00e5f02f639a6b8db0eaa9a51';
 
 final class PublisherRatingOverviewFamily extends $Family
     with
@@ -300,7 +300,7 @@ final class PublisherIdentityProvider
   }
 }
 
-String _$publisherIdentityHash() => r'b5bdd9dabcaf9cf2d265f8eef48a8ba1391d47dc';
+String _$publisherIdentityHash() => r'1690f844989d87f55bd9d757d681e8fdd086bf12';
 
 final class PublisherIdentityFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SnPublisherMember?>, String> {
@@ -377,7 +377,7 @@ final class PublisherFeaturesProvider
   }
 }
 
-String _$publisherFeaturesHash() => r'16744b25835164371d8f6f0fdeeb166ffec6a5ee';
+String _$publisherFeaturesHash() => r'8335d084176354780e484bb3252c2f967027f0cc';
 
 final class PublisherFeaturesFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<Map<String, bool>>, String?> {
@@ -437,7 +437,7 @@ final class PublisherQuotaInfoProvider
 }
 
 String _$publisherQuotaInfoHash() =>
-    r'05ddd893c162d881ac2612a6c15275346b377752';
+    r'261a05c408b7344fbf17ab8ab49fda3c7839b896';
 
 @ProviderFor(publisherInvites)
 final publisherInvitesProvider = PublisherInvitesProvider._();
@@ -478,7 +478,7 @@ final class PublisherInvitesProvider
   }
 }
 
-String _$publisherInvitesHash() => r'a318946039698359c02bc3736bc154aab15566c2';
+String _$publisherInvitesHash() => r'cf3cf2c13022d5a284a665c3cb33306a9cf5c0f5';
 
 @ProviderFor(publisherFollow)
 final publisherFollowProvider = PublisherFollowFamily._();
@@ -537,7 +537,7 @@ final class PublisherFollowProvider
   }
 }
 
-String _$publisherFollowHash() => r'984a4e02c28339415a263135c962740001b02295';
+String _$publisherFollowHash() => r'09e4bf842298e4ef7b05acf7578d794f0e4ddc23';
 
 final class PublisherFollowFamily extends $Family
     with
@@ -618,7 +618,7 @@ final class PublisherUnfollowProvider
   }
 }
 
-String _$publisherUnfollowHash() => r'05dd1df5f1758aa00844fa8b63e97a0f0c2ee1b4';
+String _$publisherUnfollowHash() => r'e5cdd8302a70e0960b5697501245514b04288c51';
 
 final class PublisherUnfollowFamily extends $Family
     with
@@ -701,7 +701,7 @@ final class PublisherFollowRequestProvider
 }
 
 String _$publisherFollowRequestHash() =>
-    r'1e82be8fe38699694cb22d2257244f5b737933a4';
+    r'2c63ec4bbaf2867af2c8cabb1c39817639c55589';
 
 final class PublisherFollowRequestFamily extends $Family
     with
@@ -784,7 +784,7 @@ final class PublisherFollowRequestsProvider
 }
 
 String _$publisherFollowRequestsHash() =>
-    r'7438033172cdfa162b0e0f4cf8504b04d53374de';
+    r'e67ea24099d00de9dcdcea7315f9a8808840ae13';
 
 final class PublisherFollowRequestsFamily extends $Family
     with
@@ -859,7 +859,7 @@ final class PublisherApproveFollowProvider
 }
 
 String _$publisherApproveFollowHash() =>
-    r'844c3b910bf6388c14c07bc0c3048a44825405b7';
+    r'91907cbc265fd749cfd706a335fe88f1b5baf44e';
 
 final class PublisherApproveFollowFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<void>, (String, String)> {
@@ -937,7 +937,7 @@ final class PublisherRejectFollowProvider
 }
 
 String _$publisherRejectFollowHash() =>
-    r'189684faa0324fa2228cadbd944443589a5b7f1d';
+    r'b7a8067dda164ca67b6e6a8db2bd3ee688083e74';
 
 final class PublisherRejectFollowFamily extends $Family
     with
@@ -1018,7 +1018,7 @@ final class PublisherAddSubscriberProvider
 }
 
 String _$publisherAddSubscriberHash() =>
-    r'e823be3ae16ca0cf2e7fa411b013f8396babd3e6';
+    r'5f51f698973fd5af623954788d296b639cf84ace';
 
 final class PublisherAddSubscriberFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<void>, (String, String)> {
@@ -1092,7 +1092,7 @@ final class PublisherRemoveSubscriberProvider
 }
 
 String _$publisherRemoveSubscriberHash() =>
-    r'a02c5b4f01be831945d427f37da9f22e379f93bc';
+    r'f3fca6c79456a4e52918c84d6ce195e19661867b';
 
 final class PublisherRemoveSubscriberFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<void>, (String, String)> {

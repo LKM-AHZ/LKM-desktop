@@ -42,7 +42,7 @@ final class ComposeStorageNotifierProvider
 }
 
 String _$composeStorageNotifierHash() =>
-    r'dbf274c2148400de9bfdac1c58a360dd18712b8f';
+    r'f31f4bc47592b15943473fcc19d313ba6b8479f5';
 
 abstract class _$ComposeStorageNotifier extends $Notifier<Map<String, SnPost>> {
   Map<String, SnPost> build();

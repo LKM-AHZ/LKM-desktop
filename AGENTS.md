@@ -57,11 +57,16 @@ and `--dart-define=DISTRIBUTION_PRODUCT_ID`. The Windows job also produces the
 Inno Setup installer and a Microsoft Store MSIX (`msix_config` in
 `pubspec.yaml`, store mode, unsigned for Partner Center). Both take their
 version from `pubspec.yaml`: `setup.iss` reads it at preprocess time, and the
-MSIX step passes `<version>.<build>` explicitly because the msix tool would
-otherwise drop the build number. A separate `publish-msstore` job uploads that
-MSIX to Partner Center on tag pushes; it is gated on the `MSSTORE_PRODUCT_ID`
-repository variable plus `MSSTORE_*` secrets, so it does nothing until the
-Store listing is set up. The web deploy script uses
+MSIX step publishes `<major>.<minor>.<build>.0` — the Store forbids a non-zero
+revision in the app manifest and rejects a package whose full name matches an
+earlier submission, so the build number goes into the third component (tag
+`4.2.1+329` -> `4.2.329.0`). That makes every build-number bump a unique Store
+version without a manual patch bump; a manual run can override it with the
+`msstore_version` input. A separate `publish-msstore` job uploads that
+MSIX to Partner Center on tag pushes (or on a manual run with
+`msstore: draft`/`publish`); all five `MSSTORE_*` values are repository secrets
+and a missing one fails the job with a named error rather than skipping it.
+The web deploy script uses
 `flutter build web --base-href=/ --release` and Cloudflare Pages.
 
 ## Code generation

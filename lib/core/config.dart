@@ -184,6 +184,7 @@ const kLightboxOpenModeInline = 'inline';
 const kLightboxOpenModeWindow = 'window';
 const kAppShakeDetectionEnabled = 'app_shake_detection_enabled';
 const kAppBottomNavMenuButtonVisible = 'app_bottom_nav_menu_button_visible';
+const kAppBottomNavHideOnScroll = 'app_bottom_nav_hide_on_scroll';
 const kAppWeatherNoGeolocation = 'app_weather_no_geolocation';
 const kAppAutoUploadAttachments = 'app_auto_upload_attachments';
 
@@ -624,6 +625,26 @@ final bottomNavMenuButtonVisibleProvider =
       BottomNavMenuButtonVisibleNotifier.new,
     );
 
+class BottomNavHideOnScrollNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return prefs.getBool(kAppBottomNavHideOnScroll) ?? true;
+  }
+
+  void setEnabled(bool value) {
+    final prefs = ref.read(sharedPreferencesProvider);
+    prefs.setBool(kAppBottomNavHideOnScroll, value);
+    state = value;
+  }
+}
+
+/// Whether the bottom navigation bar slides away while the page scrolls down.
+final bottomNavHideOnScrollProvider =
+    NotifierProvider<BottomNavHideOnScrollNotifier, bool>(
+      BottomNavHideOnScrollNotifier.new,
+    );
+
 @freezed
 sealed class ThemeColors with _$ThemeColors {
   factory ThemeColors({
@@ -964,14 +985,8 @@ class AppSettingsNotifier extends _$AppSettingsNotifier {
     final prefs = ref.read(sharedPreferencesProvider);
     state = state.copyWith(windowBounds: bounds, windowSize: bounds?.size);
     if (bounds != null) {
-      await prefs.setString(
-        kAppWindowPosition,
-        '${bounds.left},${bounds.top}',
-      );
-      await prefs.setString(
-        kAppWindowSize,
-        '${bounds.width},${bounds.height}',
-      );
+      await prefs.setString(kAppWindowPosition, '${bounds.left},${bounds.top}');
+      await prefs.setString(kAppWindowSize, '${bounds.width},${bounds.height}');
     } else {
       await prefs.remove(kAppWindowPosition);
       await prefs.remove(kAppWindowSize);

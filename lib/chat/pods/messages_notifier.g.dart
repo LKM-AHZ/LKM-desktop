@@ -50,7 +50,7 @@ final class MessagesNotifierProvider
   }
 }
 
-String _$messagesNotifierHash() => r'949bc62ec5647ad3eaaac069e5e191761f520d92';
+String _$messagesNotifierHash() => r'8e7205e8607d721dd2ffeebc147bfa5fe5822be8';
 
 final class MessagesNotifierFamily extends $Family
     with
