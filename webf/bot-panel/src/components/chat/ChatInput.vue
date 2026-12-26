@@ -544,7 +544,6 @@ const emit = defineEmits<{
   pasteImage: [event: ClipboardEvent];
   fileSelect: [files: FileList | File[]];
   clearReply: [];
-  openLiveMode: [];
 }>();
 
 const { tm } = useModuleI18n("features/chat");
@@ -870,11 +869,6 @@ function handleKeyDown(e: KeyboardEvent) {
 
   if (isSendHotkey) {
     e.preventDefault();
-    if (localPrompt.value.trim() === "/bot_live_dev") {
-      emit("openLiveMode");
-      localPrompt.value = "";
-      return;
-    }
     if (canSend.value) {
       emit("send");
     }
