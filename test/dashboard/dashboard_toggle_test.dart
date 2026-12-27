@@ -13,7 +13,8 @@ import 'package:island/core/api/timeline_api.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/posts/screens/post_detail.dart';
 import 'package:island/posts/widgets/compose/post_featured.dart';
-import 'package:island/community/widgets/feed_item_card.dart';
+import 'package:island/discovery/pods/explore_content_pods.dart';
+import 'package:island/discovery/widgets/explore_post_tile.dart';
 import 'package:island/shared/widgets/workbench_header.dart';
 import 'package:island/core/navigation/workbench_sidebar.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -49,10 +50,12 @@ class _SignedOutUserInfo extends UserInfoNotifier {
   Future<SnAccount?> build() async => null;
 }
 
-class _WorkbenchFeed extends CommunityFeedNotifier {
+class _WorkbenchFeed extends ExploreFeedNotifier {
   @override
-  Future<CommunityFeedState> build() async => CommunityFeedState(
-    mode: 'hot',
+  Future<ExploreFeedState> build() async => ExploreFeedState(
+    page: 1,
+    pages: 1,
+    total: 6,
     items: [
       for (final (index, title) in [
         '关于可积系统 Lax 对构造的一个疑问，希望得到严格推导',
@@ -62,14 +65,18 @@ class _WorkbenchFeed extends CommunityFeedNotifier {
         '如何为计算化学的分子动力学结果写一份可复现的实验报告？',
         '复变函数中支点与留数定理的几何直观',
       ].indexed)
-        FeedItem(
-          itemType: ['qa', 'discussion', 'project', 'article'][index % 4],
+        LkmContentItem(
           id: '$index',
-          authorName: ['林间', 'Eptazocine', 'Jason'][index % 3],
+          contentType: ['qa', 'discussion', 'project', 'article'][index % 4],
           title: title,
-          contentPreview: '分享思路、记录进展，与社区一起探索新的可能',
+          excerpt: '分享思路、记录进展，与社区一起探索新的可能',
+          content: '',
+          authorName: ['林间', 'Eptazocine', 'Jason'][index % 3],
+          tags: const [],
+          viewCount: 0,
+          likeCount: 0,
+          commentCount: index,
           createdAt: DateTime(2026, 11, 20),
-          sortScore: 0,
         ),
     ],
   );
@@ -119,7 +126,7 @@ Future<void> _pumpApp(
       userInfoProvider.overrideWith(_SignedOutUserInfo.new),
       dashboardEntriesProvider.overrideWith((ref, kind) async => []),
       if (preview) ...[
-        communityFeedProvider.overrideWith(_WorkbenchFeed.new),
+        exploreFeedProvider.overrideWith(_WorkbenchFeed.new),
         friendsOverviewProvider.overrideWith((ref) async => []),
         featuredPostsProvider.overrideWith((ref) async => []),
         contentBoardsProvider.overrideWith(
@@ -246,9 +253,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('社区板块'), findsOneWidget);
-    expect(find.byType(FeedItemCard), findsNWidgets(6));
+    expect(find.byType(ExplorePostTile), findsNWidgets(6));
     expect(
-      tester.getSize(find.byType(FeedItemCard).first).height,
+      tester.getSize(find.byType(ExplorePostTile).first).height,
       lessThan(100),
     );
     final brandContext = tester.element(find.byType(WorkbenchBrand));
