@@ -7,10 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/pods/account_pod.dart';
+import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/core/api/users_api.dart';
 import 'package:island/core/config.dart';
+import 'package:island/notifications/pods/notification.dart';
+import 'package:island/shared/widgets/attention_modal.dart';
 import 'package:island/shared/widgets/workbench_header.dart';
 import 'package:island/core/navigation/workbench_sidebar.dart';
 import 'package:island/core/theme/workbench_theme.dart';
@@ -153,10 +157,17 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
   @override
   void initState() {
     super.initState();
-    _railSlideController = AnimationController(
+    final expandedByDefault = ref.read(appSettingsProvider).dashboardEnabled;
+    _railExpanded = expandedByDefault;
+    _railTargetExpanded = expandedByDefault;
+    _contentPushed = expandedByDefault;
+    final railSlideController = AnimationController(
       vsync: this,
       duration: _railSlideDuration,
-    )..addStatusListener(_handleRailSlideStatus);
+    );
+    if (expandedByDefault) railSlideController.value = 1;
+    railSlideController.addStatusListener(_handleRailSlideStatus);
+    _railSlideController = railSlideController;
   }
 
   @override
@@ -215,6 +226,17 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
     final signedIn = ref.watch(lkmApiSessionProvider).isSignedIn;
     final userInfo = ref.watch(userInfoProvider);
     final me = ref.watch(lkmMeProvider).value;
+    final unreadChatCount = signedIn
+        ? (ref.watch(chatUnreadCountProvider).value ?? 0)
+        : 0;
+    final unreadNotifications = signedIn
+        ? (ref.watch(notificationUnreadCountProvider).value ?? 0)
+        : 0;
+    final realtimeStatus = ref.watch(lkmRealtimeStatusProvider).asData?.value;
+    final networkOnline =
+        !signedIn ||
+        realtimeStatus == null ||
+        realtimeStatus == LkmWsStatus.connected;
     final wideScreen = isWideScreen(context);
 
     final dashboardEnabled = ref.watch(
@@ -537,6 +559,19 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
         onToggle: showRailToggle ? _toggleRail : null,
         onAccount: () => tabsRouter.setActiveIndex(accountRouteIndex),
         displayName: me?.displayName,
+        handle: me?.username,
+        signedIn: signedIn,
+        unreadChatCount: unreadChatCount,
+        online: networkOnline,
+        onOpenProjects: () => context.router.push(HubRoute(initialTab: 2)),
+        onOpenColumns: () => context.router.push(HubRoute(initialTab: 1)),
+        onSettings: () => context.router.push(const SettingsRoute()),
+        onAppearance: () => context.router.push(const SettingsRoute()),
+        onWorkspaceTap: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => const NavigationCustomizationSheet(),
+        ),
         avatarUrl: me == null
             ? null
             : userAvatarUrl(ref.watch(lkmServerUrlProvider), me.id, me.avatar),
@@ -568,12 +603,24 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
                   child: Column(
                     children: [
                       WorkbenchHeader(
-                        title: allDestinations
-                            .firstWhere(
-                              (d) => d.routeIndex == tabsRouter.activeIndex,
-                              orElse: () => allDestinations.first,
-                            )
-                            .label,
+                        title:
+                            allDestinations
+                                    .firstWhere(
+                                      (d) =>
+                                          d.routeIndex ==
+                                          tabsRouter.activeIndex,
+                                      orElse: () => allDestinations.first,
+                                    )
+                                    .id ==
+                                'dashboard'
+                            ? 'workbench.overview'.tr()
+                            : allDestinations
+                                  .firstWhere(
+                                    (d) =>
+                                        d.routeIndex == tabsRouter.activeIndex,
+                                    orElse: () => allDestinations.first,
+                                  )
+                                  .label,
                         avatarUrl: me == null
                             ? null
                             : userAvatarUrl(
@@ -588,6 +635,22 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
                               .request();
                           tabsRouter.setActiveIndex(2);
                         },
+                        onCreate: () => context.router.push(PostComposeRoute()),
+                        onNotifications: () {
+                          if (!signedIn) {
+                            tabsRouter.setActiveIndex(accountRouteIndex);
+                            return;
+                          }
+                          showAttentionModal(
+                            id: 'notifications',
+                            replaceIfExists: true,
+                            barrierDismissible: true,
+                            builder: (context, dismiss) =>
+                                NotificationModal(onDismiss: dismiss),
+                          );
+                        },
+                        signedIn: signedIn,
+                        unreadNotifications: unreadNotifications,
                         onAccount: () =>
                             tabsRouter.setActiveIndex(accountRouteIndex),
                         onSettings: () =>

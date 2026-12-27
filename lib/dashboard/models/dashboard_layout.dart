@@ -2,17 +2,14 @@
 class DashboardLayout {
   DashboardLayout._();
 
-  /// Default card order for both mobile (single column) and desktop (waterfall).
+  /// V2 default and only configurable dashboard sections. Account details,
+  /// weather, mini apps and the community spotlight are now fixed placement
+  /// blocks above this scrolling list.
   static const defaultCardLayouts = [
-    'personal',
     'questions',
     'projects',
     'columns',
     'competitions',
-    'leaderboard',
-    'weather',
-    'chatList',
-    'notifications',
   ];
 
   /// Legacy full-height column groups → individual section cards.
@@ -32,6 +29,17 @@ class DashboardLayout {
       'competitions',
       'leaderboard',
     ];
+    const previousFullDefault = [
+      'personal',
+      'questions',
+      'projects',
+      'columns',
+      'competitions',
+      'leaderboard',
+      'weather',
+      'chatList',
+      'notifications',
+    ];
     const legacyDefault = [
       'checkIn',
       'weather',
@@ -46,7 +54,8 @@ class DashboardLayout {
         (layouts == null ||
             layouts.isEmpty ||
             layouts.join(',') == legacyDefault.join(',') ||
-            layouts.join(',') == previousLkmDefault.join(','))
+            layouts.join(',') == previousLkmDefault.join(',') ||
+            layouts.join(',') == previousFullDefault.join(','))
         ? defaultCardLayouts
         : layouts;
     final normalized = source
