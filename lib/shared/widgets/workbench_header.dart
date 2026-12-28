@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:island/core/theme/workbench_theme.dart';
+import 'package:island/shared/widgets/create_content_menu.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,6 +17,7 @@ class WorkbenchHeader extends StatelessWidget {
     required this.onAccount,
     required this.onSettings,
     this.onCreate,
+    this.onCreateKind,
     this.onNotifications,
     this.avatarUrl,
     this.fallbackName,
@@ -30,6 +32,7 @@ class WorkbenchHeader extends StatelessWidget {
   final VoidCallback onAccount;
   final VoidCallback onSettings;
   final VoidCallback? onCreate;
+  final ValueChanged<CreateContentKind>? onCreateKind;
   final VoidCallback? onNotifications;
   final bool signedIn;
   final int unreadNotifications;
@@ -131,7 +134,7 @@ class WorkbenchHeader extends StatelessWidget {
                     showDot: signedIn && unreadNotifications > 0,
                   ),
                   const SizedBox(width: 8),
-                  _CreateButton(onTap: onCreate),
+                  _CreateButton(onTap: onCreate, onCreateKind: onCreateKind),
                 ],
               ),
             );
@@ -288,9 +291,17 @@ class _TopBarIconButton extends StatelessWidget {
   }
 }
 
-class _CreateButton extends StatelessWidget {
-  const _CreateButton({required this.onTap});
+class _CreateButton extends StatefulWidget {
+  const _CreateButton({required this.onTap, this.onCreateKind});
   final VoidCallback? onTap;
+  final ValueChanged<CreateContentKind>? onCreateKind;
+
+  @override
+  State<_CreateButton> createState() => _CreateButtonState();
+}
+
+class _CreateButtonState extends State<_CreateButton> {
+  final _anchorKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -299,6 +310,7 @@ class _CreateButton extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: Ink(
+        key: _anchorKey,
         height: 38,
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -312,7 +324,17 @@ class _CreateButton extends StatelessWidget {
         ),
         child: InkWell(
           key: const ValueKey('workbench-create-button'),
-          onTap: onTap,
+          onTap: () async {
+            if (widget.onCreateKind == null) {
+              widget.onTap?.call();
+              return;
+            }
+            final kind = await showCreateContentMenu(
+              context: context,
+              anchorKey: _anchorKey,
+            );
+            if (kind != null) widget.onCreateKind?.call(kind);
+          },
           borderRadius: BorderRadius.circular(11),
           child: Padding(
             padding: const EdgeInsetsDirectional.only(start: 10, end: 13),

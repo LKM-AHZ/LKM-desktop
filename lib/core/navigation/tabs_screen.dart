@@ -16,6 +16,7 @@ import 'package:island/core/config.dart';
 import 'package:island/notifications/pods/notification.dart';
 import 'package:island/shared/widgets/attention_modal.dart';
 import 'package:island/shared/widgets/workbench_header.dart';
+import 'package:island/shared/widgets/create_content_menu.dart';
 import 'package:island/core/navigation/workbench_sidebar.dart';
 import 'package:island/core/theme/workbench_theme.dart';
 import 'package:island/core/services/responsive.dart';
@@ -635,7 +636,19 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
                               .request();
                           tabsRouter.setActiveIndex(2);
                         },
-                        onCreate: () => context.router.push(PostComposeRoute()),
+                        onCreateKind: (kind) {
+                          switch (kind) {
+                            case CreateContentKind.post:
+                              context.router.push(PostComposeRoute());
+                              break;
+                            case CreateContentKind.article:
+                              context.router.push(ArticleComposeRoute());
+                              break;
+                            case CreateContentKind.blog:
+                              context.router.push(BlogComposeRoute());
+                              break;
+                          }
+                        },
                         onNotifications: () {
                           if (!signedIn) {
                             tabsRouter.setActiveIndex(accountRouteIndex);

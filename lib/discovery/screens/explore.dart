@@ -16,12 +16,12 @@ import 'package:island/discovery/widgets/explore_post_tile.dart';
 import 'package:island/discovery/widgets/explore_rail.dart';
 import 'package:island/discovery/widgets/explore_theme.dart';
 import 'package:island/notifications/pods/notification.dart';
-import 'package:island/posts/screens/compose_post.dart';
 import 'package:island/posts/screens/post_detail.dart'
     show contentBoardsProvider;
 import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/attention_modal.dart';
+import 'package:island/shared/widgets/create_content_menu.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -282,31 +282,42 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
     if (!wide) {
       return AppScaffold(
-        floatingActionButton: signedIn ? _buildComposeFab(context) : null,
         isNoBackground: true,
-        body: ColoredBox(
-          color: ExplorePalette.bg,
-          child: _buildFeedScroll(
-            context,
-            mobile: true,
-            signedIn: signedIn,
-            state: state,
-            feedAsync: feedAsync,
-            items: items,
-            visible: visible,
-            boards: boards,
-            boardTitles: boardTitles,
-            quickTags: quickTags,
-            activeCount: activeCount,
-            hasQuickFilters: hasQuickFilters,
-            hasAnyFilter: hasAnyFilter,
+        body: LayoutBuilder(
+          builder: (context, constraints) => Stack(
+            children: [
+              Positioned.fill(
+                child: ColoredBox(
+                  color: ExplorePalette.bg,
+                  child: _buildFeedScroll(
+                    context,
+                    mobile: true,
+                    signedIn: signedIn,
+                    state: state,
+                    feedAsync: feedAsync,
+                    items: items,
+                    visible: visible,
+                    boards: boards,
+                    boardTitles: boardTitles,
+                    quickTags: quickTags,
+                    activeCount: activeCount,
+                    hasQuickFilters: hasQuickFilters,
+                    hasAnyFilter: hasAnyFilter,
+                  ),
+                ),
+              ),
+              if (signedIn)
+                _DraggableCreateFab(
+                  bounds: Size(constraints.maxWidth, constraints.maxHeight),
+                  onPick: _openCreateContent,
+                ),
+            ],
           ),
         ),
       );
     }
 
     return AppScaffold(
-      floatingActionButton: signedIn ? _buildComposeFab(context) : null,
       isNoBackground: true,
       body: ColoredBox(
         color: ExplorePalette.bg,
@@ -568,42 +579,120 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     );
   }
 
-  Widget _buildComposeFab(BuildContext context) {
-    return FloatingActionButton(
-      heroTag: 'explore-fab',
-      child: const Icon(Symbols.edit_square),
-      onPressed: () {
-        final parentContext = context;
-        showModalBottomSheet(
-          context: parentContext,
-          isScrollControlled: true,
-          useRootNavigator: true,
-          builder: (sheetContext) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 40),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                leading: const Icon(Symbols.forum),
-                title: Text('lkmComposeTitle'.tr()),
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  final id = await showModalBottomSheet<String>(
-                    context: parentContext,
-                    isScrollControlled: true,
-                    useRootNavigator: true,
-                    builder: (_) => const ForumComposeSheet(),
-                  );
-                  if (id != null && parentContext.mounted) {
-                    parentContext.router.push(ContentDetailRoute(id: id));
-                  }
-                },
+  Future<void> _openCreateContent(CreateContentKind kind) async {
+    switch (kind) {
+      case CreateContentKind.post:
+        await context.router.push(PostComposeRoute());
+        break;
+      case CreateContentKind.article:
+        await context.router.push(ArticleComposeRoute());
+        break;
+      case CreateContentKind.blog:
+        await context.router.push(BlogComposeRoute());
+        break;
+    }
+  }
+}
+
+/// Long-press draggable create action used on narrow layouts.
+///
+/// A quick tap opens the same three create choices through a bottom sheet.
+/// Holding for the long-press threshold lets the button follow the pointer;
+/// releasing snaps it to the nearest horizontal edge while keeping its height.
+class _DraggableCreateFab extends StatefulWidget {
+  const _DraggableCreateFab({required this.bounds, required this.onPick});
+
+  final Size bounds;
+  final ValueChanged<CreateContentKind> onPick;
+
+  @override
+  State<_DraggableCreateFab> createState() => _DraggableCreateFabState();
+}
+
+class _DraggableCreateFabState extends State<_DraggableCreateFab> {
+  static const _size = 58.0;
+  static const _edge = 18.0;
+  static const _topSafe = 56.0;
+  Offset? _position;
+  Offset _dragStart = Offset.zero;
+  bool _dragging = false;
+
+  double get _maxX =>
+      (widget.bounds.width - _size - _edge).clamp(_edge, 10000).toDouble();
+  double get _maxY =>
+      (widget.bounds.height - _size - _edge).clamp(_topSafe, 10000).toDouble();
+
+  Offset _defaultPosition() => Offset(_maxX, _maxY);
+
+  Offset _clamped(Offset value) => Offset(
+    value.dx.clamp(_edge, _maxX).toDouble(),
+    value.dy.clamp(_topSafe, _maxY).toDouble(),
+  );
+
+  void _snap(Offset current) {
+    final x = current.dx + _size / 2 < widget.bounds.width / 2 ? _edge : _maxX;
+    setState(() {
+      _dragging = false;
+      _position = _clamped(Offset(x, current.dy));
+    });
+  }
+
+  Future<void> _showChoices() async {
+    final kind = await showCreateContentSheet(context);
+    if (kind != null && mounted) widget.onPick(kind);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final position = _clamped(_position ?? _defaultPosition());
+    return AnimatedPositioned(
+      duration: _dragging ? Duration.zero : const Duration(milliseconds: 340),
+      curve: Curves.easeOutCubic,
+      left: position.dx,
+      top: position.dy,
+      width: _size,
+      height: _size,
+      child: Semantics(
+        button: true,
+        label: '新建内容，长按可拖动',
+        child: GestureDetector(
+          key: const ValueKey('explore-create-fab'),
+          behavior: HitTestBehavior.opaque,
+          onTap: _showChoices,
+          onLongPressStart: (details) {
+            setState(() {
+              _dragging = true;
+              _position = position;
+              _dragStart = position;
+            });
+          },
+          onLongPressMoveUpdate: (details) {
+            setState(() {
+              _position = _clamped(_dragStart + details.offsetFromOrigin);
+            });
+          },
+          onLongPressEnd: (details) {
+            final current = _position ?? _defaultPosition();
+            _snap(current);
+          },
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 160),
+            scale: _dragging ? 1.07 : 1,
+            child: Material(
+              elevation: 0,
+              shadowColor: Colors.transparent,
+              color: _dragging
+                  ? ExplorePalette.brand700
+                  : ExplorePalette.brand600,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: const Center(
+                child: Icon(Symbols.add, color: Color(0xFFD8F08F), size: 27),
               ),
-              const SizedBox(height: 16),
-            ],
+            ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
