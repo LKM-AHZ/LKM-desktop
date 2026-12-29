@@ -17,5 +17,11 @@ analyzer:
     # Nested Flutter app/package with its own `pubspec.yaml` (lint it by running
     # `flutter analyze` from within `integration_test/` instead).
     - integration_test/**
+    - build/**
+    - android/**
+    - ios/**
+    - windows/**
+    - macos/**
+    - linux/**
 
 # Additional configuration can be added here if needed in the future
