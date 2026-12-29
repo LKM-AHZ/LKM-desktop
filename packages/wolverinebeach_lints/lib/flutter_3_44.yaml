@@ -1,0 +1,3 @@
+include:
+  - package:all_lints/flutter_all_3_12.yaml
+  - package:wolverinebeach_lints/dart_3_12.yaml

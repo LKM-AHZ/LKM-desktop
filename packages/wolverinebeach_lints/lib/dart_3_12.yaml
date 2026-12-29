@@ -1,0 +1,16 @@
+include: package:all_lints/dart_all_3_12.yaml
+
+linter:
+  rules:
+    always_put_control_body_on_new_line: false
+    always_specify_types: false
+    avoid_positional_boolean_parameters: false
+    lines_longer_than_80_chars: false
+    prefer_double_quotes: false
+    prefer_relative_imports: false
+    public_member_api_docs: false
+    specify_nonobvious_local_variable_types: false
+    unnecessary_final: false
+
+formatter:
+  page_width: 150
