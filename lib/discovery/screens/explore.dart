@@ -35,7 +35,7 @@ import 'package:island/discovery/widgets/friend_presence_strip.dart';
 import 'package:island/discovery/widgets/subscribed_publishers_strip.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:island/posts/widgets/compose/post_list.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/theme.dart';
 

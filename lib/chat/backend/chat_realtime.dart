@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:logging/logging.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 import 'package:island/chat/backend/chat_backend.dart';
 import 'package:island/chat/backend/chat_models.dart';
@@ -12,14 +12,14 @@ import 'package:island/chat/transport/chat_provider.dart';
 
 /// The chat realtime channel.
 ///
-/// The chat transport has no Solar gateway packets, so this service translates in both
+/// The chat transport has no LKM gateway packets, so this service translates in both
 /// directions: inbound `data`/`info`/`pres` frames become the `messages.*`
 /// packets the chat pipeline already understands, and the packets the UI sends
 /// (`messages.subscribe`, `read`, `typing`, `send`) become chat transport requests.
 ///
 /// It extends the SDK service only to satisfy the chat module's existing
-/// `websocketProvider` typing; no Solar socket is opened.
-class ChatRealtimeService extends SolarWebSocketService {
+/// `websocketProvider` typing; no LKM socket is opened.
+class ChatRealtimeService extends NetworkWebSocketService {
   ChatRealtimeService(this._ref)
     : super(uri: () => Uri(), token: () async => null);
 
@@ -267,7 +267,7 @@ class ChatRealtimeService extends SolarWebSocketService {
   }
 }
 
-final chatRealtimeProvider = Provider<SolarWebSocketService>((ref) {
+final chatRealtimeProvider = Provider<NetworkWebSocketService>((ref) {
   final service = ChatRealtimeService(ref);
   ref.onDispose(service.close);
   unawaited(service.connect());

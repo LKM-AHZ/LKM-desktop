@@ -23,7 +23,7 @@ import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:island/posts/screens/publisher_profile.dart';
@@ -1105,7 +1105,7 @@ class _NotableDaysBoardWidget extends StatelessWidget {
             if (showJoined)
               _NotableDayTile(
                 icon: Symbols.calendar_month,
-                title: 'joinedSolarNetwork'.tr(),
+                title: 'joinedNetwork'.tr(),
                 subtitle: account.createdAt.formatCustom('yyyy-MM-dd'),
               ),
             if (showBirthday && account.profile.birthday != null)

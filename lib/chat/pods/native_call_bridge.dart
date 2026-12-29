@@ -13,7 +13,7 @@ import 'package:island/core/utils/call_kit_utils.dart';
 part 'native_call_bridge.g.dart';
 
 const _unset = Object();
-const _nativeCallChannel = MethodChannel('dev.solsynth.lkm/native_call');
+const _nativeCallChannel = MethodChannel('dev.phientist.app/native_call');
 
 bool get isNativeCallAvailable =>
     !kIsWeb && (Platform.isIOS || Platform.isAndroid);
@@ -260,7 +260,7 @@ class NativeCallBridge extends _$NativeCallBridge {
     final normalized = handle.trim();
     if (normalized.isEmpty) return null;
 
-    // ponytail: call links resolve through the Solar slug/account API, which
+    // ponytail: call links resolve through the LKM slug/account API, which
     // has no chat equivalent; calls stay unsupported until a media server
     // and a topic-link mapping exist.
     return null;

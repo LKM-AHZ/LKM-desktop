@@ -10,7 +10,7 @@ import 'package:island/core/database.dart';
 import 'package:island/data/database.dart';
 import 'package:island/data/message.dart';
 import 'package:logging/logging.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Repository for message data operations.
 /// Abstracts database and API interactions.

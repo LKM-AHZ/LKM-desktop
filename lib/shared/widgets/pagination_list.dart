@@ -10,7 +10,7 @@ import 'package:island/shared/widgets/scroll_edge_fade.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:visibility_detector/visibility_detector.dart';

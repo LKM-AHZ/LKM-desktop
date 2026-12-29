@@ -6,7 +6,7 @@ import 'package:island/chat/widgets/call_button.dart';
 import 'package:island/chat/widgets/call_overlay.dart';
 import 'package:island/main.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 final _account = SnAccount.fromJson({
   'id': 'account-1',

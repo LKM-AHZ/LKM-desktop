@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 import 'package:island/chat/backend/chat_backend.dart';
 import 'package:island/chat/backend/chat_models.dart';
@@ -804,6 +804,6 @@ String _mentionName(
   Map<String, dynamic> account,
 ) => mentionDisplayName(member, account);
 
-/// A governance response (`room_json`) in the Solar room shape the UI reads.
+/// A governance response (`room_json`) in the LKM room shape the UI reads.
 Map<String, dynamic> _roomResult(Map<String, dynamic> room) =>
     chatRoomJson(room);

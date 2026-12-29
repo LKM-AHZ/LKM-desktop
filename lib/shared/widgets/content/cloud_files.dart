@@ -18,8 +18,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/utils/file_icon_utils.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 /// How a collection of cloud files lays its items out.
 enum FileListViewMode { list, columns, waterfall }
@@ -326,7 +326,7 @@ class CloudFileWidget extends HookConsumerWidget {
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: SolarRemoteFilePreview(
+                    child: RemoteFilePreview(
                       dio: ref.watch(lkmApiSessionProvider).client.dio,
                       uri: uri,
                       filename: item.name,

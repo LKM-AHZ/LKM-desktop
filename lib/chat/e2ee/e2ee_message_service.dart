@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:island/e2ee/e2ee.dart';
 import 'package:logging/logging.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Service layer for E2EE/MLS message operations.
 ///

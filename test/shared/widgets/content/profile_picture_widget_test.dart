@@ -5,7 +5,7 @@ import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/content/image.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 const _serverUrl = 'https://api.example.com';
 const _libraryFileUrl = 'http://127.0.0.1:8000/api/v1/files/file-1/preview';

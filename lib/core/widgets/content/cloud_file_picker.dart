@@ -14,7 +14,7 @@ import 'package:island/core/widgets/content/attachment_preview.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// file_picker 13 dropped `allowMultiple`: [FilePicker.pickFiles] is
 /// multi-select and [FilePicker.pickFile] is single-select. Keeps this widget's

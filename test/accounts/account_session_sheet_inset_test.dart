@@ -5,7 +5,7 @@ import 'package:island/accounts/widgets/account/account_devices.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 final _now = DateTime.utc(2026, 11, 19, 12);
 const _rowLabel = 'lkm/4.0.0+30 Longgang District';

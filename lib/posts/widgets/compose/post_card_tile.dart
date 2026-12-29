@@ -6,7 +6,7 @@ import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/posts/widgets/compose/post_item.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class CreatorPostCardTile extends StatelessWidget {
   final SnPost post;

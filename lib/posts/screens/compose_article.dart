@@ -26,7 +26,7 @@ import 'package:island/shared/widgets/app_scaffold.dart' hide PageBackButton;
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:island_editor/island_editor.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 @RoutePage()
 class ArticleEditScreen extends HookConsumerWidget {
@@ -803,7 +803,7 @@ class _ArticleCharacterCounter extends HookWidget {
     final colorScheme = theme.colorScheme;
 
     useValueListenable(state.editorLoaded);
-    final controller = state.solarEditorController;
+    final controller = state.editorController;
     final listenable = useMemoized(
       () => Listenable.merge([
         state.contentController,

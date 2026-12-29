@@ -14,7 +14,7 @@ import 'package:island/core/multiview/multiview.dart' as mvd;
 import 'package:island/core/widgets/content/cloud_file_lightbox.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// The gallery resolves file ids through the LKM session, which reads app
 /// preferences; a bare ProviderScope would only have the throwing default.

@@ -4,8 +4,8 @@ import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/services/attachment_upload_manager.dart';
 import 'package:island/e2ee/mls_message_handler.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_foundation/network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Attachment uploads of one chat room, shared by the room composer, the
 /// thread composer and the message send flow.

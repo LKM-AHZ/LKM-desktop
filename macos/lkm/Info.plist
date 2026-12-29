@@ -46,7 +46,7 @@
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Allow 理科迷 to read Apple Music metadata for desktop now playing presence.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Allow 理科迷 to use your camera for Solar Network video call.</string>
+	<string>Allow 理科迷 to use your camera for Phientist video call.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSLocationUsageDescription</key>
@@ -54,7 +54,7 @@
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Allow 理科迷 to use your microphone for Solar Network audio call.</string>
+	<string>Allow 理科迷 to use your microphone for Phientist audio call.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSSupportsAutomaticTermination</key>

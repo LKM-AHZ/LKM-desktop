@@ -7,7 +7,7 @@ import 'package:island/chat/widgets/chat_room_list_tile.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class ChatInvitesSheet extends HookConsumerWidget {
   const ChatInvitesSheet({super.key});

@@ -3,7 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/activity/utils/pulsar_activity.dart';
 import 'package:island/activity/models/pulsar_models.dart';
 import 'package:island/core/network.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class PulsarClient {
   final Dio _dio;

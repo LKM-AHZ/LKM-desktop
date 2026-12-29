@@ -8,7 +8,7 @@ import 'package:island/posts/widgets/post_detail_content.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class _UserInfoGuest extends UserInfoNotifier {
   @override

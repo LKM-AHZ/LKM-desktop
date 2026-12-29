@@ -11,7 +11,7 @@ import 'package:island/posts/widgets/compose/publishers_modal.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Bottom sheet for selecting or creating a survey. Returns SnSurvey via Navigator.pop.
 class ComposeSurveySheet extends HookConsumerWidget {

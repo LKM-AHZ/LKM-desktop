@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/shared/widgets/task_overlay.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 import 'package:island/tasks/models/app_task.dart';
 import 'package:island/tasks/pods/tasks_notifier.dart';
 import 'package:material_ui/material_ui.dart' as mui;

@@ -5,7 +5,7 @@ import 'package:island/core/network/relay.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 /// Name shown for a relay: its region, or the leading label of the host when
 /// the catalog did not announce a region.

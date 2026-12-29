@@ -17,7 +17,7 @@ import 'package:island/data/message.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/scroll_edge_fade.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class _DisplayMessageCacheEntry {
   final LocalChatMessage source;

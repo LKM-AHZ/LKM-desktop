@@ -10,7 +10,7 @@ import 'package:island/discovery/widgets/friend_presence_widgets.dart';
 import 'package:island/shared/widgets/hover_horizontal_scroll_list.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Horizontal quick-pick strip of friends, styled like the subscribed
 /// publishers strip: a leading summary tile plus avatar + presence badge +

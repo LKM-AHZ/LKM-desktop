@@ -4,7 +4,7 @@ import 'package:island/core/network.dart';
 import 'package:island/posts/widgets/compose/post_item.dart';
 import 'package:island/posts/widgets/compose/post_item_skeleton.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
 
 typedef PostRepliesQuery = ({String postId, String? order, bool orderDesc});

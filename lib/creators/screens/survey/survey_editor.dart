@@ -11,7 +11,7 @@ import 'package:island/core/network.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/empty_state.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 const _emptyGuid = '00000000-0000-0000-0000-000000000000';
 const _uuid = Uuid();

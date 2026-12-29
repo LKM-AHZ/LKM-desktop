@@ -14,7 +14,7 @@ import 'package:island/core/widgets/content/lightbox_launcher.dart';
 import 'package:island/core/widgets/content/sensitive.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class CloudFileList extends HookConsumerWidget {
   final List<IDisplayableCloudFile> files;

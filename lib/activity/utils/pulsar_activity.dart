@@ -1,4 +1,4 @@
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Pulsar stores a live presence as an `ActiveSession`: `domain` replaces the
 /// legacy activity `type`, and artwork is carried in `artwork_url` as well as

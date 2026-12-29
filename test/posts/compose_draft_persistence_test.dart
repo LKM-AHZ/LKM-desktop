@@ -13,7 +13,7 @@ import 'package:island/data/database.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:island/tasks/pods/tasks_notifier.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Serves scripted responses and records every request that reached the wire.
 class _ScriptedAdapter implements HttpClientAdapter {
@@ -120,7 +120,7 @@ void main() {
                 Dio()..httpClientAdapter = adapter,
               ),
               sphereNetworkClientProvider.overrideWithValue(
-                SolarNetworkClient.fromDio(
+                NetworkClient.fromDio(
                   Dio()..httpClientAdapter = adapter,
                 ),
               ),

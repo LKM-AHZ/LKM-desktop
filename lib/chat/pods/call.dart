@@ -7,7 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:island/core/config.dart';
 import 'package:island/chat/pods/call_controller.dart';
 
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 part 'call.g.dart';
 part 'call.freezed.dart';

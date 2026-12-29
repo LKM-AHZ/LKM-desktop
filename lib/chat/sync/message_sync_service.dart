@@ -6,7 +6,7 @@ import 'package:island/chat/e2ee/e2ee_message_service.dart';
 import 'package:island/chat/models/chat_view_state.dart';
 import 'package:island/data/message.dart';
 import 'package:logging/logging.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Service responsible for message synchronization and pagination.
 /// Handles the complex logic of loading, caching, and merging messages.

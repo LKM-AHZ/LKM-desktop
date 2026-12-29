@@ -16,7 +16,7 @@ import 'package:island/shared/widgets/typeahead_enter_handler.dart';
 import 'package:island/shared/widgets/layouts/attention_modal_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:island/core/theme.dart';
 
 /// The settings body of a composer: slug, tags, publish time, categories,

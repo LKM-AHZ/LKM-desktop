@@ -31,7 +31,7 @@ import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/api_page_list.dart';
 import 'package:island/shared/widgets/sliver_floating_tab_bar.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// The profile's post/column tabs narrow the unified content read by type.
 final _userContentProvider = FutureProvider.autoDispose
@@ -688,7 +688,7 @@ class _ErrorView extends StatelessWidget {
   }
 }
 
-/// Solar account lookup used by widgets that still render Solar identities.
+/// LKM account lookup used by widgets that still render LKM identities.
 /// Kept beside the merged profile page because its consumers already import
 /// this file.
 final accountProvider = FutureProvider.autoDispose.family<SnAccount, String>((

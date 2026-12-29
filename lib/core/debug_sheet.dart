@@ -16,7 +16,7 @@ import 'package:island/core/check_in_debug.dart';
 import 'package:island/core/database.dart';
 import 'package:island/core/notification.dart';
 import 'package:island/core/network.dart';
-import 'package:solsynth_express/solsynth_express.dart';
+import 'package:express/express.dart';
 import 'package:island/core/services/notify.dart' as local_notify;
 import 'package:island/e2ee/mls_engine.dart';
 import 'package:island/e2ee/mls_storage.dart';
@@ -37,7 +37,7 @@ import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/tasks/models/app_task.dart';
 import 'package:island/tasks/pods/tasks_notifier.dart';
 
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Synthetic DioException carrying a server-style ApiError payload, so the
 /// debug tools can preview the localized error dialog (code chip included).

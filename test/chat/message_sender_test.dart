@@ -10,9 +10,9 @@ import 'package:island/chat/data/message_repository.dart';
 import 'package:island/chat/send/message_send_session.dart';
 import 'package:island/chat/send/message_sender.dart';
 import 'package:island/data/message.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
-class _ConnectedSocket extends SolarWebSocketService {
+class _ConnectedSocket extends NetworkWebSocketService {
   _ConnectedSocket() : super(uri: () => Uri(), token: () async => null);
   var sends = 0;
   @override

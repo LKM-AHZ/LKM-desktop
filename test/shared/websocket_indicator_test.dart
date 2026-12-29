@@ -7,7 +7,7 @@ import 'package:island/core/api/lkm_ws.dart';
 import 'package:island/notifications/pods/notification.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class _SignedInUserInfo extends UserInfoNotifier {
   @override

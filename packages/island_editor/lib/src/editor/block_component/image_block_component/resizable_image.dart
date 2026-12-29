@@ -7,7 +7,7 @@ import 'package:string_validator/string_validator.dart';
 
 import 'base64_image.dart';
 
-/// Global custom image-src resolver, set by the host (e.g. the Solar
+/// Global custom image-src resolver, set by the host (e.g. the LKM
 /// editor) to render app-specific schemes. See [ResizableImage
 /// .customResolver].
 Widget? Function(String src)? imageCustomResolver;

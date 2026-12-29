@@ -33,7 +33,7 @@ import 'package:island/data/database.dart';
 import 'package:island/data/message.dart';
 import 'package:island/debug/chat_preview_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Answers every request with an empty JSON array.
 ///
@@ -101,7 +101,7 @@ class ChatPreviewTransport implements ChatTransport {
 }
 
 /// An open-looking realtime channel that never delivers a frame.
-class ChatPreviewRealtimeService extends SolarWebSocketService {
+class ChatPreviewRealtimeService extends NetworkWebSocketService {
   ChatPreviewRealtimeService()
     : super(uri: () => Uri(), token: () async => null);
 
@@ -295,7 +295,7 @@ chatPreviewOverrides({
   required SharedPreferences preferences,
   required AppDatabase database,
   required Dio chatApi,
-  required SolarWebSocketService realtime,
+  required NetworkWebSocketService realtime,
 }) {
   return [
     sharedPreferencesProvider.overrideWithValue(preferences),

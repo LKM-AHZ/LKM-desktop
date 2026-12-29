@@ -6,7 +6,7 @@ import 'package:island/core/desktop_window_scope.dart';
 import 'package:island/core/widgets/content/cloud_file_lightbox.dart';
 import 'package:island/core/widgets/content/cloud_file_lightbox_window.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Whether a media viewer launch should spawn a native window.
 ///

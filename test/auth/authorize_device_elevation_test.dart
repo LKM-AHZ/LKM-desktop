@@ -16,7 +16,7 @@ import 'package:island/route.dart';
 import 'package:island/route.gr.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// The device-code consent screen approves through the shared step-up flow:
 /// Stargate answers `403 AUTH_SUDO_REQUIRED` until the approving session is
@@ -95,7 +95,7 @@ Map<String, dynamic> _deviceCodeStatus() => {
   'qr_challenge_id': 'qr-1',
   'user_code': 'ABCD-EFGH',
   'status': 'pending',
-  'device_name': 'Solar TV',
+  'device_name': 'LKM TV',
   'platform': 1,
   'expires_at': DateTime.utc(2026, 1, 1, 12).toIso8601String(),
 };

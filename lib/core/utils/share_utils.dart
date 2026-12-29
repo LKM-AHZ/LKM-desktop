@@ -14,7 +14,7 @@ import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
 import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:island/core/services/analytics_service.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 Widget contextMenuPreviewBuilder(BuildContext context, Widget child) {
   return Material(color: Theme.of(context).colorScheme.surface, child: child);

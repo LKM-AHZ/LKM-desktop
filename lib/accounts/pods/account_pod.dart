@@ -16,7 +16,7 @@ import 'package:island/core/database.dart';
 import 'package:island/core/services/analytics_service.dart';
 import 'package:island/e2ee/mls_storage.dart';
 import 'package:logging/logging.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 const _bootstrapRetryTimeouts = <Duration>[
   Duration(milliseconds: 1000),

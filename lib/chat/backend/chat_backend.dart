@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:logging/logging.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 import 'package:island/chat/backend/chat_models.dart';
 import 'package:island/chat/backend/chat_support_api.dart';
@@ -28,7 +28,7 @@ class ChatMessagePage {
 }
 
 /// The one chat backend: chat rooms, messages and membership, translated
-/// into the shapes the Solar chat pipeline already consumes.
+/// into the shapes the LKM chat pipeline already consumes.
 ///
 /// Everything the UI and sync services used to read from `/messager/chat/*`
 /// goes through here, so the rest of the chat module stays unchanged.
@@ -233,7 +233,7 @@ class ChatBackend {
   int unreadSeqFor(String topic) =>
       _maxSeq[topic] ?? _int(_subs[topic]?['seq']);
 
-  /// One realtime frame translated into the Solar message JSON shape.
+  /// One realtime frame translated into the LKM message JSON shape.
   Map<String, dynamic> messageJsonFor(ChatMessage message) {
     if (message.seq > (_maxSeq[message.topic] ?? 0)) {
       _maxSeq[message.topic] = message.seq;

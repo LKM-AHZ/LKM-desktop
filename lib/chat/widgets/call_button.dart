@@ -17,7 +17,7 @@ import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/core/utils/call_kit_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 part 'call_button.g.dart';
 

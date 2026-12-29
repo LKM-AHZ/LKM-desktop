@@ -7,7 +7,7 @@ import 'package:island/core/theme.dart';
 import 'package:island/shared/widgets/empty_state.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Bottom sheet listing members who can be invited to the current call.
 ///

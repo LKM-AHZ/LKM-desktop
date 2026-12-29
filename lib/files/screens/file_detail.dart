@@ -24,7 +24,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 final fileDetailProvider = FutureProvider.autoDispose.family<LkmFile, String>((

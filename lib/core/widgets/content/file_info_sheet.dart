@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -13,7 +13,7 @@ import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 /// Canonical web sharing URL for a drive file.

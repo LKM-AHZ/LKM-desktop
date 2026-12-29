@@ -20,7 +20,7 @@ import 'package:island/data/database.dart';
 import 'package:island/data/message.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// The "new messages" rule and the "messages skipped" seam belong to the
 /// message they precede, and they end the run of bubbles they land in.
@@ -48,7 +48,7 @@ class _EmptyResponseAdapter implements HttpClientAdapter {
   );
 }
 
-class _FakeWebSocketService extends SolarWebSocketService {
+class _FakeWebSocketService extends NetworkWebSocketService {
   _FakeWebSocketService() : super(uri: () => Uri(), token: () async => null);
 
   final _controller = StreamController<WebSocketPacket>.broadcast();

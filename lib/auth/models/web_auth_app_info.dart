@@ -1,6 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:island/developers/models/dev_project.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 part 'web_auth_app_info.freezed.dart';
 part 'web_auth_app_info.g.dart';

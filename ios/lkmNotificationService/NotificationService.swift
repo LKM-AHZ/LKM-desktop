@@ -224,7 +224,7 @@ class NotificationService: UNNotificationServiceExtension {
         
         let dispatchGroup = DispatchGroup()
         var attachments: [UNNotificationAttachment] = []
-        let queue = DispatchQueue(label: "dev.solsynth.lkm.nse")
+        let queue = DispatchQueue(label: "dev.phientist.app.nse")
 
         for attachmentUrl in attachmentUrls {
             guard let remoteUrl = URL(string: attachmentUrl) else {

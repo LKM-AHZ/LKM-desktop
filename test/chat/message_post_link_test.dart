@@ -9,7 +9,7 @@ import 'package:island/posts/screens/post_detail.dart';
 import 'package:island/posts/widgets/post_link_embed.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 const _postId = '0198f0c2-1d4e-7a3b-9c6d-2f5e8a1b4c7d';
 

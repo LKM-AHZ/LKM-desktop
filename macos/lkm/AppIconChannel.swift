@@ -2,7 +2,7 @@ import Cocoa
 import FlutterMacOS
 
 /// Bridges runtime app icon switching on macOS over the
-/// `dev.solsynth.lkm/app_icon` channel.
+/// `dev.phientist.app/app_icon` channel.
 ///
 /// macOS has no public alternate-icon API (`UIApplication.setAlternateIconName`
 /// is iOS-only), so this swaps the Dock icon for the running session via
@@ -10,7 +10,7 @@ import FlutterMacOS
 /// with `NSWorkspace.setIcon` — the custom icon stays on the Dock and in
 /// Finder for later launches, so no per-launch re-apply is required.
 final class AppIconChannel {
-  static let channelName = "dev.solsynth.lkm/app_icon"
+  static let channelName = "dev.phientist.app/app_icon"
   static let storedIconNameKey = "app_icon_name"
 
   private init() {}

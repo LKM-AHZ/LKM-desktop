@@ -20,7 +20,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
 import 'package:styled_widget/styled_widget.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Configuration for image editing features
 class ImageEditorConfig {

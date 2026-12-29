@@ -15,10 +15,10 @@ You may not copy, redistribute, modify, sublicense, sell, or create derivative w
 
 ## Permitted Usage
 
-You may use these assets for the following purposes related to the Solar Network ecosystem:
+You may use these assets for the following purposes related to the LKM ecosystem:
 
-- Sharing content about Solar Network
-- Promotion or advertising of Solar Network
+- Sharing content about LKM
+- Promotion or advertising of LKM
 - Community discussion, reviews, or media coverage
 
 This permission does not grant ownership or trademark rights.
@@ -35,13 +35,13 @@ If you are:
 
 you must replace these assets before distribution unless you have received explicit permission from Solsynth.
 
-These assets may not be used in a way that falsely implies official endorsement, affiliation, or identity with Solsynth or the official Solar Network services.
+These assets may not be used in a way that falsely implies official endorsement, affiliation, or identity with Solsynth or the official LKM services.
 
 ## Definitions
 
 For the purposes of this document:
 
-- “Solar Network” refers specifically to the official public instance operated by Solsynth.
-- “DysonNetwork” refers to the underlying software and ecosystem powering Solar Network and related services.
+- “LKM” refers specifically to the official public instance operated by Solsynth.
+- “DysonNetwork” refers to the underlying software and ecosystem powering LKM and related services.
 
-The Solar Network service is distinct from the Island application itself.
+The LKM service is distinct from the Island application itself.

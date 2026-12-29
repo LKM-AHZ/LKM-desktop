@@ -15,7 +15,7 @@ import 'package:island/shared/widgets/layouts/attention_modal_scaffold.dart';
 import 'package:island/shared/widgets/response.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:island/posts/screens/publisher_profile.dart';
 
 final publisherCollectionDetailPostsProvider = FutureProvider.autoDispose

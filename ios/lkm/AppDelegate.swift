@@ -16,12 +16,12 @@ import flutter_callkit_incoming
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, PKPushRegistryDelegate, CallkitIncomingAppDelegate {
     let notifyDelegate = NotifyDelegate()
     private static var sharedWatchConnectivityService: WatchConnectivityService?
-    private let deepLinkChannelName = "dev.solsynth.lkm/deeplink"
-    private let nativeCallChannelName = "dev.solsynth.lkm/native_call"
-    private let pendingAcceptedCallKey = "dev.solsynth.lkm.callkit.pendingAcceptedCall"
-    private let pendingCallbackCallKey = "dev.solsynth.lkm.callkit.pendingCallbackCall"
-    private let shareSuggestionsChannelName = "dev.solsynth.lkm/share_suggestions"
-    private let storePurchaseChannelName = "dev.solsynth.lkm/store_purchase"
+    private let deepLinkChannelName = "dev.phientist.app/deeplink"
+    private let nativeCallChannelName = "dev.phientist.app/native_call"
+    private let pendingAcceptedCallKey = "dev.phientist.app.callkit.pendingAcceptedCall"
+    private let pendingCallbackCallKey = "dev.phientist.app.callkit.pendingCallbackCall"
+    private let shareSuggestionsChannelName = "dev.phientist.app/share_suggestions"
+    private let storePurchaseChannelName = "dev.phientist.app/store_purchase"
     private var implicitDeepLinkChannel: FlutterMethodChannel?
     private var nativeCallChannel: FlutterMethodChannel?
     private var callKitAudioSessionActive = false
@@ -568,7 +568,7 @@ import flutter_callkit_incoming
     
     private func setupWidgetSyncChannel(engineBridge: FlutterImplicitEngineBridge) {
         let channel = FlutterMethodChannel(
-            name: "dev.solsynth.lkm/widget",
+            name: "dev.phientist.app/widget",
             binaryMessenger: engineBridge.applicationRegistrar.messenger()
         )
         
@@ -585,7 +585,7 @@ import flutter_callkit_incoming
         
         // Cache management channel
         let cacheChannel = FlutterMethodChannel(
-            name: "dev.solsynth.lkm/cache",
+            name: "dev.phientist.app/cache",
             binaryMessenger: engineBridge.applicationRegistrar.messenger()
         )
         

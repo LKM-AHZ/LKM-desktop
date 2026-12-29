@@ -49,7 +49,7 @@ const kLkmServerStoreKey = 'lkm_api_server_url';
 /// Blade `docs/WEBSOCKET_GATEWAY.md`.
 const kProductTenantId = String.fromEnvironment(
   'lkm_PRODUCT_TENANT_ID',
-  defaultValue: 'dev.solsynth.lkm',
+  defaultValue: 'dev.phientist.app',
 );
 
 /// Ring multi-tenant app id (alias of [kProductTenantId]).
@@ -70,7 +70,7 @@ const kShareBaseUrl = String.fromEnvironment(
   defaultValue: 'https://lkm.app',
 );
 
-/// Solar file service opened from chat/file previews.
+/// LKM file service opened from chat/file previews.
 const klkmFileServiceUrl = String.fromEnvironment(
   'lkm_FS_URL',
   defaultValue: 'https://fs.lkm.app',
@@ -202,7 +202,7 @@ const kDistributionProductId = String.fromEnvironment(
 /// Store install (or a sideloaded package).
 ///
 /// Those builds are updated by Windows — the Store, or App Installer for a
-/// sideloaded package — so the Solsynth Express in-app updater must stay out of
+/// sideloaded package — so the Express in-app updater must stay out of
 /// the way: it would download a plain installer that fights the packaged
 /// install. MSIX always deploys under a `WindowsApps` directory, while the
 /// `flutter build windows` output lives in the build tree.

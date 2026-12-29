@@ -35,7 +35,7 @@ import 'package:island/community/pods/user_pod.dart';
 import 'package:island/dashboard/widgets/weather.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/theme.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 const _kCardPadding = SolSpace.card;
 const _kCardHeaderPadding = SolSpace.lg;

@@ -384,7 +384,7 @@ jobs:
           cd ./artifacts/linux
           zip -r ../build-output-linux-appimage.zip .
       - if: needs.build-exe.result == 'success'
-        name: Upload Windows installer to Solsynth Express
+        name: Upload Windows installer to LKM Express
         uses: Solsynth/SolsynthExpressUpload@v2
         with:
           api-base-url: ${{ vars.DISTRIBUTION_API_BASE_URL }}
@@ -397,7 +397,7 @@ jobs:
           mime-type: application/zip
           channel: stable
       - if: needs.build-exe.result == 'success'
-        name: Upload Windows portable build to Solsynth Express
+        name: Upload Windows portable build to LKM Express
         uses: Solsynth/SolsynthExpressUpload@v2
         with:
           api-base-url: ${{ vars.DISTRIBUTION_API_BASE_URL }}
@@ -410,7 +410,7 @@ jobs:
           mime-type: application/zip
           channel: stable
       - if: needs.build-linux.result == 'success'
-        name: Upload Linux AppImage to Solsynth Express
+        name: Upload Linux AppImage to Express
         uses: Solsynth/SolsynthExpressUpload@v2
         with:
           api-base-url: ${{ vars.DISTRIBUTION_API_BASE_URL }}
@@ -423,7 +423,7 @@ jobs:
           mime-type: application/zip
           channel: stable
       - if: needs.build-android.result == 'success'
-        name: Upload Android arm64 artifact to Solsynth Express
+        name: Upload Android arm64 artifact to LKM Express
         uses: Solsynth/SolsynthExpressUpload@v2
         with:
           api-base-url: ${{ vars.DISTRIBUTION_API_BASE_URL }}
@@ -436,7 +436,7 @@ jobs:
           mime-type: application/vnd.android.package-archive
           channel: stable
       - if: needs.build-android.result == 'success'
-        name: Upload Android armeabi-v7a artifact to Solsynth Express
+        name: Upload Android armeabi-v7a artifact to LKM Express
         uses: Solsynth/SolsynthExpressUpload@v2
         with:
           api-base-url: ${{ vars.DISTRIBUTION_API_BASE_URL }}
@@ -449,7 +449,7 @@ jobs:
           mime-type: application/vnd.android.package-archive
           channel: stable
       - if: needs.build-android.result == 'success'
-        name: Upload Android x86_64 artifact to Solsynth Express
+        name: Upload Android x86_64 artifact to LKM Express
         uses: Solsynth/SolsynthExpressUpload@v2
         with:
           api-base-url: ${{ vars.DISTRIBUTION_API_BASE_URL }}

@@ -14,7 +14,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 /// Sentinel default for [UniversalVideo.controls]: replaced in [build] with
 /// lkm's custom cinema controls. An explicit `null` (i.e.

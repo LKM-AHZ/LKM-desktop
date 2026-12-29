@@ -13,8 +13,8 @@ import 'package:island/shared/widgets/extended_refresh_indicator.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/response.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 class AuthorizedAppsNotifier
     extends AsyncNotifier<PaginationState<AuthorizedApp>>

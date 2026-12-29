@@ -1,4 +1,4 @@
-/// Browser cookie-jar support for the shared Solar Network sign-in.
+/// Browser cookie-jar support for the shared LKM sign-in.
 ///
 /// On the web the console at `id.lkm.app` signs a person in and sets the
 /// `AuthToken` cookie for the whole `lkm.app` domain, so this app's API

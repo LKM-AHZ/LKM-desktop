@@ -1,5 +1,5 @@
 import 'package:island/activity/models/pulsar_models.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Steam serves a portrait library capsule per app, but only for apps that
 /// shipped library assets. Older titles fall back to the wide store header,

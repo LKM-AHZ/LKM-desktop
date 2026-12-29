@@ -18,7 +18,7 @@ import 'package:island/chat/widgets/chat_link_attachments.dart';
 import 'package:island/data/message.dart';
 import 'package:logging/logging.dart';
 import 'package:pasteboard/pasteboard.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 /// Characters that may follow a mention handle without extending it.

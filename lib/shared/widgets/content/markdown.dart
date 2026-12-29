@@ -28,8 +28,8 @@ import 'package:island/shared/widgets/scroll_edge_fade.dart';
 import 'package:island/stickers/models/sticker.dart';
 import 'package:markdown/markdown.dart' as markdown;
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_foundation/network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';
 
 const int _kMaxStickerLookupCache = 256;
@@ -317,7 +317,7 @@ class MarkdownTextContent extends HookConsumerWidget {
     final spoilerRevealed = useState(false);
     final builders = <String, MarkdownElementBuilder>{
       'markdown-line-break': _MarkdownLineBreakBuilder(),
-      'pre': _SolarCodeBlockMarkdownBuilder(
+      'pre': _CodeBlockMarkdownBuilder(
         baseCodeStyle: GoogleFonts.robotoMono(
           fontSize: 13.5,
           height: 1.55,
@@ -330,10 +330,10 @@ class MarkdownTextContent extends HookConsumerWidget {
           foregroundColor: scheme.onSecondary,
           onTap: onMentionTap,
         ),
-      'highlight': SolarHighlightGenerator(
+      'highlight': HighlightGenerator(
         highlightColor: scheme.primaryContainer,
       ),
-      'spoiler': SolarSpoilerGenerator(
+      'spoiler': SpoilerGenerator(
         revealed: spoilerRevealed.value,
         onToggle: () => spoilerRevealed.value = !spoilerRevealed.value,
       ),
@@ -405,9 +405,9 @@ class MarkdownTextContent extends HookConsumerWidget {
       ),
       inlineSyntaxes: [
         _MarkdownLineBreakSyntax(),
-        SolarMentionInlineSyntax(),
-        SolarHighlightInlineSyntax(),
-        SolarSpoilerInlineSyntax(),
+        MentionInlineSyntax(),
+        HighlightInlineSyntax(),
+        SpoilerInlineSyntax(),
         _StickerInlineSyntax(),
         LatexSyntax(),
         ...extraInlineSyntaxList,
@@ -438,7 +438,7 @@ class MarkdownTextContent extends HookConsumerWidget {
         await openExternalLink(url, ref);
       },
       imageBuilder: (uri, title, alt) {
-        final meta = parseSolarImageTitle(title);
+        final meta = parseImageTitle(title);
         Widget image;
         if (uri.scheme == 'lkm' &&
             uri.host == 'files' &&
@@ -476,7 +476,7 @@ class MarkdownTextContent extends HookConsumerWidget {
         } else {
           image = MarkdownRemoteImage(uri: uri);
         }
-        return _SolarImageFigure(meta: meta, alt: alt ?? '', child: image);
+        return _ImageFigure(meta: meta, alt: alt ?? '', child: image);
       },
     );
 
@@ -863,10 +863,10 @@ class _StickerLoadingPlaceholder extends StatelessWidget {
   }
 }
 
-class _SolarCodeBlockMarkdownBuilder extends MarkdownElementBuilder {
+class _CodeBlockMarkdownBuilder extends MarkdownElementBuilder {
   final TextStyle baseCodeStyle;
 
-  _SolarCodeBlockMarkdownBuilder({required this.baseCodeStyle});
+  _CodeBlockMarkdownBuilder({required this.baseCodeStyle});
 
   @override
   bool isBlockElement() => true;
@@ -933,7 +933,7 @@ class _MarkdownCodeBlockViewState extends State<_MarkdownCodeBlockView> {
     final theme = flutter.Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final label = solarCodeLanguageLabel(widget.language);
+    final label = codeLanguageLabel(widget.language);
 
     return Container(
       width: double.infinity,
@@ -1001,7 +1001,7 @@ class _MarkdownCodeBlockViewState extends State<_MarkdownCodeBlockView> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               child: Text.rich(
-                highlightSolarCode(
+                highlightCode(
                   widget.code,
                   language: widget.language,
                   baseStyle: widget.baseCodeStyle,
@@ -1016,16 +1016,16 @@ class _MarkdownCodeBlockViewState extends State<_MarkdownCodeBlockView> {
   }
 }
 
-/// Applies the Solar image title metadata (alignment, caption) and the alt
+/// Applies the LKM image title metadata (alignment, caption) and the alt
 /// text the editor stored, matching what the composer showed.
-class _SolarImageFigure extends StatelessWidget {
-  const _SolarImageFigure({
+class _ImageFigure extends StatelessWidget {
+  const _ImageFigure({
     required this.meta,
     required this.alt,
     required this.child,
   });
 
-  final SolarImageMeta meta;
+  final ImageMeta meta;
   final String alt;
   final Widget child;
 

@@ -7,7 +7,7 @@ import 'package:island/core/check_in_debug.dart';
 import 'package:island/core/config.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 DateTime _day(DateTime value) => DateTime(value.year, value.month, value.day);
 

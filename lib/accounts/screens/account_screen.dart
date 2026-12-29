@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:gap/gap.dart';
 import 'package:slide_countdown/slide_countdown.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 import 'package:island/accounts/pods/event_calendar.dart';
 import 'package:island/community/pods/user_pod.dart';

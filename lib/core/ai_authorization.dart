@@ -45,7 +45,7 @@ AIAuthorizationRequest? aiAuthorizationRequestFromError(Object error) {
 
 bool _aiAuthorizationPromptOpen = false;
 
-/// Shows the Solar Network AI authorization request once and, when the user
+/// Shows the LKM AI authorization request once and, when the user
 /// accepts the terms, records acceptance and opens Persona's OAuth page.
 ///
 /// The user's "Not now" choice is remembered on the client so background or
@@ -81,13 +81,13 @@ Future<void> maybePromptAIAuthorization({
   if (decision != 'authorize') return;
 
   await prefs.setBool(kAIAuthorizationPromptDismissedKey, false);
-  await authorizeSolarNetworkAI(dio: dio);
+  await authorizeNetworkAI(dio: dio);
 }
 
 /// Accepts the current usage terms and opens Persona's OAuth authorization
 /// page in the browser. The terms POST runs first so acceptance is recorded
 /// only when the user explicitly chose Authorize.
-Future<bool> authorizeSolarNetworkAI({required Dio dio}) async {
+Future<bool> authorizeNetworkAI({required Dio dio}) async {
   try {
     await dio.post('/persona/auth/oauth/terms');
     final response = await dio.post('/persona/auth/oauth/start');

@@ -25,7 +25,7 @@ import 'package:logging/logging.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:island/core/network/domain_trust.dart';
 import 'package:island/posts/screens/post_detail.dart';
 import 'package:island/shared/widgets/content/domain_trust_sheet.dart';

@@ -30,7 +30,7 @@ import 'package:island/core/multiview/multiview.dart' as mvd;
 import 'package:logging/logging.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 // ── Args / Channel ──────────────────────────────────────────────────────────
 

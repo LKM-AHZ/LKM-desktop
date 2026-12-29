@@ -14,7 +14,7 @@ import 'package:island/core/database.dart';
 import 'package:island/core/network.dart';
 import 'package:island/data/database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Counts how many times the room/identity provider rebuilds so the test can
 /// assert that a read receipt does NOT refetch them (the pre-fix behavior
@@ -59,7 +59,7 @@ class _EmptyResponseAdapter implements HttpClientAdapter {
 }
 
 /// A fake WebSocket service whose data stream the test can drive directly.
-class _FakeWebSocketService extends SolarWebSocketService {
+class _FakeWebSocketService extends NetworkWebSocketService {
   _FakeWebSocketService() : super(uri: () => Uri(), token: () async => null);
 
   final _controller = StreamController<WebSocketPacket>.broadcast();

@@ -4,7 +4,7 @@ import multiview_desktop
 
 @main
 class AppDelegate: FlutterAppDelegate {
-  private let deepLinkChannelName = "dev.solsynth.lkm/deeplink"
+  private let deepLinkChannelName = "dev.phientist.app/deeplink"
   private var deepLinkChannel: FlutterMethodChannel?
   private var pendingDeepLinkURL: String?
 

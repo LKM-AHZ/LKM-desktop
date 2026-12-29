@@ -14,7 +14,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 /// Coarse pixel buckets for [CachedNetworkImage]'s `memCacheWidth` /
 /// `memCacheHeight`.

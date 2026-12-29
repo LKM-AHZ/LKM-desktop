@@ -43,7 +43,7 @@ import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:relative_time/relative_time.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:island/core/desktop_window.dart';
@@ -267,7 +267,7 @@ void main(List<String> args) async {
             ? mvd.TitleBarStyle.normal
             : mvd.TitleBarStyle.hidden,
         windowButtonVisibility: true,
-        title: 'Solar Network',
+        title: 'Phientist',
         maximize: restoredMaximized,
         showOnInit: false,
       );

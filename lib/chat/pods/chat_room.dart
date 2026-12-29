@@ -19,7 +19,7 @@ import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/e2ee/e2ee.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 part 'chat_room.g.dart';
 

@@ -13,7 +13,7 @@ import 'package:island/core/network.dart';
 import 'package:island/creators/screens/publishers_form.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 SnPost _post(String id, String content, {int replies = 0}) {
   return SnPost.fromJson({
@@ -95,7 +95,7 @@ void main() {
                     ),
                     apiClientProvider.overrideWith((ref) => client ?? Dio()),
                     sphereNetworkClientProvider.overrideWith(
-                      (ref) => SolarNetworkClient.fromDio(client ?? Dio()),
+                      (ref) => NetworkClient.fromDio(client ?? Dio()),
                     ),
                   ],
                   child: section,

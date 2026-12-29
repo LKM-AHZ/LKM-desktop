@@ -32,7 +32,7 @@ import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:island/shared/widgets/empty_state.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// A request to author a post somewhere other than the composer route.
 ///

@@ -9,7 +9,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/notification.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'notify.huawei.dart' as huawei_notify;
 
 // Conditional imports based on platform
@@ -147,7 +147,7 @@ Future<void> subscribePushNotification(
       listen: false,
     ).read(lkmApiSessionProvider);
     if (session.tokens == null) {
-      throw StateError('Sign in to LKM before registering Huawei Push');
+      throw StateError('Sign in to Phientist before registering Huawei Push');
     }
     return huawei_notify.subscribeHuaweiPush(session.client);
   }

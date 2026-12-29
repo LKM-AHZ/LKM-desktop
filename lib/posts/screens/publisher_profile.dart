@@ -44,7 +44,7 @@ import 'package:island/shared/widgets/empty_state.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:styled_widget/styled_widget.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 part 'publisher_profile.g.dart';
 

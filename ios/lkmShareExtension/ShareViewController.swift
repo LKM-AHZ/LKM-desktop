@@ -31,7 +31,7 @@ class ShareViewController: FSIShareViewController {
             return
         }
 
-        defaults.set(roomId, forKey: "dev.solsynth.lkm.shareSuggestions.pendingRoomId")
+        defaults.set(roomId, forKey: "dev.phientist.app.shareSuggestions.pendingRoomId")
         defaults.synchronize()
     }
 }

@@ -1,5 +1,5 @@
 import 'package:island/data/message.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// The timeline side of the realtime pipeline.
 ///

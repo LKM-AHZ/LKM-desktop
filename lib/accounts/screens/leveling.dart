@@ -10,7 +10,7 @@ import 'package:island/core/services/time.dart';
 import 'package:island/shared/widgets/app_scaffold.dart' hide PageBackButton;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 final levelingHistoryNotifierProvider =
     AsyncNotifierProvider.autoDispose<

@@ -9,7 +9,7 @@ import 'package:island/developers/models/dev_project.dart';
 import 'package:island/developers/models/developer.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Covers the shared consent surfaces rendered by the login-approval sheet, the
 /// QR login sheet and the two device-authorization sheets. They are the only
@@ -71,7 +71,7 @@ void main() {
         const AuthScopeList(scopes: ['openid', 'profile', 'email']),
       );
 
-      expect(find.text('Read your Solarpass profile'), findsOneWidget);
+      expect(find.text('Read your Phientist Pass profile'), findsOneWidget);
       expect(
         find.text('Read your public profile information'),
         findsOneWidget,
@@ -109,13 +109,13 @@ void main() {
       await _pump(
         tester,
         const AppOwnerInfo(
-          publisherName: 'Solar Studio',
+          publisherName: 'LKM Studio',
           homeUri: 'https://example.com/about?ref=app',
         ),
       );
 
       expect(find.text('by'), findsOneWidget);
-      expect(find.text('Solar Studio'), findsOneWidget);
+      expect(find.text('LKM Studio'), findsOneWidget);
       // Only the host is shown, matching the web provenance line.
       expect(find.text('example.com'), findsOneWidget);
     });
@@ -145,7 +145,7 @@ void main() {
     });
 
     testWidgets('prefers the resolved public app profile', (tester) async {
-      final publisher = SnPublisher(name: 'studio', nick: 'Solar Studio');
+      final publisher = SnPublisher(name: 'studio', nick: 'LKM Studio');
       final developer = SnDeveloper(
         id: 'dev-1',
         publisherId: 'pub-1',
@@ -195,7 +195,7 @@ void main() {
       expect(find.text('stale copy'), findsNothing);
       expect(find.text('raw-client-id'), findsNothing);
       // Provenance: developer name plus the profile's home page host.
-      expect(find.text('Solar Studio'), findsOneWidget);
+      expect(find.text('LKM Studio'), findsOneWidget);
       expect(find.text('verified.example'), findsOneWidget);
     });
   });

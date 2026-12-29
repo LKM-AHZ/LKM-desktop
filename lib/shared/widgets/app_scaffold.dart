@@ -128,7 +128,7 @@ class WindowScaffold extends HookConsumerWidget {
       title: isDesktop && !useNativeFrame
           ? Platform.isMacOS
                 ? Text(
-                    'Solar Network',
+                    'Phientist',
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onSurface,
                     ),
@@ -143,7 +143,7 @@ class WindowScaffold extends HookConsumerWidget {
                         height: 20,
                       ),
                       const SizedBox(width: 8),
-                      Text('Solar Network'),
+                      Text('Phientist'),
                     ],
                   )
           : null,

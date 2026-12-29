@@ -12,13 +12,13 @@ import 'package:island/core/mock/mock_websocket.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/network/relay.dart';
 import 'package:logging/logging.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-export 'package:solar_network_sdk/solar_network_sdk.dart'
+export 'package:network_sdk/network_sdk.dart'
     show
-        SolarWebSocketService,
+        NetworkWebSocketService,
         WebSocketAuthTransport,
         WebSocketPacket,
         WebSocketPacketPatterns,
@@ -33,10 +33,10 @@ export 'package:solar_network_sdk/solar_network_sdk.dart'
 /// auth token, relay route and connectivity source.
 ///
 /// The protocol itself — at-least-once ack and buffer resume, heartbeat,
-/// backoff, connectivity re-dial — lives in `solar_network_sdk`. This file only
+/// backoff, connectivity re-dial — lives in `network_sdk`. This file only
 /// supplies the app-specific inputs and exposes the service as Riverpod
 /// providers.
-class WebSocketService extends SolarWebSocketService {
+class WebSocketService extends NetworkWebSocketService {
   WebSocketService(Ref ref)
     : super(
         uri: () => gatewayUri(ref),
@@ -132,9 +132,9 @@ class _AppNetworkMonitor implements NetworkMonitor {
 /// The app's gateway client.
 ///
 /// Typed as the SDK service, not the app subclass, so a test can substitute a
-/// plain [SolarWebSocketService] (or a fake over its streams) without
+/// plain [NetworkWebSocketService] (or a fake over its streams) without
 /// constructing this app's dial/auth wiring.
-final websocketProvider = Provider<SolarWebSocketService>((ref) {
+final websocketProvider = Provider<NetworkWebSocketService>((ref) {
   final service = WebSocketService(ref);
   final presence = kMockExternalEnabled
       ? null

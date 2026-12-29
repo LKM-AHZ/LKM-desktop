@@ -12,7 +12,7 @@ import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/chat/widgets/chat_room_widgets.dart';
 import 'package:island/core/theme.dart';
 import 'package:relative_time/relative_time.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class ChatRoomListTile extends HookConsumerWidget {
   final SnChatRoom room;

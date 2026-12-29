@@ -428,7 +428,7 @@ final class StandaloneAuthService: ObservableObject, SessionCredentials {
     private func writeKeychain(_ value: String, account: String) throws {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "dev.solsynth.lkm.watchkitapp",
+            kSecAttrService as String: "dev.phientist.app.watchkitapp",
             kSecAttrAccount as String: account,
             kSecValueData as String: Data(value.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
@@ -443,7 +443,7 @@ final class StandaloneAuthService: ObservableObject, SessionCredentials {
     private func readKeychain(account: String) throws -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "dev.solsynth.lkm.watchkitapp",
+            kSecAttrService as String: "dev.phientist.app.watchkitapp",
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
@@ -460,7 +460,7 @@ final class StandaloneAuthService: ObservableObject, SessionCredentials {
     private func deleteKeychain(account: String) throws {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "dev.solsynth.lkm.watchkitapp",
+            kSecAttrService as String: "dev.phientist.app.watchkitapp",
             kSecAttrAccount as String: account,
         ]
         let status = SecItemDelete(query as CFDictionary)

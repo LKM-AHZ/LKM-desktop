@@ -77,7 +77,7 @@ class AdminWorkspace extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('LKM', style: theme.textTheme.titleMedium),
+                                Text('Phientist', style: theme.textTheme.titleMedium),
                                 Text(
                                   'adminUi.workspace'.tr(),
                                   style: theme.textTheme.bodySmall?.copyWith(

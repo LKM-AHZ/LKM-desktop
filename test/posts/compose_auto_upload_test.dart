@@ -12,8 +12,8 @@ import 'package:island/core/services/attachment_upload_manager.dart';
 import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_foundation/network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Records every upload request and lets the test decide when it settles.
 /// Cancelling the passed token aborts it, like the real uploader does.

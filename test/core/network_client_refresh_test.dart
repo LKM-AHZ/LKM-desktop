@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 final _chatListDependentProvider = FutureProvider.autoDispose<Object?>((
   ref,
 ) async {
-  ref.watch(solarNetworkClientProvider);
+  ref.watch(networkClientProvider);
   return null;
 });
 

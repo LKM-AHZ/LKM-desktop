@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:island/data/database.dart' as native;
 import 'package:island/data/database_logic.dart';
 import 'package:island/data/message.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 SnChatRoom room(String id, {bool isPinned = false}) {
   final now = DateTime.utc(2026);

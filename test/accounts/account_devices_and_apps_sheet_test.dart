@@ -7,7 +7,7 @@ import 'package:island/accounts/widgets/account/account_devices.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod/misc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 final _now = DateTime.utc(2026, 12, 19, 12);
 
@@ -77,8 +77,8 @@ class _FakeAuthorizedApps extends AuthorizedAppsNotifier {
         AuthorizedApp(
           id: 'auth-1',
           appId: 'app-1',
-          appName: 'Solar Reader',
-          appDescription: 'Third-party reader client for Solar Network',
+          appName: 'LKM Reader',
+          appDescription: 'Third-party reader client for LKM',
           picture: null,
           background: null,
           scopes: ['openid', 'profile', 'email'],
@@ -193,7 +193,7 @@ void main() {
       overrides: [authorizedAppsProvider.overrideWith(_FakeAuthorizedApps.new)],
     );
 
-    expect(find.text('Solar Reader'), findsOneWidget);
+    expect(find.text('LKM Reader'), findsOneWidget);
     expect(find.text('openid'), findsOneWidget);
     expect(find.byTooltip('Revoke Access'), findsOneWidget);
 

@@ -9,7 +9,7 @@ import 'package:island/chat/sync/message_sync_service.dart';
 import 'package:island/chat/backend/chat_realtime.dart';
 import 'package:island/data/message.dart';
 import 'package:logging/logging.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:uuid/uuid.dart';
 
 /// Handles real-time message events from the WebSocket.

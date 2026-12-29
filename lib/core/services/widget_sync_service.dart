@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class WidgetSyncService {
-  static const _channel = MethodChannel('dev.solsynth.lkm/widget');
+  static const _channel = MethodChannel('dev.phientist.app/widget');
   static final _instance = WidgetSyncService._internal();
 
   factory WidgetSyncService() => _instance;

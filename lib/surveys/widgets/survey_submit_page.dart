@@ -7,7 +7,7 @@ import 'package:island/posts/screens/publisher_profile.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/surveys/widgets/survey_submit.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 @RoutePage()
 class SurveySubmitPage extends ConsumerWidget {

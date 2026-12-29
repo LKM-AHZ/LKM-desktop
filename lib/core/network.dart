@@ -23,9 +23,9 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:island/core/api/api_providers.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
-import 'package:solsynth_express/api.dart' show distributionCertificatePins;
+import 'package:network_foundation/network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
+import 'package:express/api.dart' show distributionCertificatePins;
 
 part 'network.g.dart';
 
@@ -1406,14 +1406,14 @@ class _StoredTokenPair {
 }
 
 // ==========================================
-// Solar Network SDK Client Provider
+// LKM SDK Client Provider
 // ==========================================
 
-/// Provider for the SolarNetworkClient instance.
+/// Provider for the NetworkClient instance.
 /// This client wraps all typed API classes for different domains.
-final solarNetworkClientProvider = Provider<SolarNetworkClient>((ref) {
+final networkClientProvider = Provider<NetworkClient>((ref) {
   final dio = ref.watch(apiClientProvider);
-  final client = SolarNetworkClient.fromDio(dio);
+  final client = NetworkClient.fromDio(dio);
 
   // Clean up when the provider is disposed
   ref.onDispose(() {
@@ -1423,22 +1423,22 @@ final solarNetworkClientProvider = Provider<SolarNetworkClient>((ref) {
   return client;
 });
 
-/// Solar-SDK-shaped client bound to the LKM service: the same typed
+/// LKM-SDK-shaped client bound to the LKM service: the same typed
 /// `SnPost`/`SphereApi` surface, but requests go through the authenticated
 /// LKM session (base URL `/api/v1`, bearer token and refresh).
 ///
 /// The shared Dio belongs to the session, so this client must not close it.
-final sphereNetworkClientProvider = Provider<SolarNetworkClient>((ref) {
+final sphereNetworkClientProvider = Provider<NetworkClient>((ref) {
   final session = ref.watch(lkmApiSessionProvider);
-  return SolarNetworkClient.fromDio(session.client.dio);
+  return NetworkClient.fromDio(session.client.dio);
 });
 
-/// Solar-SDK-shaped client bound to the LKM service for the account
+/// LKM-SDK-shaped client bound to the LKM service for the account
 /// enhancement surface (`/stargate/accounts/*`, `/stargate/actions`,
 /// `/stargate/notable/*`). Same reason as [sphereNetworkClientProvider].
-final accountNetworkClientProvider = Provider<SolarNetworkClient>((ref) {
+final accountNetworkClientProvider = Provider<NetworkClient>((ref) {
   final session = ref.watch(lkmApiSessionProvider);
-  return SolarNetworkClient.fromDio(session.client.dio);
+  return NetworkClient.fromDio(session.client.dio);
 });
 
 /// Raw Dio of the authenticated LKM session, for the few account endpoints
@@ -1491,7 +1491,7 @@ void refreshNetworkClients(WidgetRef ref) {
 
   ref.read(apiClientProvider);
   ref.read(stargateApiClientProvider);
-  ref.read(solarNetworkClientProvider);
+  ref.read(networkClientProvider);
 }
 
 // ==========================================

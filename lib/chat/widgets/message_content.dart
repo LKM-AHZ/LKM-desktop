@@ -16,7 +16,7 @@ import 'package:island/shared/widgets/content/media_playback.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:pretty_diff_text/pretty_diff_text.dart';
 import 'package:styled_widget/styled_widget.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 double _parsePlaceholderProgress(dynamic value) {
   if (value is num) return value.toDouble().clamp(0.0, 1.0);

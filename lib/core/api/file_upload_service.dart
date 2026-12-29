@@ -7,14 +7,14 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mime/mime.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_foundation/network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/files_api.dart';
 import 'package:island/core/server_compatibility.dart';
 
-/// Replaces the retired Solar Drive uploader: bytes go to the LKM file
+/// Replaces the retired LKM Drive uploader: bytes go to the LKM file
 /// library, and the returned [SnCloudFile] is a compatibility view over the
 /// LKM row so existing attachment widgets keep rendering.
 final fileUploadServiceProvider = Provider<FileUploadService>(

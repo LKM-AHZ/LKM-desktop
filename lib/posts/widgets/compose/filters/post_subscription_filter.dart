@@ -9,7 +9,7 @@ import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:styled_widget/styled_widget.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 part 'post_subscription_filter.g.dart';
 
@@ -142,7 +142,7 @@ PublisherSubscriptionLiveItem? _parseLiveItem(Object? raw) {
 
 /// Fetch all pages ordered by latest public root post (newest first).
 Future<List<PublisherSubscriptionLiveItem>> fetchPublisherSubscriptionsLive(
-  SolarNetworkClient client, {
+  NetworkClient client, {
   String order = 'latest_posted_at',
   int pageSize = 50,
 }) async {
@@ -342,7 +342,7 @@ Future<PublisherSubscriptionReadStatus?> publisherSubscriptionReadStatus(
 /// Prefer passing [PublisherSubscriptionLiveItem.latestContentAt] so the
 /// marker matches the content the user just acknowledged.
 Future<PublisherSubscriptionReadStatus?> markPublisherAsRead(
-  SolarNetworkClient client,
+  NetworkClient client,
   String publisherName, {
   DateTime? lastReadAt,
 }) async {
@@ -361,7 +361,7 @@ Future<PublisherSubscriptionReadStatus?> markPublisherAsRead(
 }
 
 /// Mark every active subscription as read up to each publisher's latest content.
-Future<int> markAllPublishersAsRead(SolarNetworkClient client) async {
+Future<int> markAllPublishersAsRead(NetworkClient client) async {
   final response = await client.dio.put(
     '/sphere/organizations/subscriptions/read-status',
   );

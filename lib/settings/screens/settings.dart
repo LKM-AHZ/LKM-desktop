@@ -27,7 +27,7 @@ import 'package:island/dashboard/widgets/weather_location.dart';
 import 'package:island/core/services/color_extraction.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/core/navigation/tab_destinations.dart';
-import 'package:solsynth_express/solsynth_express.dart';
+import 'package:express/express.dart';
 import 'package:island/activity/services/activity_rpc.dart';
 import 'package:island/discovery/widgets/discovery_profile_sheet.dart';
 import 'package:island/settings/screens/about.dart';

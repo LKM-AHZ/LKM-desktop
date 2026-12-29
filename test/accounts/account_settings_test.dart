@@ -269,7 +269,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('account settings load the LKM profile without Solar identity', (
+  testWidgets('account settings load the LKM profile without LKM identity', (
     tester,
   ) async {
     final adapter = _AccountAdapter();

@@ -8,7 +8,7 @@ import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class TicketCreateSheet extends HookConsumerWidget {
   final String? resourceIdentifier;
@@ -531,7 +531,7 @@ Color _priorityColor(ColorScheme colorScheme, TicketPriority priority) {
   }
 }
 
-/// Maps the legacy Solar resource identifier onto the report target the
+/// Maps the legacy LKM resource identifier onto the report target the
 /// service accepts: `post:<id>` for content, `account/<id>` for a user.
 (String, String)? _parseReportTarget(String? raw) {
   final value = raw?.trim();

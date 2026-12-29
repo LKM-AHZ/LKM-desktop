@@ -10,7 +10,7 @@ import 'package:island/settings/widgets/relay_route_sheet.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 const _healthy = RelayEntry(
   id: 'hk-01',

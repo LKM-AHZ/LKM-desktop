@@ -129,7 +129,7 @@ class StartupSplashView extends StatelessWidget {
                               ),
                               const SizedBox(width: SolSpace.md),
                               Text(
-                                'LKM',
+                                'Phientist',
                                 style: type.titleLarge?.copyWith(
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 1.5,

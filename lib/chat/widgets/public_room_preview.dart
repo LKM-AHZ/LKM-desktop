@@ -11,7 +11,7 @@ import "package:island/shared/widgets/measure_height.dart";
 import "package:island/shared/widgets/response.dart";
 import "package:logging/logging.dart";
 import "package:super_sliver_list/super_sliver_list.dart";
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Read-only timeline preview for a public room the user has not joined yet.
 ///

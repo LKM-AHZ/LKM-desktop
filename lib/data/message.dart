@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class LocalChatMessage {
   final String id;

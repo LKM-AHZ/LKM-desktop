@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:solar_network_foundation/src/security/certificate_pinning.dart';
+import 'package:network_foundation/src/security/certificate_pinning.dart';
 
-/// Generates the Dart pin files used by the app and by solsynth_express.
+/// Generates the Dart pin files used by the app and by express.
 ///
 /// Run from the repository root:
 ///   dart run tool/generate_ssl_pins.dart
@@ -72,14 +72,14 @@ const List<_PinTarget> _defaultTargets = [
     host: 'api.solian.app',
     output: 'lib/core/network/api_certificate_pins.g.dart',
     symbol: 'apiCertificatePins',
-    description: 'the Solar Network API host',
+    description: 'the LKM API host',
   ),
   _PinTarget(
     host: 'dx.solian.app',
     output:
-        'socommon/packages/solsynth_express/lib/src/api/distribution_certificate_pins.g.dart',
+        'socommon/packages/express/lib/src/api/distribution_certificate_pins.g.dart',
     symbol: 'distributionCertificatePins',
-    description: 'the Solsynth Express distribution host',
+    description: 'the Express distribution host',
   ),
 ];
 

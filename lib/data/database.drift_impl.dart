@@ -8,7 +8,7 @@ import 'package:island/data/legacy_database_cleanup.dart';
 import 'package:island/data/message.dart';
 import 'package:island/data/snapshot_exporter.dart';
 import 'package:island/stickers/models/sticker.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// App database implementation backed by Drift on every supported platform.
 ///

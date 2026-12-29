@@ -18,7 +18,7 @@ import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Answers the settings sheet's own lookups (tag suggestions, categories)
 /// with empty lists, and the publisher's collections with two entries, so
@@ -120,7 +120,7 @@ void main() {
                 Dio()..httpClientAdapter = _ScriptedAdapter(),
               ),
               sphereNetworkClientProvider.overrideWithValue(
-                SolarNetworkClient.fromDio(
+                NetworkClient.fromDio(
                   Dio()..httpClientAdapter = _ScriptedAdapter(),
                 ),
               ),

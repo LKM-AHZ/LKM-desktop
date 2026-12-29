@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:island/chat/backend/chat_models.dart';
 import 'package:island/chat/transport/chat_transport.dart';
 
@@ -10,7 +10,7 @@ Map<String, dynamic> _member(String uid) => chatMemberJson({
 }, topic: 'grp1');
 
 void main() {
-  test('a transport message becomes a Solar message with its sequence', () {
+  test('a transport message becomes a LKM message with its sequence', () {
     final json = chatMessageJson(
       const ChatMessage(
         topic: 'grp1',

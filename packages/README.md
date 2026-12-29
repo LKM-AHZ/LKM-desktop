@@ -14,12 +14,12 @@ so the tree must stay together.
 
 | Package | Purpose |
 | --- | --- |
-| `solar_network_sdk` | Solar Network API SDK — networking, auth, cloud file services |
-| `solar_network_foundation` | Presentation primitives, cloud drive service, step-up (sudo) flow |
+| `network_sdk` | LKM API SDK — networking, auth, cloud file services |
+| `network_foundation` | Presentation primitives, cloud drive service, step-up (sudo) flow |
 | `island_ui_foundation` | Desktop window frame, overlay systems, responsive helpers |
 | `island_desktop_presence` | Desktop idle presence and local RPC transport (Linux/macOS/Windows) |
-| `solsynth_express` | Solsynth Express marketplace / release / artifact client |
-| `island_editor` | Island Editor fork used by the shared `SolarBlockEditor` compose surface |
+| `express` | Express marketplace / release / artifact client |
+| `island_editor` | Island Editor fork used by the shared `BlockEditor` compose surface |
 | `flutter_app_update` | Vendored fork of `azhon/flutter_app_update` |
 | `flutter_math_fork` | Vendored fork of `simpleclub/flutter_math` (KaTeX fonts loaded lazily) |
 | `protocol_handler_windows` | Vendored fork of `leanflutter/protocol_handler` |

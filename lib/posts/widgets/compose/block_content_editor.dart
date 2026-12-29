@@ -3,17 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island_editor/island_editor.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 import 'package:island/discovery/services/discovery_service.dart';
 import 'package:island/posts/widgets/compose/block_mention_autocomplete.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 
-/// The lkm compose content editor: the shared [SolarBlockEditor]
+/// The lkm compose content editor: the shared [BlockEditor]
 /// (Island Editor-based, Notion-like) over the markdown-backed
 /// [ComposeState.contentController].
 ///
-/// Edits flow editor → [SolarEditorController.onChange] → markdown →
+/// Edits flow editor → [EditorController.onChange] → markdown →
 /// `contentController`; external writes (draft restore, attachment
 /// placeholders, imports) flow back through
 /// [ComposeState.syncContentFromTextController].
@@ -66,7 +66,7 @@ class _BlockContentEditorState extends ConsumerState<BlockContentEditor> {
 
   void _onEditorLoaded() {
     if (!mounted) return;
-    final controller = widget.state.solarEditorController;
+    final controller = widget.state.editorController;
     if (controller == null || _autocomplete != null) return;
     _autocomplete = BlockMentionAutocomplete(
       context,
@@ -129,12 +129,12 @@ class _BlockContentEditorState extends ConsumerState<BlockContentEditor> {
     return ValueListenableBuilder<bool>(
       valueListenable: widget.state.editorLoaded,
       builder: (context, _, _) {
-        final controller = widget.state.solarEditorController;
+        final controller = widget.state.editorController;
         if (controller == null) {
           return const SizedBox(height: 48);
         }
 
-        final editor = SolarBlockEditor(
+        final editor = BlockEditor(
           controller: controller,
           editable: widget.enabled,
           shrinkWrap: widget.shrinkWrap,
@@ -172,31 +172,31 @@ class _BlockContentEditorState extends ConsumerState<BlockContentEditor> {
 }
 
 /// lkm's editor theme hooks, shared by every host surface.
-SolarEditorConfig lkmEditorConfig() {
-  return const SolarEditorConfig();
+EditorConfig lkmEditorConfig() {
+  return const EditorConfig();
 }
 
-/// lkm's inline styling for Solar-specific attributes (mention,
+/// lkm's inline styling for LKM-specific attributes (mention,
 /// highlight, spoiler, sticker) — mirrored in the editor bridge.
-TextStyle? lkmSolarSpanStyle(
+TextStyle? lkmSpanStyle(
   BuildContext context,
   TextStyle base,
   Map<String, dynamic> attributes,
 ) {
   final theme = Theme.of(context);
-  if (attributes[SolarInlineKeys.highlight] == true) {
+  if (attributes[InlineKeys.highlight] == true) {
     return base.copyWith(
       backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
     );
   }
-  if (attributes[SolarInlineKeys.spoiler] == true) {
+  if (attributes[InlineKeys.spoiler] == true) {
     return base.copyWith(
       backgroundColor: theme.colorScheme.surfaceContainerHighest,
       color: Colors.transparent,
     );
   }
-  if (attributes[SolarInlineKeys.mention] is String ||
-      attributes[SolarInlineKeys.sticker] is String) {
+  if (attributes[InlineKeys.mention] is String ||
+      attributes[InlineKeys.sticker] is String) {
     return base.copyWith(
       color: theme.colorScheme.primary,
       fontWeight: FontWeight.w500,

@@ -13,8 +13,8 @@ enum SharedConstants {
     static let serverUrlKey = "flutter.app_server_url"
     static let tokenKey = "flutter.dyn_user_tk"
     static let defaultServerUrl = "https://api.lkm.app"
-    static let pendingShareTargetRoomIdKey = "dev.solsynth.lkm.shareSuggestions.pendingRoomId"
-    static let pendingDeepLinkUrlKey = "dev.solsynth.lkm.deeplink.pendingUrl"
+    static let pendingShareTargetRoomIdKey = "dev.phientist.app.shareSuggestions.pendingRoomId"
+    static let pendingDeepLinkUrlKey = "dev.phientist.app.deeplink.pendingUrl"
 
     enum API {
         // accounts/me moved from Passport to Stargate; the edge routes

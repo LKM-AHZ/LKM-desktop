@@ -170,7 +170,7 @@ class _OnboardingTopBar extends StatelessWidget {
       child: Row(
         children: [
           Text(
-            'SOLAR NETWORK',
+            'Phientist Community',
             style: style?.copyWith(
               color: colorScheme.onSurface.withValues(alpha: 0.62),
             ),

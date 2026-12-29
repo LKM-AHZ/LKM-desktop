@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/chat/utils/chat_room_share_metadata.dart';
 import 'package:island/core/services/ios_share_suggestions.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 SnAccount _makeAccount({
   required String id,
@@ -98,7 +98,7 @@ void main() {
     test('group chat includes room picture URL and word avatar fallback', () {
       final room = _makeRoom(
         id: 'group-1',
-        name: 'Solar Team',
+        name: 'LKM Team',
         type: 0,
         picture: const SnCloudFileReference(
           id: 'pic-group-1',
@@ -117,7 +117,7 @@ void main() {
       );
 
       expect(payload['roomId'], 'group-1');
-      expect(payload['displayName'], 'Solar Team');
+      expect(payload['displayName'], 'LKM Team');
       expect(payload['isDirect'], isFalse);
       expect(payload['roomPictureUrl'], '$serverUrl/api/v1/files/pic-group-1/preview');
       expect(payload['avatarFallbackText'], 'ST');

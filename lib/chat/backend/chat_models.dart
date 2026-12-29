@@ -115,7 +115,7 @@ Map<String, dynamic> chatAccountJson({
   };
 }
 
-/// One subscriber row (`meta.sub[]`) as a Solar-shaped chat member.
+/// One subscriber row (`meta.sub[]`) as a LKM-shaped chat member.
 Map<String, dynamic> chatMemberJson(
   Map<String, dynamic> sub, {
   required String topic,
@@ -171,7 +171,7 @@ String? _timeOrNull(dynamic raw) {
   return parsed.toUtc().toIso8601String();
 }
 
-/// One subscription row from `get me what=sub` as a Solar-shaped room.
+/// One subscription row from `get me what=sub` as a LKM-shaped room.
 Map<String, dynamic> chatRoomJson(Map<String, dynamic> sub, {String? selfUid}) {
   final topic = '${sub['topic'] ?? ''}';
   final public = _map(sub['public']) ?? const {};
@@ -228,7 +228,7 @@ Map<String, dynamic>? _chatPictureJson(dynamic raw) {
   };
 }
 
-/// A chat `data` frame as a Solar-shaped chat message.
+/// A chat `data` frame as a LKM-shaped chat message.
 Map<String, dynamic> chatMessageJson(
   ChatMessage message, {
   required Map<String, dynamic> Function(String uid) memberFor,
@@ -315,7 +315,7 @@ Map<String, dynamic> chatMessageJson(
   };
 }
 
-/// A Solar send payload (`content`, `attachments_id`, `meta`…) as chat
+/// A LKM send payload (`content`, `attachments_id`, `meta`…) as chat
 /// content. The textual form is kept in `txt` so other clients still show it.
 Map<String, dynamic> chatContentFromPayload(
   Map<String, dynamic> payload, {

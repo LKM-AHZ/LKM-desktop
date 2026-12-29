@@ -17,7 +17,7 @@ import 'package:ndef/ndef.dart' as ndef;
 import 'package:passkeys/authenticator.dart';
 import 'package:passkeys/types.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';
 
 import 'package:island/accounts/pods/account_pod.dart';
@@ -54,7 +54,7 @@ bool get _supportsPhysicalPassportScan =>
 
 @riverpod
 Future<List<SnAuthFactor>> authFactors(Ref ref) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(networkClientProvider);
   return await client.auth.getFactors();
 }
 
@@ -78,7 +78,7 @@ Future<SnPublishingSettings> publishingSettings(Ref ref) async {
 
 @riverpod
 List<SnNotificationTopic> notificationTopics(Ref ref) {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(networkClientProvider);
   return client.notifications.getTopics();
 }
 
@@ -86,7 +86,7 @@ List<SnNotificationTopic> notificationTopics(Ref ref) {
 Future<Map<String, SnNotificationPreferenceLevel>> notificationPreferences(
   Ref ref,
 ) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(networkClientProvider);
   final prefs = await client.notifications.getPreferences();
   return {for (var p in prefs) p.topic: p.preference};
 }
@@ -95,7 +95,7 @@ Future<Map<String, SnNotificationPreferenceLevel>> notificationPreferences(
 Future<List<SnNotificationPushSubscription>> notificationSubscriptions(
   Ref ref,
 ) async {
-  final client = ref.read(solarNetworkClientProvider);
+  final client = ref.read(networkClientProvider);
   return await client.notifications.getSubscriptions();
 }
 

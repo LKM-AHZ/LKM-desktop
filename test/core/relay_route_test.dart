@@ -11,7 +11,7 @@ import 'package:island/core/network.dart';
 import 'package:island/core/network/relay.dart';
 import 'package:logging/logging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 void main() {
   const idleSettings = IpOverrideSettings(enabled: false, overrides: []);

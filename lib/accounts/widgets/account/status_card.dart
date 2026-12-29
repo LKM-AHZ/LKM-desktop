@@ -4,7 +4,7 @@ import 'package:gap/gap.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// The compact status line: one indicator glyph, the status text, and its
 /// muted detail. This is the row a profile shows when the status has no

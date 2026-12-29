@@ -1,4 +1,4 @@
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'app_task.freezed.dart';

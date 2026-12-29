@@ -13,6 +13,6 @@ Categories=Network;Chat;InstantMessaging;
 StartupNotify=true
 StartupWMClass=com.phientist.desktop
 
-Keywords=phientist;lkm;理科迷;social;chat;community;network;
+Keywords=lkm;lkm;理科迷;social;chat;community;network;
 
 MimeType=x-scheme-handler/lkm;

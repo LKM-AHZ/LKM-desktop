@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/posts/pods/bookmarks.dart';
 import 'package:island/posts/widgets/compose/post_watch_sheet.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';
 
 /// Explains that the post is being watched, and opens the filter sheet.

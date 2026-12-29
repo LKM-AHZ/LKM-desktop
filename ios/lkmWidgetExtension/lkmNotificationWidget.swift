@@ -352,7 +352,7 @@ struct NotificationWidgetEntryView: View {
                                 }
                             }
                             
-                            Text("on the Solar Network")
+                            Text("on Phientist")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                                 .padding(.horizontal, 1.5)

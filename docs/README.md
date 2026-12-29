@@ -26,7 +26,7 @@
 - [项目目录约定](development/PROJECT_STRUCTURE.md)
 - [界面基础与脚手架参考](development/ISLAND_STYLE_PROJ.md)
 - [内存基准与审计](development/MEMORY_BENCHMARK_AND_AUDIT.md)
-- [Solsynth Express 迁移记录](migrations/SOL_SYNTH_EXPRESS_MIGRATION.md)
+- [Express 迁移记录](migrations/SOL_SYNTH_EXPRESS_MIGRATION.md)
 
 `images/` 和 `screenshots/` 集中保存文档图片；各文档用相对链接引用。
 迁移记录保留历史背景，当前行为以源码为准。

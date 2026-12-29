@@ -6,7 +6,7 @@ import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/chat/widgets/chat_room_member_card.dart';
 import 'package:island/chat/widgets/online_avatar_badge.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class MessageSenderInfo extends HookConsumerWidget {
   final String roomId;

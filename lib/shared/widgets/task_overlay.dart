@@ -7,7 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/desktop_overlay_passthrough.dart';
 import 'package:island/route.dart';
 import 'package:island/shared/widgets/empty_state.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 import 'package:island/tasks/models/app_task.dart';
 import 'package:island/tasks/pods/tasks_notifier.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';

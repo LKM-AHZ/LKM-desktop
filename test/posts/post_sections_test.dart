@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 SnPost _post({String? content, int contentType = 0}) {
   return SnPost.fromJson({

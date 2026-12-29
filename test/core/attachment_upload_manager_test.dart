@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/core/services/attachment_upload_manager.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 UniversalFile _file(String name) =>
     UniversalFile(data: 'bytes-of-$name', type: UniversalFileType.file);

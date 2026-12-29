@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class SurveyStatsWidget extends StatelessWidget {
   const SurveyStatsWidget({

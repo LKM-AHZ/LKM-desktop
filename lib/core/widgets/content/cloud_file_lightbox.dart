@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:uuid/uuid.dart';
 
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:dismissible_page/dismissible_page.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -31,7 +31,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:island/core/multiview/multiview.dart' as mvd;
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Desktop mouse platforms where pinch/gesture zoom is awkward.
 bool _isDesktopImageControlsPlatform() =>

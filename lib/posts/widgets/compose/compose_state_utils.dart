@@ -7,7 +7,7 @@ import 'package:island/creators/signer.dart';
 import 'package:island/posts/models/compose.dart';
 import 'package:island/posts/pods/compose_storage_db.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Utility class for common compose state management logic.
 class ComposeStateUtils {

@@ -21,7 +21,7 @@ import 'package:island/shared/widgets/app_scaffold.dart' hide PageBackButton;
 import 'package:island/shared/widgets/layouts/attention_modal_scaffold.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 @RoutePage()
 class BlogEditScreen extends HookConsumerWidget {

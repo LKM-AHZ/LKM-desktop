@@ -14,7 +14,7 @@ import 'package:island/accounts/screens/progress.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Signed-out stub: the real notifier would read the token store and hit the
 /// network, which the guest view must not depend on.

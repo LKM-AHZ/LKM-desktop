@@ -92,7 +92,7 @@ import 'package:island/surveys/screens/survey_editor.dart' as _i70;
 import 'package:island/surveys/widgets/survey_feedback.dart' as _i71;
 import 'package:island/surveys/widgets/survey_submit_page.dart' as _i72;
 import 'package:material_ui/material_ui.dart' as _i76;
-import 'package:solar_network_sdk/solar_network_sdk.dart' as _i77;
+import 'package:network_sdk/network_sdk.dart' as _i77;
 
 /// generated route for
 /// [_i1.AboutScreen]

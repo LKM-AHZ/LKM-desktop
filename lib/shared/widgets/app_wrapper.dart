@@ -53,11 +53,11 @@ import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/response.dart';
 import 'package:island/shared/widgets/window_state.dart';
 import 'package:gap/gap.dart';
-import 'package:solsynth_express/solsynth_express.dart';
+import 'package:express/express.dart';
 import 'package:island/core/widgets/content/network_status_sheet.dart';
 import 'package:island/core/services/event_bus.dart';
 import 'package:snow_fall_animation/snow_fall_animation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:island/core/desktop_window.dart';
 

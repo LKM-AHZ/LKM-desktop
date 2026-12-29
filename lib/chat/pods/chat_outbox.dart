@@ -14,7 +14,7 @@ import 'package:island/core/services/ios_share_suggestions.dart';
 import 'package:island/data/message.dart';
 import 'package:island/e2ee/e2ee.dart';
 import 'package:logging/logging.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:uuid/uuid.dart';
 
 /// A message that is being sent independently of any open room screen.

@@ -3,7 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:island/accounts/widgets/friend_status_toast.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:uuid/uuid.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 part 'notification.g.dart';
 

@@ -12,7 +12,7 @@
 // Issuer: /C=US/O=Let's Encrypt/CN=YE1
 // Valid: 2026-11-15T23:52:04.000Z to 2027-02-13T23:52:03.000Z
 
-/// Pinned certificate public keys for the Solar Network API host.
+/// Pinned certificate public keys for the LKM API host.
 const Map<String, List<String>> apiCertificatePins = {
   'api.solian.app': ['sha256/GuHZq7RvcLsTbNXVS0g/SO6+w5p3ZVDXG91/bfmklY4='],
 };

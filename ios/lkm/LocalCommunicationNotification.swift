@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 enum LocalCommunicationNotification {
-    static let channelName = "dev.solsynth.lkm/local_communication_notification"
+    static let channelName = "dev.phientist.app/local_communication_notification"
 
     static func install(binaryMessenger: FlutterBinaryMessenger) {
         let channel = FlutterMethodChannel(name: channelName, binaryMessenger: binaryMessenger)

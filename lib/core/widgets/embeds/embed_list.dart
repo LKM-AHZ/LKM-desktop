@@ -24,7 +24,7 @@ import 'package:island/shared/widgets/alert.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:map_launcher/map_launcher.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class EmbedListWidget extends ConsumerStatefulWidget {
   final List<dynamic> embeds;

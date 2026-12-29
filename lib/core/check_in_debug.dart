@@ -1,4 +1,4 @@
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Offline replay of the temple flow for the debug tools.
 ///

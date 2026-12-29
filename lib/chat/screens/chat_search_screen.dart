@@ -34,7 +34,7 @@ import 'package:island/shared/widgets/empty_state.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/shared/widgets/responsive_sidebar.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 /// Width the results keep on a wide window: the list reads as one column of

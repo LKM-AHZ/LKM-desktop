@@ -17,7 +17,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:relative_time/relative_time.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class _MapAdapter implements HttpClientAdapter {
   final Object payload;
@@ -43,7 +43,7 @@ class _MapAdapter implements HttpClientAdapter {
   }
 }
 
-class _FakeWebSocketService extends SolarWebSocketService {
+class _FakeWebSocketService extends NetworkWebSocketService {
   final StreamController<WebSocketPacket> controller =
       StreamController<WebSocketPacket>.broadcast();
 

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-lkm (Solar Network) is a cross-platform Flutter client for the Solar Network
+lkm is a cross-platform Flutter client for the LKM
 backend. It targets iOS, macOS, Android, Windows, Linux, and Web from one
 codebase. This file records the commands, architecture, and implicit rules that
 are not obvious from a single file.
@@ -52,7 +52,7 @@ flutter build web --wasm
 ```
 
 Release CI (`.github/workflows/build.yml`) builds Windows, Linux, Android, and
-uploads to Solsynth Express. It passes `--dart-define=DISTRIBUTION_API_BASE_URL`
+uploads to Express. It passes `--dart-define=DISTRIBUTION_API_BASE_URL`
 and `--dart-define=DISTRIBUTION_PRODUCT_ID`. The Windows job also produces the
 Inno Setup installer and a Microsoft Store MSIX (`msix_config` in
 `pubspec.yaml`, store mode, unsigned for Partner Center). Both take their
@@ -142,7 +142,7 @@ auto_route `RootStackRouter`).
 - `sharedPreferencesProvider` also stores user settings and sync cursors
   (`chat_messages_sync_cursor_ms`, `chat_rooms_sync_cursor_ms`, relay route,
   window geometry, etc.).
-- Realtime data arrives on `websocketProvider` (SDK `SolarWebSocketService`).
+- Realtime data arrives on `websocketProvider` (SDK `NetworkWebSocketService`).
   `ChatGlobalSyncNotifier` owns the global message listener and dedupes
   at-least-once redelivery against the local store. Cross-feature notifications
   go through `eventBus` in `lib/core/services/event_bus.dart`.
@@ -227,13 +227,13 @@ auto_route `RootStackRouter`).
 
 ## Networking and auth
 
-- Use `apiClientProvider` (Dio) for REST or `solarNetworkClientProvider` for
+- Use `apiClientProvider` (Dio) for REST or `networkClientProvider` for
   the typed SDK. Server URL is `serverUrlProvider`, default
   `https://api.lkm.app`.
 - Token refresh, expiry skew, relay routing, and IP override live in
   `lib/core/network.dart` and `lib/core/network/relay.dart`. Do not build a
   separate Dio client for app requests.
-- WebSocket gateway URL is `$serverUrl/ws?namespace=dev.solsynth.lkm`. Keep
+- WebSocket gateway URL is `$serverUrl/ws?namespace=dev.phientist.app`. Keep
   the namespace/product tenant (`kWebsocketNamespace`) intact so presence and
   pushes stay isolated from SolWatt.
 - Auth bootstrap is in `lib/main.dart` and `authHostOverrides()`; shared
@@ -272,7 +272,7 @@ auto_route `RootStackRouter`).
 - Linux skips Firebase initialization; guard Firebase calls in shared code.
 - A Windows MSIX/Store install updates through the Store (or App Installer for a
   sideload), so `isWindowsPackagedBuild` in `lib/core/config.dart` turns off the
-  Solsynth Express updater there: no startup check, no settings toggle, no
+  Express updater there: no startup check, no settings toggle, no
   release-channel/latest-version fetch. The Inno Setup install keeps the
   updater. Both are cut from the same `flutter build windows` output, so the
   decision is made at runtime from the executable path, not at build time.

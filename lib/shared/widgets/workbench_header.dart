@@ -145,7 +145,7 @@ class WorkbenchBrand extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'LKM',
+                      'Phientist',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleLarge?.copyWith(
@@ -157,7 +157,7 @@ class WorkbenchBrand extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'SOLAR NETWORK',
+                      'Phientist Community',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(

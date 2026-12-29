@@ -14,7 +14,7 @@ import 'package:island/core/server_compatibility.dart';
 import 'package:island/data/message.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:uuid/uuid.dart';
 
 /// Handles message sending, including uploads, encryption, and retries.

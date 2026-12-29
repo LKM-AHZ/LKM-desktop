@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:island/core/config.dart';
 import 'package:logging/logging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 /// SharedPreferences key holding the selected [RelayRoute] as JSON.
 ///
 /// Absent when traffic goes straight to the configured server. The model, the
-/// catalog client, and the dial logic live in `solar_network_foundation` so
-/// other Solar Network clients can route through the same relays.
+/// catalog client, and the dial logic live in `network_foundation` so
+/// other LKM clients can route through the same relays.
 const kNetworkRelayRouteStoreKey = 'app_relay_route';
 
 /// SharedPreferences key holding the last catalog read per server, as JSON.

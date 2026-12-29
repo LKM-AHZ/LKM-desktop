@@ -8,7 +8,7 @@ import 'package:island/shared/widgets/content/cloud_files.dart'
     show ProfilePictureWidget, avatarFallbackText;
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Shows a sheet before joining a call where user can:
 /// - Toggle camera on/off

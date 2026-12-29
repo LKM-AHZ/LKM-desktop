@@ -29,8 +29,8 @@ import 'package:island/shared/widgets/content/webview_loading_overlay.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:photo_view/photo_view.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_foundation/network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Resolves a clean uppercase file extension label (e.g. `PDF`, `JSON`, `ZIP`).
 String fileExtensionLabel(String name, String mimeType) {
@@ -682,7 +682,7 @@ class AudioFileContent extends HookConsumerWidget {
   }
 }
 
-/// App-themed Markdown renderer hook for [SolarRemoteFilePreview].
+/// App-themed Markdown renderer hook for [RemoteFilePreview].
 Widget lkmFilePreviewMarkdownBuilder(
   BuildContext context,
   String source, {
@@ -701,7 +701,7 @@ Widget lkmFilePreviewMarkdownBuilder(
   );
 }
 
-/// App-themed monospace code style for [SolarRemoteFilePreview].
+/// App-themed monospace code style for [RemoteFilePreview].
 TextStyle lkmFilePreviewCodeStyle(BuildContext context) {
   return GoogleFonts.robotoMono(color: Theme.of(context).colorScheme.onSurface);
 }
@@ -725,7 +725,7 @@ class DocumentFileContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dio = ref.watch(apiClientProvider);
-    return SolarRemoteFilePreview(
+    return RemoteFilePreview(
       dio: dio,
       uri: uri,
       filename: item.name,

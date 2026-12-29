@@ -10,7 +10,7 @@ import 'package:island/posts/widgets/compose/post_item_creator.dart';
 import 'package:island/posts/widgets/compose/post_item_skeleton.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Defines which post item widget to use in the list
 enum PostItemType {

@@ -19,7 +19,7 @@ import 'package:island/route.dart';
 import 'package:island/route.gr.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Answers every request with an empty list: the shell's providers reach for
 /// the API on build, and a real client would leave dio's retry timers pending

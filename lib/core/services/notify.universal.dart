@@ -21,7 +21,7 @@ import 'package:island/route.dart';
 import 'package:island/core/websocket.dart';
 import 'package:logging/logging.dart';
 
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 import 'udid.dart';
 
@@ -29,7 +29,7 @@ final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
     FlutterLocalNotificationsPlugin();
 
 const _iosCommunicationNotificationChannel = MethodChannel(
-  'dev.solsynth.lkm/local_communication_notification',
+  'dev.phientist.app/local_communication_notification',
 );
 
 AppLifecycleState _appLifecycleState = AppLifecycleState.resumed;
@@ -247,8 +247,8 @@ Future<void> initializeLocalNotifications(WidgetRef ref) async {
   const WindowsInitializationSettings initializationSettingsWindows =
       WindowsInitializationSettings(
         appName: 'Island',
-        appUserModelId: 'dev.solsynth.lkm',
-        guid: 'dev.solsynth.lkm',
+        appUserModelId: 'dev.phientist.app',
+        guid: 'dev.phientist.app',
       );
 
   const InitializationSettings initializationSettings = InitializationSettings(
@@ -329,9 +329,9 @@ Future<void> createNotificationChannel() async {
   if (android == null) return;
   await android.createNotificationChannel(
     const AndroidNotificationChannel(
-      'solar_network_notifications',
+      'network_notifications',
       'Notifications',
-      description: 'Receive notifications from the Solar Network',
+      description: 'Receive notifications from Phientist',
       importance: Importance.max,
       playSound: true,
     ),
@@ -340,14 +340,14 @@ Future<void> createNotificationChannel() async {
 
 const AndroidNotificationDetails androidNotificationDetails =
     AndroidNotificationDetails(
-      'solar_network_notifications',
+      'network_notifications',
       'Notifications',
-      channelDescription: 'Receive notifications from the Solar Network',
+      channelDescription: 'Receive notifications from Phientist',
       importance: Importance.max,
       priority: Priority.high,
-      ticker: 'Solar Network Notification',
+      ticker: 'Phientist Notification',
       icon: 'ic_notification',
-      groupKey: 'solar_network_notifications',
+      groupKey: 'network_notifications',
       groupAlertBehavior: GroupAlertBehavior.all,
     );
 
@@ -369,13 +369,13 @@ Future<void> ensureFcmNotificationPlugin({
     body: body,
     notificationDetails: const NotificationDetails(
       android: AndroidNotificationDetails(
-        'solar_network_notifications',
+        'network_notifications',
         'Notifications',
-        channelDescription: 'Receive notifications from the Solar Network',
+        channelDescription: 'Receive notifications from Phientist',
         importance: Importance.max,
         priority: Priority.high,
         icon: 'ic_notification',
-        groupKey: 'solar_network_notifications',
+        groupKey: 'network_notifications',
         groupAlertBehavior: GroupAlertBehavior.all,
       ),
     ),
@@ -403,7 +403,7 @@ Future<void> showLocalNotificationFromFcm({
 }
 
 /// Shows one incoming notification through the platform bridge: an in-app
-/// toast while resumed, a system notification otherwise. Shared by the Solar
+/// toast while resumed, a system notification otherwise. Shared by the LKM
 /// WebSocket listener and the LKM push listener so both backends behave
 /// identically.
 Future<void> handleIncomingNotification(

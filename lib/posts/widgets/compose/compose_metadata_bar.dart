@@ -16,7 +16,7 @@ import 'package:island/posts/widgets/compose/publishers_modal.dart';
 import 'package:island/shared/widgets/typeahead_enter_handler.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 typedef _VisibilityOption = ({
   int value,

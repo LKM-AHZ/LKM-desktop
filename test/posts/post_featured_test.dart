@@ -12,7 +12,7 @@ import 'package:island/posts/widgets/compose/post_shared.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Answers every request with an empty JSON list so nothing reaches the
 /// network while the cards render.

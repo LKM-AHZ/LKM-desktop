@@ -8,7 +8,7 @@ import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:island/shared/widgets/attachment_uploader.dart';
 import 'package:island/core/widgets/content/attachment_preview.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// A reusable widget for displaying attachments in compose screens.
 /// Supports both grid and list layouts based on screen width.

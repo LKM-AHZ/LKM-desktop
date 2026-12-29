@@ -17,7 +17,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:logging/logging.dart';
 import 'package:windows_notification/windows_notification.dart' as winty;
 import 'package:windows_notification/notification_message.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 // Windows notification instance
 winty.WindowsNotification? windowsNotification;
@@ -50,7 +50,7 @@ class LifecycleEventHandler extends WidgetsBindingObserver {
 
 /// Shows one incoming notification through the platform bridge: an in-app
 /// toast while resumed, a Windows system notification otherwise. Shared by
-/// the Solar WebSocket listener and the LKM push listener.
+/// the LKM WebSocket listener and the LKM push listener.
 Future<void> handleIncomingNotification(
   BuildContext context,
   WidgetRef ref,

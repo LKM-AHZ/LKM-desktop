@@ -1,7 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/creators/screens/publishers_form.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// 个人账号作为署名者时的 `SnPublisher` 视图（type=0，id 即账号 id）。
 SnPublisher personalSignerOf(SnAccount account) {

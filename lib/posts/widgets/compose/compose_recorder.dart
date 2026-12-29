@@ -48,7 +48,7 @@ class ComposeRecorder extends HookConsumerWidget {
         echoCancel: true,
         noiseSuppress: true,
       );
-      resultPath.value = '$tempPath/solar-network-record-$uuid.wav';
+      resultPath.value = '$tempPath/lkm-record-$uuid.wav';
       await record.start(recordConfig, path: resultPath.value!);
       recording.value = true;
 

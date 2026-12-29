@@ -67,8 +67,8 @@ import 'package:island/shared/widgets/content/image.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:styled_widget/styled_widget.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 part 'post_detail.g.dart';
 

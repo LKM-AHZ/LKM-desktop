@@ -1,12 +1,12 @@
-# Solsynth Express release distribution
+# Express release distribution
 
-Solsynth Express is the product-facing name for DistributionCenter, the
+Express is the product-facing name for DistributionCenter, the
 release control plane used by Island. It owns release metadata, artifact
 matching, download URLs, and update checks. GitHub Actions builds the binaries;
-Solsynth Express stores and publishes the resulting release artifacts.
+Express stores and publishes the resulting release artifacts.
 
 This guide covers the migration from the previous GitHub/R2 download flow to
-Solsynth Express.
+Express.
 
 ## Architecture
 
@@ -256,7 +256,7 @@ Island reports these values:
 
 A release without a compatible artifact is not offered as an update.
 
-If either Dart define is missing, Island logs that Solsynth Express update
+If either Dart define is missing, Island logs that Express update
 configuration is missing and skips the update request. This is expected for
 local builds that do not configure a distribution product.
 
@@ -265,7 +265,7 @@ local builds that do not configure a distribution product.
 ### 1. Keep the existing release available
 
 Do not delete the old R2 objects or remove the old GitHub release metadata
-before the first Solsynth Express release has been verified. Existing Island
+before the first Express release has been verified. Existing Island
 versions may still depend on the old URLs.
 
 ### 2. Configure DistributionCenter
@@ -275,7 +275,7 @@ variables and secrets listed above.
 
 ### 3. Deploy the updated Island client
 
-Build Island with the Solsynth Express Dart defines. This client understands
+Build Island with the Express Dart defines. This client understands
 DistributionCenter release metadata and artifact download URLs.
 
 ### 4. Upload a tagged canary release
@@ -339,7 +339,7 @@ artifact. Do not expose the upload or publish token in this request.
 Install the previous Island version on a matching platform, trigger **Check
 for Updates**, and confirm that:
 
-- The Solsynth Express release version is displayed.
+- The Express release version is displayed.
 - The release notes are displayed.
 - The platform-specific install action is present.
 - The action downloads the artifact returned by DistributionCenter.
@@ -401,4 +401,4 @@ application setting.
 - Pin `SolsynthExpressUpload` to a full commit SHA when the repository's supply
   chain policy requires immutable action references instead of `@v1`.
 - Keep old storage credentials until the supported client population has moved
-  to Solsynth Express, then revoke them.
+  to Express, then revoke them.

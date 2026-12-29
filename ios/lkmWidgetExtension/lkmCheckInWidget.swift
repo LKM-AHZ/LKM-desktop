@@ -215,7 +215,7 @@ class CheckInService {
 @available(iOS 17.0, *)
 struct ClaimCheckInIntent: AppIntent {
     static var title: LocalizedStringResource = "Claim Daily Check-In"
-    static var description = IntentDescription("Claim today's Solar Network check-in directly from the widget.")
+    static var description = IntentDescription("Claim today's Phientist check-in directly from the widget.")
 
     func perform() async throws -> some IntentResult {
         _ = try await CheckInService().claimCheckIn()

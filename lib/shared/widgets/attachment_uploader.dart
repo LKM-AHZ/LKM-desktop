@@ -1,7 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Upload options for one attachment. Pools/quota belonged to the retired
 /// Drive backend; the file library has neither, so only compression survives.

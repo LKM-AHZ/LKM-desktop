@@ -21,7 +21,7 @@ import 'package:material_ui/material_ui.dart'
     show GlobalMaterialLocalizations;
 import 'package:island/core/multiview/multiview.dart' as mvd;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Opens the file detail page in its own native window.
 Future<int> openFileDetailWindow({

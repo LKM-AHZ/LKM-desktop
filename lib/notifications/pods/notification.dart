@@ -13,7 +13,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/mock/mock_config.dart';
 import 'package:island/core/mock/mock_websocket.dart';
 import 'package:island/core/utils/bounded_id_set.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/content/markdown.dart';

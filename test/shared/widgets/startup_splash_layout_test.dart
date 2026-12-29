@@ -122,9 +122,9 @@ void main() {
       (tester) async {
         await _pump(tester, size);
         expect(tester.takeException(), isNull);
-        expect(find.text('LKM'), findsOneWidget);
         expect(find.text('Phientist'), findsOneWidget);
-        expect(find.text('Solar Network'), findsNothing);
+        expect(find.text('Phientist'), findsOneWidget);
+        expect(find.text('LKM'), findsNothing);
         expect(find.text('v0.1.1+1'), findsOneWidget);
         expect(find.text('63%'), findsOneWidget);
         expect(find.byType(StartupProgressBar), findsOneWidget);

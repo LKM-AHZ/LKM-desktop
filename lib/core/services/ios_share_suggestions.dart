@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:island/chat/utils/chat_room_share_metadata.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class IosShareSuggestionTarget {
   final String roomId;
@@ -16,7 +16,7 @@ class IosShareSuggestionsService {
 
   static final instance = IosShareSuggestionsService._();
   static const _channel = MethodChannel(
-    'dev.solsynth.lkm/share_suggestions',
+    'dev.phientist.app/share_suggestions',
   );
 
   bool get _isSupported => !kIsWeb && Platform.isIOS;

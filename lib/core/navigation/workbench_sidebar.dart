@@ -198,7 +198,7 @@ class WorkbenchSidebar extends StatelessWidget {
                               children: [
                                 ProfilePictureWidget(
                                   imageUrl: avatarUrl,
-                                  fallbackName: displayName ?? 'LKM',
+                                  fallbackName: displayName ?? 'Phientist',
                                   radius: 16,
                                 ),
                                 if (expanded) ...[

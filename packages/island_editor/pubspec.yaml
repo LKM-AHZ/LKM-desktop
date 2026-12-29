@@ -11,7 +11,7 @@ environment:
   sdk: ">=3.6.0 <4.0.0"
   flutter: ">=3.32.0"
 
-description: The Solar Network block editor (forked from AppFlowy Editor 6.2.0).
+description: The LKM block editor (forked from AppFlowy Editor 6.2.0).
 
 dependencies:
   collection: "^1.18.0"

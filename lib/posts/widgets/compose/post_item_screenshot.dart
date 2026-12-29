@@ -12,7 +12,7 @@ import 'package:island/posts/widgets/compose/post_reaction_sheet.dart';
 import 'package:island/posts/widgets/compose/embed_view_renderer.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:styled_widget/styled_widget.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 const _kScreenshotVisibleMainAttachments = 3;
 
@@ -447,7 +447,7 @@ class PostItemScreenshot extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Solar Network',
+                        'Phientist',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,

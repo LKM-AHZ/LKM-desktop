@@ -10,7 +10,7 @@ import 'package:island/main.dart' show globalOverlay;
 import 'package:island/route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Drives the debug panel the way the app does: `showDebugOverlay()` inserts the
 /// floating panel into [globalOverlay], which lives *above* the navigator (the

@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/widgets/content/cloud_file_actions_sheet.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 void main() {
   testWidgets('opens detail through its host after the action sheet closes', (

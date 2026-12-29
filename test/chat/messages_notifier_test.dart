@@ -17,7 +17,7 @@ import 'package:island/core/websocket.dart';
 import 'package:island/data/database.dart';
 import 'package:island/data/message.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 SnChatRoom room(String id) {
   final now = DateTime.utc(2026);

@@ -8,7 +8,7 @@ import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';
 
 const _kCompactScreenshotArtHeight = 280.0;
@@ -403,7 +403,7 @@ class _CheckInScreenshotFooter extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Solar Network',
+                  'Phientist',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                 ),
                 const Text(

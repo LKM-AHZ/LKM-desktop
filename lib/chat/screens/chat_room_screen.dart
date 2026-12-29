@@ -64,7 +64,7 @@ import 'package:island/shared/widgets/response.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:island/core/multiview/multiview.dart' as mvd;
 import 'package:styled_widget/styled_widget.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 bool _isMainChatWindow(BuildContext context) {
   if (!multiViewDesktopEnabled) return true;
@@ -147,7 +147,7 @@ class _DirectMessageConfirmationBanner extends HookConsumerWidget {
 
       isBusy.value = true;
       try {
-        // LKM 的直聊与 Solar 的“未确认直聊”模型不同：屏蔽即对该账号建立
+        // LKM 的直聊与 LKM 的“未确认直聊”模型不同：屏蔽即对该账号建立
         // block 关系，通知与消息都会被 interaction 层抑制。
         await ref
             .read(lkmApiSessionProvider)

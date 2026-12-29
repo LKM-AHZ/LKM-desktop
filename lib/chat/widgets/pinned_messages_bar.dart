@@ -6,7 +6,7 @@ import 'package:island/data/message.dart';
 import 'package:island/discovery/widgets/explore_card.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Pinned messages of the open room, as a floating card above the timeline.
 ///

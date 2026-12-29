@@ -23,8 +23,8 @@ import 'package:island/posts/widgets/compose/compose_state_utils.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_foundation/network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Answers every request with an empty list so nothing touches the network.
 class _EmptyResponseAdapter implements HttpClientAdapter {
@@ -171,8 +171,8 @@ void main() {
   }
 
   String editorText(WidgetTester tester) {
-    final editor = tester.widget<SolarBlockEditor>(
-      find.byType(SolarBlockEditor),
+    final editor = tester.widget<BlockEditor>(
+      find.byType(BlockEditor),
     );
     return editor.controller.editorState.document.root.children
         .map((node) => node.delta?.toPlainText() ?? '')
@@ -187,7 +187,7 @@ void main() {
     await frames(tester);
 
     // Before any state exists the field is a placeholder.
-    expect(find.byType(SolarBlockEditor), findsNothing);
+    expect(find.byType(BlockEditor), findsNothing);
 
     // This is the edit composer's shape: the state (and its editor) only
     // exists once the post being edited arrived.
@@ -198,7 +198,7 @@ void main() {
     current.value = state;
     await frames(tester);
 
-    expect(find.byType(SolarBlockEditor), findsOneWidget);
+    expect(find.byType(BlockEditor), findsOneWidget);
     expect(editorText(tester), 'body');
   });
 
@@ -222,10 +222,10 @@ void main() {
     current.value = second;
     await frames(tester);
 
-    expect(find.byType(SolarBlockEditor), findsOneWidget);
+    expect(find.byType(BlockEditor), findsOneWidget);
     expect(
-      tester.widget<SolarBlockEditor>(find.byType(SolarBlockEditor)).controller,
-      same(second.solarEditorController),
+      tester.widget<BlockEditor>(find.byType(BlockEditor)).controller,
+      same(second.editorController),
     );
     expect(editorText(tester), 'new');
   });
@@ -247,7 +247,7 @@ void main() {
     // editor is never seeded from the abridged body — and, because no form
     // was built, none of the composer's timers are running either.
     expect(find.byType(PostComposeForm), findsNothing);
-    expect(find.byType(SolarBlockEditor), findsNothing);
+    expect(find.byType(BlockEditor), findsNothing);
     // The pane builds material_ui's spinner, not flutter/material's.
     expect(find.byType(mui.CircularProgressIndicator), findsOneWidget);
   });
@@ -271,7 +271,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await frames(tester);
 
-    expect(find.byType(SolarBlockEditor), findsNothing);
+    expect(find.byType(BlockEditor), findsNothing);
     expect(find.text('Failed to load post'), findsOneWidget);
 
     await tester.tap(find.text('Retry'));

@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:island/data/message.dart';
 import 'package:island/stickers/models/sticker.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Shared in-memory query and mutation logic for every database backend.
 ///

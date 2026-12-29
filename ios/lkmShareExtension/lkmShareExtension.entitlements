@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.solsynth.lkm</string>
+		<string>group.dev.phientist.app</string>
 	</array>
 </dict>
 </plist>

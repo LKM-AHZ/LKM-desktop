@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:island/core/websocket.dart';
 
 /// A gateway client whose status stream the test drives directly.
-class _FakeWebSocketService extends SolarWebSocketService {
+class _FakeWebSocketService extends NetworkWebSocketService {
   _FakeWebSocketService() : super(uri: () => Uri(), token: () async => null);
 
   final _status = StreamController<WebSocketState>.broadcast();

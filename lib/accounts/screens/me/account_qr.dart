@@ -37,8 +37,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:relative_time/relative_time.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_foundation/network_foundation.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 Color _monoInk(ThemeData theme) {
@@ -357,7 +357,7 @@ class _QrIdentityHero extends StatelessWidget {
                       Icon(Symbols.qr_code_2, size: 20, color: ink),
                       const Gap(8),
                       Text(
-                        'Solarpass',
+                        'Phientist Pass',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: ink.withOpacity(0.82),
                           letterSpacing: 1.6,
@@ -920,7 +920,7 @@ class _QrLoginApprovalSheet extends HookConsumerWidget {
       error.value = null;
       try {
         final client = ref.read(lkmApiSessionProvider).client.dio;
-        // LKM 的批准端点直接签发新设备令牌；不要求 step-up 提权（与 Solar 不同），
+        // LKM 的批准端点直接签发新设备令牌；不要求 step-up 提权（与 LKM 不同），
         // 保留 withSudoRetry 只是为了在服务端未来返回 sudo 提示时能复用同一流程。
         await withSudoRetry(
           context,

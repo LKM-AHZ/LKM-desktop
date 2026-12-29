@@ -9,7 +9,7 @@ import 'package:island/core/widgets/content/cloud_file_collection.dart';
 import 'package:island/data/message.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 SnChatMember _testMember() {
   final now = DateTime.utc(2026);

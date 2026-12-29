@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:island/core/config.dart';
 import 'package:island/discovery/models/autocomplete_response.dart';
 import 'package:island/posts/widgets/compose/block_mention_autocomplete.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 AutocompleteSuggestion _user(String nick) => AutocompleteSuggestion(
   type: 'user',
@@ -34,12 +34,12 @@ AutocompleteSuggestion _user(String nick) => AutocompleteSuggestion(
   },
 );
 
-/// A real [SolarBlockEditor] plus the autocomplete wired to it, exactly as
+/// A real [BlockEditor] plus the autocomplete wired to it, exactly as
 /// the composer does it.
 class _Host extends StatefulWidget {
   const _Host({super.key, required this.controller, required this.theme});
 
-  final SolarEditorController controller;
+  final EditorController controller;
   final _Harness theme;
 
   @override
@@ -70,7 +70,7 @@ class _HostState extends State<_Host> {
   }
 
   @override
-  Widget build(BuildContext context) => SolarBlockEditor(
+  Widget build(BuildContext context) => BlockEditor(
     controller: widget.controller,
     onKeyEvent: (event) => autocomplete?.handleKey(event),
   );
@@ -94,13 +94,13 @@ class _Harness {
 }
 
 Future<_Harness> _pump(WidgetTester tester, String seed) async {
-  final controller = SolarEditorController(initialMarkdown: seed);
+  final controller = EditorController(initialMarkdown: seed);
   addTearDown(controller.dispose);
   final harness = _Harness();
   final key = GlobalKey<_HostState>();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [serverUrlProvider.overrideWithValue('https://solar.test')],
+      overrides: [serverUrlProvider.overrideWithValue('https://lkm.test')],
       child: MaterialApp(
         home: Scaffold(
           body: SizedBox(
@@ -116,7 +116,7 @@ Future<_Harness> _pump(WidgetTester tester, String seed) async {
   return harness;
 }
 
-SolarEditorController? _controllerOf(WidgetTester tester) {
+EditorController? _controllerOf(WidgetTester tester) {
   final host = tester.widget<_Host>(find.byType(_Host));
   return host.controller;
 }

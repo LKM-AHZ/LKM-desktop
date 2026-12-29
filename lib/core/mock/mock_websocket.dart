@@ -7,7 +7,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 /// A WebSocket channel that never touches the network.
 ///
 /// The mock layer only intercepts Dio, so both realtime clients
-/// (`LkmWsClient` and the SDK's `SolarWebSocketService`) would still dial the
+/// (`LkmWsClient` and the SDK's `NetworkWebSocketService`) would still dial the
 /// real gateway. A refused dial surfaces as an **unhandled** exception: both
 /// clients only guard the synchronous `connect()` call, while the socket error
 /// arrives later on `channel.stream` / `channel.ready`. Substituting this

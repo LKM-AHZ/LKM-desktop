@@ -12,7 +12,7 @@ import 'package:island/creators/screens/posts/post_collections_manage.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Stands in for the collection endpoints the manage screen touches, so the
 /// test observes the reorder request the sheet actually sends.
@@ -26,7 +26,7 @@ class _CollectionsBackend {
     'publisher_id': 'pub',
   };
 
-  SolarNetworkClient client() {
+  NetworkClient client() {
     final dio = Dio(BaseOptions(baseUrl: 'https://collections.test'));
     dio.interceptors.add(
       InterceptorsWrapper(
@@ -85,7 +85,7 @@ class _CollectionsBackend {
         },
       ),
     );
-    return SolarNetworkClient.fromDio(dio);
+    return NetworkClient.fromDio(dio);
   }
 }
 

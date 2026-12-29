@@ -11,7 +11,7 @@ import 'package:island/posts/widgets/compose/post_item.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Posts with chained children indent the body column by the chain rail; every
 /// other row of the card (reaction row, reply footer, embeddings) has to share

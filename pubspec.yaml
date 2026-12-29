@@ -36,19 +36,19 @@ dependencies:
     sdk: flutter
   # Shared Solsynth packages are vendored under `packages/`
   # (see packages/README.md for provenance and upstream sync notes).
-  solar_network_sdk:
-    path: packages/solar_network_sdk
+  network_sdk:
+    path: packages/network_sdk
   island_ui_foundation:
     path: packages/island_ui_foundation
   island_desktop_presence:
     path: packages/island_desktop_presence
-  solar_network_foundation:
-    path: packages/solar_network_foundation
+  network_foundation:
+    path: packages/network_foundation
   island_editor:
     path: packages/island_editor
   file_picker: ^13.6.3
-  solsynth_express:
-    path: packages/solsynth_express
+  express:
+    path: packages/express
 
   in_app_purchase_ohos:
     path: packages/in_app_purchase_ohos

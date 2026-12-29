@@ -18,7 +18,7 @@ import 'package:island/data/message.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:island/shared/widgets/attachment_uploader.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Sidebar/sheet content for viewing a message thread and replying inside it.
 ///

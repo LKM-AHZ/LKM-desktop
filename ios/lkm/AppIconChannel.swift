@@ -2,9 +2,9 @@ import Flutter
 import UIKit
 
 /// Bridges alternate app icon switching (`UIApplication.setAlternateIconName`)
-/// to the Flutter side over the `dev.solsynth.lkm/app_icon` channel.
+/// to the Flutter side over the `dev.phientist.app/app_icon` channel.
 final class AppIconChannel {
-    static let channelName = "dev.solsynth.lkm/app_icon"
+    static let channelName = "dev.phientist.app/app_icon"
 
     private init() {}
 

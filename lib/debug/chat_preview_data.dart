@@ -6,7 +6,7 @@
 library;
 
 import 'package:island/data/message.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// The signed-in account used by every chat preview surface.
 const String kPreviewSelfId = 'me';
@@ -111,7 +111,7 @@ SnChatRoom get chatPreviewRoom {
   return _room(
     kPreviewRoomId,
     '设计评审',
-    description: 'LKM 桌面端的设计与交互讨论',
+    description: 'Phientist 桌面端的设计与交互讨论',
     members: [chatPreviewSelfMember, for (final peer in peers) _member(peer, kPreviewRoomId)],
   );
 }

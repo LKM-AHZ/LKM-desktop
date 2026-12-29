@@ -12,7 +12,7 @@ import 'package:island/surveys/widgets/survey_stats_widget.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/pagination_list.dart';
 import 'package:island/shared/widgets/response.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 final surveyFeedbackNotifierProvider = AsyncNotifierProvider.autoDispose.family(
   SurveyFeedbackNotifier.new,

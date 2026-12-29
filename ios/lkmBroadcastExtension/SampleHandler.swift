@@ -8,7 +8,7 @@
 import ReplayKit
 import OSLog
 
-let broadcastLogger = OSLog(subsystem: "dev.solsynth.lkm", category: "Broadcast")
+let broadcastLogger = OSLog(subsystem: "dev.phientist.app", category: "Broadcast")
 private enum Constants {
     // the App Group ID value that the app and the broadcast extension targets are setup with. It differs for each app.
     static let appGroupIdentifier = "group.solsynth.lkm"

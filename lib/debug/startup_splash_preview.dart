@@ -54,7 +54,7 @@ Future<void> main() async {
       globalScope: localized,
       config: mvd.MultiAppConfig(
         mainWindowOptions: const mvd.WindowOptions(
-          title: 'LKM · 加载页预览',
+          title: 'Phientist · 加载页预览',
           size: Size(1100, 760),
           minimumSize: Size(320, 320),
           titleBarStyle: mvd.TitleBarStyle.normal,

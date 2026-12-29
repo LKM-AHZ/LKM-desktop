@@ -36,7 +36,7 @@ class DiskSpaceInfo {
 }
 
 class CacheService {
-  static const _nativeChannel = MethodChannel('dev.solsynth.lkm/cache');
+  static const _nativeChannel = MethodChannel('dev.phientist.app/cache');
 
   static Future<DiskSpaceInfo?> getDiskSpace() async {
     if (kIsWeb) return null;

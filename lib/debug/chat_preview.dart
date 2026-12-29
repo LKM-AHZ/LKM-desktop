@@ -67,7 +67,7 @@ Future<void> main() async {
       globalScope: scope,
       config: mvd.MultiAppConfig(
         mainWindowOptions: const mvd.WindowOptions(
-          title: 'LKM · 聊天预览',
+          title: 'Phientist · 聊天预览',
           size: Size(1280, 900),
           minimumSize: Size(320, 320),
           titleBarStyle: mvd.TitleBarStyle.normal,
@@ -146,7 +146,7 @@ class _PreviewRouter extends RootStackRouter {
         name: name,
         path: '/preview/$name',
         builder: (context, _) => Scaffold(
-          appBar: AppBar(title: Text('LKM · $name')),
+          appBar: AppBar(title: Text('Phientist · $name')),
           body: Center(
             child: TextButton.icon(
               onPressed: () => context.router.maybePop(),

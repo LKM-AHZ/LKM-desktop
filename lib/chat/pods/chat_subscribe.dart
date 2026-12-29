@@ -15,7 +15,7 @@ import "package:island/core/database.dart";
 import "package:island/core/services/event_bus.dart";
 import "package:logging/logging.dart";
 import "package:riverpod_annotation/riverpod_annotation.dart";
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 part 'chat_subscribe.g.dart';
 

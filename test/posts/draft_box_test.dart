@@ -16,7 +16,7 @@ import 'package:island/posts/screens/draft_box.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart' as material_ui;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class _ScriptedAdapter implements HttpClientAdapter {
   _ScriptedAdapter(this.handler);
@@ -124,7 +124,7 @@ void main() {
         databaseProvider.overrideWithValue(database),
         apiClientProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
         sphereNetworkClientProvider.overrideWithValue(
-          SolarNetworkClient.fromDio(Dio()..httpClientAdapter = adapter),
+          NetworkClient.fromDio(Dio()..httpClientAdapter = adapter),
         ),
       ],
     );
@@ -197,7 +197,7 @@ void main() {
         databaseProvider.overrideWithValue(database),
         apiClientProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
         sphereNetworkClientProvider.overrideWithValue(
-          SolarNetworkClient.fromDio(Dio()..httpClientAdapter = adapter),
+          NetworkClient.fromDio(Dio()..httpClientAdapter = adapter),
         ),
       ],
     );

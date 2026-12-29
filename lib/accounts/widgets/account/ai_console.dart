@@ -14,7 +14,7 @@ import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/shared/widgets/response.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 
 @immutable
 class _PersonaRunUsage {
@@ -97,7 +97,7 @@ bool _isPersonaAuthorizedApp(AuthorizedApp app) =>
 /// revoking that entry is what deauthorizes the AI.
 final _personaAuthorizationProvider =
     FutureProvider.autoDispose<AuthorizedApp?>((ref) async {
-      final stargate = ref.watch(solarNetworkClientProvider).stargate;
+      final stargate = ref.watch(networkClientProvider).stargate;
       const pageSize = 50;
       var offset = 0;
       while (true) {
@@ -331,7 +331,7 @@ class AiConsoleSheet extends HookConsumerWidget {
       );
       if (!confirmed || !context.mounted) return;
       try {
-        final stargate = ref.read(solarNetworkClientProvider).stargate;
+        final stargate = ref.read(networkClientProvider).stargate;
         await withSudoRetry(
           context,
           ref,

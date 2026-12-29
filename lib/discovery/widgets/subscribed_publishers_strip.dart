@@ -8,7 +8,7 @@ import 'package:island/discovery/widgets/explore_card.dart';
 import 'package:island/posts/widgets/compose/filters/post_subscription_filter.dart';
 import 'package:island/shared/widgets/hover_horizontal_scroll_list.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:island/posts/screens/publisher_profile.dart';
 
 /// Horizontal strip of subscribed publishers with new-content / live indicators.

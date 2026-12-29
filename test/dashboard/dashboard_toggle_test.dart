@@ -40,7 +40,7 @@ import 'package:island/accounts/screens/account_screen.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Signed-out stub: the real notifier reads the token store and hits the
 /// network, which these landing-screen checks must not depend on.

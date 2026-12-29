@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:island/core/notification.dart';
 import 'package:island/core/websocket.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 final progressionWebSocketProvider =
     NotifierProvider<ProgressionWebSocketNotifier, void>(

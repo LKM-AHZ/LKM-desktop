@@ -1,6 +1,6 @@
 # island_editor
 
-Flutter block editor used by the Solar Network clients (lkm, SolWatt).
+Flutter block editor used by the LKM clients (lkm, SolWatt).
 
 Forked from [AppFlowy Editor](https://github.com/AppFlowy-IO/appflowy-editor)
 6.2.0 and vendored in `socommon` so the editor can be patched in lockstep with
@@ -20,7 +20,7 @@ prefix (`IslandEditor`, `IslandRichText`, `IslandEditorLocalizations`,
   document and lost that text on the next save. The fallback keeps the content
   as paragraphs so it survives the round-trip.
 - **`IslandKeyboardService.composingTextRange`** — exposes the range the
-  platform IME owns. Hosts that rewrite text in place (Solar's inline-syntax
+  platform IME owns. Hosts that rewrite text in place (LKM's inline-syntax
   normalization) need it: rewriting text under an active composition makes the
   next IME delta land at the wrong offset, which dropped the rest of a dictated
   utterance.

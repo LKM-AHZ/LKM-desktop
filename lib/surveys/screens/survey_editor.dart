@@ -12,7 +12,7 @@ import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:logging/logging.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 const _emptyGuid = '00000000-0000-0000-0000-000000000000';
 

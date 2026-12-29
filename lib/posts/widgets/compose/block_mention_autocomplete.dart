@@ -9,15 +9,15 @@ import 'package:flutter/services.dart';
 import 'package:island/discovery/models/autocomplete_response.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/stickers/models/sticker.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// The server-backed `@` / `:` mention-and-sticker autocomplete for the
-/// Solar editor, ported from the old Quill editor's overlay.
+/// LKM editor, ported from the old Quill editor's overlay.
 ///
 /// The host widget state owns one instance per editor and wires three
 /// callbacks: [onFetchSuggestions] hits the autocomplete endpoint, [isEnabled]
 /// reports whether the composer accepts input, and the [EditorState] comes
-/// from the Solar controller. Call [onTransaction] from the editor's
+/// from the LKM controller. Call [onTransaction] from the editor's
 /// transaction stream, [handleKey] from the editor's key handler, and
 /// [dispose] when the widget unmounts.
 ///

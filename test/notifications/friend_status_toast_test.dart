@@ -6,7 +6,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/notification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 SnAccount _account(String id, {String? nick}) {
   final now = DateTime.utc(2026);

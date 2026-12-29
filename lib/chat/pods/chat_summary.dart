@@ -9,7 +9,7 @@ import 'package:island/core/database.dart';
 import 'package:island/chat/pods/chat_foreground_rooms.dart';
 import 'package:island/chat/pods/chat_subscribe.dart';
 import 'package:island/core/utils/bounded_id_set.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 part 'chat_summary.g.dart';
 

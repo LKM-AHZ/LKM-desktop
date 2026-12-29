@@ -2,7 +2,7 @@
 //  AccountQrView.swift
 //  lkm Watch App
 //
-//  Responsive Solarpass QR card using WatchQrCardView (guarantees white quiet
+//  Responsive LKM Pass QR card using WatchQrCardView (guarantees white quiet
 //  zone and fits 40mm–49mm Apple Watch screens without clipping).
 //
 

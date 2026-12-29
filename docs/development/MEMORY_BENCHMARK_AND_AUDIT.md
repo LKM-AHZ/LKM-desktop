@@ -1,7 +1,7 @@
 # Flutter macOS Memory Benchmark & Audit Report
 
 - **Date:** 2026-12-04
-- **App:** lkm (`dev.solsynth.lkm` 4.2.0+321)
+- **App:** lkm (`dev.phientist.app` 4.2.0+321)
 - **Toolchain:** Flutter `3.47.9` (stable) / Dart `3.13.7` / macOS ARM64 (`--profile` AOT build)
 - **Purpose:** Measure why lkm consumes significantly more memory than native AppKit, Qt, or wxWidgets apps, separate inherent Flutter baseline costs from app-specific issues, and provide a reusable audit checklist for other Flutter desktop apps.
 

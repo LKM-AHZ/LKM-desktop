@@ -53,8 +53,8 @@ void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     PackageInfo.setMockInitialValues(
-      appName: 'Solar Network',
-      packageName: 'dev.solsynth.lkm',
+      appName: 'LKM',
+      packageName: 'dev.phientist.app',
       version: '3.15.0',
       buildNumber: '306',
       buildSignature: '',

@@ -13,8 +13,8 @@ void main() {
         'https://community.example/chat/alice/lounge',
       );
       expect(
-        buildChatRoomShareUrl(scope: 'solsynth', slug: 'general').toString(),
-        'https://community.example/chat/solsynth/general',
+        buildChatRoomShareUrl(scope: 'lkm', slug: 'general').toString(),
+        'https://community.example/chat/lkm/general',
       );
     });
   });

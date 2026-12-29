@@ -17,7 +17,7 @@ import 'package:island/core/widgets/embeds/embed_list.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/alert.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 import 'package:styled_widget/styled_widget.dart';
 
 @RoutePage()
@@ -36,7 +36,7 @@ class CalendarEventDetailScreen extends ConsumerWidget {
     final eventAsync = ref.watch(
       calendarEventDetailProvider((username, eventId)),
     );
-    // 事件与身份都来自 LKM-service；Solar 的 userInfo 在纯 LKM 会话下为空，
+    // 事件与身份都来自 LKM-service；LKM 的 userInfo 在纯 LKM 会话下为空，
     // 用它比较 accountId 会让创建者看不到编辑/删除按钮。
     final currentUserId = ref
         .watch(lkmMeProvider)

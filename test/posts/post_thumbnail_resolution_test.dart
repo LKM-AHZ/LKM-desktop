@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/posts/widgets/compose/post_shared.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 SnPost _post({Object? thumbnail, List<Map<String, dynamic>> attachments = const []}) {
   return SnPost.fromJson({

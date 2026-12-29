@@ -3,7 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/chat/backend/chat_models.dart';
 import 'package:island/chat/backend/chat_support_api.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 part 'call_participants.g.dart';
 
@@ -49,7 +49,7 @@ class CallParticipantAccountCache extends _$CallParticipantAccountCache {
 
     try {
       // LiveKit identities are chat uids, not usernames; resolve them through
-      // the LKM chat profile bridge instead of the Solar account API.
+      // the LKM chat profile bridge instead of the LKM account API.
       final profiles = await ref.read(chatSupportApiProvider).resolveProfiles([
         identity,
       ]);

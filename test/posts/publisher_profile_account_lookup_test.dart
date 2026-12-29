@@ -15,7 +15,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 const _accountName = 'alice';
 const _publisherName = 'alice-arts';
@@ -196,7 +196,7 @@ void main() {
     // UniversalImage probes flutter_cache_manager, which resolves its cache
     // directory through path_provider — a plugin widget tests do not have.
     const channel = MethodChannel('plugins.flutter.io/path_provider');
-    final cacheDir = Directory.systemTemp.createTempSync('solar_cache_test');
+    final cacheDir = Directory.systemTemp.createTempSync('cache_test');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async => cacheDir.path);

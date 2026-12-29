@@ -70,11 +70,11 @@
 			<true/>
 		</dict>
 		<key>NSCalendarsUsageDescription</key>
-		<string>Grant access to Calander help us to shows Solar Calander with your own events.</string>
+		<string>Grant access to Calander help us to shows Phientist Calander with your own events.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>Grant access to Camera will allow 理科迷 take photo or video for your post.</string>
 		<key>NSFaceIDUsageDescription</key>
-		<string>Allow the Solar Network verify your ownership of the logged in account and continue your action quickly.</string>
+		<string>Allow Phientist to verify your ownership of the logged in account and continue your action quickly.</string>
 		<key>NSHealthClinicalHealthRecordsShareUsageDescription</key>
 		<string>This app does not uses Health Record data directly, but a dependency may reference HealthKit APIs.</string>
 		<key>NSHealthShareUsageDescription</key>

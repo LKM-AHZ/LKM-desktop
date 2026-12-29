@@ -26,7 +26,7 @@ import 'package:island/core/network.dart';
 import 'package:island/creators/signer.dart';
 import 'package:island/tasks/models/app_task.dart';
 import 'package:island/tasks/pods/tasks_notifier.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/posts/pods/compose_storage_db.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -34,7 +34,7 @@ import 'package:pasteboard/pasteboard.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:island/core/services/analytics_service.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class ComposeState {
   final TextEditingController titleController;
@@ -68,20 +68,20 @@ class ComposeState {
   final ValueNotifier<List<SnAccount>> coauthors;
   Timer? _autoSaveTimer;
 
-  /// Solar block editor (Island Editor-based, Notion-like) over markdown blocks,
+  /// LKM block editor (Island Editor-based, Notion-like) over markdown blocks,
   /// created lazily by [ensureEditorLoaded]. Edits flow editor → markdown
   /// into [contentController]; external writes to [contentController]
   /// (draft restore, placeholder insertion, imports) re-import through
   /// [syncContentFromTextController]. Owned and disposed with the rest of
   /// the state.
-  SolarEditorController? _solarEditor;
+  EditorController? _editor;
 
   /// Fires (true) when the editor controller is created, so the widget tree
   /// can swap from the loading placeholder to the editor.
   final ValueNotifier<bool> editorLoaded = ValueNotifier<bool>(false);
 
-  /// The Solar editor controller, or null before [ensureEditorLoaded].
-  SolarEditorController? get solarEditorController => _solarEditor;
+  /// The LKM editor controller, or null before [ensureEditorLoaded].
+  EditorController? get editorController => _editor;
 
   /// True while [contentController] and the editor are being synced, to
   /// prevent listener loops.
@@ -130,7 +130,7 @@ class ComposeState {
     contentController.addListener(_importFromContent);
   }
 
-  /// Builds the Solar editor from [contentController]'s current markdown.
+  /// Builds the LKM editor from [contentController]'s current markdown.
   /// Idempotent: once created, the controller lives for the composer's
   /// lifetime.
   ///
@@ -138,10 +138,10 @@ class ComposeState {
   /// needs a context; it is captured lazily via [editorContext] which the
   /// widget assigns on mount.
   void ensureEditorLoaded() {
-    if (_solarEditor != null) return;
-    final editor = SolarEditorController(
+    if (_editor != null) return;
+    final editor = EditorController(
       initialMarkdown: contentController.text,
-      config: SolarEditorConfig(
+      config: EditorConfig(
         placeholder: 'Start writing or use "/" to insert something',
         onPickImage: pickCloudImageForEditor,
         onPaste: () => ComposeLogic.handlePaste(editorRef!, this),
@@ -167,7 +167,7 @@ class ComposeState {
       contentController.text = markdown;
       _syncingContent = false;
     };
-    _solarEditor = editor;
+    _editor = editor;
     editorLoaded.value = true;
   }
 
@@ -233,7 +233,7 @@ class ComposeState {
   /// Called by [_importFromContent] on external writes; cheap when the
   /// editor has not been created yet.
   Future<void> syncContentFromTextController() async {
-    final editor = _solarEditor;
+    final editor = _editor;
     if (editor == null) return;
     editor.setMarkdown(contentController.text);
   }
@@ -242,7 +242,7 @@ class ComposeState {
   /// range), then syncs the resulting markdown to [contentController].
   /// Used by toolbar placeholders so the editor caret is respected exactly.
   void insertContent(String text) {
-    final editor = _solarEditor;
+    final editor = _editor;
     if (editor == null) {
       contentController.text += text;
       return;
@@ -255,7 +255,7 @@ class ComposeState {
   /// collapsed caret inserts an empty pair with the caret between the
   /// delimiters, and a range keeps the wrapped text selected.
   void wrapSelection(String left, String right) {
-    final editor = _solarEditor;
+    final editor = _editor;
     if (editor == null) return;
     editor.insertText('$left$right');
   }
@@ -2379,7 +2379,7 @@ class ComposeLogic {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
     // Paste is handled by the editor's own Cmd/Ctrl+V command
-    // ([SolarEditorConfig.onPaste] → [ComposeLogic.handlePaste]); the
+    // ([EditorConfig.onPaste] → [ComposeLogic.handlePaste]); the
     // KeyboardListener wrapping the compose form never holds focus while the
     // editor does, so intercepting here would only double-handle it.
     final isSave = event.logicalKey == LogicalKeyboardKey.keyS;
@@ -2411,7 +2411,7 @@ class ComposeLogic {
     state.titleController.dispose();
     state.descriptionController.dispose();
     state.contentController.dispose();
-    state._solarEditor?.dispose();
+    state._editor?.dispose();
     state.editorLoaded.dispose();
     state.attachments.dispose();
     state.visibility.dispose();

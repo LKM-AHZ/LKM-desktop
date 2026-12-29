@@ -21,7 +21,7 @@ import 'package:island/core/network.dart';
 import 'package:island/route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Signed-out stub: the real notifier reads the token store and hits the
 /// network, which these settings-screen checks must not depend on.

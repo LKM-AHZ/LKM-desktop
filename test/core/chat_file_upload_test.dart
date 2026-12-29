@@ -11,7 +11,7 @@ import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/core/api/files_api.dart';
 import 'package:island/core/server_compatibility.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 class _Session extends ApiSession {
   _Session(SharedPreferences prefs)

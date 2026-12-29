@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Welcome to the Solar Network app project aka lkm (or you can call it's code Island)!
+Welcome to the LKM app project aka lkm (or you can call it's code Island)!
 
 We're welcome for any contribution,
 from bug reports to feature requests to code contributions.
@@ -32,9 +32,9 @@ feel free to fork the project and start making changes.
 
 ## Project Structure
 
-The current repository you're visiting is the front-end project for the Solar Network project. It's built by Flutter and also manages all feature requests and issues reports in this repository.
+The current repository you're visiting is the front-end project for the LKM project. It's built by Flutter and also manages all feature requests and issues reports in this repository.
 
-The backend of the Solar Network is written in Go and is a microservices app. The code is stored separately in different repositories. They're linked in the README.MD, you can have a look and try to contribute if you want.
+The backend of the LKM is written in Go and is a microservices app. The code is stored separately in different repositories. They're linked in the README.MD, you can have a look and try to contribute if you want.
 
 ## Commit Messages
 
@@ -49,7 +49,7 @@ To contribute new features, please create an issue or mention the feature you wa
 
 ## Bug Reports / Ask for help
 
-Read the error message, check for the update (including pre-releases), and wiki before creating an issue. At the same time, be respectful and don't argue with our developers and contributors in the development chat or GitHub issue. Otherwise your issue may got deleted and your Solar Network Account may got a strike.
+Read the error message, check for the update (including pre-releases), and wiki before creating an issue. At the same time, be respectful and don't argue with our developers and contributors in the development chat or GitHub issue. Otherwise your issue may got deleted and your LKM Account may got a strike.
 
 ## Styles of Code
 
@@ -65,4 +65,4 @@ It might confuse future contributors, cause the code hard to understand and main
 ---
 
 We appreciate every single commit you contributed (if that's written by human).
-Let's work together and create a better Solar Network!
+Let's work together and create a better LKM!

@@ -10,7 +10,7 @@ import 'package:island/posts/screens/publisher_profile.dart';
 import 'package:island/posts/widgets/compose/post_item.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 const _pubName = 'pinned';
 

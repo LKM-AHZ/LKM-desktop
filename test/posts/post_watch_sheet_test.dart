@@ -6,7 +6,7 @@ import 'package:island/core/network.dart';
 import 'package:island/posts/widgets/compose/post_watch_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// Stands in for `GET|PUT /sphere/posts/watch`, keeping the same merge
 /// semantics as the server: a write only touches the flags it carries.
@@ -44,7 +44,7 @@ class _WatchBackend {
     for (final entry in _state.entries) {'source': entry.key, ...entry.value},
   ];
 
-  SolarNetworkClient client() {
+  NetworkClient client() {
     final dio = Dio(BaseOptions(baseUrl: 'https://watch.test'));
     dio.interceptors.add(
       InterceptorsWrapper(
@@ -86,11 +86,11 @@ class _WatchBackend {
         },
       ),
     );
-    return SolarNetworkClient.fromDio(dio);
+    return NetworkClient.fromDio(dio);
   }
 }
 
-Widget _app({required SolarNetworkClient client, required Widget child}) {
+Widget _app({required NetworkClient client, required Widget child}) {
   return ProviderScope(
     retry: (count, error) => null,
     overrides: [sphereNetworkClientProvider.overrideWithValue(client)],

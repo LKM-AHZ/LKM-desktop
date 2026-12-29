@@ -14,7 +14,7 @@ import 'package:island/core/services/responsive.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_network_foundation/solar_network_foundation.dart';
+import 'package:network_foundation/network_foundation.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 @RoutePage()

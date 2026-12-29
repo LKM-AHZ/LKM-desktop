@@ -5,7 +5,7 @@ import 'package:island/core/config.dart';
 import 'package:island/core/widgets/content/cloud_file_collection.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solar_network_sdk/solar_network_sdk.dart';
+import 'package:network_sdk/network_sdk.dart';
 
 /// `CarouselView.padding` wraps every card from outside its surface, so a
 /// horizontal h both insets the leading edge by h and doubles into a 2h gap
