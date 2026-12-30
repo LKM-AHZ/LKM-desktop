@@ -171,12 +171,15 @@ class PostComposeForm extends HookConsumerWidget {
         // column. Measured from the rendered form (audience 30 + 16/8
         // padding, tags 32 + 8/12 padding, toolbar 72, writing padding
         // 12 + 16, notice 12 + 12 + 16).
-        const audienceChrome = 54.0;
+        // Audience pills now include optional column/category/board controls
+        // plus the optional-attributes hint strip. Narrow layouts wrap the
+        // pills over more rows, so reserve more vertical room there.
+        final audienceChrome = constraints.maxWidth < 520 ? 205.0 : 122.0;
         const tagsChrome = 52.0;
         const toolbarChrome = 72.0;
         const writingAreaChrome = 28.0;
         const publisherNoticeChrome = 28.0;
-        const baseChromeReserve =
+        final baseChromeReserve =
             audienceChrome +
             tagsChrome +
             toolbarChrome +
