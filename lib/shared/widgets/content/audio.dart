@@ -41,8 +41,9 @@ class _UniversalAudioState extends ConsumerState<UniversalAudio> {
     // media endpoint 307-redirects to a pre-signed storage URL, and mpv's
     // HTTP stack forwards custom headers on redirects, which makes the
     // signed URL reject the request (400/403) and playback fails.
-    final controller =
-        _playbackController ??= ref.read(mediaPlaybackProvider.notifier);
+    final controller = _playbackController ??= ref.read(
+      mediaPlaybackProvider.notifier,
+    );
     await controller!.open(
       uri: widget.uri,
       title: widget.filename,
@@ -78,7 +79,10 @@ class _UniversalAudioState extends ConsumerState<UniversalAudio> {
     super.dispose();
   }
 
-  Future<void> _togglePlay(bool isActive, MediaPlaybackController controller) async {
+  Future<void> _togglePlay(
+    bool isActive,
+    MediaPlaybackController controller,
+  ) async {
     if (!isActive) {
       await _initPlayer(autoplay: true);
     } else {
@@ -443,15 +447,6 @@ class _UniversalAudioState extends ConsumerState<UniversalAudio> {
                     color: primary.withValues(alpha: isPlaying ? 0.45 : 0.18),
                     width: 1.5,
                   ),
-                  boxShadow: isPlaying
-                      ? [
-                          BoxShadow(
-                            color: primary.withValues(alpha: 0.22),
-                            blurRadius: 32,
-                            spreadRadius: 2,
-                          ),
-                        ]
-                      : null,
                 ),
                 child: Center(
                   child: isPlaying

@@ -314,10 +314,7 @@ class _PostComposeLoadFailed extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onClose;
 
-  const _PostComposeLoadFailed({
-    required this.onRetry,
-    required this.onClose,
-  });
+  const _PostComposeLoadFailed({required this.onRetry, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -536,6 +533,14 @@ class _PostComposeEditor extends HookConsumerWidget {
     final title = originalPost != null && chrome == PostComposeChrome.page
         ? 'postEditing'.tr()
         : 'postCompose'.tr();
+    String publishLabel() {
+      if (originalPost != null) return 'postUpdate'.tr();
+      return switch (state.postType) {
+        1 => 'postPublishArticle'.tr(),
+        2 => 'postPublishBlog'.tr(),
+        _ => 'postPublish'.tr(),
+      };
+    }
 
     final isDock = chrome == PostComposeChrome.dock;
     final colorScheme = Theme.of(context).colorScheme;
@@ -568,12 +573,8 @@ class _PostComposeEditor extends HookConsumerWidget {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Icon(
-                  originalPost != null ? Symbols.edit : Symbols.upload,
-                ),
-          tooltip: originalPost != null
-              ? 'postUpdate'.tr()
-              : 'postPublish'.tr(),
+              : Icon(originalPost != null ? Symbols.edit : Symbols.upload),
+          tooltip: publishLabel(),
         );
       },
     );
@@ -601,9 +602,7 @@ class _PostComposeEditor extends HookConsumerWidget {
                   originalPost != null ? Symbols.check : Symbols.send,
                   size: 16,
                 ),
-          label: Text(
-            originalPost != null ? 'postUpdate'.tr() : 'postPublish'.tr(),
-          ),
+          label: Text(publishLabel()),
         );
       },
     );
@@ -738,10 +737,7 @@ class _PostComposeEditor extends HookConsumerWidget {
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ),
-                          if (!isMinimized) ...[
-                            previewToggle,
-                            settingsButton,
-                          ],
+                          if (!isMinimized) ...[previewToggle, settingsButton],
                           if (onToggleMinimize != null)
                             IconButton(
                               icon: Icon(
@@ -1058,8 +1054,8 @@ class ForumComposeSheet extends HookConsumerWidget {
     final activeBoards = (boards.value ?? const <LkmBoard>[])
         .where((board) => board.isActive)
         .toList(growable: false);
-    final boardId = selected.value ??
-        (activeBoards.isEmpty ? null : activeBoards.first.id);
+    final boardId =
+        selected.value ?? (activeBoards.isEmpty ? null : activeBoards.first.id);
 
     void update(String localId, _Attachment Function(_Attachment) change) {
       attachments.value = [
@@ -1200,17 +1196,19 @@ class ForumComposeSheet extends HookConsumerWidget {
               '![${attachment.name}](${filesApi.previewUrl(attachment.fileId!)})',
         ].join('\n\n');
         final id = await session.run(
-          () => ref.read(contentApiProvider).createDiscussion(
-            boardId: boardId,
-            title: heading,
-            content: withImages,
-            tags: tags.text
-                .split(',')
-                .map((tag) => tag.trim())
-                .where((tag) => tag.isNotEmpty)
-                .toSet()
-                .toList(growable: false),
-          ),
+          () => ref
+              .read(contentApiProvider)
+              .createDiscussion(
+                boardId: boardId,
+                title: heading,
+                content: withImages,
+                tags: tags.text
+                    .split(',')
+                    .map((tag) => tag.trim())
+                    .where((tag) => tag.isNotEmpty)
+                    .toSet()
+                    .toList(growable: false),
+              ),
         );
         if (context.mounted) Navigator.of(context).pop(id);
       } catch (failure) {

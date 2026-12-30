@@ -945,13 +945,6 @@ class _FloatingVideoDockState extends ConsumerState<FloatingVideoDock>
                 decoration: BoxDecoration(
                   color: const Color(0xFF09090B),
                   borderRadius: BorderRadius.circular(SolRadius.lg),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 24,
-                      offset: Offset(0, 10),
-                    ),
-                  ],
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Material(

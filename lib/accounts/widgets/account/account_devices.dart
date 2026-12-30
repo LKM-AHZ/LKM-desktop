@@ -314,13 +314,7 @@ class _LiveDot extends StatelessWidget {
       child: Container(
         width: 8,
         height: 8,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 4),
-          ],
-        ),
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
     );
   }
@@ -410,14 +404,6 @@ class _SessionDot extends StatelessWidget {
             : session.isOnline
             ? colorScheme.primary.withValues(alpha: 0.45)
             : idle,
-        boxShadow: session.isCurrent
-            ? [
-                BoxShadow(
-                  color: colorScheme.primary.withValues(alpha: 0.35),
-                  blurRadius: 5,
-                ),
-              ]
-            : null,
       ),
     );
   }

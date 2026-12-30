@@ -2662,6 +2662,8 @@
   "postNotFound": "帖子未找到",
   "postPlaceholder": "在想些什么？",
   "postPublish": "发布帖子",
+  "postPublishArticle": "发布文章",
+  "postPublishBlog": "发布博客",
   "postPublishNow": "立即发布",
   "postPublisherUnselected": "未指定组织",
   "postReferenceUnavailable": "引用的帖子不可用",

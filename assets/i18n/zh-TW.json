@@ -2585,6 +2585,8 @@
   "postNotFound": "貼文未找到",
   "postPlaceholder": "在想些什麼？",
   "postPublish": "發佈貼文",
+  "postPublishArticle": "發佈文章",
+  "postPublishBlog": "發佈部落格",
   "postPublishNow": "立即發佈",
   "postPublisherUnselected": "未指定組織",
   "postReferenceUnavailable": "引用的貼文不可用",

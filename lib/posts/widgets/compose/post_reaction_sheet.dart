@@ -480,7 +480,7 @@ class ReactionDetailsPopup extends HookConsumerWidget {
 
     final width = math.min(MediaQuery.of(context).size.width * 0.8, 480.0);
     return PopupCard(
-      elevation: 8,
+      elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
       child: SizedBox(
         width: width,

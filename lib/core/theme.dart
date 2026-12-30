@@ -347,7 +347,7 @@ ThemeData createAppTheme(Brightness brightness, AppSettings settings) {
                   : colorScheme.surfaceContainer)
               .withValues(alpha: settings.cardTransparency),
       surfaceTintColor: Colors.transparent,
-      shadowColor: colorScheme.shadow.withValues(alpha: 0.12),
+      shadowColor: Colors.transparent,
       elevation: 0,
       margin: const EdgeInsets.all(SolSpace.xs),
       shape: desktop
@@ -468,12 +468,11 @@ ThemeData createAppTheme(Brightness brightness, AppSettings settings) {
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       shape: buttonShape,
-      // Flat like the rest of the surfaces; elevation only appears as a
-      // hover/press affordance.
+      // V9 flattens every clickable surface, including hover and press.
       elevation: 0,
-      focusElevation: 1,
-      hoverElevation: 2,
-      highlightElevation: 1,
+      focusElevation: 0,
+      hoverElevation: 0,
+      highlightElevation: 0,
       extendedPadding: const EdgeInsets.symmetric(
         horizontal: SolSpace.xxl,
         vertical: SolSpace.lg,
@@ -483,8 +482,8 @@ ThemeData createAppTheme(Brightness brightness, AppSettings settings) {
     dialogTheme: DialogThemeData(
       backgroundColor: colorScheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
-      shadowColor: colorScheme.shadow.withValues(alpha: 0.18),
-      elevation: 3,
+      shadowColor: Colors.transparent,
+      elevation: 0,
       shape: const RoundedRectangleBorder(borderRadius: SolRadius.dialogRadius),
       insetPadding: const EdgeInsets.symmetric(
         horizontal: SolSpace.xxl,
@@ -524,7 +523,7 @@ ThemeData createAppTheme(Brightness brightness, AppSettings settings) {
         color: colorScheme.onInverseSurface,
       ),
       actionTextColor: colorScheme.inversePrimary,
-      elevation: 2,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(SolRadius.md),
       ),
@@ -538,8 +537,8 @@ ThemeData createAppTheme(Brightness brightness, AppSettings settings) {
     popupMenuTheme: PopupMenuThemeData(
       color: colorScheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
-      shadowColor: colorScheme.shadow.withValues(alpha: 0.18),
-      elevation: 3,
+      shadowColor: Colors.transparent,
+      elevation: 0,
       shape: _menuShape,
       menuPadding: const EdgeInsets.symmetric(vertical: SolSpace.sm),
       textStyle: textTheme.bodyMedium?.copyWith(color: onSurface),
@@ -550,7 +549,8 @@ ThemeData createAppTheme(Brightness brightness, AppSettings settings) {
           colorScheme.surfaceContainerLow,
         ),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(3),
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
         shape: const WidgetStatePropertyAll<OutlinedBorder>(_menuShape),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(vertical: SolSpace.sm),
@@ -558,6 +558,9 @@ ThemeData createAppTheme(Brightness brightness, AppSettings settings) {
       ),
     ),
     chipTheme: ChipThemeData(
+      elevation: 0,
+      pressElevation: 0,
+      shadowColor: Colors.transparent,
       backgroundColor: colorScheme.surfaceContainerHigh,
       selectedColor: colorScheme.secondaryContainer,
       secondarySelectedColor: colorScheme.secondaryContainer,

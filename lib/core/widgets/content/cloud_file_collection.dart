@@ -729,8 +729,7 @@ class _StackedCloudFileGallery extends HookWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (!isImage)
-              ColoredBox(color: colorScheme.surfaceContainerLowest),
+            if (!isImage) ColoredBox(color: colorScheme.surfaceContainerLowest),
             isBackgroundPreview ? IgnorePointer(child: entry) : entry,
             if (isBackgroundPreview)
               IgnorePointer(
@@ -753,24 +752,7 @@ class _StackedCloudFileGallery extends HookWidget {
       );
 
       final decorated = DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: depth == 0
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.14),
-                    blurRadius: 8,
-                    offset: const Offset(2, 1),
-                  ),
-                ]
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.08),
-                    blurRadius: 4,
-                    offset: const Offset(1, 0),
-                  ),
-                ],
-        ),
+        decoration: BoxDecoration(borderRadius: radius),
         child: clipped,
       );
 

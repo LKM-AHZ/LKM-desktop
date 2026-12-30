@@ -2682,6 +2682,8 @@
   "postNotFound": "Post not found",
   "postPlaceholder": "What's on your mind?",
   "postPublish": "Publish Post",
+  "postPublishArticle": "Publish Article",
+  "postPublishBlog": "Publish Blog",
   "postPublishNow": "Publish now",
   "postPublisherUnselected": "Organization Unspecified",
   "postReferenceUnavailable": "Referenced post is unavailable",

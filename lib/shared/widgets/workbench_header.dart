@@ -394,13 +394,6 @@ class WorkbenchBrand extends StatelessWidget {
                   colors: [Color(0xFF183B30), Color(0xFF102B23)],
                 ),
                 borderRadius: BorderRadius.circular(13),
-                boxShadow: [
-                  BoxShadow(
-                    color: WorkbenchPalette.hero.withValues(alpha: .24),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
               ),
               child: const Icon(
                 Symbols.wb_sunny,
