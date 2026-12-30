@@ -8,7 +8,7 @@ import { parse } from 'vue/compiler-sfc';
 function setup(status, modelValue = {}) {
   const source = readFileSync(new URL('../src/components/shared/LocalPermissionMatrix.vue', import.meta.url), 'utf8');
   const { descriptor } = parse(source);
-  const props = shallowReactive({ modelValue });
+  const props = shallowReactive({ modelValue, defaultBlocklist: ['default'] });
   let saved;
   const scope = vm.createContext({
     computed, ref,
@@ -19,7 +19,7 @@ function setup(status, modelValue = {}) {
   });
   const script = descriptor.script.content.replace('export const', 'const');
   const setupScript = descriptor.scriptSetup.content.replace(/^import .*$/gm, '');
-  const component = vm.runInContext(`${script}\n${setupScript}\n;({ policy, updatePermission, runtime, executionBlockedRoles, isolationFailureReason, permissionLocks })`, scope);
+  const component = vm.runInContext(`${script}\n${setupScript}\n;({ policy, updatePermission, runtime, executionBlockedRoles, isolationFailureReason, shellFilters, permissionLocks })`, scope);
   component.runtime.value = { os: status === 'unsupported' ? 'windows' : 'linux', sandbox: { status } };
   return {
     component,
@@ -117,4 +117,53 @@ test('choosing entire-environment execution synchronizes the hidden network perm
   component.updatePermission('member', { allow_execution: true });
   assert.deepEqual(saved().member, { filesystem_scope: 'host', allow_execution: true, allow_network: true });
   assert.deepEqual(policy('member'), saved().member);
+});
+
+test('switching Shell filters and disabling execution preserve both roles’ lists', () => {
+  const member = { shell_command_allowlist: ['pwd'] };
+  const { component, saved } = setup('detected', {
+    member,
+    admin: { shell_command_blocklist: ['echo'], shell_command_allowlist: ['git status'] },
+  });
+  const filter = () => component.shellFilters.value.admin;
+  assert.deepEqual(component.shellFilters.value.member.entries, ['default']);
+  assert.deepEqual(filter().entries, ['echo']);
+  component.updatePermission('admin', { shell_command_mode: 'allowlist' });
+  assert.deepEqual(filter().entries, ['git status']);
+  component.updatePermission('admin', { [filter().key]: ['pwd'] });
+  component.updatePermission('admin', { shell_command_mode: 'none', allow_execution: false });
+  assert.ok(!('disabled' in filter()));
+  assert.deepEqual(saved().admin.shell_command_allowlist, ['pwd']);
+  assert.deepEqual(saved().admin.shell_command_blocklist, ['echo']);
+  component.updatePermission('admin', { shell_command_allowlist: ['pwd', ' '] });
+  assert.equal(filter().mode, 'none');
+  const [inactive] = filter().invalidInactiveLists;
+  assert.equal(inactive.key, 'shell_command_allowlist');
+  assert.deepEqual(inactive.entries, ['pwd']);
+  component.updatePermission('admin', { [inactive.key]: inactive.entries });
+  assert.equal(filter().invalidInactiveLists.length, 0);
+  assert.equal(saved().admin.shell_command_mode, 'none');
+  assert.deepEqual(saved().admin.shell_command_blocklist, ['echo']);
+  component.updatePermission('admin', {
+    shell_command_mode: 'invalid',
+    shell_command_allowlist: ['pwd', ' '],
+  });
+  assert.equal(filter().invalid, true);
+  assert.equal(filter().mode, 'blocklist');
+  assert.deepEqual(filter().entries, ['default']);
+  const [inactiveWithInvalidMode] = filter().invalidInactiveLists;
+  assert.equal(inactiveWithInvalidMode.key, 'shell_command_allowlist');
+  assert.deepEqual(inactiveWithInvalidMode.entries, ['pwd']);
+  component.updatePermission('admin', { shell_command_mode: 'blocklist' });
+  assert.deepEqual(saved().admin.shell_command_allowlist, ['pwd', ' ']);
+  component.updatePermission('admin', { shell_command_mode: 'invalid' });
+  component.updatePermission('admin', { shell_command_mode: 'allowlist' });
+  assert.deepEqual(saved().admin.shell_command_allowlist, ['pwd', ' ']);
+  component.runtime.value = { os: 'linux', sandbox: { status: 'missing', backend: 'bubblewrap' } };
+  assert.equal(component.permissionLocks.value.member.execution, true);
+  assert.ok(!('disabled' in component.shellFilters.value.member));
+  component.runtime.value = null;
+  assert.ok(!('disabled' in component.shellFilters.value.member));
+  assert.ok(!('disabled' in filter()));
+  assert.deepEqual(saved().member, member);
 });

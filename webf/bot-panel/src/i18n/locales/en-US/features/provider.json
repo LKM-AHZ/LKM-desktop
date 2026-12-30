@@ -32,10 +32,6 @@
       "model": "System One model ID, such as jev-latest, jev-preview, or the provider's model name.",
       "customHeaders": "HTTP headers added by LKMBot to decision requests."
     },
-    "openaiDecisionHints": {
-      "apiBase": "OpenAI API base URL, https://api.openai.com/v1 by default. /decisions is appended unless the URL already ends with it.",
-      "model": "OpenAI Decisions currently supports gpt-6-luna."
-    },
     "deepseekTtsHints": {
       "apiBase": "DeepSeek TTS API base URL, https://api.deepseek.com/v1 by default. /tools/tts is appended automatically; do not add another /v1."
     },

@@ -44,6 +44,7 @@ import {
   type ModelScopeSyncRequest,
   type PipInstallRequest,
   type PluginVersionSupportRequest,
+  type PluginRuntimeStatus,
   type PluginValidateRepoRequest,
   type PluginConfigFileDeleteRequest,
   type ProviderConfigRequest,
@@ -1104,6 +1105,17 @@ export const logApi = {
 };
 
 export const pluginApi = {
+  failed() {
+    return typed<OpenConfig>(openApiV1.listFailedPlugins());
+  },
+  runtime(pluginId: string, signal?: AbortSignal) {
+    return typed<PluginRuntimeStatus>(
+      openApiV1.getPluginRuntime({ path: { plugin_id: pluginId }, signal }),
+    );
+  },
+  install(token: string, approve: boolean) {
+    return typed<OpenConfig>(openApiV1.installPlugin({ body: { token, approve } }));
+  },
   list(params?: { include_reserved?: boolean; enabled?: boolean }) {
     return typed<any[]>(openApiV1.listPlugins({ query: params }));
   },
@@ -1224,9 +1236,9 @@ export const pluginApi = {
       openApiV1.getPluginChangelogById({ query: { plugin_id: pluginId } }),
     );
   },
-  async installUpload(formData: FormData) {
+  async validateUpload(formData: FormData) {
     // fetchWithAuth 也会补前缀，这里显式包一层以保持"直连 URL 一律 apiUrl"的一致读法。
-    const response = await fetchWithAuth(apiUrl('/api/v1/plugins/install/upload'), {
+    const response = await fetchWithAuth(apiUrl('/api/v1/plugins/validate/upload'), {
       method: 'POST',
       body: formData,
     });
@@ -1356,6 +1368,11 @@ export const knowledgeApi = {
         path: { kb_id: kbId },
         body: payload as any,
       }),
+    );
+  },
+  tasks(kbId: string) {
+    return typed<any>(
+      openApiV1.listKnowledgeTasks({ path: { kb_id: kbId }, timeout: 15000 }),
     );
   },
   task(taskId: string) {

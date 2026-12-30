@@ -160,7 +160,7 @@
 <script setup lang="ts">
 type ProviderOption = { id: string; embedding_model?: string; rerank_model?: string };
 import { ref, watch, onMounted } from 'vue'
-import { knowledgeApi, providerApi } from '@/api/v1'
+import { knowledgeApi, providerApi, type OpenConfig } from '@/api/v1'
 import { useModuleI18n } from '@/i18n/composables'
 
 const { tm: t } = useModuleI18n('features/knowledge-base/detail')
@@ -169,7 +169,9 @@ const props = defineProps<{
   kb: any
 }>()
 
-const emit = defineEmits(['updated'])
+const emit = defineEmits<{
+  (event: 'updated', saved: OpenConfig): void
+}>()
 
 // 状态
 const saving = ref(false)
@@ -282,7 +284,7 @@ const saveSettings = async () => {
 
     if (response.data.status === 'ok') {
       showSnackbar(t('settings.saveSuccess'))
-      emit('updated')
+      emit('updated', response.data.data)
     } else {
       showSnackbar(response.data.message || t('settings.saveFailed'), 'error')
     }

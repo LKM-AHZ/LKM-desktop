@@ -617,6 +617,14 @@ export type PluginValidateRepoRequest = {
     repository?: string;
     url?: string;
     proxy?: string;
+    /**
+     * Retain the validated package for confirmation instead of only inspecting metadata.
+     */
+    stage?: boolean;
+    download_url?: string;
+    install_method?: string;
+    registry_url?: (string) | null;
+    market_plugin_id?: string;
 };
 
 export type PluginVersionSupportRequest = {
@@ -3937,3 +3945,108 @@ export type GetChatViewActionApiV1ChatViewsViewIdActionsInteractionIdGetData = {
 export type GetChatViewActionApiV1ChatViewsViewIdActionsInteractionIdGetResponse = (unknown);
 
 export type GetChatViewActionApiV1ChatViewsViewIdActionsInteractionIdGetError = (HTTPValidationError);
+
+export type PluginPermissionReview = {
+    runtime_kind: 'in_process' | 'sdk';
+    token: string;
+    name: string;
+    author: string;
+    version: string;
+    previous_version: (string) | null;
+    capabilities: Array<{
+        id: string;
+        type: 'basic' | 'special';
+        required: boolean;
+        granted: boolean;
+        added: boolean;
+        targets: Array<(string)>;
+    }>;
+};
+
+/**
+ * Timestamps use Unix seconds. Durations use monotonic seconds. Counters reset on plugin reload.
+ */
+export type PluginRuntimeStatus = {
+    kind: 'in_process' | 'sdk';
+    state: 'starting' | 'waiting_connection' | 'waiting_dependency' | 'ready' | 'restarting' | 'disconnected' | 'circuit_open' | 'stopped' | 'failed';
+    started_at: (number) | null;
+    uptime_seconds: (number) | null;
+    calls: {
+        total: number;
+        failed: number;
+        cancelled: number;
+        active: number;
+        oldest: Array<{
+            id: string;
+            operation: string;
+            elapsed_seconds: number;
+        }>;
+    };
+    last_error: {
+        at: number;
+        code: string;
+        operation?: string;
+        invocation_id?: string;
+    } | null;
+    runner?: {
+        transport: 'stdio' | 'websocket';
+        protocol_version: (number) | null;
+        sdk_version: (string) | null;
+        supported_sdk_versions: string;
+        last_heartbeat_at: (number) | null;
+        missed_heartbeats: number;
+        restart_count: number;
+        next_retry_at: (number) | null;
+        last_exit_code: (number) | null;
+    };
+};
+
+/**
+ * The package is held for ten minutes.
+ */
+export type StagedPlugin = {
+    permission_review: PluginPermissionReview;
+};
+
+export type GetPluginRuntimeData = {
+    path: {
+        plugin_id: string;
+    };
+};
+
+export type GetPluginRuntimeResponse = (((SuccessEnvelope & {
+    data?: PluginRuntimeStatus;
+}) | ErrorEnvelope));
+
+export type GetPluginRuntimeError = unknown;
+
+export type ValidatePluginUploadData = {
+    body: PluginUploadInstallRequest;
+};
+
+export type ValidatePluginUploadResponse = (((SuccessEnvelope & {
+    data?: StagedPlugin;
+}) | ErrorEnvelope));
+
+export type ValidatePluginUploadError = unknown;
+
+export type InstallPluginData = {
+    body: {
+        token: string;
+        approve: boolean;
+    };
+};
+
+export type InstallPluginResponse = ((SuccessEnvelope | ErrorEnvelope));
+
+export type InstallPluginError = unknown;
+
+export type ListKnowledgeTasksData = {
+    path: {
+        kb_id: string;
+    };
+};
+
+export type ListKnowledgeTasksResponse = (SuccessEnvelope);
+
+export type ListKnowledgeTasksError = unknown;

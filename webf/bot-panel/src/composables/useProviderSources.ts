@@ -176,7 +176,7 @@ export function useProviderSources(options: UseProviderSourcesOptions) {
         }
       }
       return {
-        type: 'configured',
+        type: 'configured' as const,
         provider,
         metadata: displayMetadata,
         hasModelMetadata: Boolean(metadata)
@@ -191,7 +191,7 @@ export function useProviderSources(options: UseProviderSourcesOptions) {
       .map((item: any) => {
         const name = typeof item === 'string' ? item : item?.name
         return {
-          type: 'available',
+          type: 'available' as const,
           model: name,
           metadata: typeof item === 'object' ? item?.metadata : getModelMetadata(name),
           hasModelMetadata: Boolean(typeof item === 'object' ? item?.metadata : getModelMetadata(name))
@@ -388,7 +388,8 @@ export function useProviderSources(options: UseProviderSourcesOptions) {
       minimax_tts_api: 'text_to_speech',
       volcengine_tts: 'text_to_speech',
       system_one_decision: 'decision',
-      openai_decision: 'decision'
+      openai_decision: 'decision',
+      gemini_decision: 'decision'
     }
     return oldVersionProviderTypeMapping[provider.type]
   }
@@ -472,7 +473,7 @@ export function useProviderSources(options: UseProviderSourcesOptions) {
     }
   }
 
-  function addProviderSource(templateKey: string) {
+  function addProviderSource(templateKey: string, { draftOnly = false } = {}) {
     const template = providerTemplates.value[templateKey]
     if (!template) {
       showMessage('未找到对应的模板配置', 'error')
@@ -489,6 +490,7 @@ export function useProviderSources(options: UseProviderSourcesOptions) {
       enable: true
     })
 
+    if (draftOnly) return newSource
     newSource[unsavedProviderSourceMarker] = true
     providerSources.value.push(newSource)
     selectedProviderSource.value = newSource

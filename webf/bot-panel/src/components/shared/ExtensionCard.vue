@@ -473,6 +473,7 @@ const openView = () => {
   <!-- 卸载确认对话框 -->
   <UninstallConfirmDialog
     v-model="showUninstallDialog"
+    :external="extension.external"
     @confirm="handleUninstallConfirm"
   />
 </template>

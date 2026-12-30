@@ -1,3 +1,4 @@
+import { decidePluginReview, reviewPluginInstall } from "./reviewPluginInstall";
 import { commandApi, pluginApi } from "@/api/v1";
 import { pluginSidebarState } from "@/composables/usePluginSidebarItems";
 import { useModuleI18n } from "@/i18n/composables";
@@ -130,19 +131,7 @@ export const useExtensionPage = (initialTab = "installed") => {
   const pluginSearch = ref("");
   const loading_ = ref(false);
 
-  const installUrlValidation = reactive({
-    validating: false,
-    status: "idle",
-    message: "",
-    version: "",
-    metadata: null,
-  });
-
-  // LKMBot 版本范围不兼容警告对话框
-  const versionSupportDialog = reactive({
-    show: false,
-    message: "",
-  });
+  const validatingRepo = ref(false);
 
   // 卸载插件确认对话框（列表模式用）
   const showUninstallDialog = ref(false);
@@ -480,7 +469,8 @@ export const useExtensionPage = (initialTab = "installed") => {
     try {
       const res = await pluginApi.update(extensionName, {
         proxy: getRepositoryProxy(ext?.repo || ext?.install_source?.repo),
-      });
+      }).then(reviewPluginInstall);
+      if (!res) return resetLoadingDialog();
 
       if (res.data.status === "error") {
         onLoadingDialogResult(2, res.data.message, -1);
@@ -565,7 +555,19 @@ export const useExtensionPage = (initialTab = "installed") => {
       }
 
       const results = res.data.data?.results || [];
-      const failures = results.filter((r) => r.status !== "ok");
+      for (const result of results) {
+        if (!result.permission_review) continue;
+        try {
+          const decision = await decidePluginReview(result.permission_review);
+          result.status = decision?.data.status ?? "skipped";
+          result.message = decision?.data.message;
+        } catch (error) {
+          result.status = "error";
+          result.message = resolveErrorMessage(error, tm("messages.installFailed"));
+        }
+      }
+      const skipped = results.filter((r) => r.status === "skipped").length;
+      const failures = results.filter((r) => !["ok", "skipped"].includes(r.status));
       try {
         await getExtensions();
       } catch (err) {
@@ -575,7 +577,7 @@ export const useExtensionPage = (initialTab = "installed") => {
       }
 
       if (failures.length === 0) {
-        onLoadingDialogResult(1, tm("messages.updateAllSuccess"));
+        onLoadingDialogResult(1, skipped ? tm("dialogs.permissions.skipped", { count: skipped }) : tm("messages.updateAllSuccess"));
       } else {
         const failureText = tm("messages.updateAllFailed", {
           failed: failures.length,
@@ -790,41 +792,6 @@ export const useExtensionPage = (initialTab = "installed") => {
     isGithubArchiveUrl(extension_url.value),
   );
 
-  const resetInstallUrlValidation = () => {
-    installUrlValidation.validating = false;
-    installUrlValidation.status = "idle";
-    installUrlValidation.message = "";
-    installUrlValidation.version = "";
-    installUrlValidation.metadata = null;
-  };
-
-  const validatePluginRepo = async (payload) => {
-    const res = await pluginApi.validateRepo(payload);
-    if (res.data.status === "error") {
-      throw new Error(res.data.message || tm("messages.pluginValidateFailed"));
-    }
-    return {
-      data: res.data.data || {},
-      message: res.data.message || tm("messages.pluginValidateSuccess"),
-    };
-  };
-
-  const buildInstallRepoValidationPayload = () => {
-    const url = String(extension_url.value || "").trim();
-    if (!url) {
-      return null;
-    }
-    return {
-      url,
-      proxy: getRepositoryProxy(url),
-    };
-  };
-
-  const showVersionSupportWarning = (message) => {
-    versionSupportDialog.message = message;
-    versionSupportDialog.show = true;
-  };
-
   const refreshExtensionsAfterInstallFailure = async () => {
     try {
       await getExtensions();
@@ -836,56 +803,14 @@ export const useExtensionPage = (initialTab = "installed") => {
     }
   };
 
-  const continueInstallIgnoringVersionWarning = async () => {
-    versionSupportDialog.show = false;
-    await newExtension(true);
-  };
-
-  const cancelInstallOnVersionWarning = () => {
-    versionSupportDialog.show = false;
-  };
-
   const handleInstallResponse = async (resData) => {
-    if (
-      resData.status === "warning" &&
-      resData.data?.warning_type === "bot_version_unsupported"
-    ) {
-      toast(resData.message, "warning");
-      showVersionSupportWarning(resData.message);
-      await refreshExtensionsAfterInstallFailure();
-      return false;
-    }
-
-    if (resData.status === "error") {
+    if (resData.status !== "ok") {
       toast(resData.message, "error");
       await refreshExtensionsAfterInstallFailure();
       return false;
     }
 
     return true;
-  };
-
-  const performInstallRequest = async ({ source, ignoreVersionCheck }) => {
-    const shouldIgnoreVersionCheck = ignoreVersionCheck === true;
-    if (source === "file") {
-      const formData = new FormData();
-      formData.append("file", upload_file.value);
-      formData.append("ignore_version_check", String(shouldIgnoreVersionCheck));
-      return pluginApi.installUpload(formData);
-    }
-
-    const payload = {
-      url: extension_url.value,
-      proxy: getRepositoryProxy(extension_url.value),
-      ignore_version_check: shouldIgnoreVersionCheck,
-    };
-
-    if (!installUsesRepositorySource.value) {
-      return pluginApi.installUrl(payload);
-    }
-    return isGithubArchiveUrl(extension_url.value)
-      ? pluginApi.installGithub(payload)
-      : pluginApi.installGit(payload);
   };
 
   const finalizeSuccessfulInstall = async (resData, source) => {
@@ -907,8 +832,8 @@ export const useExtensionPage = (initialTab = "installed") => {
     await checkAndPromptConflicts();
   };
 
-  const newExtension = async (ignoreVersionCheck = false) => {
-    const shouldIgnoreVersionCheck = ignoreVersionCheck === true;
+  const newExtension = async () => {
+    if (loading_.value) return;
     if (extension_url.value === "" && upload_file.value === null) {
       toast(tm("messages.fillUrlOrFile"), "error");
       return;
@@ -919,63 +844,44 @@ export const useExtensionPage = (initialTab = "installed") => {
       return;
     }
     const source = upload_file.value !== null ? "file" : "url";
+    const url = selectedInstallSourceUrl.value;
+    if (source === "url" && !installUsesRepositorySource.value) {
+      toast(tm("messages.invalidRepositoryUrl"), "error");
+      return;
+    }
     loading_.value = true;
-
     try {
-      if (source === "url") {
-        if (!installUsesRepositorySource.value) {
-          toast(tm("messages.invalidRepositoryUrl"), "error");
-          loading_.value = false;
-          return;
-        }
-
-        const validationPayload = buildInstallRepoValidationPayload();
-        if (!validationPayload) {
-          toast(tm("messages.fillUrlOrFile"), "error");
-          loading_.value = false;
-          return;
-        }
-        installUrlValidation.validating = true;
-        installUrlValidation.status = "loading";
-        installUrlValidation.message = tm("messages.validatingPlugin");
-        installUrlValidation.version = "";
-        installUrlValidation.metadata = null;
-        try {
-          const { data, message } = await validatePluginRepo(validationPayload);
-          installUrlValidation.status = "valid";
-          installUrlValidation.message = message;
-          installUrlValidation.version = data.version || "";
-          installUrlValidation.metadata = data;
-        } catch (error) {
-          const message = resolveErrorMessage(
-            error,
-            tm("messages.pluginValidateFailed"),
-          );
-          installUrlValidation.status = "error";
-          installUrlValidation.message = message;
-          toast(message, "error");
-          loading_.value = false;
-          return;
-        } finally {
-          installUrlValidation.validating = false;
-        }
+      let res;
+      if (source === "file") {
+        const form = new FormData();
+        form.append("file", upload_file.value);
+        res = await pluginApi.validateUpload(form);
+      } else {
+        validatingRepo.value = true;
+        res = await pluginApi.validateRepo({
+          url,
+          proxy: getRepositoryProxy(url),
+          stage: true,
+        });
+        validatingRepo.value = false;
       }
-
-      const res = await performInstallRequest({
-        source,
-        ignoreVersionCheck: shouldIgnoreVersionCheck,
-      });
-      loading_.value = false;
-
+      if (res.data.data?.permission_review) {
+        res = await decidePluginReview(res.data.data.permission_review);
+        if (!res) return;
+      } else if (res.data.status === "ok") {
+        throw new Error(tm("messages.pluginValidateFailed"));
+      }
       const canContinue = await handleInstallResponse(res.data);
       if (!canContinue) return;
 
       await finalizeSuccessfulInstall(res.data, source);
     } catch (err) {
-      loading_.value = false;
       const message = resolveErrorMessage(err, tm("messages.installFailed"));
       toast(message, "error");
       await refreshExtensionsAfterInstallFailure();
+    } finally {
+      validatingRepo.value = false;
+      loading_.value = false;
     }
   };
 
@@ -1037,13 +943,6 @@ export const useExtensionPage = (initialTab = "installed") => {
   });
 
   watch(
-    [() => dialog.value, () => extension_url.value, () => uploadTab.value],
-    () => {
-      resetInstallUrlValidation();
-    },
-  );
-
-  watch(
     () => route.hash,
     (newHash) => {
       if (isValidTab(route.meta.extensionTab)) return;
@@ -1085,8 +984,7 @@ export const useExtensionPage = (initialTab = "installed") => {
     changelogDialog,
     pluginSearch,
     loading_,
-    installUrlValidation,
-    versionSupportDialog,
+    validatingRepo,
     showUninstallDialog,
     extension_url,
     dialog,
@@ -1118,8 +1016,6 @@ export const useExtensionPage = (initialTab = "installed") => {
     viewChangelog,
     openInstallDialog,
     closeInstallDialog,
-    continueInstallIgnoringVersionWarning,
-    cancelInstallOnVersionWarning,
     newExtension,
     selectedInstallSourceUrl,
     installUsesRepositorySource,

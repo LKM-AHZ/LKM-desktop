@@ -46,8 +46,7 @@ const {
   updateAllConfirmDialog,
   changelogDialog,
   loading_,
-  installUrlValidation,
-  versionSupportDialog,
+  validatingRepo,
   showUninstallDialog,
   extension_url,
   dialog,
@@ -65,8 +64,6 @@ const {
   updatePluginLogLevel,
   pluginLogLevelSaving,
   closeInstallDialog,
-  continueInstallIgnoringVersionWarning,
-  cancelInstallOnVersionWarning,
   newExtension,
   selectedUpdateExtension,
   selectedUpdateSourceUrl,
@@ -375,31 +372,6 @@ const updateDialogPluginLogo = computed(() => {
     </v-card>
   </v-dialog>
 
-  <!-- 版本不兼容警告对话框 -->
-  <v-dialog v-model="versionSupportDialog.show" width="520" persistent>
-    <v-card>
-      <v-card-title class="text-h3 pa-4 pb-0 pl-6 d-flex align-center">
-        <v-icon color="warning" class="mr-2">mdi-alert</v-icon>
-        {{ tm("dialogs.versionSupport.title") }}
-      </v-card-title>
-      <v-card-text>
-        <div class="mb-2">{{ tm("dialogs.versionSupport.message") }}</div>
-        <div class="text-medium-emphasis">
-          {{ versionSupportDialog.message }}
-        </div>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer></v-spacer>
-        <v-btn color="grey" variant="text" @click="cancelInstallOnVersionWarning">
-          {{ tm("dialogs.versionSupport.cancel") }}
-        </v-btn>
-        <v-btn color="warning" variant="tonal" @click="continueInstallIgnoringVersionWarning">
-          {{ tm("dialogs.versionSupport.confirm") }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
-
   <!-- 上传插件对话框 -->
   <v-dialog v-model="dialog" width="500">
     <div
@@ -472,43 +444,9 @@ const updateDialogPluginLogo = computed(() => {
                   placeholder="https://github.com/owner/repo or git@host:owner/repo.git"
                 ></v-text-field>
 
-                <v-alert
-                  v-if="installUrlValidation.status === 'error'"
-                  type="error"
-                  variant="tonal"
-                  density="comfortable"
-                  class="market-install-alert mb-4"
-                >
-                  {{ installUrlValidation.message }}
-                </v-alert>
-                <div
-                  v-else-if="
-                    installUrlValidation.validating ||
-                    installUrlValidation.status === 'valid'
-                  "
-                  class="d-flex align-center text-caption text-medium-emphasis mb-4"
-                  style="gap: 8px"
-                >
-                  <v-progress-circular
-                    v-if="installUrlValidation.validating"
-                    indeterminate
-                    size="16"
-                    width="2"
-                    color="primary"
-                  />
-                  <v-icon
-                    v-else
-                    icon="mdi-check-circle"
-                    size="16"
-                    color="success"
-                  />
-                  <span>
-                    {{ installUrlValidation.message }}
-                    <span v-if="installUrlValidation.version">
-                      · {{ tm("table.headers.version") }}:
-                      {{ installUrlValidation.version }}
-                    </span>
-                  </span>
+                <div v-if="validatingRepo" class="d-flex align-center ga-2 text-caption mb-4">
+                  <v-progress-circular indeterminate size="16" width="2" color="primary" />
+                  {{ tm("messages.validatingPlugin") }}
                 </div>
 
                 <v-alert
@@ -537,8 +475,8 @@ const updateDialogPluginLogo = computed(() => {
         <v-btn
           color="primary"
           variant="text"
-          :loading="loading_ || installUrlValidation.validating"
-          :disabled="loading_ || installUrlValidation.validating"
+          :loading="loading_"
+          :disabled="loading_"
           @click="newExtension()"
           >{{ tm("buttons.install") }}</v-btn
         >

@@ -169,7 +169,7 @@
             {{ sourceError }}
           </v-alert>
           <div :inert="savingSource">
-            <AstrBotConfig
+            <BotConfig
               :key="sourceDraft.id"
               :iterable="sourceDraft"
               :metadata="sourceFormSchema"
@@ -216,7 +216,7 @@ import { useModuleI18n } from '@/i18n/composables';
 import { useProviderSources } from '@/composables/useProviderSources';
 import ProviderModelsPanel from '@/components/provider/ProviderModelsPanel.vue';
 import ProviderSourceDialog from '@/components/provider/ProviderSourceDialog.vue';
-import AstrBotConfig from '@/components/shared/AstrBotConfig.vue';
+import BotConfig from '@/components/shared/BotConfig.vue';
 
 defineProps<{ disabled?: boolean }>();
 const emit = defineEmits<{ 'update:busy': [value: boolean]; skip: []; continue: [] }>();

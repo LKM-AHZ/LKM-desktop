@@ -10,6 +10,7 @@ import {
 import DOMPurify from "dompurify";
 import MarkdownIt from "markdown-it-ts";
 import defaultPluginIcon from "@/assets/favicon.svg";
+import PluginRuntimeInfo from "@/components/extension/PluginRuntimeInfo.vue";
 import { pluginApi } from "@/api/v1";
 import { usePluginI18n } from "@/utils/pluginI18n";
 import PluginPlatformChip from "@/components/shared/PluginPlatformChip.vue";
@@ -783,6 +784,12 @@ onBeforeUnmount(() => {
         </p>
       </v-card-text>
     </v-card>
+
+    <PluginRuntimeInfo
+      v-if="pluginData?.root_dir_name || pluginData?.name"
+      :key="pluginData.root_dir_name || pluginData.name"
+      :plugin-id="pluginData.root_dir_name || pluginData.name"
+    />
 
     <section
       v-if="groupedComponentSections.length"

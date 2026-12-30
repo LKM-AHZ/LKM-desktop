@@ -117,8 +117,8 @@ test("vite base 由 VITE_BASE_PATH 驱动；内嵌构建改用相对/空基址",
   assert.match(config, /rewrite:/);
 });
 
-// 面板已迁入 webf：构建产物是单文件小程序，不再落 bot 的静态目录。
-test("build checks types; embedded output is a single inlined chunk", () => {
+// 面板已迁入 webf：内嵌构建保留懒加载，独立构建仍输出到 dist。
+test("build checks types; embedded output retains lazy chunks in desktop assets", () => {
   const pkg = JSON.parse(
     readFileSync(new URL("../package.json", import.meta.url), "utf8"),
   );
@@ -131,6 +131,7 @@ test("build checks types; embedded output is a single inlined chunk", () => {
     new URL("../vite.config.ts", import.meta.url),
     "utf8",
   );
-  assert.match(config, /outDir:\s*'\.\/dist'/);
-  assert.match(config, /inlineDynamicImports:\s*true/);
+  assert.ok(config.includes("embedded ? '../../assets/webf/bot-panel' : './dist'"));
+  assert.match(config, /modulePreload:\s*!embedded/);
+  assert.doesNotMatch(config, /inlineDynamicImports:\s*true/);
 });
