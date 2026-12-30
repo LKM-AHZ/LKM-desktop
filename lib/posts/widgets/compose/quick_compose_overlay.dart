@@ -502,22 +502,7 @@ class _QuickComposeDockState extends ConsumerState<_QuickComposeDock>
                   curve: Curves.easeOutCubic,
                   width: targetWidth,
                   height: targetHeight,
-                  decoration: BoxDecoration(
-                    borderRadius: dockRadius,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.18),
-                        blurRadius: 32,
-                        spreadRadius: 2,
-                        offset: const Offset(0, 10),
-                      ),
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
+                  decoration: BoxDecoration(borderRadius: dockRadius),
                   child: Material(
                     color: colorScheme.surfaceContainerLow,
                     shape: const RoundedRectangleBorder(

@@ -139,10 +139,7 @@ class ComposeAudienceBar extends HookConsumerWidget {
                     if (state.coauthors.value.any((e) => e.id == picked.id)) {
                       return;
                     }
-                    state.coauthors.value = [
-                      ...state.coauthors.value,
-                      picked,
-                    ];
+                    state.coauthors.value = [...state.coauthors.value, picked];
                     setSheetState(() {});
                   },
                 ),
@@ -435,7 +432,7 @@ class ComposeInlineMetadataFields extends HookConsumerWidget {
                   debounceDuration: const Duration(milliseconds: 280),
                   decorationBuilder: (context, child) => Material(
                     color: colorScheme.surfaceContainerHigh,
-                    elevation: 8,
+                    elevation: 0,
                     borderRadius: SolRadius.menuRadius,
                     clipBehavior: Clip.antiAlias,
                     child: child,
@@ -511,13 +508,17 @@ class ComposeInlineMetadataFields extends HookConsumerWidget {
             enabled: enabled,
             tooltip: 'categories'.tr(),
             onSelected: (category) {
-              final exists = state.categories.value.contains(category);
-              state.categories.value = exists
-                  ? state.categories.value.where((c) => c != category).toList()
-                  : [...state.categories.value, category];
+              // Categories are optional and single-select: picking the current
+              // one again clears it, picking another replaces it.
+              final exists = state.categories.value.any(
+                (c) => c.id == category.id || c.slug == category.slug,
+              );
+              state.categories.value = exists ? const [] : [category];
             },
             itemBuilder: (context) => availableCategories.map((category) {
-              final isSelected = state.categories.value.contains(category);
+              final isSelected = state.categories.value.any(
+                (c) => c.id == category.id || c.slug == category.slug,
+              );
               return PopupMenuItem<SnPostCategory>(
                 value: category,
                 child: Row(

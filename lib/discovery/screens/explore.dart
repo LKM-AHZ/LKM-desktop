@@ -1697,13 +1697,6 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
       decoration: const BoxDecoration(
         color: Color(0xFFFBFCF8),
         borderRadius: BorderRadius.vertical(top: Radius.circular(27)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x73061A12),
-            blurRadius: 48,
-            offset: Offset(0, -18),
-          ),
-        ],
       ),
       child: SingleChildScrollView(
         child: Column(

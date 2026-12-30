@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/content_api.dart';
 import 'package:island/discovery/pods/explore_content_pods.dart';
 import 'package:island/discovery/widgets/explore_theme.dart';
+import 'package:island/posts/pods/post_categories.dart';
 import 'package:island/posts/screens/post_detail.dart'
     show contentBoardsProvider;
 import 'package:island/route.gr.dart';
@@ -46,6 +47,7 @@ class _ExploreRailState extends ConsumerState<ExploreRail> {
   final _scroll = ScrollController();
   bool _hotBoardsExpanded = true;
   bool _followedExpanded = true;
+  bool _categoriesExpanded = true;
   bool _tagsExpanded = true;
 
   @override
@@ -58,6 +60,8 @@ class _ExploreRailState extends ConsumerState<ExploreRail> {
   Widget build(BuildContext context) {
     final boardsAsync = ref.watch(contentBoardsProvider);
     final followedAsync = ref.watch(exploreFollowedBoardsProvider);
+    final categoriesAsync = ref.watch(postCategoriesProvider);
+    final popularTagsAsync = ref.watch(popularPostTagsProvider);
     final boards = boardsAsync.value ?? const <LkmBoard>[];
     final boardCount = <String, int>{};
     for (final item in widget.items) {
@@ -95,6 +99,12 @@ class _ExploreRailState extends ConsumerState<ExploreRail> {
       for (final selected in widget.selectedTags)
         if (!tagCounts.containsKey(selected)) selected,
     ];
+    final recommendedTags = <String>[
+      ...quickTags,
+      for (final tag in popularTagsAsync.value?.items ?? const [])
+        if (tag.slug.trim().isNotEmpty && !quickTags.contains(tag.slug))
+          tag.slug,
+    ].take(16).toList(growable: false);
 
     final weekAgo = DateTime.now().subtract(const Duration(days: 7));
     final weekly = widget.items
@@ -207,7 +217,63 @@ class _ExploreRailState extends ConsumerState<ExploreRail> {
           ),
           _RailDivider(),
           _RailBlock(
-            title: '快速标签',
+            title: '内容分类',
+            icon: Symbols.sell,
+            iconColor: ExplorePalette.violet,
+            subtitle: '社区原生的帖子分类，点击查看分类内容',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: _categoriesExpanded
+                      ? categoriesAsync.when(
+                          loading: () => const _FollowSkeleton(),
+                          error: (_, _) => _InlineError(
+                            message: '暂时无法读取内容分类',
+                            onRetry: () =>
+                                ref.invalidate(postCategoriesProvider),
+                          ),
+                          data: (pagination) {
+                            final categories = pagination.items;
+                            if (categories.isEmpty) {
+                              return const _EmptyHint(text: '社区还没有创建内容分类。');
+                            }
+                            return Column(
+                              children: [
+                                for (final category in categories)
+                                  _CategoryRow(
+                                    label: category.categoryTranslationKey.tr(),
+                                    usage: category.usage,
+                                    onTap: () => context.router.push(
+                                      PostCategoryDetailRoute(
+                                        slug: category.slug,
+                                        isCategory: true,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+                _CollapseButton(
+                  expanded: _categoriesExpanded,
+                  expandedLabel: '收起分类',
+                  collapsedLabel: '展开分类',
+                  onTap: () => setState(
+                    () => _categoriesExpanded = !_categoriesExpanded,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _RailDivider(),
+          _RailBlock(
+            title: '推荐标签',
             icon: Symbols.tag,
             iconColor: ExplorePalette.violet,
             subtitle: '勾选后只看带这些标签的帖子',
@@ -220,7 +286,7 @@ class _ExploreRailState extends ConsumerState<ExploreRail> {
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.topCenter,
                   child: _tagsExpanded
-                      ? quickTags.isEmpty
+                      ? recommendedTags.isEmpty
                             ? const _EmptyHint(text: '等到有带标签的讨论出现，这里会列出热门话题。')
                             : Padding(
                                 padding: const EdgeInsets.only(
@@ -231,7 +297,7 @@ class _ExploreRailState extends ConsumerState<ExploreRail> {
                                   spacing: 6,
                                   runSpacing: 6,
                                   children: [
-                                    for (final tag in quickTags)
+                                    for (final tag in recommendedTags)
                                       _QuickTagChip(
                                         label: tag,
                                         checked: widget.selectedTags.contains(
@@ -618,6 +684,61 @@ class _FollowedBoardRow extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({
+    required this.label,
+    required this.usage,
+    required this.onTap,
+  });
+
+  final String label;
+  final int usage;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        child: Row(
+          children: [
+            const Icon(Symbols.sell, size: 15, color: ExplorePalette.violet),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: ExplorePalette.ink,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (usage > 0)
+              Text(
+                '$usage 篇',
+                style: const TextStyle(
+                  color: ExplorePalette.faint,
+                  fontSize: 10.3,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            const Icon(
+              Symbols.chevron_right,
+              size: 15,
+              color: ExplorePalette.faint,
+            ),
+          ],
         ),
       ),
     );

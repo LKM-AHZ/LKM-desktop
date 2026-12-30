@@ -453,18 +453,6 @@ class _AttachmentWaterfallHoverFrameState
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          boxShadow: _hovering
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.28),
-                    blurRadius: 14,
-                    spreadRadius: 1,
-                    offset: const Offset(0, 5),
-                  ),
-                ]
-              : const [],
-        ),
         child: Stack(
           fit: StackFit.passthrough,
           children: [
