@@ -279,6 +279,32 @@ void main() {
     while (tester.takeException() != null) {}
   }
 
+  testWidgets('overflowing rooms fade at the edge and remain scrollable', (
+    tester,
+  ) async {
+    await pumpList(
+      tester,
+      const Size(400, 800),
+      rooms: List.generate(30, (i) => _room('r$i', 'Room $i')),
+    );
+
+    final list = find.ancestor(
+      of: find.byType(ChatRoomListTile).first,
+      matching: find.byType(CustomScrollView),
+    );
+    expect(
+      find.ancestor(of: list, matching: find.byType(ShaderMask)),
+      findsOneWidget,
+    );
+    final controller = tester.widget<CustomScrollView>(list).controller!;
+    controller.jumpTo(250);
+    await tester.pump();
+    await tester.pump();
+    expect(controller.offset, closeTo(250, 1));
+    expect(tester.takeException(), isNull);
+    await disposeTree(tester);
+  });
+
   testWidgets('narrow: the rooms render under the split glass header', (
     tester,
   ) async {

@@ -39,6 +39,7 @@ import "package:path_provider/path_provider.dart";
 import "package:record/record.dart" as rec;
 import "package:island/shared/widgets/alert.dart";
 import "package:island/shared/widgets/pill_surface.dart";
+import "package:island/shared/widgets/scroll_edge_fade.dart";
 import "package:island/shared/widgets/typeahead_enter_handler.dart";
 import "package:styled_widget/styled_widget.dart";
 import "package:material_symbols_icons/symbols.dart";
@@ -1292,33 +1293,37 @@ class _AttachmentPreviewStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: SolSpace.md),
-      scrollDirection: Axis.horizontal,
-      itemCount: attachments.length,
-      itemBuilder: (context, idx) {
-        return SizedBox(
-          width: 180,
-          child: AttachmentPreview(
-            isCompact: true,
-            item: attachments[idx],
-            progress: attachmentProgress['chat-upload']?[idx],
-            isUploading:
-                attachmentProgress['chat-upload']?.containsKey(idx) ?? false,
-            onRequestUpload: () =>
-                onUploadAttachment(idx, encryptKey: roomEncryptKey),
-            onCancelUpload: () => onCancelUploadAttachment(idx),
-            onDelete: () => onDeleteAttachment(idx),
-            onUpdate: (value) {
-              final clone = List<UniversalFile>.of(attachments);
-              clone[idx] = value;
-              onAttachmentsChanged(clone);
-            },
-            onMove: (delta) => onMoveAttachment(idx, delta),
-          ),
-        );
-      },
-      separatorBuilder: (_, _) => const Gap(SolSpace.sm),
+    return ScrollEdgeFade(
+      axis: Axis.horizontal,
+      builder: (context, scrollController) => ListView.separated(
+        controller: scrollController,
+        padding: const EdgeInsets.symmetric(horizontal: SolSpace.md),
+        scrollDirection: Axis.horizontal,
+        itemCount: attachments.length,
+        itemBuilder: (context, idx) {
+          return SizedBox(
+            width: 180,
+            child: AttachmentPreview(
+              isCompact: true,
+              item: attachments[idx],
+              progress: attachmentProgress['chat-upload']?[idx],
+              isUploading:
+                  attachmentProgress['chat-upload']?.containsKey(idx) ?? false,
+              onRequestUpload: () =>
+                  onUploadAttachment(idx, encryptKey: roomEncryptKey),
+              onCancelUpload: () => onCancelUploadAttachment(idx),
+              onDelete: () => onDeleteAttachment(idx),
+              onUpdate: (value) {
+                final clone = List<UniversalFile>.of(attachments);
+                clone[idx] = value;
+                onAttachmentsChanged(clone);
+              },
+              onMove: (delta) => onMoveAttachment(idx, delta),
+            ),
+          );
+        },
+        separatorBuilder: (_, _) => const Gap(SolSpace.sm),
+      ),
     );
   }
 }
@@ -1701,6 +1706,7 @@ class ChatInput extends HookConsumerWidget {
     // Wide: the composer is a card on the paper surface, so it takes the
     // control radius. Narrow: it is the page's pill, so it takes the pill
     // radius and reads as the same capsule as the header above it.
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final inputBorderRadius = BorderRadius.circular(
       isWide ? SolRadius.sm : SolRadius.pill,
     );
@@ -2366,350 +2372,368 @@ class ChatInput extends HookConsumerWidget {
                       )
                     : const SizedBox.shrink(key: ValueKey('no-action')),
               ),
-              Row(
-                crossAxisAlignment: isVoiceMode.value
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: isVoiceMode.value
-                            ? 'Leave voice mode'
-                            : (isExpanded.value
-                                  ? 'collapse'.tr()
-                                  : 'more'.tr()),
-                        icon: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 200),
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(opacity: animation, child: child),
-                          child: isVoiceMode.value
-                              ? const Icon(
-                                  Symbols.keyboard_return,
-                                  key: ValueKey('voice-leave'),
-                                )
-                              : isExpanded.value
-                              ? const Icon(
-                                  Symbols.close,
-                                  key: ValueKey('close'),
-                                )
-                              : const Icon(Symbols.add, key: ValueKey('add')),
+              AnimatedSize(
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.bottomCenter,
+                child: Row(
+                  crossAxisAlignment: isVoiceMode.value
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: isVoiceMode.value
+                              ? 'Leave voice mode'
+                              : (isExpanded.value
+                                    ? 'collapse'.tr()
+                                    : 'more'.tr()),
+                          icon: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                ),
+                            child: isVoiceMode.value
+                                ? const Icon(
+                                    Symbols.keyboard_return,
+                                    key: ValueKey('voice-leave'),
+                                  )
+                                : isExpanded.value
+                                ? const Icon(
+                                    Symbols.close,
+                                    key: ValueKey('close'),
+                                  )
+                                : const Icon(Symbols.add, key: ValueKey('add')),
+                          ),
+                          onPressed: canCompose && !isUploadingVoice.value
+                              ? () {
+                                  if (isVoiceMode.value) {
+                                    leaveVoiceMode();
+                                    return;
+                                  }
+                                  isExpanded.value = !isExpanded.value;
+                                }
+                              : null,
                         ),
-                        onPressed: canCompose && !isUploadingVoice.value
-                            ? () {
-                                if (isVoiceMode.value) {
-                                  leaveVoiceMode();
+                      ],
+                    ),
+                    Expanded(
+                      child: isVoiceMode.value
+                          ? GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onLongPressStart: (details) async {
+                                if (isUploadingVoice.value) return;
+                                recordingOrigin.value = details.globalPosition;
+                                await startVoiceRecording();
+                              },
+                              onLongPressMoveUpdate: (details) {
+                                final origin = recordingOrigin.value;
+                                if (origin == null || !isRecordingVoice.value) {
                                   return;
                                 }
-                                isExpanded.value = !isExpanded.value;
-                              }
-                            : null,
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: isVoiceMode.value
-                        ? GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onLongPressStart: (details) async {
-                              if (isUploadingVoice.value) return;
-                              recordingOrigin.value = details.globalPosition;
-                              await startVoiceRecording();
-                            },
-                            onLongPressMoveUpdate: (details) {
-                              final origin = recordingOrigin.value;
-                              if (origin == null || !isRecordingVoice.value) {
-                                return;
-                              }
-                              final dy = details.globalPosition.dy - origin.dy;
-                              isVoiceCancelArmed.value = dy < -56;
-                            },
-                            onLongPressEnd: (_) async {
-                              await finishVoiceRecording(
-                                shouldCancel: isVoiceCancelArmed.value,
-                              );
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 120),
-                              height:
-                                  isRecordingVoice.value ||
-                                      isUploadingVoice.value
-                                  ? 82
-                                  : 70,
-                              margin: const EdgeInsets.only(top: SolSpace.xxs),
-                              decoration: BoxDecoration(
-                                color: isRecordingVoice.value
-                                    ? (isVoiceCancelArmed.value
-                                          ? Theme.of(context).colorScheme.error
-                                          : Theme.of(
-                                              context,
-                                            ).colorScheme.primary)
-                                    : Theme.of(
-                                        context,
-                                      ).colorScheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(
-                                  SolRadius.xl,
+                                final dy =
+                                    details.globalPosition.dy - origin.dy;
+                                isVoiceCancelArmed.value = dy < -56;
+                              },
+                              onLongPressEnd: (_) async {
+                                await finishVoiceRecording(
+                                  shouldCancel: isVoiceCancelArmed.value,
+                                );
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 120),
+                                height:
+                                    isRecordingVoice.value ||
+                                        isUploadingVoice.value
+                                    ? 82
+                                    : 70,
+                                margin: const EdgeInsets.only(
+                                  top: SolSpace.xxs,
                                 ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: SolSpace.lg,
-                                  vertical: SolSpace.sm,
-                                ),
-                                child: _VoiceRecordStatus(
-                                  isRecording: isRecordingVoice.value,
-                                  isCancelArmed: isVoiceCancelArmed.value,
-                                  isUploading: isUploadingVoice.value,
-                                  duration: recordingDuration.value,
-                                  maxDuration: maxVoiceRecordDuration,
-                                  amplitudeStream: amplitudeStream.stream,
-                                ),
-                              ),
-                            ),
-                          )
-                        : TypeAheadField<AutocompleteSuggestion>(
-                            controller: messageController,
-                            focusNode: inputFocusNode,
-                            suggestionsController: suggestionsController,
-                            builder: (context, controller, focusNode) {
-                              return TypeAheadEnterHandler<
-                                AutocompleteSuggestion
-                              >(
-                                suggestionsController: suggestionsController,
-                                controller: controller,
-                                onEnter: () {
-                                  final isShiftPressed =
-                                      HardwareKeyboard.instance.isShiftPressed;
-                                  if (isShiftPressed) {
-                                    insertNewLine();
-                                  } else if (settings.enterToSend &&
-                                      canCompose) {
-                                    send();
-                                  } else {
-                                    insertNewLine();
-                                  }
-                                },
-                                child: TextField(
-                                  focusNode: focusNode,
-                                  controller: controller,
-                                  enabled: canCompose,
-                                  readOnly: !canCompose,
-                                  keyboardType: TextInputType.multiline,
-                                  decoration: InputDecoration(
-                                    hintMaxLines: 1,
-                                    hintText:
-                                        (chatRoom.type == 1 &&
-                                            chatRoom.name == null)
-                                        ? 'chatDirectMessageHint'.tr(
-                                            args: [
-                                              getValidMembers(
-                                                    chatRoom.members ??
-                                                        const [],
-                                                  )
-                                                  .map((e) => e.account.nick)
-                                                  .join(', '),
-                                            ],
-                                          )
-                                        : 'chatMessageHint'.tr(
-                                            args: [
-                                              chatRoom.name ?? 'chat'.tr(),
-                                            ],
-                                          ),
-                                    border: InputBorder.none,
-                                    filled: false,
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: SolSpace.md,
-                                      vertical: SolSpace.md,
-                                    ),
-                                    counterText:
-                                        messageController.text.length > 1024
-                                        ? '${messageController.text.length}/4096'
-                                        : null,
+                                decoration: BoxDecoration(
+                                  color: isRecordingVoice.value
+                                      ? (isVoiceCancelArmed.value
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.error
+                                            : Theme.of(
+                                                context,
+                                              ).colorScheme.primary)
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(
+                                    SolRadius.xl,
                                   ),
-                                  maxLines: isWide ? 8 : 5,
-                                  minLines: isWide ? 2 : 1,
-                                  onTapOutside: (_) => FocusManager
-                                      .instance
-                                      .primaryFocus
-                                      ?.unfocus(),
-                                  textInputAction: settings.enterToSend
-                                      ? TextInputAction.send
-                                      : null,
-                                  onEditingComplete: () {
-                                    if (settings.enterToSend && canCompose) {
-                                      inputFocusNode.requestFocus();
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: SolSpace.lg,
+                                    vertical: SolSpace.sm,
+                                  ),
+                                  child: _VoiceRecordStatus(
+                                    isRecording: isRecordingVoice.value,
+                                    isCancelArmed: isVoiceCancelArmed.value,
+                                    isUploading: isUploadingVoice.value,
+                                    duration: recordingDuration.value,
+                                    maxDuration: maxVoiceRecordDuration,
+                                    amplitudeStream: amplitudeStream.stream,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : TypeAheadField<AutocompleteSuggestion>(
+                              controller: messageController,
+                              focusNode: inputFocusNode,
+                              suggestionsController: suggestionsController,
+                              builder: (context, controller, focusNode) {
+                                return TypeAheadEnterHandler<
+                                  AutocompleteSuggestion
+                                >(
+                                  suggestionsController: suggestionsController,
+                                  controller: controller,
+                                  onEnter: () {
+                                    final isShiftPressed = HardwareKeyboard
+                                        .instance
+                                        .isShiftPressed;
+                                    if (isShiftPressed) {
+                                      insertNewLine();
+                                    } else if (settings.enterToSend &&
+                                        canCompose) {
+                                      send();
+                                    } else {
+                                      insertNewLine();
                                     }
                                   },
-                                  onSubmitted: settings.enterToSend
-                                      ? (_) => send()
-                                      : null,
-                                ),
-                              );
-                            },
-                            suggestionsCallback: (pattern) async {
-                              // Only trigger on @ or :
-                              final atIndex = pattern.lastIndexOf('@');
-                              final colonIndex = pattern.lastIndexOf(':');
-                              final triggerIndex = atIndex > colonIndex
-                                  ? atIndex
-                                  : colonIndex;
-                              if (triggerIndex == -1) return [];
-                              final chopped = pattern.substring(triggerIndex);
-                              if (chopped.contains(' ')) return [];
-                              final service = ref.read(
-                                autocompleteServiceProvider,
-                              );
-                              try {
-                                return await service.getSuggestions(
-                                  chatRoom.id,
-                                  chopped,
+                                  child: TextField(
+                                    focusNode: focusNode,
+                                    controller: controller,
+                                    enabled: canCompose,
+                                    readOnly: !canCompose,
+                                    keyboardType: TextInputType.multiline,
+                                    decoration: InputDecoration(
+                                      hintMaxLines: 1,
+                                      hintText:
+                                          (chatRoom.type == 1 &&
+                                              chatRoom.name == null)
+                                          ? 'chatDirectMessageHint'.tr(
+                                              args: [
+                                                getValidMembers(
+                                                      chatRoom.members ??
+                                                          const [],
+                                                    )
+                                                    .map((e) => e.account.nick)
+                                                    .join(', '),
+                                              ],
+                                            )
+                                          : 'chatMessageHint'.tr(
+                                              args: [
+                                                chatRoom.name ?? 'chat'.tr(),
+                                              ],
+                                            ),
+                                      border: InputBorder.none,
+                                      filled: false,
+                                      isDense: true,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: SolSpace.md,
+                                            vertical: SolSpace.md,
+                                          ),
+                                      counterText:
+                                          messageController.text.length > 1024
+                                          ? '${messageController.text.length}/4096'
+                                          : null,
+                                    ),
+                                    maxLines: isWide ? 8 : 5,
+                                    minLines: isWide ? 2 : 1,
+                                    onTapOutside: (_) => FocusManager
+                                        .instance
+                                        .primaryFocus
+                                        ?.unfocus(),
+                                    textInputAction: settings.enterToSend
+                                        ? TextInputAction.send
+                                        : null,
+                                    onEditingComplete: () {
+                                      if (settings.enterToSend && canCompose) {
+                                        inputFocusNode.requestFocus();
+                                      }
+                                    },
+                                    onSubmitted: settings.enterToSend
+                                        ? (_) => send()
+                                        : null,
+                                  ),
                                 );
-                              } catch (e) {
-                                return [];
-                              }
-                            },
-                            itemBuilder: (context, suggestion) {
-                              String title = 'unknown'.tr();
-                              Widget leading = Icon(Symbols.help);
-                              Widget? trailing;
+                              },
+                              suggestionsCallback: (pattern) async {
+                                // Only trigger on @ or :
+                                final atIndex = pattern.lastIndexOf('@');
+                                final colonIndex = pattern.lastIndexOf(':');
+                                final triggerIndex = atIndex > colonIndex
+                                    ? atIndex
+                                    : colonIndex;
+                                if (triggerIndex == -1) return [];
+                                final chopped = pattern.substring(triggerIndex);
+                                if (chopped.contains(' ')) return [];
+                                final service = ref.read(
+                                  autocompleteServiceProvider,
+                                );
+                                try {
+                                  return await service.getSuggestions(
+                                    chatRoom.id,
+                                    chopped,
+                                  );
+                                } catch (e) {
+                                  return [];
+                                }
+                              },
+                              itemBuilder: (context, suggestion) {
+                                String title = 'unknown'.tr();
+                                Widget leading = Icon(Symbols.help);
+                                Widget? trailing;
 
-                              // Ensure all keys are snake_case before deserialization
-                              final normalizedData = _convertKeysToSnakeCase(
-                                suggestion.data,
-                              );
+                                // Ensure all keys are snake_case before deserialization
+                                final normalizedData = _convertKeysToSnakeCase(
+                                  suggestion.data,
+                                );
 
-                              switch (suggestion.type) {
-                                case 'user':
-                                  final user = SnAccount.fromJson(
-                                    normalizedData,
-                                  );
-                                  title = user.nick;
-                                  leading = ProfilePictureWidget(
-                                    file: user.profile.picture,
-                                    fallbackName: user.nick,
-                                    radius: 18,
-                                  );
-                                  // Role rides along in `data` so managers
-                                  // can tell at a glance who they are @-ing.
-                                  final role = suggestion.data is Map
-                                      ? '${(suggestion.data as Map)['role'] ?? ''}'
-                                      : '';
-                                  if (role == 'owner' || role == 'admin') {
-                                    trailing = _MentionRoleBadge(role: role);
-                                  }
-                                  break;
-                                case 'chatroom':
-                                  final chatRoom = SnChatRoom.fromJson(
-                                    normalizedData,
-                                  );
-                                  title = chatRoom.name ?? 'Chat Room';
-                                  leading = ProfilePictureWidget(
-                                    file: chatRoom.picture,
-                                    fallbackName: chatRoom.name,
-                                    radius: 18,
-                                  );
-                                  break;
-                                case 'publisher':
-                                  final publisher = SnPublisher.fromJson(
-                                    normalizedData,
-                                  );
-                                  title = publisher.name;
-                                  leading = ProfilePictureWidget(
-                                    file: publisher.picture,
-                                    fallbackName: publisher.nick,
-                                    radius: 18,
-                                  );
-                                  break;
-                                case 'sticker':
-                                  final sticker = SnSticker.fromJson(
-                                    normalizedData,
-                                  );
-                                  title =
-                                      sticker.name?.trim().isNotEmpty == true
-                                      ? sticker.name!
-                                      : sticker.slug;
-                                  leading = ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      SolRadius.xs,
-                                    ),
-                                    child: SizedBox(
-                                      width: 28,
-                                      height: 28,
-                                      child: CloudImageWidget(
-                                        file: sticker.image,
+                                switch (suggestion.type) {
+                                  case 'user':
+                                    final user = SnAccount.fromJson(
+                                      normalizedData,
+                                    );
+                                    title = user.nick;
+                                    leading = ProfilePictureWidget(
+                                      file: user.profile.picture,
+                                      fallbackName: user.nick,
+                                      radius: 18,
+                                    );
+                                    // Role rides along in `data` so managers
+                                    // can tell at a glance who they are @-ing.
+                                    final role = suggestion.data is Map
+                                        ? '${(suggestion.data as Map)['role'] ?? ''}'
+                                        : '';
+                                    if (role == 'owner' || role == 'admin') {
+                                      trailing = _MentionRoleBadge(role: role);
+                                    }
+                                    break;
+                                  case 'chatroom':
+                                    final chatRoom = SnChatRoom.fromJson(
+                                      normalizedData,
+                                    );
+                                    title = chatRoom.name ?? 'Chat Room';
+                                    leading = ProfilePictureWidget(
+                                      file: chatRoom.picture,
+                                      fallbackName: chatRoom.name,
+                                      radius: 18,
+                                    );
+                                    break;
+                                  case 'publisher':
+                                    final publisher = SnPublisher.fromJson(
+                                      normalizedData,
+                                    );
+                                    title = publisher.name;
+                                    leading = ProfilePictureWidget(
+                                      file: publisher.picture,
+                                      fallbackName: publisher.nick,
+                                      radius: 18,
+                                    );
+                                    break;
+                                  case 'sticker':
+                                    final sticker = SnSticker.fromJson(
+                                      normalizedData,
+                                    );
+                                    title =
+                                        sticker.name?.trim().isNotEmpty == true
+                                        ? sticker.name!
+                                        : sticker.slug;
+                                    leading = ClipRRect(
+                                      borderRadius: BorderRadius.circular(
+                                        SolRadius.xs,
                                       ),
-                                    ),
-                                  );
-                                  break;
-                                default:
-                              }
-                              return ListTile(
-                                leading: leading,
-                                title: Text(title),
-                                subtitle: Text(suggestion.keyword),
-                                trailing: trailing,
-                                dense: true,
-                              );
-                            },
-                            onSelected: (suggestion) {
-                              final text = messageController.text;
-                              final atIndex = text.lastIndexOf('@');
-                              final colonIndex = text.lastIndexOf(':');
-                              final triggerIndex = atIndex > colonIndex
-                                  ? atIndex
-                                  : colonIndex;
-                              if (triggerIndex == -1) return;
-                              final newText = text.replaceRange(
-                                triggerIndex,
-                                text.length,
-                                suggestion.keyword,
-                              );
-                              messageController.value = TextEditingValue(
-                                text: newText,
-                                selection: TextSelection.collapsed(
-                                  offset:
-                                      triggerIndex + suggestion.keyword.length,
-                                ),
-                              );
-                            },
-                            direction: VerticalDirection.up,
-                            hideOnEmpty: true,
-                            hideOnLoading: true,
-                            debounceDuration: const Duration(
-                              milliseconds: 1000,
+                                      child: SizedBox(
+                                        width: 28,
+                                        height: 28,
+                                        child: CloudImageWidget(
+                                          file: sticker.image,
+                                        ),
+                                      ),
+                                    );
+                                    break;
+                                  default:
+                                }
+                                return ListTile(
+                                  leading: leading,
+                                  title: Text(title),
+                                  subtitle: Text(suggestion.keyword),
+                                  trailing: trailing,
+                                  dense: true,
+                                );
+                              },
+                              onSelected: (suggestion) {
+                                final text = messageController.text;
+                                final atIndex = text.lastIndexOf('@');
+                                final colonIndex = text.lastIndexOf(':');
+                                final triggerIndex = atIndex > colonIndex
+                                    ? atIndex
+                                    : colonIndex;
+                                if (triggerIndex == -1) return;
+                                final newText = text.replaceRange(
+                                  triggerIndex,
+                                  text.length,
+                                  suggestion.keyword,
+                                );
+                                messageController.value = TextEditingValue(
+                                  text: newText,
+                                  selection: TextSelection.collapsed(
+                                    offset:
+                                        triggerIndex +
+                                        suggestion.keyword.length,
+                                  ),
+                                );
+                              },
+                              direction: VerticalDirection.up,
+                              hideOnEmpty: true,
+                              hideOnLoading: true,
+                              debounceDuration: const Duration(
+                                milliseconds: 1000,
+                              ),
                             ),
-                          ),
-                  ),
-                  if (!isVoiceMode.value)
-                    IconButton(
-                      key: const ValueKey('chat-share-content'),
-                      tooltip: 'chatSharing.title'.tr(),
-                      icon: const Icon(Symbols.ios_share),
-                      onPressed: !canCompose
-                          ? null
-                          : () async {
-                              final link = await showModalBottomSheet<String>(
-                                context: context,
-                                isScrollControlled: true,
-                                useRootNavigator: true,
-                                builder: (_) => const ChatSharePicker(),
-                              );
-                              if (link == null || !context.mounted) return;
-                              _insertPlaceholder(
-                                messageController,
-                                '${messageController.text.isEmpty ? '' : '\n\n'}$link\n\n',
-                              );
-                            },
                     ),
-                  if (!isVoiceMode.value)
-                    IconButton.filled(
-                      tooltip: 'send'.tr(),
-                      icon: const Icon(Icons.arrow_upward, size: 20),
-                      onPressed: canCompose ? send : null,
-                    ),
-                ],
+                    if (!isVoiceMode.value)
+                      IconButton(
+                        key: const ValueKey('chat-share-content'),
+                        tooltip: 'chatSharing.title'.tr(),
+                        icon: const Icon(Symbols.ios_share),
+                        onPressed: !canCompose
+                            ? null
+                            : () async {
+                                final link = await showModalBottomSheet<String>(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  useRootNavigator: true,
+                                  builder: (_) => const ChatSharePicker(),
+                                );
+                                if (link == null || !context.mounted) return;
+                                _insertPlaceholder(
+                                  messageController,
+                                  '${messageController.text.isEmpty ? '' : '\n\n'}$link\n\n',
+                                );
+                              },
+                      ),
+                    if (!isVoiceMode.value)
+                      IconButton.filled(
+                        tooltip: 'send'.tr(),
+                        icon: const Icon(Icons.arrow_upward, size: 20),
+                        onPressed: canCompose ? send : null,
+                      ),
+                  ],
+                ),
               ),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
