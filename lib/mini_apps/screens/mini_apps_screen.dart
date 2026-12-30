@@ -202,10 +202,8 @@ class _MiniAppModuleState extends ConsumerState<_MiniAppModule> {
     );
     return MiniAppHost(
       controllerName: _controllerName,
-      asset: widget.app.asset,
-      bundled: widget.app.isBundle,
+      bridge: bridge,
       src: widget.app.isBundle ? miniAppAssetUrl(widget.app.asset) : null,
-      onMethodCall: bridge.call,
       loadingWidget: const Center(child: CircularProgressIndicator()),
     );
   }

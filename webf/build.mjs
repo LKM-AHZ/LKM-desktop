@@ -17,7 +17,14 @@ import { build } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 const root = fileURLToPath(new URL('./', import.meta.url));
-const target = path.join(root, '../assets/webf');
+// A standalone release is built into a fresh directory, never into the
+// bundled catalog (the full build removes stale HTML files).
+const single = process.argv[2] === '--release-app';
+const appId = single ? process.argv[3] : null;
+const target = single ? path.resolve(process.argv[4] ?? '.') : path.join(root, '../assets/webf');
+if (single && (!appId || existsSync(target))) {
+  throw new Error('Expected --release-app <id> <new directory>');
+}
 const check = process.argv.includes('--check');
 const apps = [];
 const generated = new Map();
@@ -77,6 +84,7 @@ async function buildEmbeddedApp(appDir, appId, targetDir) {
 
 for (const dir of (await readdir(root, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
   if (!dir.isDirectory() || dir.name === 'node_modules') continue;
+  if (single && dir.name !== appId) continue;
   let source;
   try {
     source = await readFile(path.join(root, dir.name, 'manifest.json'), 'utf8');

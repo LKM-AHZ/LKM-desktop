@@ -53,9 +53,10 @@ jobs:
           version: 12.6.0
           package_json_file: webf/package.json
       - run: pnpm --dir webf install --frozen-lockfile --ignore-scripts
+      - run: pnpm --dir webf/bot-panel install --frozen-lockfile
       - run: pnpm --dir webf build
       - run: flutter pub get
-      - run: flutter build windows --dart-define=DISTRIBUTION_API_BASE_URL="${{ vars.DISTRIBUTION_API_BASE_URL }}" --dart-define=DISTRIBUTION_PRODUCT_ID="${{ vars.DISTRIBUTION_PRODUCT_ID }}"
+      - run: flutter build windows --dart-define=WEBF_UPDATE_URL="${{ vars.WEBF_UPDATE_URL }}" --dart-define=WEBF_UPDATE_RSA_N="${{ vars.WEBF_UPDATE_RSA_N }}" --dart-define=DISTRIBUTION_API_BASE_URL="${{ vars.DISTRIBUTION_API_BASE_URL }}" --dart-define=DISTRIBUTION_PRODUCT_ID="${{ vars.DISTRIBUTION_PRODUCT_ID }}"
       - name: Extract Version
         id: extract_version
         shell: pwsh
@@ -216,9 +217,10 @@ jobs:
           version: 12.6.0
           package_json_file: webf/package.json
       - run: pnpm --dir webf install --frozen-lockfile --ignore-scripts
+      - run: pnpm --dir webf/bot-panel install --frozen-lockfile
       - run: pnpm --dir webf build
       - run: flutter pub get
-      - run: flutter build linux --no-tree-shake-icons --dart-define=DISTRIBUTION_API_BASE_URL="${{ vars.DISTRIBUTION_API_BASE_URL }}" --dart-define=DISTRIBUTION_PRODUCT_ID="${{ vars.DISTRIBUTION_PRODUCT_ID }}"
+      - run: flutter build linux --dart-define=WEBF_UPDATE_URL="${{ vars.WEBF_UPDATE_URL }}" --dart-define=WEBF_UPDATE_RSA_N="${{ vars.WEBF_UPDATE_RSA_N }}" --no-tree-shake-icons --dart-define=DISTRIBUTION_API_BASE_URL="${{ vars.DISTRIBUTION_API_BASE_URL }}" --dart-define=DISTRIBUTION_PRODUCT_ID="${{ vars.DISTRIBUTION_PRODUCT_ID }}"
       - name: Archive production artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -279,6 +281,7 @@ jobs:
           version: 12.6.0
           package_json_file: webf/package.json
       - run: pnpm --dir webf install --frozen-lockfile --ignore-scripts
+      - run: pnpm --dir webf/bot-panel install --frozen-lockfile
       - run: pnpm --dir webf build
       - run: flutter pub get
       - name: Patch Android Gradle configuration

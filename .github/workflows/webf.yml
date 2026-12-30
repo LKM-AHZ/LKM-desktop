@@ -47,5 +47,6 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: pnpm --dir webf install --frozen-lockfile --ignore-scripts
+      - run: pnpm --dir webf/bot-panel install --frozen-lockfile
       - run: pnpm --dir webf build
       - run: node webf/test-browser.mjs

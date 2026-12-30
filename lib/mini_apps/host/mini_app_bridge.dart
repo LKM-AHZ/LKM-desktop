@@ -40,6 +40,7 @@ class MiniAppBridge {
   });
 
   final MiniAppManifest app;
+  String? activeVersion;
   final ApiSession session;
   final String userId;
   final bool Function() isCurrent;
@@ -70,7 +71,7 @@ class MiniAppBridge {
           data = {
             'apiVersion': miniAppApiVersion,
             'appId': app.id,
-            'version': app.version,
+            'version': activeVersion ?? app.version,
             'userId': userId,
             'locale': locale,
             'dark': dark,

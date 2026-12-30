@@ -130,3 +130,50 @@ Flutter 浏览器测试服务器不提供应用 assets，`test-browser.mjs` 会�
 当前原生 WebF 宿主管理器最多保留两个实例、同时挂载一个。存储采用整份快照写入，单应用多窗口并发和大型数据集需要后续扩展。
 
 界面截图：[小程序列表](../docs/screenshots/mini-apps/catalog.png)、[便签（React / Web）](../docs/screenshots/mini-apps/notes-react-web.png)、[番茄钟](../docs/screenshots/mini-apps/pomodoro.png)。
+
+## 桌面小程序独立更新
+
+Windows、Linux、macOS 宿主可以从固定 HTTPS 目录获取已签名的小程序。未配置地址或公钥的宿主只使用内置资源。浏览器、Android、iOS 仍走原有加载流程。
+### 首次配置
+
+在受信任的发布环境准备独立的 RSA 签名密钥，私钥保存在仓库和公开目录之外。下例在新目录生成密钥。已有发布密钥时请复用它，换钥需要重新发布宿主。
+
+```bash
+mkdir -m 700 "$HOME/lkm-webf-signing"
+openssl genrsa -out "$HOME/lkm-webf-signing/release.pem" 3072
+openssl rsa -in "$HOME/lkm-webf-signing/release.pem" -noout -modulus
+```
+
+在桌面仓库的 GitHub Actions Variables 中设置两项。Windows 和 Linux 发布工作流已读取它们。
+
+- `WEBF_UPDATE_URL` 是静态资源目录，例如 `https://updates.example.org/webf/`，末尾保留斜线，无查询参数，不允许重定向。
+- `WEBF_UPDATE_RSA_N` 是上面命令输出中 `Modulus=` 后的十六进制公钥模数。支持 2048、3072 或 4096 位 RSA，指数为 65537。不要把私钥放进 Flutter 或公开目录。
+
+手动构建时在原有 `flutter build` 命令上追加两个参数，例如从桌面仓库根目录执行以下命令。先按常规流程构建内置资源。
+
+```bash
+pnpm --dir webf build
+flutter build linux --no-tree-shake-icons \
+  --dart-define=WEBF_UPDATE_URL="$WEBF_UPDATE_URL" \
+  --dart-define=WEBF_UPDATE_RSA_N="$WEBF_UPDATE_RSA_N"
+```
+
+### 单独发布
+
+1. 修改目标小程序的 `manifest.json`，将 `version` 提高到大于内置版本及已发布版本的三段数字版本，例如从 `1.0.0` 升至 `1.0.1`。同一版本不可重复使用。
+2. 在桌面仓库根目录使用 Node 24、Python 3.10+ 和 OpenSSL。首次安装 WebF 依赖。只有自带 Vite 工程的小程序需要额外安装该工程的依赖。
+3. 运行打包命令。`--min-host` 填入支持该版本的最低 Flutter 应用版本号，不含构建号。脚本只构建目标小程序，不改写内置目录，也不调用 Flutter。
+
+```bash
+pnpm --dir webf install --frozen-lockfile
+pnpm --dir webf/bot-panel install --frozen-lockfile
+python3 webf/package_update.py bot-panel --min-host 0.1.2 \
+  --key "$HOME/lkm-webf-signing/release.pem" \
+  --output "$HOME/webf-public"
+```
+
+4. 先上传 `<sha256>.zip`，再上传 `bot-panel.json` 到同一 HTTPS 目录。ZIP 可以长期缓存，JSON 建议设置 `Cache-Control: no-cache`。保留旧 ZIP 供仍在下载的客户端使用。发布其他小程序时替换命令中的 ID。
+
+宿主每次打开小程序都从本地选择可用版本，后台检查该 ID 的清单。首次下载完成后下次打开生效，运行中的页面不会混用新版懒加载资源。客户端下载前检查签名、ID、入口、Bridge API 和最低宿主版本。下载后及每次启动时校验 SHA-256。资源包上限 32 MiB，解压后总计 96 MiB，最多 4096 个文件。小程序只能使用宿主内置清单授予的权限和接口。新增小程序、改入口、扩权或更新原生 Bridge 需要发布宿主。
+
+下载或验证失败时保留本地版本。WebF 启动报错或 30 秒内没有完成加载时，本次回退内置版本，标记失败版本，下次优先选用保留的上一版。启动完成后的业务异常不会触发回滚。远端撤回故障版本时，请用更高版本号重新发布上一版代码。可通过 SDK 的 `miniApp.context()` 查看实际运行的版本。

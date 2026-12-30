@@ -39,6 +39,16 @@ test.each(['tsx', 'jsx'])('React .%s and native entries are discovered without e
     expect(await readFile(path.join(directory, 'assets/webf/new-tool.html'), 'utf8')).toContain('New tool works');
     expect(await readFile(path.join(directory, 'assets/webf/react-tool.html'), 'utf8')).toContain('React entry works');
     await writeFile(path.join(reactApp, 'main.js'), '');
+    // A broken sibling cannot block a release or replace the bundled catalog.
+    const release = path.join(directory, 'release');
+    const publish = spawnSync(process.execPath, [
+      path.join(root, 'build.mjs'), '--release-app', 'new-tool', release,
+    ], { encoding: 'utf8' });
+    expect(publish.status, publish.stdout + publish.stderr).toBe(0);
+    const single = JSON.parse(await readFile(path.join(release, 'manifest.json'), 'utf8'));
+    expect(single.apps).toEqual([catalog.apps[0]]);
+    expect(JSON.parse(await readFile(path.join(directory, 'assets/webf/manifest.json'), 'utf8'))).toEqual(catalog);
+
     const ambiguous = spawnSync(process.execPath, [path.join(root, 'build.mjs')], { encoding: 'utf8' });
     expect(ambiguous.status).not.toBe(0);
     expect(ambiguous.stderr).toContain('must have exactly one');
