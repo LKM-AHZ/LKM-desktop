@@ -6,6 +6,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/core/api/content_api.dart';
 import 'package:island/core/network.dart';
+import 'package:island/core/services/responsive.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
@@ -17,6 +18,8 @@ import 'package:island/posts/screens/post_detail.dart'
     show contentBoardsProvider;
 import 'package:island/posts/widgets/compose/compose_settings_sheet.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
+import 'package:island/posts/widgets/compose/compose_anchored_panel.dart';
+import 'package:island/posts/widgets/compose/editor_v9_palette.dart';
 import 'package:island/posts/widgets/compose/publishers_modal.dart';
 import 'package:island/shared/widgets/typeahead_enter_handler.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -157,11 +160,26 @@ class ComposeAudienceBar extends HookConsumerWidget {
   }
 
   Future<void> _showCategorySheet(
+    BuildContext anchorContext,
     BuildContext context,
     ComposeState state,
     List<SnPostCategory> categories,
     bool loading,
   ) async {
+    if (isWideScreen(context)) {
+      await showComposeAnchoredPanel<void>(
+        anchorContext: anchorContext,
+        width: 390,
+        height: 440,
+        builder: (panelContext) => _CategoryPanelBody(
+          state: state,
+          categories: categories,
+          loading: loading,
+          onDone: () => Navigator.of(panelContext).pop(),
+        ),
+      );
+      return;
+    }
     final selected = state.categories.value;
     await showModalBottomSheet<void>(
       context: context,
@@ -183,16 +201,6 @@ class ComposeAudienceBar extends HookConsumerWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              _SelectionTile(
-                icon: Symbols.remove,
-                title: 'composeNoCategory'.tr(),
-                selected: selected.isEmpty,
-                onTap: () {
-                  state.categories.value = const [];
-                  Navigator.pop(sheetContext);
-                },
-              ),
-              const Divider(height: 20),
               if (loading)
                 const Padding(
                   padding: EdgeInsets.all(24),
@@ -229,11 +237,26 @@ class ComposeAudienceBar extends HookConsumerWidget {
   }
 
   Future<void> _showBoardSheet(
+    BuildContext anchorContext,
     BuildContext context,
     ComposeState state,
     List<LkmBoard> boards,
     bool loading,
   ) async {
+    if (isWideScreen(context)) {
+      await showComposeAnchoredPanel<void>(
+        anchorContext: anchorContext,
+        width: 394,
+        height: 460,
+        builder: (panelContext) => _BoardPanelBody(
+          state: state,
+          boards: boards,
+          loading: loading,
+          onDone: () => Navigator.of(panelContext).pop(),
+        ),
+      );
+      return;
+    }
     final selectedId = state.boardId.value;
     await showModalBottomSheet<void>(
       context: context,
@@ -307,11 +330,27 @@ class ComposeAudienceBar extends HookConsumerWidget {
   }
 
   Future<void> _showColumnSheet(
+    BuildContext anchorContext,
     BuildContext context,
     ComposeState state,
     List<SnPostCollection> collections,
     bool loading,
   ) async {
+    if (isWideScreen(context)) {
+      await showComposeAnchoredPanel<void>(
+        anchorContext: anchorContext,
+        width: 480,
+        height: 620,
+        builder: (panelContext) => _ColumnPanelBody(
+          state: state,
+          collections: collections,
+          loading: loading,
+          showHeader: true,
+          onDone: () => Navigator.of(panelContext).pop(),
+        ),
+      );
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -662,12 +701,11 @@ class ComposeAudienceBar extends HookConsumerWidget {
               Symbols.group,
               size: 15,
               color: coauthors.isEmpty
-                  ? colorScheme.onSurfaceVariant
-                  : colorScheme.primary,
+                  ? EditorV9Palette.muted
+                  : EditorV9Palette.brand600,
             ),
-            label: coauthors.isEmpty
-                ? 'coauthors'.tr()
-                : '${'coauthors'.tr()} ${coauthors.length}',
+            label: 'coauthors'.tr(),
+            badge: coauthors.isEmpty ? null : coauthors.length,
             active: coauthors.isNotEmpty,
             showChevron: true,
           ),
@@ -693,8 +731,8 @@ class ComposeAudienceBar extends HookConsumerWidget {
                     color: !enabled
                         ? theme.disabledColor
                         : isSelected
-                        ? colorScheme.primary
-                        : colorScheme.onSurfaceVariant,
+                        ? EditorV9Palette.brand600
+                        : EditorV9Palette.muted,
                   ),
                   const Gap(SolSpace.md),
                   Expanded(
@@ -737,9 +775,7 @@ class ComposeAudienceBar extends HookConsumerWidget {
             icon: Icon(
               currentVisOption.icon,
               size: 15,
-              color: visibility == 0
-                  ? colorScheme.onSurfaceVariant
-                  : colorScheme.primary,
+              color: EditorV9Palette.blue,
             ),
             label: currentVisOption.title.tr(),
             active: visibility != 0,
@@ -749,74 +785,86 @@ class ComposeAudienceBar extends HookConsumerWidget {
 
         // Optional co-created column participation (articles only)
         if (isArticle)
-          InkWell(
-            borderRadius: BorderRadius.circular(SolRadius.chip),
-            onTap: () => _showColumnSheet(
-              context,
-              state,
-              collections,
-              collectionsLoading,
-            ),
-            child: _MetadataPill(
-              icon: Icon(
-                Symbols.layers,
-                size: 15,
-                color: columnMode == ColumnParticipationMode.none
-                    ? colorScheme.onSurfaceVariant
-                    : colorScheme.primary,
+          Builder(
+            builder: (pillContext) => InkWell(
+              borderRadius: BorderRadius.circular(SolRadius.chip),
+              onTap: () => _showColumnSheet(
+                pillContext,
+                context,
+                state,
+                collections,
+                collectionsLoading,
               ),
-              label: columnLabel,
-              active: columnMode != ColumnParticipationMode.none,
-              showChevron: true,
+              child: _MetadataPill(
+                icon: Icon(
+                  Symbols.layers,
+                  size: 15,
+                  color: columnMode == ColumnParticipationMode.none
+                      ? EditorV9Palette.muted
+                      : EditorV9Palette.brand600,
+                ),
+                label: columnLabel,
+                active: columnMode != ColumnParticipationMode.none,
+                showChevron: true,
+              ),
             ),
           ),
 
         // Optional single category
         if (!isBlog)
-          InkWell(
-            borderRadius: BorderRadius.circular(SolRadius.chip),
-            onTap: () => _showCategorySheet(
-              context,
-              state,
-              categories,
-              categoriesLoading,
-            ),
-            child: _MetadataPill(
-              icon: Icon(
-                Symbols.sell,
-                size: 15,
-                color: currentCategory != null
-                    ? colorScheme.onTertiaryContainer
-                    : colorScheme.onSurfaceVariant,
+          Builder(
+            builder: (pillContext) => InkWell(
+              borderRadius: BorderRadius.circular(SolRadius.chip),
+              onTap: () => _showCategorySheet(
+                pillContext,
+                context,
+                state,
+                categories,
+                categoriesLoading,
               ),
-              label: currentCategory == null
-                  ? 'categories'.tr()
-                  : '${'categories'.tr()} · ${currentCategory.categoryTranslationKey.tr()}',
-              active: currentCategory != null,
-              activeBackground: colorScheme.tertiaryContainer,
-              activeForeground: colorScheme.onTertiaryContainer,
-              showChevron: true,
+              child: _MetadataPill(
+                icon: Icon(
+                  Symbols.sell,
+                  size: 15,
+                  color: currentCategory != null
+                      ? EditorV9Palette.brand600
+                      : EditorV9Palette.muted,
+                ),
+                label: currentCategory == null
+                    ? '${'categories'.tr()} *'
+                    : '${'categories'.tr()} · ${currentCategory.categoryTranslationKey.tr()}',
+                active: currentCategory != null,
+                showChevron: true,
+              ),
             ),
           ),
 
         // Optional single linked board
         if (!isBlog)
-          InkWell(
-            borderRadius: BorderRadius.circular(SolRadius.chip),
-            onTap: () => _showBoardSheet(context, state, boards, boardsLoading),
-            child: _MetadataPill(
-              icon: Icon(
-                Symbols.grid_view,
-                size: 15,
-                color: boardId != null
-                    ? colorScheme.primary
-                    : colorScheme.onSurfaceVariant,
+          Builder(
+            builder: (pillContext) => InkWell(
+              borderRadius: BorderRadius.circular(SolRadius.chip),
+              onTap: () => _showBoardSheet(
+                pillContext,
+                context,
+                state,
+                boards,
+                boardsLoading,
               ),
-              label: selectedBoardTitle == null
-                  ? 'composeBoard'.tr()
-                  : '${'composeBoard'.tr()} · $selectedBoardTitle',
-              active: boardId != null,
-              showChevron: true,
+              child: _MetadataPill(
+                icon: Icon(
+                  Symbols.grid_view,
+                  size: 15,
+                  color: boardId != null
+                      ? EditorV9Palette.brand600
+                      : EditorV9Palette.muted,
+                ),
+                label: selectedBoardTitle == null
+                    ? 'composeBoard'.tr()
+                    : '${'composeBoard'.tr()} · $selectedBoardTitle',
+                active: boardId != null,
+                showChevron: true,
+              ),
             ),
           ),
 
@@ -829,7 +877,7 @@ class ComposeAudienceBar extends HookConsumerWidget {
               icon: Icon(
                 Symbols.schedule,
                 size: 15,
-                color: colorScheme.primary,
+                color: EditorV9Palette.brand600,
               ),
               label: DateFormat.MMMd().add_Hm().format(scheduledAt.toLocal()),
               active: true,
@@ -926,23 +974,19 @@ class ComposeInlineMetadataFields extends HookConsumerWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               for (final tag in currentTags)
-                Container(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-                  decoration: BoxDecoration(
-                    color: colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(SolRadius.chip),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 2, 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         '#$tag',
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: colorScheme.onSecondaryContainer,
-                          fontWeight: FontWeight.w500,
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const Gap(6),
+                      const Gap(3),
                       InkWell(
                         borderRadius: BorderRadius.circular(SolRadius.pill),
                         onTap: enabled
@@ -954,8 +998,8 @@ class ComposeInlineMetadataFields extends HookConsumerWidget {
                             : null,
                         child: Icon(
                           Symbols.close,
-                          size: 14,
-                          color: colorScheme.onSecondaryContainer,
+                          size: 13,
+                          color: colorScheme.primary.withValues(alpha: 0.7),
                         ),
                       ),
                     ],
@@ -1072,13 +1116,10 @@ class _SelectionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
-        color: selected
-            ? colorScheme.primaryContainer.withValues(alpha: 0.55)
-            : Colors.transparent,
+        color: selected ? EditorV9Palette.brand50 : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -1091,8 +1132,8 @@ class _SelectionTile extends StatelessWidget {
                   icon,
                   size: 18,
                   color: selected
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
+                      ? EditorV9Palette.brand600
+                      : EditorV9Palette.muted,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1105,6 +1146,9 @@ class _SelectionTile extends StatelessWidget {
                           fontWeight: selected
                               ? FontWeight.w600
                               : FontWeight.w500,
+                          color: selected
+                              ? EditorV9Palette.brand
+                              : EditorV9Palette.ink2,
                         ),
                       ),
                       if (subtitle != null && subtitle!.isNotEmpty) ...[
@@ -1115,7 +1159,7 @@ class _SelectionTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontSize: 11.5,
-                            color: colorScheme.onSurfaceVariant,
+                            color: EditorV9Palette.muted,
                           ),
                         ),
                       ],
@@ -1129,8 +1173,8 @@ class _SelectionTile extends StatelessWidget {
                       : Symbols.radio_button_unchecked,
                   size: 20,
                   color: selected
-                      ? colorScheme.primary
-                      : colorScheme.outlineVariant,
+                      ? EditorV9Palette.brand600
+                      : const Color(0xFFC8D5CC),
                 ),
               ],
             ),
@@ -1159,16 +1203,15 @@ class _ColumnModeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     return Material(
-      color: selected
-          ? colorScheme.primaryContainer.withValues(alpha: 0.45)
-          : colorScheme.surfaceContainerLow,
+      color: selected ? const Color(0xFFEEF6EF) : EditorV9Palette.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: selected ? colorScheme.primary : colorScheme.outlineVariant,
-          width: selected ? 1.4 : 1,
+          color: selected
+              ? EditorV9Palette.brand600.withValues(alpha: 0.55)
+              : EditorV9Palette.line,
+          width: selected ? 1.3 : 1,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1183,8 +1226,8 @@ class _ColumnModeCard extends StatelessWidget {
                 icon,
                 size: 20,
                 color: selected
-                    ? colorScheme.primary
-                    : colorScheme.onSurfaceVariant,
+                    ? EditorV9Palette.brand600
+                    : EditorV9Palette.muted,
               ),
               const SizedBox(height: 8),
               Text(
@@ -1195,7 +1238,7 @@ class _ColumnModeCard extends StatelessWidget {
                   fontSize: 12.5,
                   height: 1.25,
                   fontWeight: FontWeight.w700,
-                  color: selected ? colorScheme.primary : colorScheme.onSurface,
+                  color: selected ? EditorV9Palette.brand : EditorV9Palette.ink,
                 ),
               ),
               const SizedBox(height: 4),
@@ -1208,8 +1251,8 @@ class _ColumnModeCard extends StatelessWidget {
                     fontSize: 10.5,
                     height: 1.3,
                     color: selected
-                        ? colorScheme.onPrimaryContainer
-                        : colorScheme.onSurfaceVariant,
+                        ? const Color(0xFF405B4D)
+                        : EditorV9Palette.muted,
                   ),
                 ),
               ),
@@ -1229,18 +1272,17 @@ class _ComposeAttributesHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.75),
-        borderRadius: BorderRadius.circular(12),
+        color: EditorV9Palette.infoBg,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Symbols.info, size: 17, color: colorScheme.primary),
+          const Icon(Symbols.info, size: 15, color: EditorV9Palette.brand600),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -1248,7 +1290,7 @@ class _ComposeAttributesHint extends StatelessWidget {
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 11.5,
                 height: 1.45,
-                color: colorScheme.onSurfaceVariant,
+                color: const Color(0xFF405B4D),
               ),
             ),
           ),
@@ -1262,8 +1304,7 @@ class _MetadataPill extends StatelessWidget {
   final Widget icon;
   final String label;
   final bool active;
-  final Color? activeBackground;
-  final Color? activeForeground;
+  final int? badge;
   final bool showChevron;
   final VoidCallback? onClear;
 
@@ -1271,8 +1312,7 @@ class _MetadataPill extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.active,
-    this.activeBackground,
-    this.activeForeground,
+    this.badge,
     this.showChevron = false,
     this.onClear,
   });
@@ -1280,20 +1320,18 @@ class _MetadataPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final bg = active
-        ? (activeBackground ??
-              colorScheme.primaryContainer.withValues(alpha: 0.8))
-        : colorScheme.surfaceContainerHigh;
-    final fg = active
-        ? (activeForeground ?? colorScheme.onPrimaryContainer)
-        : colorScheme.onSurfaceVariant;
+    final bg = active ? EditorV9Palette.brand50 : EditorV9Palette.surface;
+    final fg = active ? EditorV9Palette.brand : EditorV9Palette.text;
+    final borderColor = active
+        ? EditorV9Palette.brand600.withValues(alpha: 0.38)
+        : EditorV9Palette.line;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(SolRadius.chip),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1301,7 +1339,7 @@ class _MetadataPill extends StatelessWidget {
           icon,
           const Gap(6),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 136),
+            constraints: const BoxConstraints(maxWidth: 210),
             child: Text(
               label,
               maxLines: 1,
@@ -1312,6 +1350,28 @@ class _MetadataPill extends StatelessWidget {
               ),
             ),
           ),
+          if (badge != null) ...[
+            const Gap(5),
+            Container(
+              width: 18,
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active
+                    ? EditorV9Palette.brand600
+                    : const Color(0xFF7E9287),
+              ),
+              child: Text(
+                '$badge',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
           if (onClear != null) ...[
             const Gap(6),
             GestureDetector(
@@ -1324,6 +1384,536 @@ class _MetadataPill extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Shared inner body for the desktop anchored column panel (mobile keeps its
+/// SheetScaffold wrapper around the legacy inline builder below).
+class _ColumnPanelBody extends StatefulWidget {
+  const _ColumnPanelBody({
+    required this.state,
+    required this.collections,
+    required this.loading,
+    required this.showHeader,
+    required this.onDone,
+  });
+
+  final ComposeState state;
+  final List<SnPostCollection> collections;
+  final bool loading;
+  final bool showHeader;
+  final VoidCallback onDone;
+
+  @override
+  State<_ColumnPanelBody> createState() => _ColumnPanelBodyState();
+}
+
+class _ColumnPanelBodyState extends State<_ColumnPanelBody> {
+  ComposeState get state => widget.state;
+
+  void _selectMode(ColumnParticipationMode next) {
+    setState(() {
+      state.columnMode.value = next;
+      if (next == ColumnParticipationMode.joinExisting) {
+        state.columnApplyId.value = null;
+      } else if (next == ColumnParticipationMode.apply) {
+        state.collectionIds.value = const [];
+      }
+    });
+  }
+
+  void _selectCollection(SnPostCollection collection) {
+    setState(() {
+      if (state.columnMode.value == ColumnParticipationMode.joinExisting) {
+        state.collectionIds.value = [collection.id];
+      } else {
+        state.columnApplyId.value = collection.id;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mode = state.columnMode.value;
+    final selectedJoinId = state.collectionIds.value.isNotEmpty
+        ? state.collectionIds.value.first
+        : null;
+    final selectedApplyId = state.columnApplyId.value;
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      color: EditorV9Palette.muted,
+      fontWeight: FontWeight.w700,
+    );
+    final compact = MediaQuery.sizeOf(context).width < 520;
+
+    final footerText = switch (mode) {
+      ColumnParticipationMode.none => 'composeColumnNoneDesc'.tr(),
+      ColumnParticipationMode.joinExisting =>
+        selectedJoinId == null
+            ? 'composeColumnJoinListTitle'.tr()
+            : 'composeColumnJoinFooter'.tr(),
+      ColumnParticipationMode.apply => 'composeColumnApplyFooter'.tr(),
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.showHeader)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 10, 2),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'composeColumn'.tr(),
+                        style: const TextStyle(
+                          color: EditorV9Palette.ink,
+                          fontSize: 14.4,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.05,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'composeColumnOptionsHint'.tr(),
+                        style: const TextStyle(
+                          color: EditorV9Palette.muted,
+                          fontSize: 11.2,
+                          height: 1.55,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: widget.onDone,
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0xFFF1F3ED),
+                    ),
+                    child: const Icon(
+                      Symbols.close,
+                      size: 15,
+                      color: EditorV9Palette.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              widget.showHeader ? 16 : 0,
+              widget.showHeader ? 10 : 0,
+              widget.showHeader ? 16 : 0,
+              14,
+            ),
+            children: [
+              SizedBox(
+                height: compact ? 156 : 112,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _ColumnModeCard(
+                        icon: Symbols.remove,
+                        title: 'composeColumnNone'.tr(),
+                        description: 'composeColumnNoneDesc'.tr(),
+                        selected: mode == ColumnParticipationMode.none,
+                        onTap: () => _selectMode(ColumnParticipationMode.none),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _ColumnModeCard(
+                        icon: Symbols.layers,
+                        title: 'composeColumnJoin'.tr(),
+                        description: 'composeColumnJoinDesc'.tr(),
+                        selected: mode == ColumnParticipationMode.joinExisting,
+                        onTap: () =>
+                            _selectMode(ColumnParticipationMode.joinExisting),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _ColumnModeCard(
+                        icon: Symbols.send,
+                        title: 'composeColumnApply'.tr(),
+                        description: 'composeColumnApplyDesc'.tr(),
+                        selected: mode == ColumnParticipationMode.apply,
+                        onTap: () => _selectMode(ColumnParticipationMode.apply),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (mode != ColumnParticipationMode.none) ...[
+                const SizedBox(height: 16),
+                Text(
+                  mode == ColumnParticipationMode.joinExisting
+                      ? 'composeColumnJoinListTitle'.tr()
+                      : 'composeColumnApplyListTitle'.tr(),
+                  style: labelStyle,
+                ),
+                const SizedBox(height: 6),
+                if (widget.loading)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (widget.collections.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Text(
+                      'composeColumnEmpty'.tr(),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: EditorV9Palette.muted,
+                      ),
+                    ),
+                  )
+                else
+                  for (final collection in widget.collections)
+                    _SelectionTile(
+                      icon: Symbols.layers,
+                      title: ComposeAudienceBar._collectionName(collection),
+                      subtitle:
+                          (collection.description?.trim().isNotEmpty ?? false)
+                          ? collection.description!.trim()
+                          : '@${collection.slug}',
+                      selected: mode == ColumnParticipationMode.joinExisting
+                          ? selectedJoinId == collection.id
+                          : selectedApplyId == collection.id,
+                      onTap: () => _selectCollection(collection),
+                    ),
+              ],
+              if (mode == ColumnParticipationMode.apply) ...[
+                const SizedBox(height: 10),
+                Text('composeColumnApplyNoteLabel'.tr(), style: labelStyle),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: state.columnApplyNoteController,
+                  maxLines: 4,
+                  minLines: 3,
+                  style: const TextStyle(
+                    color: EditorV9Palette.ink2,
+                    fontSize: 12.5,
+                    height: 1.55,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'composeColumnApplyNoteHint'.tr(),
+                    hintStyle: const TextStyle(
+                      color: EditorV9Palette.faint,
+                      fontSize: 12,
+                    ),
+                    filled: true,
+                    fillColor: const Color(0xFFF7F9F3),
+                    contentPadding: const EdgeInsets.all(12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: EditorV9Palette.line),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: EditorV9Palette.line),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                        color: EditorV9Palette.brand600,
+                        width: 1.4,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Symbols.info,
+                      size: 14,
+                      color: EditorV9Palette.brand600,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'composeColumnApplyFootnote'.tr(),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 10.5,
+                          height: 1.5,
+                          color: EditorV9Palette.muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 14, 12),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: EditorV9Palette.lineSoft)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  footerText,
+                  style: const TextStyle(
+                    color: EditorV9Palette.muted,
+                    fontSize: 10.5,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                onPressed: widget.onDone,
+                icon: const Icon(Symbols.check, size: 14),
+                label: Text('composeColumnDone'.tr()),
+                style: FilledButton.styleFrom(
+                  backgroundColor: EditorV9Palette.brand,
+                  foregroundColor: const Color(0xFFF7FAF5),
+                  elevation: 0,
+                  shadowColor: Colors.transparent,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  minimumSize: const Size(0, 36),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PanelHead extends StatelessWidget {
+  const _PanelHead({
+    required this.title,
+    required this.subtitle,
+    required this.onClose,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 16, 10, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: EditorV9Palette.ink,
+                    fontSize: 14.4,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.05,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: EditorV9Palette.muted,
+                    fontSize: 11.2,
+                    height: 1.55,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: onClose,
+            customBorder: const CircleBorder(),
+            child: Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Color(0xFFF1F3ED),
+              ),
+              child: const Icon(
+                Symbols.close,
+                size: 15,
+                color: EditorV9Palette.muted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryPanelBody extends StatelessWidget {
+  const _CategoryPanelBody({
+    required this.state,
+    required this.categories,
+    required this.loading,
+    required this.onDone,
+  });
+
+  final ComposeState state;
+  final List<SnPostCategory> categories;
+  final bool loading;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = state.categories.value;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PanelHead(
+          title: 'composeSelectCategory'.tr(),
+          subtitle: 'composeCategoryHint'.tr(),
+          onClose: onDone,
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            children: [
+              if (loading)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (categories.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Text(
+                    'composeNoCategoryOptions'.tr(),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: EditorV9Palette.muted,
+                    ),
+                  ),
+                )
+              else
+                for (final category in categories)
+                  _SelectionTile(
+                    icon: Symbols.sell,
+                    title: category.categoryTranslationKey.tr(),
+                    selected: selected.any(
+                      (c) => c.id == category.id || c.slug == category.slug,
+                    ),
+                    onTap: () {
+                      state.categories.value = [category];
+                      onDone();
+                    },
+                  ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BoardPanelBody extends StatelessWidget {
+  const _BoardPanelBody({
+    required this.state,
+    required this.boards,
+    required this.loading,
+    required this.onDone,
+  });
+
+  final ComposeState state;
+  final List<LkmBoard> boards;
+  final bool loading;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedId = state.boardId.value;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PanelHead(
+          title: 'composeSelectBoard'.tr(),
+          subtitle: 'composeBoardHint'.tr(),
+          onClose: onDone,
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            children: [
+              _SelectionTile(
+                icon: Symbols.remove,
+                title: 'composeNoBoard'.tr(),
+                selected: selectedId == null,
+                onTap: () {
+                  state.boardId.value = null;
+                  onDone();
+                },
+              ),
+              const Divider(height: 16, color: EditorV9Palette.lineSoft),
+              if (loading)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (boards.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Text(
+                    'composeNoBoardOptions'.tr(),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: EditorV9Palette.muted,
+                    ),
+                  ),
+                )
+              else
+                for (final board in boards)
+                  _SelectionTile(
+                    icon: Symbols.grid_view,
+                    title: board.title,
+                    subtitle: (board.description ?? '').trim().isEmpty
+                        ? null
+                        : board.description!.trim(),
+                    selected: selectedId == board.id,
+                    onTap: () {
+                      state.boardId.value = board.id;
+                      onDone();
+                    },
+                  ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

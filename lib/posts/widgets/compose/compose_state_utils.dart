@@ -177,6 +177,7 @@ class ComposeStateUtils {
         state.attachmentProgress,
         state.currentPublisher,
         state.submitting,
+        state.categories,
         state.embeds,
         state.embedView,
       ]),

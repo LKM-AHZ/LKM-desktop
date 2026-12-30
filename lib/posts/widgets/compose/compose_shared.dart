@@ -410,6 +410,15 @@ class ComposeLogic {
     return ColumnParticipationMode.none;
   }
 
+  /// Posts and articles must carry a category before they can be published.
+  /// Linked blogs keep their own organization/URL rules and stay unchanged.
+  static bool requiresCategory(ComposeState state) =>
+      state.postType == 0 || state.postType == 1;
+
+  static bool canPublish(ComposeState state) =>
+      state.currentPublisher.value != null &&
+      (!requiresCategory(state) || state.categories.value.isNotEmpty);
+
   static ComposeState createState({
     SnPost? originalPost,
     SnPost? forwardedPost,
@@ -1743,6 +1752,10 @@ class ComposeLogic {
       showErrorAlert('postContentEmpty'.tr());
       throw Exception('Post content is empty'); // Don't submit empty posts
     }
+    if (requiresCategory(state) && state.categories.value.isEmpty) {
+      showErrorAlert('composeCategoryRequiredError'.tr());
+      throw Exception('Category is required');
+    }
 
     var published = false;
 
@@ -1999,6 +2012,10 @@ class ComposeLogic {
     if (!hasContent && !hasAttachments) {
       showErrorAlert('postContentEmpty'.tr());
       throw Exception('Post content is empty');
+    }
+    if (requiresCategory(state) && state.categories.value.isEmpty) {
+      showErrorAlert('composeCategoryRequiredError'.tr());
+      throw Exception('Category is required');
     }
 
     final publisherName = state.currentPublisher.value?.name;

@@ -277,7 +277,8 @@ class PostComposeForm extends HookConsumerWidget {
 
                   if (isSubmit &&
                       isModifierPressed &&
-                      !composeState.submitting.value) {
+                      !composeState.submitting.value &&
+                      ComposeLogic.canPublish(composeState)) {
                     onSubmitRequest?.call();
                     return;
                   }

@@ -416,6 +416,7 @@ class _PostComposeEditor extends HookConsumerWidget {
         state.attachmentProgress,
         state.currentPublisher,
         state.submitting,
+        state.categories,
       ]),
       [state],
     );
@@ -564,7 +565,7 @@ class _PostComposeEditor extends HookConsumerWidget {
       valueListenable: state.submitting,
       builder: (context, submitting, _) {
         return IconButton(
-          onPressed: (submitting || state.currentPublisher.value == null)
+          onPressed: (submitting || !ComposeLogic.canPublish(state))
               ? null
               : performSubmit,
           icon: submitting
@@ -581,7 +582,7 @@ class _PostComposeEditor extends HookConsumerWidget {
     final publishCtaButton = ValueListenableBuilder<bool>(
       valueListenable: state.submitting,
       builder: (context, submitting, _) {
-        final disabled = submitting || state.currentPublisher.value == null;
+        final disabled = submitting || !ComposeLogic.canPublish(state);
         return FilledButton.icon(
           onPressed: disabled ? null : performSubmit,
           style: FilledButton.styleFrom(
