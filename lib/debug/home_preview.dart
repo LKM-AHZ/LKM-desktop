@@ -234,6 +234,14 @@ class _HomePreviewShellState extends State<HomePreviewShell> {
                     _open(allTabDestinations[index].routeIndex),
                 onToggle: () => setState(() => _expanded = !_expanded),
                 onAccount: () => _open(4),
+                onOpenProjects: () =>
+                    context.router.push(HubRoute(initialTab: 2)),
+                onOpenColumns: () =>
+                    context.router.push(HubRoute(initialTab: 1)),
+                onSettings: () =>
+                    context.router.push(NamedRoute(SettingsRoute.name)),
+                onAppearance: () =>
+                    context.router.push(NamedRoute(SettingsRoute.name)),
               ),
             ),
             Expanded(
@@ -245,6 +253,7 @@ class _HomePreviewShellState extends State<HomePreviewShell> {
                     onAccount: () => _open(4),
                     onSettings: () =>
                         context.router.push(NamedRoute(SettingsRoute.name)),
+                    onCreate: () => _open(0),
                   ),
                   Expanded(child: widget.child),
                 ],

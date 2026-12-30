@@ -1,18 +1,21 @@
 import 'dart:convert';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/accounts/pods/account_pod.dart';
+import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/config.dart';
 import 'package:island/dashboard/screens/dash.dart';
-import 'package:island/dashboard/widgets/home_welcome.dart';
+import 'package:island/dashboard/widgets/community_cards.dart';
+import 'package:island/dashboard/widgets/dashboard_utilities.dart';
+import 'package:island/dashboard/widgets/dashboard_home_header.dart';
 import 'package:island/dashboard/widgets/weather.dart';
 import 'package:island/debug/home_preview_data.dart';
-import 'package:island/dashboard/widgets/community_cards.dart';
+import 'package:island/mini_apps/models/mini_app_manifest.dart';
 import 'package:island/accounts/screens/progress.dart';
 import 'package:island/core/api/api_client.dart';
-import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:network_sdk/network_sdk.dart';
 
@@ -45,8 +48,6 @@ Widget _wrap({required Brightness brightness}) {
   );
 }
 
-/// Pumps with real async room so EasyLocalization's file-backed load
-/// completes before the tree settles.
 Future<void> _pump(
   WidgetTester tester, {
   required Size size,
@@ -72,7 +73,13 @@ Future<void> _pump(
           weatherSnapshotProvider.overrideWith(
             (ref) async => homePreviewWeather(),
           ),
+          lkmMeProvider.overrideWith((ref) async => null),
           userInfoProvider.overrideWith(_SignedOutUserInfo.new),
+          miniAppCatalogProvider.overrideWith(
+            (ref) async => parseMiniAppCatalog(
+              await rootBundle.loadString('assets/webf/manifest.json'),
+            ),
+          ),
           dashboardEntriesProvider.overrideWith((ref, kind) async => []),
           pointsLeaderboardProvider.overrideWith(
             (ref, period) async => const ApiPage.empty(),
@@ -90,55 +97,47 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      kAppDashboardConfig: jsonEncode({
-        'vertical_layouts': [],
-        'horizontal_layouts': [],
-        'show_clock_and_countdown': false,
-        'show_search_bar': true,
-      }),
-    });
+    SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
   });
 
-  testWidgets('guest dashboard greets and keeps a login CTA', (tester) async {
+  testWidgets('signed-out dashboard shows the welcome card with a login CTA', (
+    tester,
+  ) async {
     await _pump(
       tester,
       size: const Size(400, 800),
       brightness: Brightness.light,
     );
-
-    expect(find.byType(HomeWelcome), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Welcome to Phientist'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DashboardGrid), findsOneWidget);
+    expect(find.byType(DashboardIdentityCard), findsOneWidget);
+    expect(find.byKey(const ValueKey('dashboard-guest-card')), findsOneWidget);
     expect(find.text('Welcome to Phientist'), findsOneWidget);
-    expect(find.byIcon(Symbols.waving_hand), findsOneWidget);
-    // Subcopy comes from the catalog, not a hardcoded English string.
-    expect(find.textContaining('Public community sections'), findsOneWidget);
-    expect(find.byIcon(Symbols.login), findsOneWidget);
-    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('Sign in to keep exploring'), findsOneWidget);
+    expect(find.textContaining('Sync your points'), findsOneWidget);
+    expect(find.text('Sign in / Register'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('dashboard-login-button')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('dashboard-personal-overview')),
+      findsNothing,
+    );
   });
 
-  testWidgets(
-    'guest view renders in dark mode and the wide layout without errors',
-    (tester) async {
-      await _pump(
-        tester,
-        size: const Size(1200, 800),
-        brightness: Brightness.dark,
-      );
-
-      expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(
-        find.text('Welcome to Phientist'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Welcome to Phientist'), findsOneWidget);
-      expect(find.text('Login'), findsOneWidget);
-    },
-  );
+  testWidgets('guest dashboard renders in dark mode on a wide pane', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      size: const Size(1200, 800),
+      brightness: Brightness.dark,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('dashboard-guest-card')), findsOneWidget);
+    expect(find.text('Sign in to keep exploring'), findsOneWidget);
+    expect(find.byType(DashboardHomeHeader), findsOneWidget);
+  });
 }

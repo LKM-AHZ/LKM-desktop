@@ -312,7 +312,7 @@ void main() {
           'weather',
           'accountUnactivated',
         ]),
-        ['chatList', 'columns', 'weather'],
+        ['columns'],
       );
     },
   );
@@ -332,16 +332,18 @@ void main() {
           'projects',
           'weather',
         ]),
-        ['questions', 'weather', 'chatList', 'notifications', 'projects'],
+        ['questions', 'projects'],
       );
       expect(
         DashboardLayout.resolveCardLayouts(['fortuneGraph', 'fortuneCard']),
         DashboardLayout.defaultCardLayouts,
       );
-      expect(
-        DashboardLayout.defaultCardLayouts,
-        containsAll(['weather', 'chatList', 'notifications']),
-      );
+      expect(DashboardLayout.defaultCardLayouts, [
+        'questions',
+        'projects',
+        'columns',
+        'competitions',
+      ]);
       expect(
         DashboardLayout.resolveCardLayouts([
           'personal',
@@ -355,7 +357,7 @@ void main() {
       );
       expect(
         DashboardLayout.resolveCardLayouts(['socialColumn', 'chatsColumn']),
-        ['notifications', 'chatList'],
+        DashboardLayout.defaultCardLayouts,
       );
     },
   );
@@ -380,7 +382,7 @@ void main() {
       a.fail.clear();
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
-      expect(find.text('Bounty optics'), findsOneWidget);
+      expect(find.text('Bounty optics'), findsWidgets);
       expect(find.text('Could not load this section'), findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -409,7 +411,7 @@ void main() {
         );
         await tester.pumpAndSettle();
       }
-      expect(find.text('Bounty optics'), findsOneWidget);
+      expect(find.text('Bounty optics'), findsWidgets);
       expect(tester.takeException(), isNull);
       final output = Platform.environment['W7_SCREENSHOT'];
       if (output != null && width == 1400) {

@@ -33,7 +33,7 @@ const String _viewerStateQuery =
     'likeCount bookmarkCount } }';
 
 const String _boardsQuery =
-    'query Boards { boards { id slug title parentId status isPublic } }';
+    'query Boards { boards { id slug title description parentId status isPublic } }';
 
 /// The GraphQL endpoint lives at the server root, not under `/api/v1`.
 String graphqlUrlFor(ApiClient client) {
@@ -85,6 +85,7 @@ class LkmBoard {
     required this.slug,
     required this.title,
     required this.status,
+    this.description,
     this.parentId,
     this.isPublic = true,
   });
@@ -92,6 +93,7 @@ class LkmBoard {
   final String id;
   final String slug;
   final String title;
+  final String? description;
   final String status;
   final String? parentId;
   final bool isPublic;
@@ -103,6 +105,7 @@ class LkmBoard {
     slug: '${json['slug'] ?? ''}',
     title: '${json['title'] ?? ''}',
     status: '${json['status'] ?? ''}',
+    description: json['description'] as String?,
     parentId: json['parentId'] as String?,
     isPublic: json['isPublic'] != false,
   );
@@ -659,14 +662,12 @@ class ContentApi {
   }
 
   /// `GET /interaction/me/watches` — posts the viewer watches.
-  Future<ApiPage<LkmSavedItem>> watchedPosts({
-    int page = 1,
-    int limit = 20,
-  }) => _client.getPage(
-    '/interaction/me/watches',
-    query: {'page': page, 'limit': limit},
-    parseItem: LkmSavedItem.fromJson,
-  );
+  Future<ApiPage<LkmSavedItem>> watchedPosts({int page = 1, int limit = 20}) =>
+      _client.getPage(
+        '/interaction/me/watches',
+        query: {'page': page, 'limit': limit},
+        parseItem: LkmSavedItem.fromJson,
+      );
 
   /// `POST/DELETE /interaction/subscriptions` — board/tag/column updates.
   Future<bool> setSubscription({

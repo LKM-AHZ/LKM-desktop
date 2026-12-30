@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 604 328" fill="none">
+  <defs>
+    <radialGradient id="ceramic" cx="36%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#f8e2b3"/>
+      <stop offset=".42" stop-color="#e7ba7a"/>
+      <stop offset=".8" stop-color="#c98f50"/>
+      <stop offset="1" stop-color="#a96c36"/>
+    </radialGradient>
+    <radialGradient id="coffee" cx="42%" cy="38%" r="68%">
+      <stop offset="0" stop-color="#985e36"/>
+      <stop offset=".45" stop-color="#6f3d22"/>
+      <stop offset=".82" stop-color="#492415"/>
+      <stop offset="1" stop-color="#2c140b"/>
+    </radialGradient>
+    <linearGradient id="handle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eab976"/>
+      <stop offset="1" stop-color="#b2733a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- orbital geometry and editorial marks -->
+  <g stroke="#a58156">
+    <circle cx="372" cy="164" r="128" stroke-opacity=".22"/>
+    <circle cx="372" cy="164" r="151" stroke-opacity=".25" stroke-dasharray="2 6"/>
+    <circle cx="372" cy="164" r="192" stroke-opacity=".14"/>
+    <path d="M0 79H604M0 250H604" stroke-opacity=".11"/>
+    <path d="M372 3V45M372 282V325" stroke-opacity=".1"/>
+  </g>
+  <g fill="#a58156">
+    <circle cx="372" cy="8" r="1.8" opacity=".45"/>
+    <circle cx="372" cy="320" r="1.8" opacity=".45"/>
+    <circle cx="221" cy="147" r="2" opacity=".38"/>
+    <circle cx="529" cy="164" r="2.2" opacity=".45"/>
+    <circle cx="512" cy="112" r="1.5" opacity=".35"/>
+    <circle cx="517" cy="255" r="2" fill="#b57d3f" opacity=".55"/>
+  </g>
+  <g stroke="#ae895e" stroke-width="1" opacity=".38">
+    <path d="M520 86h10M525 81v10"/>
+    <path d="M226 287h9M230.5 282.5v9"/>
+    <path d="M525 274h6M528 271v6"/>
+  </g>
+
+  <!-- cup handle sits behind the ceramic rim -->
+  <g transform="rotate(34 451 214)">
+    <ellipse cx="451" cy="214" rx="35" ry="23" fill="none" stroke="#9c6334" stroke-width="18"/>
+    <ellipse cx="451" cy="214" rx="35" ry="23" fill="none" stroke="url(#handle)" stroke-width="13"/>
+    <ellipse cx="451" cy="214" rx="35" ry="23" fill="none" stroke="#ffdfaa" stroke-opacity=".32" stroke-width="1.5"/>
+  </g>
+
+  <!-- soft shadow on the paper -->
+  <ellipse cx="372" cy="184" rx="120" ry="109" fill="#724723" opacity=".16"/>
+  <ellipse cx="372" cy="177" rx="109" ry="103" fill="#724723" opacity=".14"/>
+
+  <!-- top-down ceramic cup and coffee -->
+  <circle cx="372" cy="164" r="107" fill="url(#ceramic)"/>
+  <circle cx="372" cy="164" r="107" stroke="#7f502b" stroke-opacity=".25"/>
+  <circle cx="372" cy="164" r="100.5" stroke="#ffeac1" stroke-opacity=".36" stroke-width="1.3"/>
+  <circle cx="372" cy="164" r="90" fill="#6b3c21"/>
+  <circle cx="372" cy="164" r="88" fill="url(#coffee)"/>
+  <circle cx="372" cy="164" r="88" stroke="#2a1109" stroke-opacity=".48" stroke-width="2.2"/>
+  <path d="M287 132 A101 101 0 0 1 433 89" stroke="#fff2d5" stroke-opacity=".34" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M270 190 A104 104 0 0 0 381 267" stroke="#77461f" stroke-opacity=".18" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- crema swirls -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M342 127 C371 109 409 121 414 150 C419 179 396 204 367 212 C345 218 324 204 322 182 C320 159 345 143 370 150 C391 156 396 181 375 194 C359 202 341 192 343 176 C344 161 367 158 380 167" stroke="#c88c56" stroke-opacity=".44" stroke-width="7"/>
+    <path d="M350 122 C379 110 409 124 414 148" stroke="#e5bd8f" stroke-opacity=".52" stroke-width="4.2"/>
+    <path d="M408 160 C411 186 395 205 373 212" stroke="#dfa978" stroke-opacity=".43" stroke-width="4.4"/>
+    <path d="M341 141 C330 155 330 172 340 185" stroke="#d9a473" stroke-opacity=".36" stroke-width="3.5"/>
+    <path d="M377 168 C384 175 380 186 369 189" stroke="#ebc292" stroke-opacity=".45" stroke-width="3.2"/>
+  </g>
+  <g fill="#dea774" opacity=".35">
+    <circle cx="337" cy="196" r="2.3"/>
+    <circle cx="358" cy="216" r="1.6"/>
+    <circle cx="392" cy="213" r="2"/>
+    <circle cx="414" cy="190" r="1.5"/>
+    <circle cx="399" cy="125" r="1.7"/>
+  </g>
+</svg>
