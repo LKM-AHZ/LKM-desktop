@@ -369,20 +369,14 @@ class _SheetCategoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: checked ? ExplorePalette.brand50 : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: checked ? const Color(0xFFB9D8C5) : const Color(0x1714231C),
-        ),
-      ),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(9),
         child: SizedBox(
-          height: 40,
+          height: 36,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -397,7 +391,7 @@ class _SheetCategoryTile extends StatelessWidget {
                   style: TextStyle(
                     color: checked
                         ? ExplorePalette.brand
-                        : const Color(0xFF42564B),
+                        : const Color(0xFF31443A),
                     fontSize: 11.8,
                     fontWeight: checked ? FontWeight.w700 : FontWeight.w600,
                   ),

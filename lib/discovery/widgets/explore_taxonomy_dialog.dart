@@ -689,18 +689,12 @@ class _CategoryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: checked ? ExplorePalette.brand50 : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(9),
-        side: BorderSide(
-          color: checked ? const Color(0xFFB9D8C5) : const Color(0x1714231C),
-        ),
-      ),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(7, 6, 9, 6),
+          padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -715,7 +709,7 @@ class _CategoryChip extends StatelessWidget {
                 style: TextStyle(
                   color: checked
                       ? ExplorePalette.brand
-                      : const Color(0xFF42564B),
+                      : const Color(0xFF31443A),
                   fontSize: 11.5,
                   fontWeight: checked ? FontWeight.w700 : FontWeight.w600,
                 ),
@@ -749,20 +743,18 @@ class _TagGroupPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF5F8F3),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE4EBE2)),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0x0F14231C))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
             onTap: onToggle,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(8),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
+              padding: const EdgeInsets.fromLTRB(6, 10, 4, 10),
               child: Row(
                 children: [
                   Icon(icon, size: 17, color: ExplorePalette.brand600),
@@ -803,7 +795,7 @@ class _TagGroupPanel extends StatelessWidget {
           ),
           if (expanded)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: const EdgeInsets.fromLTRB(6, 0, 4, 12),
               child: child,
             ),
         ],

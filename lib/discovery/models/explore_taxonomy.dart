@@ -148,11 +148,10 @@ class ExploreTaxonomy {
       for (final id in selectedCategoryIds)
         if (byId.containsKey(id)) id,
     ];
-    final order = [
-      ...selected,
-      for (final id in allIds)
-        if (!selected.contains(id)) id,
-    ];
+    // Secondary disciplines and hot topics belong to the categories the
+    // reader actually selected. With no category selected only common presets
+    // and the global near-7-day hot tags are offered.
+    final order = selected;
     final tags = <ExploreTagGroup>[];
     final common = [
       for (final tag in [...commonTags, ...customCommonTags])
@@ -185,15 +184,10 @@ class ExploreTaxonomy {
         if (enabledTopics.contains(tag) && hotSeen.add(tag)) hotTags.add(tag);
       }
     }
-    final shown = {...secondaryTags, ...hotTags};
-
     if (selected.isEmpty) {
       final fallback = [...globalHotTags]
         ..sort((a, b) => b.count.compareTo(a.count));
-      final tagsFallback = [
-        for (final tag in fallback)
-          if (!shown.contains(tag.tag)) tag,
-      ].take(10).toList(growable: false);
+      final tagsFallback = fallback.take(10).toList(growable: false);
       if (tagsFallback.isNotEmpty) {
         tags.add(
           ExploreTagGroup(

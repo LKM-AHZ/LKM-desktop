@@ -58,9 +58,16 @@ void main() {
       final common = groups.firstWhere((g) => g.label == '常用预设');
       expect(common.kind, ExploreTagKind.common);
       expect(common.tags, containsAll(['初中', '科普', '考研']));
+      expect(groups.firstWhere((g) => g.label == '二级学科').tags, [
+        '基础数学',
+        '计算数学',
+        '应用数学',
+        '概率论与数理统计',
+        '运筹学与控制论',
+      ]);
       expect(
         groups.firstWhere((g) => g.label == '二级学科').tags,
-        containsAll(['基础数学', '应用数学', '计算数学', '金融学']),
+        isNot(contains('金融学')),
       );
       final hot = groups.firstWhere((g) => g.label == '热门话题');
       expect(hot.kind, ExploreTagKind.hot);
@@ -71,15 +78,19 @@ void main() {
       final taxonomy = exploreTaxonomy;
       final groups = taxonomy.recommendedTagGroups(
         selectedCategoryIds: const {},
-        enabledCommon: const {},
-        enabledSecondary: const {},
-        enabledTopics: const {},
+        enabledCommon: {...taxonomy.commonTags},
+        enabledSecondary: {...taxonomy.allSecondaryTags},
+        enabledTopics: {...taxonomy.allTopicTags},
         customCommonTags: const {},
       );
-      expect(groups, hasLength(1));
-      expect(groups.single.kind, ExploreTagKind.fallback);
-      expect(groups.single.label, '近 7 天热门标签');
-      expect(groups.single.tags.first, '傅里叶变换');
+      expect(groups.map((g) => g.kind), [
+        ExploreTagKind.common,
+        ExploreTagKind.fallback,
+      ]);
+      expect(groups.last.label, '近 7 天热门标签');
+      expect(groups.last.tags.first, '傅里叶变换');
+      expect(groups.where((g) => g.kind == ExploreTagKind.secondary), isEmpty);
+      expect(groups.where((g) => g.kind == ExploreTagKind.hot), isEmpty);
     });
 
     test('maps native content to categories by board alias, tag or topic', () {
