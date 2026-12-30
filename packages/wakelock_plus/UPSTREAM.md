@@ -1,11 +1,11 @@
-# wakelock_plus 1.8.0
+# wakelock_plus 1.8.2
 
-- Published source: https://pub.dev/packages/wakelock_plus/versions/1.8.0
-- Archive SHA-256: `22b3e7e937721de70e63c85e7139f4ac781dc22863b9262431a53ac030eb074b`.
+- Published source: https://pub.dev/packages/wakelock_plus/versions/1.8.2
+- Archive SHA-256: `39a1d99085cf3190d41305bca05f0c0d77522f355f7f99bb648ee231192d9d68`.
 - OHOS backend: https://gitcode.com/CPF-Flutter/fluttertpc_wakelock_plus/commit/a5ae85fe13d7b92ad9d48bdabd69e4117f665be6 (`wakelock_plus/ohos`, 1.6.1).
 
-The 1.8.0 Dart API, original platforms (including tvOS), dependencies and
-Pigeon 28 / platform_interface 1.7.0 remain unchanged. Only the OHOS platform
+The 1.8.2 Dart API, original platforms (including tvOS) and
+Pigeon 28 / platform_interface 1.7.0 remain unchanged. The OHOS platform
 declaration/backend is added; its embedding HAR path is normalized for the
 current OH-Flutter tooling.
 
@@ -17,3 +17,5 @@ screen behavior still require device validation.
 
 Runtime source and original BSD license are retained; Apache-2.0 for the OHOS
 backend is included as `LICENSE-OHOS`. Upstream examples/tests/caches are omitted.
+
+Linux keeps the previous dependency constraint (dbus: ^0.7.15) for compatibility with desktop_drop 0.8.4 and its dbus 0.7 requirement.

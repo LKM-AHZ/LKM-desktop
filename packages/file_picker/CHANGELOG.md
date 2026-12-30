@@ -1,3 +1,46 @@
+## 13.6.3
+
+- Requires `android_file_picker` 2.4.1, which fixes saving over an existing file leaving old content behind or deleting it. [#2387](https://github.com/vicajilau/flutter_file_picker/issues/2387)
+
+## 13.6.2
+
+- Requires `file_picker_web` 4.4.0, which fixes a picked file being lost on the web when the browser delivered it late. [#2359](https://github.com/vicajilau/flutter_file_picker/issues/2359)
+
+## 13.6.1
+
+- Requires `file_picker_darwin` 2.7.0, and with it Flutter 3.41 and Dart 3.11. 2.5.0 to 2.6.0 do not compile against `file_picker_platform_interface` 4.5.0, so an app locked to one of them stopped building when it upgraded `file_picker` alone. On an older Flutter, pub keeps resolving 13.6.0 with `file_picker_darwin` 2.4.4. [#2381](https://github.com/vicajilau/flutter_file_picker/issues/2381)
+
+## 13.6.0
+
+- Added `darwinOptions` to `saveFile()` and `saveFileFromStream()`, so `DarwinOptions.acceptLabel` also sets the confirm button text of the macOS save panel. [#2373](https://github.com/vicajilau/flutter_file_picker/issues/2373)
+- Deprecated the `allowedExtensions` parameter of `FilePicker.saveFile()`. Use `saveExtensions` in `DarwinOptions`, `WindowsOptions` and `LinuxOptions` instead. Set `enforceSaveExtension` to `false` in the Darwin or Windows options to keep the name the user types, instead of forcing a listed extension onto it. [#2373](https://github.com/vicajilau/flutter_file_picker/issues/2373)
+
+## 13.5.0
+
+- `saveFile()` passes `allowedExtensions` on again, so the save dialog of macOS and Windows offers those extensions and forces one of them, as macOS did in 11.x. Requires `file_picker_platform_interface` 4.4.0. [#2369](https://github.com/vicajilau/flutter_file_picker/issues/2369) This is a fix for the 13.x series. v14 removes the parameter from `saveFile()` and is planned to move it to the platform options.
+- Added `FilePicker.saveFileFromStream()` and `FilePicker.supportsSaveFileFromStream`. It saves a `Stream<Uint8List>` chunk by chunk, so a large file no longer needs a copy of all of it in memory like `saveFile()` does. Added support for `FilePicker.saveFileFromStream()` on Android.
+- Run `flutter pub upgrade file_picker_darwin` if an app is locked to 2.5.0 to 2.5.2, since a call that sets `allowedExtensions` needs 2.4.3 or 2.6.0 and newer.
+
+## 13.4.1
+
+- Requires `file_picker_linux` 2.0.5, which offers `.webp` images for `FileType.media`. [#2360](https://github.com/vicajilau/flutter_file_picker/pull/2360)
+- Documented that `saveFile()` holds the whole file in memory, so large files should not be saved with it: on Android a few hundred MB can end the app with an `OutOfMemoryError`, and on web Safari cannot save a file of 2 GiB or more. [#2354](https://github.com/vicajilau/flutter_file_picker/pull/2354)
+- `file_picker_darwin` stays at 2.4.2 or newer, since 2.5.0 requires Flutter 3.41. Apps on Flutter 3.41 or newer get 2.5.2, which deletes the temporary file `saveFile()` leaves on iOS, with `flutter pub upgrade`.
+
+## 13.4.0
+
+- Added `FilePicker.pickDirectory()`, which returns the `Uri` of the picked directory: the `content://` tree URI on Android, which is what the app can read through the Storage Access Framework, and a `file` URI on the other platforms. On Android it throws when the pick fails, while the other platforms keep returning `null` for a failure, as `getDirectoryPath()` does. Requires `android_file_picker` 2.2.0 and `file_picker_platform_interface` 4.3.0.
+- On Android, `AndroidSAFOptions.copyToCache` from `android_file_picker` 2.2.0 lets a pick skip the copy into the app cache and report the `content://` URI of the document instead, for large files such as videos. The plugin does not read those URIs, so `readAsBytes()` and `readAsByteStream()` do not work for them. [#1839](https://github.com/vicajilau/flutter_file_picker/issues/1839)
+- Deprecated `FilePicker.getDirectoryPath()` in favor of `pickDirectory()`. It keeps working until a future major version.
+- Deprecated `FilePicker.pickFileAndDirectoryPaths()`. Only iOS and macOS can select files and directories in the same dialog, so in 14.0.0 it will only be on `FilePickerDarwin`, from `package:file_picker_darwin`. On Android, Linux and Windows it only selects files, use `pickFiles()` there. It keeps working until then.
+
+  ```dart
+  if (FilePickerPlatform.instance case final FilePickerDarwin darwin) {
+    final paths = await darwin.pickFileAndDirectoryPaths();
+  }
+  ```
+
+
 ## 13.3.3
 
 - Requires `android_file_picker` 2.1.5, `file_picker_linux` 2.0.4, `windows_file_picker` 2.0.2 and `file_picker_web` 4.2.1, with fixes for status callbacks, saving, cached and compressed files on Android, `FileType.media` on Windows and web, and empty files on every platform. See their changelogs for the details.

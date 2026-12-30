@@ -1,6 +1,6 @@
-# cupertino_ui 1.1.6
+# cupertino_ui 1.1.8
 
-Source: pub.dev `cupertino_ui` 1.1.6, archive SHA-256 `369e39a1c5c030a6212589c3da1809920b1c2cfade7b02aade7695bfa4b88c3a`.
+Source: pub.dev `cupertino_ui` 1.1.8, archive SHA-256 `97e193a476a8aae209594f9378dfffe4912ab9a4fe9616a8caacdcb788a8133f`.
 
 Runtime source, license and package metadata are vendored from the resolved release.
 Upstream examples/tests and their development dependencies are omitted.

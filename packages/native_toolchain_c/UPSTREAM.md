@@ -1,8 +1,10 @@
-# native_toolchain_c 0.19.6
+# native_toolchain_c 0.19.7
 
-Source: pub.dev `native_toolchain_c` 0.19.6, archive SHA-256 `120b6fc66acd8a5ddeaeb1e59b78836bb3ec9919bd9d9dfb1e2401985710c2c0`.
+Source: pub.dev `native_toolchain_c` 0.19.7, archive SHA-256 `6c049c1ca4854a8dc0f118042eefef3e3eac572ad9e5f4047e44cf3dcb9191f0`.
 
 Runtime sources and licenses are retained; upstream examples and tests are omitted.
 Every application platform uses this single implementation.
 
 Local OHOS changes are recorded in `docs/platforms/ohos/HARMONYOS_LINUX_BUILD.md` at the app root.
+
+Standalone dependency resolution uses the sibling code_assets fork for OS.ohos.

@@ -1,7 +1,6 @@
-# file_picker 13.3.3
+# file_picker 13.6.3
 
-Base: pub.dev file_picker 13.3.3, archive SHA-256 `079dc46b753abbddb7f77cd87e6ed9ecc62902580707514568321bdf8e050a86`
-(fetched from the pub.flutter-io.cn mirror).
+Base: pub.dev file_picker 13.6.3, archive SHA-256 `97854995ab7735490bb57036332a65f035810141d370676ddec816fd361b2e38`.
 The current public wrapper and existing platform dependencies are retained.
 
 OHOS backend: https://gitcode.com/oh-flutter/file_picker

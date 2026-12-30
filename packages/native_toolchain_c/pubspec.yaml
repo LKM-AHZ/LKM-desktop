@@ -2,7 +2,7 @@ name: native_toolchain_c
 publish_to: none
 description: >-
   A library to invoke the native C compiler installed on the host machine.
-version: 0.19.6
+version: 0.19.7
 repository: https://github.com/dart-lang/native/tree/main/pkgs/native_toolchain_c
 
 topics:
@@ -26,3 +26,8 @@ dependencies:
   process: ^5.0.5
   pub_semver: ^2.2.0
 
+
+# Standalone analysis needs the same OS.ohos support as the desktop app.
+dependency_overrides:
+  code_assets:
+    path: ../code_assets

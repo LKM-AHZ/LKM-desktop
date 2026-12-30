@@ -1,6 +1,6 @@
-# material_ui 1.10.0
+# material_ui 1.14.0
 
-Source: pub.dev `material_ui` 1.10.0, archive SHA-256 `a30f5d0625b6b83770f53ca3f7aafd6fd9d147cb3853f54a70668541046fe5d6`.
+Source: pub.dev `material_ui` 1.14.0, archive SHA-256 `78e38fa3f51c5210da9f4880a5ced6104286d03bec9852bc36339f204e80c626`.
 
 Runtime source, license and package metadata are vendored from the resolved release.
 Upstream examples/tests and their development dependencies are omitted.

@@ -9,7 +9,6 @@ import 'package:island/core/navigation/tab_destinations.dart';
 import 'package:flutter/services.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/core/api/content_api.dart';
-import 'package:island/core/api/timeline_api.dart';
 import 'package:island/accounts/widgets/account/friends_overview.dart';
 import 'package:island/posts/screens/post_detail.dart';
 import 'package:island/posts/widgets/compose/post_featured.dart';
