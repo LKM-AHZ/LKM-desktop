@@ -512,7 +512,7 @@ class ArticleComposeScreen extends HookConsumerWidget {
                                 label: Text(
                                   originalPost != null
                                       ? 'postUpdate'.tr()
-                                      : 'postPublish'.tr(),
+                                      : 'postPublishArticle'.tr(),
                                 ),
                               );
                             },

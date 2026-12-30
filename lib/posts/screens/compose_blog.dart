@@ -322,7 +322,7 @@ class BlogComposeDialog extends HookConsumerWidget {
                 label: Text(
                   originalPost != null
                       ? 'postUpdate'.tr()
-                      : 'postPublish'.tr(),
+                      : 'postPublishBlog'.tr(),
                 ),
               );
             },
@@ -425,11 +425,7 @@ class _BlogComposeForm extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Symbols.info,
-                    size: 18,
-                    color: colorScheme.primary,
-                  ),
+                  Icon(Symbols.info, size: 18, color: colorScheme.primary),
                   const Gap(SolSpace.sm),
                   Expanded(
                     child: Text(
