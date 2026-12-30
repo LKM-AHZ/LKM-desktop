@@ -66,6 +66,11 @@ static void my_application_activate(GApplication *application)
   gtk_window_set_default_size(window, 1280, 720);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+  // package:flutter_gpu powers the liquid-glass geometry renderer. Impeller is
+  // the default renderer on Linux, but the Flutter GPU API still has to be
+  // opted in explicitly or ShaderLibrary.fromAsset fails and every glass layer
+  // falls back to FakeGlass with a debug warning.
+  fl_dart_project_set_enable_flutter_gpu(project, TRUE);
   multiview_desktop_linux_runner_prepare_dart_project(project);
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
 
@@ -140,7 +145,10 @@ static void my_application_class_init(MyApplicationClass *klass)
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
 }
 
-static void my_application_init(MyApplication *self) {}
+static void my_application_init(MyApplication *self)
+{
+  (void)self;
+}
 
 MyApplication *my_application_new()
 {

@@ -198,6 +198,10 @@ class _GlassLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     return LiquidGlassLayer(
       settings: LiquidGlassSettings.ios27Regular(brightness: brightness),
+      // All pills sit over the same page content, so share the root
+      // BackdropGroup's capture instead of paying one full-screen readback per
+      // pill each frame.
+      useBackdropGroup: true,
       // `defaultAppearance` rather than a per-shape appearance: the pill holds
       // a single shape, and the layer-level appearance is the cheaper shader
       // path.
