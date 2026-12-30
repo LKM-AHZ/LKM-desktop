@@ -6,9 +6,23 @@
 #include <string>
 #include <vector>
 #include "../../foundation/geometry.h"
+#include "../../foundation/log.h"
 #include "../../image.h"
+#include "image_linux.h"
 
 namespace nativeapi {
+
+namespace {
+
+struct PendingPixbufCreate {
+  GdkPixbuf* pixbuf = nullptr;
+  bool adopt_ref = false;
+  const std::string* format = nullptr;
+};
+
+thread_local PendingPixbufCreate* t_pending_pixbuf = nullptr;
+
+}  // namespace
 
 // Linux-specific implementation of Image class using GdkPixbuf
 class Image::Impl {
@@ -103,6 +117,9 @@ std::shared_ptr<Image> Image::FromFile(const std::string& file_path) {
       }
     }
   } else {
+    NATIVEAPI_LOG_ERROR("Image",
+                        "gdk_pixbuf_new_from_file failed for '"
+                            << file_path << "': " << (error ? error->message : "unknown"));
     if (error) {
       g_error_free(error);
     }
@@ -128,6 +145,23 @@ static std::vector<unsigned char> DecodeBase64(const std::string& base64_data) {
 }
 
 std::shared_ptr<Image> Image::FromBase64(const std::string& base64_data) {
+  if (t_pending_pixbuf) {
+    auto* pending = t_pending_pixbuf;
+    t_pending_pixbuf = nullptr;
+    if (!pending->pixbuf) {
+      return nullptr;
+    }
+    auto image = std::shared_ptr<Image>(new Image());
+    if (!pending->adopt_ref) {
+      g_object_ref(pending->pixbuf);
+    }
+    image->pimpl_->pixbuf_ = pending->pixbuf;
+    image->pimpl_->size_ = {static_cast<double>(gdk_pixbuf_get_width(pending->pixbuf)),
+                            static_cast<double>(gdk_pixbuf_get_height(pending->pixbuf))};
+    image->pimpl_->format_ = pending->format ? *pending->format : "PNG";
+    return image;
+  }
+
   auto image = std::shared_ptr<Image>(new Image());
 
   // Remove data URI prefix if present
@@ -160,6 +194,9 @@ std::shared_ptr<Image> Image::FromBase64(const std::string& base64_data) {
       // Default assumption for base64 images
       image->pimpl_->format_ = "PNG";
     } else {
+      NATIVEAPI_LOG_ERROR("Image",
+                          "gdk_pixbuf_new_from_stream failed: "
+                              << (error ? error->message : "unknown"));
       if (error) {
         g_error_free(error);
       }
@@ -202,6 +239,9 @@ std::string Image::ToBase64() const {
       gdk_pixbuf_save_to_buffer(pimpl_->pixbuf_, &buffer, &buffer_size, "png", &error, nullptr);
 
   if (!success || !buffer) {
+    NATIVEAPI_LOG_ERROR("Image",
+                        "gdk_pixbuf_save_to_buffer failed: "
+                            << (error ? error->message : "unknown"));
     if (error) {
       g_error_free(error);
     }
@@ -258,6 +298,11 @@ bool Image::SaveToFile(const std::string& file_path) const {
     success = gdk_pixbuf_save(pimpl_->pixbuf_, file_path.c_str(), type.c_str(), &error, nullptr);
   }
 
+  if (!success) {
+    NATIVEAPI_LOG_ERROR("Image",
+                        "gdk_pixbuf_save failed for '"
+                            << file_path << "': " << (error ? error->message : "unknown"));
+  }
   if (error) {
     g_error_free(error);
   }
@@ -267,6 +312,44 @@ bool Image::SaveToFile(const std::string& file_path) const {
 
 void* Image::GetNativeObjectInternal() const {
   return pimpl_->pixbuf_;
+}
+
+std::shared_ptr<Image> CreateImageFromGdkPixbuf(GdkPixbuf* pixbuf,
+                                                bool adopt_ref,
+                                                const std::string& format) {
+  if (!pixbuf) {
+    return nullptr;
+  }
+  PendingPixbufCreate pending{pixbuf, adopt_ref, &format};
+  t_pending_pixbuf = &pending;
+  auto result = Image::FromBase64(std::string());
+  t_pending_pixbuf = nullptr;
+  return result;
+}
+
+bool EncodeImageToPngBytes(const Image& image, std::vector<unsigned char>& out_png) {
+  out_png.clear();
+  auto* pixbuf = static_cast<GdkPixbuf*>(image.GetNativeObject());
+  if (!pixbuf) {
+    return false;
+  }
+  gchar* buffer = nullptr;
+  gsize buffer_size = 0;
+  GError* error = nullptr;
+  const gboolean success =
+      gdk_pixbuf_save_to_buffer(pixbuf, &buffer, &buffer_size, "png", &error, nullptr);
+  if (!success || !buffer || buffer_size == 0) {
+    NATIVEAPI_LOG_ERROR("Image",
+                        "gdk_pixbuf_save_to_buffer failed: "
+                            << (error ? error->message : "unknown"));
+    g_clear_error(&error);
+    g_free(buffer);
+    return false;
+  }
+  out_png.assign(reinterpret_cast<const unsigned char*>(buffer),
+                 reinterpret_cast<const unsigned char*>(buffer) + buffer_size);
+  g_free(buffer);
+  return true;
 }
 
 }  // namespace nativeapi

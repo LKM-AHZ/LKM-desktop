@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <memory>
 #include <string>
 #include "foundation/color.h"
@@ -26,6 +27,16 @@ class WindowTaskbar;
  * Each window gets assigned a unique ID when created.
  */
 typedef IdAllocator::IdType WindowId;
+
+/**
+ * @typedef WindowFocusId
+ * @brief Opaque token identifying a saved control-focus snapshot within a window.
+ *
+ * Returned by Window::SaveFocus() and consumed by Window::RestoreFocus() or
+ * Window::DiscardSavedFocus(). Zero (IdAllocator::kInvalidId) indicates that no
+ * focusable control was saved.
+ */
+typedef IdAllocator::IdType WindowFocusId;
 
 /**
  * Base class for all window-related events
@@ -64,6 +75,22 @@ class WindowEvent : public Event {
 
  private:
   WindowId window_id_;
+};
+
+/**
+ * @brief Light or dark appearance for the application or an individual window.
+ *
+ * Passed to Application::SetBrightness() and Window::SetBrightness() to
+ * override the appearance the operating system would otherwise apply, and
+ * returned by Application::GetSystemBrightness() and Window::GetBrightness().
+ */
+enum class Brightness {
+  /** Follow the inherited or operating system appearance setting, or unknown. */
+  System,
+  /** Always use the light appearance. */
+  Light,
+  /** Always use the dark appearance. */
+  Dark
 };
 
 /**
@@ -145,6 +172,21 @@ enum class WindowCornerPreference {
   Round,
   /** Ask the system to use a smaller corner radius. */
   RoundSmall
+};
+
+/**
+ * @brief Stacking level of a top-level window relative to system chrome.
+ * @see Window::SetLevel() for platform availability.
+ */
+enum class WindowLevel {
+  /** Normal application window stacking order. */
+  Normal,
+  /** Above normal windows; equivalent to SetAlwaysOnTop(true). */
+  Floating,
+  /** Above the menu bar / taskbar, e.g. status overlays. */
+  Status,
+  /** Above everything normally visible, including the Dock. */
+  ScreenSaver
 };
 
 /** Native window-server number; distinct from nativeapi's WindowId. */
@@ -331,21 +373,38 @@ class Window : public EventEmitter<WindowEvent>, public NativeObjectProvider,
   Window();
 
   /**
-   * @brief Constructor that wraps an existing native window object.
+   * @brief Wraps an existing platform-specific native window handle.
    *
-   * @param window Pointer to an existing platform-specific window object
-   * @note The Window instance takes ownership of the native window object.
-   *       On OpenHarmony the argument is a borrowed opaque token returned by
-   *       an attached Window's GetNativeObject(), not an OHNativeWindow surface
-   *       or a napi_value. The host retains native ownership.
+   * Creates a Window wrapper around an already-existing native window rather
+   * than creating a new OS window. Wrapping reuses the WindowId already
+   * attached to the native window (or allocates and attaches one on first
+   * wrap), so the resulting wrapper compares equal by ID to windows returned
+   * by WindowManager.
+   *
+   * Accepted handle types by platform:
+   * - macOS: `NSWindow*`
+   * - Windows: `HWND`
+   * - Linux: `GtkWindow*` (`GtkWidget*`; GTK3 also accepts `GdkWindow*`)
+   * - iOS: `UIWindow*`
+   * - Android: `ANativeWindow*`
+   * - OpenHarmony: borrowed opaque token returned by an attached Window's
+   *   GetNativeObject(), not an `OHNativeWindow` surface or a `napi_value`
+   *
+   * @param native_window Pointer to an existing platform-specific window handle.
+   * @note Ownership and lifecycle: The caller or host (for example, a Flutter
+   *       runner or window controller) retains ownership of the underlying
+   *       native window. Destroying or disposing the wrapper releases only the
+   *       wrapper handle, its event listeners, and per-wrapper hooks (on macOS,
+   *       dropping the wrapper's retain on the `NSWindow`); it does not close
+   *       or destroy the native window. Call Close() to request closing it.
    */
   Window(void* native_window);
 
   /**
-   * @brief Virtual destructor ensures proper cleanup of resources.
+   * @brief Virtual destructor releases the wrapper and its event listeners.
    *
-   * Destroys the window and releases all associated resources including
-   * the native window object.
+   * Shuts down the wrapper's event emitter and unregisters per-wrapper hooks
+   * without closing or destroying the underlying native window.
    */
   virtual ~Window();
   Window(const Window&) = delete;
@@ -492,6 +551,154 @@ class Window : public EventEmitter<WindowEvent>, public NativeObjectProvider,
    * @return true if the window has focus, false otherwise
    */
   bool IsFocused() const;
+
+  /**
+   * @brief Gets the modifier key bitmask for the current input event.
+   *
+   * Returns a bitmask of ModifierKey flags captured from the input event
+   * currently being dispatched (such as Shift, Ctrl, Alt, or Meta held at the
+   * moment of a click even if released before the handler completes), falling
+   * back to the live modifier state when no input event is active.
+   *
+   * Does not require global keyboard monitoring permissions.
+   *
+   * @return Bitmask of active ModifierKey flags (0 when none or unsupported)
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Reads `[NSApp currentEvent].modifierFlags`,
+   *   falling back to `[NSEvent modifierFlags]`.
+   * - Windows: ✅ Fully supported - Reads `GetKeyState` for the current
+   *   message queue state (Shift, Ctrl, Alt, Win, Caps Lock, Num Lock, Scroll Lock).
+   * - Linux: ✅ Fully supported - GTK 3 reads `gtk_get_current_event_state()`
+   *   falling back to `GdkKeymap`; GTK 4 reads the default seat keyboard device.
+   * - Android: ❌ Not applicable - Always returns 0.
+   * - iOS: ❌ Not applicable - Always returns 0.
+   * - OpenHarmony: ❌ Not applicable - Always returns 0.
+   */
+  uint32_t GetCurrentModifiers() const;
+
+  /**
+   * @brief Checks if Caps Lock is currently active.
+   *
+   * Reads the live Caps Lock toggle state without requiring global keyboard
+   * monitoring permissions. Subscribe to WindowModifiersChangedEvent on this
+   * window to observe subsequent Caps Lock changes and focus-return refreshes.
+   *
+   * @return true if Caps Lock is currently on, false otherwise
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Reads `NSEventModifierFlagCapsLock` from
+   *   `[NSEvent modifierFlags]`.
+   * - Windows: ✅ Fully supported - Reads the toggle bit of `GetKeyState(VK_CAPITAL)`.
+   * - Linux: ✅ Fully supported - Reads `gdk_device_get_caps_lock_state()` (GTK 4)
+   *   or `gdk_keymap_get_caps_lock_state()` (GTK 3).
+   * - Android: ❌ Not applicable - Always returns false.
+   * - iOS: ❌ Not applicable - Always returns false.
+   * - OpenHarmony: ❌ Not applicable - Always returns false.
+   */
+  bool IsCapsLockOn() const;
+
+  /**
+   * @brief Saves a weak reference to the currently focused control within this window.
+   *
+   * Captures the native control or host editor (such as a SwiftUI TextField or
+   * TextEditor) that currently holds keyboard focus inside this window so it
+   * can be restored later with RestoreFocus(). Multiple snapshots may be saved
+   * for nested modal dialogs; each call returns a distinct WindowFocusId.
+   *
+   * The snapshot holds only a weak reference and never extends the lifetime of
+   * the control or the window.
+   *
+   * @return A non-zero WindowFocusId token, or 0 if the window is closed, has
+   *         no focused child control, or the platform is unsupported
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Weakly captures `NSWindow.firstResponder`
+   *   (unwrapping a shared field editor to its owning delegate view).
+   * - Windows: ✅ Fully supported - Captures the focused child `HWND` belonging
+   *   to this window.
+   * - Linux: ✅ Fully supported - Weakly captures `gtk_window_get_focus()`.
+   * - Android: ❌ Not applicable - Always returns 0.
+   * - iOS: ❌ Not applicable - Always returns 0.
+   * - OpenHarmony: ❌ Not applicable - Always returns 0.
+   */
+  WindowFocusId SaveFocus();
+
+  /**
+   * @brief Clears keyboard focus from the currently focused control within this window.
+   *
+   * Removes input focus from any active editor or control inside this window
+   * without blurring or hiding the window itself.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Resigns first responder via
+   *   `makeFirstResponder:nil`.
+   * - Windows: ✅ Fully supported - Clears thread keyboard focus when a child
+   *   of this window is focused.
+   * - Linux: ✅ Fully supported - Calls `gtk_window_set_focus(window, nullptr)`.
+   * - Android: ❌ Not applicable - Always ignored.
+   * - iOS: ❌ Not applicable - Always ignored.
+   * - OpenHarmony: ❌ Not applicable - Always ignored.
+   */
+  void ClearFocus();
+
+  /**
+   * @brief Restores keyboard focus to a previously saved control snapshot.
+   *
+   * Consumes the snapshot identified by @p focus_id and restores keyboard focus
+   * to the saved control if it is still alive, attached to this window,
+   * visible, and enabled. The snapshot entry is always removed regardless of
+   * whether restoration succeeds.
+   *
+   * @param focus_id Token previously returned by SaveFocus().
+   * @return true if focus was restored to the saved control, false if
+   *         @p focus_id is invalid or unknown, the window was closed, or the
+   *         control was removed, hidden, disabled, or refused focus
+   *
+   * @see SaveFocus() for platform availability.
+   */
+  bool RestoreFocus(WindowFocusId focus_id);
+
+  /**
+   * @brief Discards a previously saved focus snapshot without restoring focus.
+   *
+   * @param focus_id Token previously returned by SaveFocus().
+   * @return true if the snapshot existed and was removed, false otherwise
+   *
+   * @see SaveFocus() for platform availability.
+   */
+  bool DiscardSavedFocus(WindowFocusId focus_id);
+
+  /**
+   * @brief Checks if the window's currently focused text input has active IME composition.
+   *
+   * Inspects the native control or host editor that currently holds keyboard
+   * focus within this window and reports whether an input method editor (IME)
+   * has active uncommitted marked text. Call this synchronously inside a key
+   * or submit handler to distinguish confirming an IME candidate from
+   * submitting the editor's content.
+   *
+   * Returns false when the window has no focused text editor, when the focused
+   * control does not participate in IME composition, or after composition is
+   * committed or cancelled.
+   *
+   * @return true if the window's focused text input is currently composing,
+   *         false otherwise
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Queries `hasMarkedText` on the window's
+   *   `firstResponder` (or its active field editor) when it conforms to
+   *   `NSTextInputClient`.
+   * - Windows: ✅ Fully supported - Queries `ImmGetCompositionStringW`
+   *   (`GCS_COMPSTR`) on the focused child `HWND` belonging to this window.
+   * - Linux: ⚠️ Partial - GTK 3 compares the focused `GtkEntry` layout text
+   *   against its committed text; GTK 4 returns false because arbitrary host
+   *   widgets do not expose preedit state publicly.
+   * - Android: ❌ Not applicable - Always returns false.
+   * - iOS: ❌ Not applicable - Always returns false.
+   * - OpenHarmony: ❌ Not applicable - Always returns false.
+   */
+  bool IsTextComposing() const;
 
   // === Visibility Management ===
 
@@ -809,6 +1016,77 @@ class Window : public EventEmitter<WindowEvent>, public NativeObjectProvider,
    * content area of the window.
    */
   Rectangle GetContentBounds() const;
+
+  /**
+   * @brief Converts a point from content-area coordinates to screen coordinates.
+   *
+   * @param client_point Point in logical points relative to the top-left corner
+   *        of the window's content area (y downward, matching View coordinates).
+   * @return Point in virtual-desktop logical screen coordinates (primary display
+   *         top-left origin, y downward), or {0, 0} if the native window is
+   *         unavailable or destroyed.
+   *
+   * Accounts for the title bar, window borders, and the current display scale
+   * factor. Multi-monitor desktops may produce negative coordinates on displays
+   * positioned left of or above the primary display.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Converts from content-area logical points and
+   *   flips the AppKit screen y axis.
+   * - Windows: ✅ Fully supported - Scales by the window's Per-Monitor V2 DPI
+   *   and maps through the unified logical desktop coordinate space.
+   * - Linux: ⚠️ Partial - X11 returns desktop logical coordinates including the
+   *   content offset; Wayland cannot report global window position, so results
+   *   are relative to the window origin.
+   * - Android: ⚠️ Partial - Returns client_point when attached (window origin is
+   *   {0, 0}), or {0, 0} when unavailable.
+   * - iOS: ✅ Fully supported - Offsets by the UIWindow frame origin in logical
+   *   points.
+   * - OpenHarmony: ✅ Fully supported - Offsets by the attached window's logical
+   *   content origin.
+   */
+  Point ClientToScreen(Point client_point) const;
+
+  /**
+   * @brief Converts a point from screen coordinates to content-area coordinates.
+   *
+   * @param screen_point Point in virtual-desktop logical screen coordinates
+   *        (primary display top-left origin, y downward).
+   * @return Point in logical points relative to the top-left corner of the
+   *         window's content area (y downward), or {0, 0} if the native window
+   *         is unavailable or destroyed.
+   *
+   * Inverse of ClientToScreen().
+   *
+   * @see ClientToScreen() for platform availability.
+   */
+  Point ScreenToClient(Point screen_point) const;
+
+  /**
+   * @brief Gets the non-client frame insets around the window's content area.
+   *
+   * @return Top, right, bottom, and left distances in logical points from the
+   *         outer window bounds (GetBounds()) to the content area
+   *         (GetContentBounds()), including the title bar and system borders.
+   *         Returns {0, 0, 0, 0} when frameless or when the native window is
+   *         unavailable or destroyed.
+   *
+   * Reflects the current effective frame insets, including when the window is
+   * frameless or when content extends under the title bar.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Derived from the NSWindow frame and content
+   *   rect (zero when frameless or IsContentUnderTitleBar() is true).
+   * - Windows: ✅ Fully supported - Derived from GetWindowRect(), GetClientRect(),
+   *   and client origin scaled by the window's Per-Monitor V2 DPI.
+   * - Linux: ⚠️ Partial - Reports GTK client-side header bar / decoration insets
+   *   or X11 frame extents once mapped; zero before mapping or when undecorated.
+   * - Android: ❌ Not applicable - Always returns {0, 0, 0, 0}.
+   * - iOS: ❌ Not applicable - Always returns {0, 0, 0, 0}.
+   * - OpenHarmony: ✅ Fully supported - Derived from the attached window's
+   *   windowRect and drawableRect in logical points.
+   */
+  EdgeInsets GetFrameInsets() const;
 
   /**
    * @brief Sets the window's size with optional animation.
@@ -1170,6 +1448,38 @@ class Window : public EventEmitter<WindowEvent>, public NativeObjectProvider,
   bool IsAlwaysOnTop() const;
 
   /**
+   * @brief Sets the stacking level of the window relative to system chrome.
+   *
+   * Higher levels keep the window above the menu bar, Dock, or taskbar.
+   * On macOS, levels at or above WindowLevel::Status also allow SetBounds()
+   * to span the full display without being constrained below the menu bar.
+   * Setting Floating, Status, or ScreenSaver implies always-on-top; setting
+   * Normal clears it.
+   *
+   * @param level The desired stacking level
+   * @return true if the level was applied, false if unsupported or invalid
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Maps to NSWindow levels (Normal, Floating,
+   *   Status, ScreenSaver) and skips AppKit frame clamping at Status and above.
+   * - Windows: ✅ Supported - Normal uses HWND_NOTOPMOST; Floating, Status and
+   *   ScreenSaver use HWND_TOPMOST (a borderless topmost window covers the taskbar).
+   * - Linux: ⚠️ Supported on X11 via _NET_WM_STATE_ABOVE; compositor-dependent on Wayland.
+   * - Android: ❌ Not applicable - Always returns false
+   * - iOS: ❌ Not applicable - Always returns false
+   * - OpenHarmony: ❌ Not applicable - Always returns false
+   */
+  bool SetLevel(WindowLevel level);
+
+  /**
+   * @brief Gets the current stacking level of the window.
+   *
+   * @return The current WindowLevel, or WindowLevel::Normal when unavailable.
+   * @see SetLevel() for platform availability.
+   */
+  WindowLevel GetLevel() const;
+
+  /**
    * @brief Sets whether the window stays beneath all other normal windows.
    *
    * @param is_always_on_bottom true to keep the window at the bottom of the
@@ -1293,6 +1603,45 @@ class Window : public EventEmitter<WindowEvent>, public NativeObjectProvider,
    */
   bool IsNonActivating() const;
 
+  /**
+   * @brief Enables or disables automatic light-dismiss detection for this window.
+   *
+   * @param is_light_dismiss true to monitor for outside clicks and Escape key
+   *        presses, false to disable light-dismiss monitoring.
+   * @return true if the policy was applied; false if unsupported or the native
+   *         window is unavailable or destroyed.
+   *
+   * When enabled and the window is visible, clicking outside the window (and
+   * outside any owned child popup windows descending from it) or pressing the
+   * Escape key emits WindowDismissRequestedEvent on this window. The policy
+   * does not automatically hide or close the window, allowing the listener to
+   * hide, animate out, or tear down a nested popup stack. The policy belongs to
+   * the native window and is shared across wrappers.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Installs local event monitors for outside
+   *   mouse-down events and Escape key presses while visible; clicks inside
+   *   owned child windows do not dismiss their ancestor.
+   * - Windows: ✅ Fully supported - Detects Escape key presses, outside clicks,
+   *   and deactivation not targeting an owned descendant window.
+   * - Linux: ⚠️ Partial - Detects Escape key presses and focus loss / outside
+   *   clicks not targeting an owned transient descendant (Wayland compositors
+   *   may limit global outside-click visibility to focus loss).
+   * - Android: ❌ Not applicable - Always returns false.
+   * - iOS: ❌ Not applicable - Always returns false.
+   * - OpenHarmony: ❌ Not supported - Always returns false.
+   */
+  bool SetLightDismiss(bool is_light_dismiss);
+
+  /**
+   * @brief Checks if light-dismiss detection is enabled for this window.
+   *
+   * @return true if light-dismiss is enabled on the native window, false
+   *         otherwise.
+   * @see SetLightDismiss() for platform availability.
+   */
+  bool IsLightDismiss() const;
+
   // === Position and Title ===
 
   /**
@@ -1339,6 +1688,11 @@ class Window : public EventEmitter<WindowEvent>, public NativeObjectProvider,
    * Returns false when unsupported or the native window has been destroyed.
    */
   bool SetTitleBarColors(const Color& background, const Color& foreground);
+
+  /** Resets custom caption and caption-button colors to the system defaults.
+   * Windows WinUI3 backend only.
+   * Returns false when unsupported or the native window has been destroyed.
+   */
   bool ResetTitleBarColors();
 
   /**
@@ -1696,6 +2050,74 @@ class Window : public EventEmitter<WindowEvent>, public NativeObjectProvider,
    * @see SetVisualEffect() for platform availability.
    */
   static bool IsVisualEffectSupported(VisualEffect effect);
+
+  /**
+   * @brief Sets or clears a per-window light or dark appearance override.
+   *
+   * Overrides take precedence in the following order:
+   * 1. Per-window override (Window::SetBrightness() set to Light or Dark)
+   * 2. Application-level override (Application::SetBrightness() set to Light or Dark)
+   * 3. Operating system appearance (when both window and application are Brightness::System)
+   *
+   * Passing Brightness::System clears any per-window override so the window
+   * resumes following the application-level override or the operating system
+   * appearance, including subsequent system theme changes.
+   *
+   * @param brightness Brightness::Light or Brightness::Dark to force that
+   *                   appearance on this window, or Brightness::System to clear
+   *                   the per-window override.
+   * @return true if the appearance override was applied or cleared; false if
+   *         per-window brightness is unsupported, the window is invalid or
+   *         closed, or the window is an OS status-bar host window
+   *         (IsStatusBarWindow() == true).
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Sets NSWindow.appearance (Aqua, DarkAqua, or nil to inherit); rejects NSStatusBarWindow hosts
+   * - Windows: ✅ Fully supported - Applies DWMWA_USE_IMMERSIVE_DARK_MODE per HWND and preserves overrides across Application::SetBrightness() and system theme changes
+   * - Linux: ⚠️ Partial - Records per-window override and toggles nativeapi-brightness-dark / nativeapi-brightness-light CSS classes on the GTK window; compositor chrome may still follow desktop theme
+   * - Android: ❌ Not applicable - Always returns false
+   * - iOS: ❌ Not applicable - Always returns false
+   * - OpenHarmony: ❌ Not applicable - Always returns false
+   */
+  bool SetBrightness(Brightness brightness);
+
+  /**
+   * @brief Gets this window's per-window light or dark appearance override.
+   * @return Brightness::Light or Brightness::Dark when a per-window override is
+   *         active, or Brightness::System when inheriting from the application
+   *         and system appearance (or when the window is invalid/closed).
+   * @see SetBrightness() for platform availability.
+   */
+  Brightness GetBrightness() const;
+
+  /**
+   * @brief Checks whether per-window light/dark appearance overrides are
+   * supported on this platform.
+   * @return true if SetBrightness() is supported on the current platform; false
+   *         otherwise.
+   * @see SetBrightness() for platform availability.
+   */
+  static bool IsBrightnessSupported();
+
+  /**
+   * @brief Checks if this window is an OS-managed status-bar host window.
+   *
+   * On macOS, menu-bar status items (tray icons) are backed by internal
+   * NSStatusBarWindow instances that appear in WindowManager::GetAll(). Callers
+   * batch-applying window themes or policies can check this predicate to skip
+   * status-bar hosts so menu-bar icons keep following the system appearance.
+   *
+   * @return true if this window backs an OS status-bar item; false otherwise.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Returns true for AppKit NSStatusBarWindow instances
+   * - Windows: ❌ Not applicable - Tray icons do not appear as top-level windows; always returns false
+   * - Linux: ❌ Not applicable - Status items do not appear as top-level windows; always returns false
+   * - Android: ❌ Not applicable - Always returns false
+   * - iOS: ❌ Not applicable - Always returns false
+   * - OpenHarmony: ❌ Not applicable - Always returns false
+   */
+  bool IsStatusBarWindow() const;
 
   /**
    * @brief Sets a polygonal visible region, or restores the rectangle with nullptr.
@@ -2220,6 +2642,8 @@ class Window : public EventEmitter<WindowEvent>, public NativeObjectProvider,
   mutable std::shared_ptr<WindowTaskbar> taskbar_;
   std::shared_ptr<detail::WindowEventSubscription> event_subscription_;
   bool DispatchWindowTask(std::function<void()> task);
+  void StartModifierObservation();
+  void StopModifierObservation();
 };
 
 // ---------------------------------------------------------------------------
@@ -2545,6 +2969,10 @@ class WindowCloseRequestedEvent : public WindowEvent {
  public:
   WindowCloseRequestedEvent(WindowId window_id, std::shared_ptr<EventRequest> request)
       : WindowEvent(window_id), request_(std::move(request)) {}
+  /**
+   * Returns the shared close request, which observers can cancel or hold when
+   * cancelable.
+   */
   std::shared_ptr<EventRequest> GetRequest() const { return request_; }
   std::string GetTypeName() const override { return "WindowCloseRequestedEvent"; }
  private:
@@ -2672,6 +3100,60 @@ class WindowScaleFactorChangedEvent : public WindowEvent {
 
  private:
   double scale_factor_;
+};
+
+/**
+ * @brief Event class emitted when a light-dismiss window should dismiss.
+ *
+ * Emitted on a window with SetLightDismiss(true) when the user clicks outside
+ * the window (and its owned child popup stack) or presses Escape while the
+ * window is visible. Subscribe on the Window instance via
+ * Window::AddListener<WindowDismissRequestedEvent>().
+ *
+ * @see Window::SetLightDismiss() for platform availability.
+ */
+class WindowDismissRequestedEvent : public WindowEvent {
+ public:
+  explicit WindowDismissRequestedEvent(WindowId window_id) : WindowEvent(window_id) {}
+
+  std::string GetTypeName() const override { return "WindowDismissRequestedEvent"; }
+};
+
+/**
+ * @brief Event class emitted when keyboard modifier state changes for a window.
+ *
+ * Emitted on a Window when modifier keys (including Shift, Ctrl, Alt, Meta,
+ * Fn, Caps Lock, Num Lock, and Scroll Lock) change while the window is active,
+ * or when the window regains or loses focus after modifier state changed.
+ * Observation is scoped to the window's listeners, stops immediately when all
+ * listeners are removed, and does not require global keyboard permissions.
+ *
+ * @note Platform availability:
+ * - macOS: ✅ Fully supported - Uses an app-local `NSEventMaskFlagsChanged`
+ *   monitor scoped to this window plus key-window notifications.
+ * - Windows: ✅ Fully supported - Observes modifier key and activation messages
+ *   on this window's message dispatcher.
+ * - Linux: ✅ Fully supported - Observes GTK 4 keyboard device modifier/Caps Lock
+ *   notifications or GTK 3 `GdkKeymap` `state-changed` plus window activation.
+ * - Android: ❌ Not applicable - Never emitted.
+ * - iOS: ❌ Not applicable - Never emitted.
+ * - OpenHarmony: ❌ Not applicable - Never emitted.
+ */
+class WindowModifiersChangedEvent : public WindowEvent {
+ public:
+  WindowModifiersChangedEvent(WindowId window_id, uint32_t modifiers)
+      : WindowEvent(window_id), modifiers_(modifiers) {}
+
+  /**
+   * @brief Gets the current modifier key bitmask (matching ModifierKey values).
+   * @return Bitmask of active ModifierKey flags.
+   */
+  uint32_t GetModifiers() const { return modifiers_; }
+
+  std::string GetTypeName() const override { return "WindowModifiersChangedEvent"; }
+
+ private:
+  uint32_t modifiers_;
 };
 
 }  // namespace nativeapi

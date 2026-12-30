@@ -95,6 +95,10 @@ typedef struct {
 typedef void (*native_taskbar_event_callback_t)(const native_taskbar_event_t* event, void* user_data);
 typedef void (*native_taskbar_event_callback_t_async)(const native_taskbar_event_t* event, native_event_delivery_t delivery, void* user_data);
 
+/// Frees everything the struct owns.
+FFI_PLUGIN_EXPORT
+void native_taskbar_flash_options_free(native_taskbar_flash_options_t* value);
+
 /// Creates a TaskbarThumbnailButton instance; release it with native_taskbar_thumbnail_button_free().
 FFI_PLUGIN_EXPORT
 native_taskbar_thumbnail_button_t native_taskbar_thumbnail_button_create(native_image_t icon, const char* tooltip);
@@ -371,12 +375,18 @@ inline native_taskbar_flash_options_t to_c_taskbar_flash_options(const nativeapi
   return result;
 }
 
-inline nativeapi::TaskbarFlashOptions to_cpp_taskbar_flash_options(const native_taskbar_flash_options_t& value) {
-  nativeapi::TaskbarFlashOptions result = {};
+inline bool try_to_cpp_taskbar_flash_options(const native_taskbar_flash_options_t& value, nativeapi::TaskbarFlashOptions& result) {
+  result = {};
   result.target = to_cpp_taskbar_flash_target(value.target);
   result.count = value.count;
   result.timeout_ms = value.timeout_ms;
   result.stop_on_foreground = value.stop_on_foreground;
+  return true;
+}
+
+inline nativeapi::TaskbarFlashOptions to_cpp_taskbar_flash_options(const native_taskbar_flash_options_t& value) {
+  nativeapi::TaskbarFlashOptions result = {};
+  (void)try_to_cpp_taskbar_flash_options(value, result);
   return result;
 }
 

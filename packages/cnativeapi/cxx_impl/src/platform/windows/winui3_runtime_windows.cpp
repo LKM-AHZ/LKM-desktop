@@ -1,5 +1,6 @@
 #include "winui3_runtime_windows.h"
 #include <windows.h>
+#include <memory>
 #undef GetCurrentTime
 #include <MddBootstrap.h>
 #include <WindowsAppSDK-VersionInfo.h>
@@ -60,8 +61,18 @@ struct XamlThread {
       if (!initialize) winrt::throw_hresult(E_NOINTERFACE);
       PACKAGE_VERSION version{};
       version.Version = WINDOWSAPPSDK_RUNTIME_VERSION_UINT64;
-      winrt::check_hresult(initialize(WINDOWSAPPSDK_RELEASE_MAJORMINOR,
-          WINDOWSAPPSDK_RELEASE_VERSION_TAG_W, version, MddBootstrapInitializeOptions_None));
+      HRESULT hr = initialize(WINDOWSAPPSDK_RELEASE_MAJORMINOR,
+                              WINDOWSAPPSDK_RELEASE_VERSION_TAG_W, version,
+                              MddBootstrapInitializeOptions_None);
+      if (FAILED(hr)) {
+        // Accept any installed runtime matching the SDK's Major.Minor release
+        // when the host has an older patch DDLM than the NuGet headers.
+        PACKAGE_VERSION any_version{};
+        hr = initialize(WINDOWSAPPSDK_RELEASE_MAJORMINOR,
+                        WINDOWSAPPSDK_RELEASE_VERSION_TAG_W, any_version,
+                        MddBootstrapInitializeOptions_None);
+      }
+      winrt::check_hresult(hr);
       bootstrapped = true;
     }
     if (!D::DispatcherQueue::GetForCurrentThread())
@@ -70,10 +81,35 @@ struct XamlThread {
     manager = H::WindowsXamlManager::InitializeForCurrentThread();
     if (application)
       X::Application::Current().Resources().MergedDictionaries().Append(C::XamlControlsResources());
+    // Windows App SDK 1.6 OverlappedPresenter::SetBorderAndTitleBar(false, false)
+    // transiently loads and FreeLibrary's Microsoft.UI.Input.dll; if no XAML
+    // island has pinned it yet (e.g. a frameless window created first), unloading
+    // mid-SetFeatureStyles fails fast in UnregisterWindowFeature (0xe0464645).
+    for (const wchar_t* mod_name :
+         {L"Microsoft.UI.Input.dll", L"Microsoft.UI.Windowing.Core.dll"}) {
+      if (HMODULE mod = LoadLibraryW(mod_name)) {
+        HMODULE pinned = nullptr;
+        GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+            reinterpret_cast<LPCWSTR>(mod), &pinned);
+      }
+    }
     initialized = true;
   }
 
   ~XamlThread() {
+    APTTYPE apartment{};
+    APTTYPEQUALIFIER qualifier{};
+    if (FAILED(CoGetApartmentType(&apartment, &qualifier))) {
+      // COM is already uninitialized (e.g. process exit TLS teardown after
+      // Application::~Application() called CoUninitialize()). Detach WinRT
+      // refs rather than touching the XAML runtime or calling FreeLibrary
+      // under the loader lock.
+      (void)winrt::detach_abi(manager);
+      (void)winrt::detach_abi(controller);
+      (void)winrt::detach_abi(application);
+      return;
+    }
     try {
       if (manager) manager.Close();
       manager = nullptr;
@@ -103,9 +139,16 @@ struct XamlThread {
   }
 };
 
+// A standalone owner can release XAML while its STA is still able to pump
+// messages, before process teardown. Other callers retain the TLS fallback.
+thread_local std::unique_ptr<XamlThread> runtime;
 }
 void InitializeWinUI3() {
-  thread_local XamlThread runtime;
-  runtime.Initialize();
+  if (!runtime) runtime = std::make_unique<XamlThread>();
+  runtime->Initialize();
+}
+
+void ShutdownWinUI3() {
+  runtime.reset();
 }
 }

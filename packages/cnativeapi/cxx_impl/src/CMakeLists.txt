@@ -8,6 +8,8 @@ project(nativeapi VERSION 0.0.1 LANGUAGES CXX)
 option(NATIVEAPI_ENABLE_WINUI3 "Use WinUI 3 for Windows UI components (MSVC only)" OFF)
 set(NATIVEAPI_LINUX_BACKEND "GTK4" CACHE STRING "Linux GTK backend (GTK4 or GTK3)")
 set_property(CACHE NATIVEAPI_LINUX_BACKEND PROPERTY STRINGS GTK4 GTK3)
+set(NATIVEAPI_INCLUDE_MODULES "" CACHE STRING "Comma/semicolon-separated module stems to include (with automatic dependency resolution)")
+set(NATIVEAPI_EXCLUDE_MODULES "" CACHE STRING "Comma/semicolon-separated module stems or features to exclude")
 
 # Enable Objective-C++
 if(APPLE)
@@ -26,8 +28,8 @@ list(FILTER COMMON_SOURCES EXCLUDE REGEX "platform/*")
 file(GLOB CAPI_SOURCES "capi/*.cpp" "capi/*.c")
 
 # Platform-specific source files
-if(EMSCRIPTEN)
-    file(GLOB PLATFORM_SOURCES "platform/wasm/*.cpp")
+if(WASI OR CMAKE_SYSTEM_NAME STREQUAL "WASI")
+    file(GLOB PLATFORM_SOURCES "platform/wasi/*.cpp")
 elseif(ANDROID)
     file(GLOB PLATFORM_SOURCES "platform/android/*.cpp")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
@@ -64,12 +66,26 @@ else()
     set(PLATFORM_SOURCES "")
 endif()
 
+# Apply optional module include/exclude filtering before creating the library target.
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ModuleFilter.cmake")
+nativeapi_filter_modules(
+  "${CMAKE_CURRENT_SOURCE_DIR}"
+  COMMON_SOURCES
+  CAPI_SOURCES
+  PLATFORM_SOURCES
+  NATIVEAPI_MODULE_DEFINES
+)
+
 # Add library target
 add_library(nativeapi STATIC
   ${COMMON_SOURCES}
   ${PLATFORM_SOURCES}
   ${CAPI_SOURCES}
 )
+
+if(NATIVEAPI_MODULE_DEFINES)
+  target_compile_definitions(nativeapi PUBLIC ${NATIVEAPI_MODULE_DEFINES})
+endif()
 
 if(NATIVEAPI_ENABLE_WINUI3)
   include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/WinUI3.cmake")
@@ -85,13 +101,6 @@ endif()
 # could fail to compile in a target that links this library.
 target_compile_features(nativeapi PUBLIC cxx_std_17)
 
-if(EMSCRIPTEN)
-    # The common layer and generated C ABI catch exceptions. Emscripten disables
-    # catching by default; propagate the same setting to consumers and the link.
-    target_compile_options(nativeapi PUBLIC -fexceptions)
-    target_link_libraries(nativeapi PUBLIC -fexceptions)
-endif()
-
 set_target_properties(nativeapi PROPERTIES
   PUBLIC_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/../include/**/*.h"
 )
@@ -102,7 +111,11 @@ target_include_directories(nativeapi PUBLIC
   $<INSTALL_INTERFACE:include>
 )
 
-if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if (WASI OR CMAKE_SYSTEM_NAME STREQUAL "WASI")
+    target_include_directories(nativeapi PUBLIC
+      $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/platform/wasi/compat>
+    )
+elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_definitions(nativeapi PUBLIC ${NATIVEAPI_LINUX_GTK_DEFINE})
     target_include_directories(nativeapi PUBLIC ${GTK_INCLUDE_DIRS})
 endif ()
@@ -120,11 +133,14 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
 elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(nativeapi PUBLIC PkgConfig::GTK PkgConfig::X11 PkgConfig::XI pthread)
 elseif(APPLE)
-    target_link_libraries(nativeapi PUBLIC "-framework Cocoa")
+    target_link_libraries(nativeapi PUBLIC "-framework Cocoa" "-framework CoreServices")
+    target_link_libraries(nativeapi PUBLIC "-weak_framework ScreenCaptureKit" "-framework AVFoundation"
+      "-framework CoreMedia" "-framework CoreVideo" "-framework VideoToolbox")
     target_link_libraries(nativeapi PUBLIC "-framework QuartzCore")
     target_link_libraries(nativeapi PUBLIC "-framework Carbon")
     target_link_libraries(nativeapi PUBLIC "-framework IOKit")
-    target_link_libraries(nativeapi PUBLIC "-weak_framework ServiceManagement")
+    target_link_libraries(nativeapi PUBLIC "-weak_framework ServiceManagement"
+      "-weak_framework UniformTypeIdentifiers")
     target_compile_options(nativeapi PRIVATE "-x" "objective-c++")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "OHOS")
     # Full Preferences enumeration/flush requires API 23; display queries use
@@ -135,4 +151,5 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "OHOS")
     set_target_properties(nativeapi PROPERTIES POSITION_INDEPENDENT_CODE ON)
 elseif(WIN32)
     target_link_libraries(nativeapi PUBLIC user32 shell32 ole32 uuid comctl32 dwmapi gdiplus crypt32 advapi32 version)
+    target_link_libraries(nativeapi PUBLIC d3d11 dxgi windowsapp runtimeobject mfplat mfreadwrite mfuuid windowscodecs)
 endif ()

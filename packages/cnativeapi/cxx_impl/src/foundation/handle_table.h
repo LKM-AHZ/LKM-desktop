@@ -3,7 +3,10 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#if !defined(__wasi__)
 #include <mutex>
+#include <shared_mutex>
+#endif
 #include <vector>
 
 #include "id_allocator.h"
@@ -166,12 +169,28 @@ class HandleTable {
 
   HandleValue InsertErased(std::shared_ptr<void> object, const TypeTags& type_tags,
                            uint8_t depth);
+  HandleValue InsertErasedLocked(std::shared_ptr<void> object, const TypeTags& type_tags,
+                                 uint8_t depth);
   std::shared_ptr<void> ResolveErased(HandleValue handle, uint32_t type_tag) const;
 
-  /// Caller must hold mutex_. Returns nullptr if the handle does not resolve.
+  /// Caller must hold mutex_ (shared or exclusive). Returns nullptr if the handle does not resolve.
   const Slot* FindLiveSlotLocked(HandleValue handle) const;
 
-  mutable std::mutex mutex_;
+#if defined(__wasi__)
+  struct Mutex {};
+  struct ReadLock {
+    explicit ReadLock(Mutex&) {}
+  };
+  struct WriteLock {
+    explicit WriteLock(Mutex&) {}
+  };
+#else
+  using Mutex = std::shared_mutex;
+  using ReadLock = std::shared_lock<std::shared_mutex>;
+  using WriteLock = std::unique_lock<std::shared_mutex>;
+#endif
+
+  mutable Mutex mutex_;
   std::vector<Slot> slots_;
   std::vector<uint32_t> free_slots_;
 };

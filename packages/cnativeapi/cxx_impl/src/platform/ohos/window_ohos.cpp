@@ -1,9 +1,10 @@
 #ifdef __OHOS__
-#include <hilog/log.h>
 #endif
+#include <algorithm>
 #include <cmath>
 #include <array>
 #include <cstdio>
+#include <exception>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -11,6 +12,7 @@
 #include <unordered_map>
 #include "../../display_manager.h"
 #include "../../foundation/id_allocator.h"
+#include "../../foundation/log.h"
 #include "../../window.h"
 #include "../../window_manager.h"
 #include "../../window_property_dispatch.h"
@@ -35,9 +37,6 @@ Window::Window() : Window(nullptr) {}
 Window::Window(void* token) : pimpl_(std::make_unique<Impl>(token)) {}
 Window::~Window() {
   ShutdownEmitter();
-}
-WindowNumber Window::GetNativeNumber() const {
-  return 0;
 }
 
 WindowId Window::GetId() const {
@@ -355,6 +354,52 @@ Rectangle Window::GetContentBounds() const {
   return ohos::WindowBounds(pimpl_->state_, true);
 }
 
+Point Window::ClientToScreen(Point client_point) const {
+  WindowManager_WindowProperties p{};
+  if (!ohos::ReadWindow(pimpl_->state_, p)) {
+    return {0.0, 0.0};
+  }
+  const double scale = ohos::WindowScale(pimpl_->state_);
+  const double content_x =
+      (static_cast<double>(p.windowRect.posX) + static_cast<double>(p.drawableRect.posX)) / scale;
+  const double content_y =
+      (static_cast<double>(p.windowRect.posY) + static_cast<double>(p.drawableRect.posY)) / scale;
+  return {content_x + client_point.x, content_y + client_point.y};
+}
+
+Point Window::ScreenToClient(Point screen_point) const {
+  WindowManager_WindowProperties p{};
+  if (!ohos::ReadWindow(pimpl_->state_, p)) {
+    return {0.0, 0.0};
+  }
+  const double scale = ohos::WindowScale(pimpl_->state_);
+  const double content_x =
+      (static_cast<double>(p.windowRect.posX) + static_cast<double>(p.drawableRect.posX)) / scale;
+  const double content_y =
+      (static_cast<double>(p.windowRect.posY) + static_cast<double>(p.drawableRect.posY)) / scale;
+  return {screen_point.x - content_x, screen_point.y - content_y};
+}
+
+EdgeInsets Window::GetFrameInsets() const {
+  WindowManager_WindowProperties p{};
+  if (!ohos::ReadWindow(pimpl_->state_, p)) {
+    return {0.0, 0.0, 0.0, 0.0};
+  }
+  const double scale = ohos::WindowScale(pimpl_->state_);
+  const double left = std::max(0.0, static_cast<double>(p.drawableRect.posX) / scale);
+  const double top = std::max(0.0, static_cast<double>(p.drawableRect.posY) / scale);
+  const double right = std::max(
+      0.0, (static_cast<double>(p.windowRect.width) -
+            (static_cast<double>(p.drawableRect.posX) + static_cast<double>(p.drawableRect.width))) /
+               scale);
+  const double bottom =
+      std::max(0.0, (static_cast<double>(p.windowRect.height) -
+                     (static_cast<double>(p.drawableRect.posY) +
+                      static_cast<double>(p.drawableRect.height))) /
+                        scale);
+  return {top, right, bottom, left};
+}
+
 void Window::SetMinimumSize(Size size) {
   SetLimits(pimpl_->state_, size, false);
 }
@@ -445,14 +490,6 @@ void Window::SetAlwaysOnTop(bool is_always_on_top) {
 
 bool Window::IsAlwaysOnTop() const {
   return Cached(pimpl_->state_, &ohos::WindowState::always_on_top);
-}
-
-void Window::SetAlwaysOnBottom(bool is_always_on_bottom) {
-  // not supported on OpenHarmony
-}
-
-bool Window::IsAlwaysOnBottom() const {
-  return false;
 }
 
 namespace {
@@ -631,12 +668,6 @@ std::string Window::GetTitle() const {
   return title;
 }
 
-bool Window::SetFrameless(bool /*is_frameless*/) { return false; }
-
-bool Window::IsFrameless() const {
-  return false;
-}
-
 void Window::SetTitleBarStyle(TitleBarStyle style) {
   ohos::UseWindow(pimpl_->state_, [&] {
     ohos::ObserveWindowControlButtons(pimpl_->state_);
@@ -698,8 +729,14 @@ bool Window::IsContentUnderTitleBar() const {
 bool Window::SetContentProtection(bool is_content_protected) {
   bool ok = false;
   ohos::UseWindow(pimpl_->state_, [&] {
-    ok =
-        OH_WindowManager_SetWindowPrivacyMode(pimpl_->state_->system_id, is_content_protected) == 0;
+    const auto status =
+        OH_WindowManager_SetWindowPrivacyMode(pimpl_->state_->system_id, is_content_protected);
+    ok = status == 0;
+    if (!ok) {
+      NATIVEAPI_LOG_WARN("Window",
+                         "OH_WindowManager_SetWindowPrivacyMode failed, status="
+                             << static_cast<int>(status));
+    }
   });
   return ok;
 }
@@ -810,33 +847,19 @@ bool Window::HasShadow() const {
   return Cached(pimpl_->state_, &ohos::WindowState::shadow);
 }
 
-void Window::SetOpacity(float opacity) {
-  // SetOpacity not supported on OpenHarmony
-}
-
-float Window::GetOpacity() const {
-  return 1.0f;
-}
-
-bool Window::SetVisualEffect(VisualEffect effect) {
-  return effect == VisualEffect::None;
-}
-
-VisualEffect Window::GetVisualEffect() const {
-  return VisualEffect::None;
-}
-
-bool Window::IsVisualEffectSupported(VisualEffect effect) {
-  return effect == VisualEffect::None;
-}
-
 void Window::SetBackgroundColor(const Color& color) {
   auto state = pimpl_->state_;
   ohos::UseWindow(state, [&] {
     char hex[10];
     std::snprintf(hex, sizeof(hex), "#%08X", color.ToARGB());
-    if (OH_WindowManager_SetWindowBackgroundColor(state->system_id, hex) == 0)
+    const auto status = OH_WindowManager_SetWindowBackgroundColor(state->system_id, hex);
+    if (status == 0) {
       state->background = color;
+    } else {
+      NATIVEAPI_LOG_WARN("Window",
+                         "OH_WindowManager_SetWindowBackgroundColor failed, status="
+                             << static_cast<int>(status));
+    }
   });
 }
 
@@ -846,29 +869,19 @@ Color Window::GetBackgroundColor() const {
   return result;
 }
 
-void Window::SetVisibleOnAllWorkspaces(bool is_visible_on_all_workspaces) {
-  // SetVisibleOnAllWorkspaces not supported on OpenHarmony
-}
-
-bool Window::IsVisibleOnAllWorkspaces() const {
-  return false;
-}
-
-void Window::SetVisibleInTaskbar(bool is_visible_in_taskbar) {
-  // SetVisibleInTaskbar not supported on OpenHarmony
-}
-
-bool Window::IsVisibleInTaskbar() const {
-  return false;
-}
-
 bool Window::SetIgnoreMouseEvents(bool is_ignore_mouse_events, bool forward) {
   if (forward)
     return false;
   bool ok = false;
   ohos::UseWindow(pimpl_->state_, [&] {
-    ok = OH_WindowManager_SetWindowTouchable(pimpl_->state_->system_id, !is_ignore_mouse_events) ==
-         0;
+    const auto status =
+        OH_WindowManager_SetWindowTouchable(pimpl_->state_->system_id, !is_ignore_mouse_events);
+    ok = status == 0;
+    if (!ok) {
+      NATIVEAPI_LOG_WARN("Window",
+                         "OH_WindowManager_SetWindowTouchable failed, status="
+                             << static_cast<int>(status));
+    }
   });
   return ok;
 }
@@ -877,41 +890,21 @@ bool Window::IsIgnoreMouseEvents() const {
   WindowManager_WindowProperties p{};
   return ohos::ReadWindow(pimpl_->state_, p) && !p.touchable;
 }
-bool Window::IsMouseMoveForwardingEnabled() const {
-  return false;
-}
-bool Window::IsMouseMoveForwardingSupported() {
-  return false;
-}
 
 void Window::SetFocusable(bool is_focusable) {
   ohos::UseWindow(pimpl_->state_, [&] {
-    OH_WindowManager_SetWindowFocusable(pimpl_->state_->system_id, is_focusable);
+    const auto status =
+        OH_WindowManager_SetWindowFocusable(pimpl_->state_->system_id, is_focusable);
+    if (status != 0) {
+      NATIVEAPI_LOG_WARN("Window",
+                         "OH_WindowManager_SetWindowFocusable failed, status="
+                             << static_cast<int>(status));
+    }
   });
 }
 
 bool Window::IsFocusable() const {
   return Property(pimpl_->state_, &WindowManager_WindowProperties::focusable);
-}
-
-bool Window::ShowSystemMenu(Point /*position*/) {
-  return false;
-}
-
-bool Window::IsSystemMenuSupported() {
-  return false;
-}
-
-bool Window::SetMaximizeButtonBounds(Rectangle) {
-  return false;
-}
-
-Rectangle Window::GetMaximizeButtonBounds() const {
-  return {0, 0, 0, 0};
-}
-
-bool Window::IsMaximizeButtonBoundsSupported() {
-  return false;
 }
 
 bool Window::PerformTitleBarDoubleClick() try {
@@ -960,10 +953,6 @@ void Window::StartDragging() {
     if (!pimpl_->state_->destroying)
       ohos::CallWindow(pimpl_->state_, "startMoving");
   });
-}
-
-void Window::StartResizing(ResizeEdge edge) {
-  // StartResizing not supported on OpenHarmony
 }
 
 void* Window::GetNativeObjectInternal() const {
@@ -1086,28 +1075,6 @@ bool Window::IsShapeSupported() {
   return supported;
 }
 
-bool Window::SetInputShape(std::shared_ptr<WindowShape> shape) {
-  return false;
-}
-bool Window::IsInputShaped() const {
-  return false;
-}
-bool Window::IsInputShapeSupported() {
-  return false;
-}
-
-}  // namespace nativeapi
-
-namespace nativeapi {
-bool Window::SetTitleBarColors(const Color&, const Color&) {
-  return false;
-}
-bool Window::ResetTitleBarColors() {
-  return false;
-}
-}  // namespace nativeapi
-
-namespace nativeapi {
 bool Window::SetCustomShadow(std::shared_ptr<WindowShadow> shadow) {
   return ohos::SetWindowCustomShadow(pimpl_->state_, std::move(shadow));
 }
@@ -1115,22 +1082,29 @@ std::shared_ptr<WindowShadow> Window::GetCustomShadow() const {
   return ohos::WindowCustomShadow(pimpl_->state_);
 }
 
-// Optional desktop window capabilities.
-bool Window::SetMaximizedVertically(bool) { return false; }
-bool Window::IsMaximizedVertically() const { return false; }
-bool Window::IsVerticalMaximizeSupported() { return false; }
-bool Window::Dock(WindowDockSide, double) { return false; }
-bool Window::Undock() { return false; }
-WindowDockSide Window::GetDockSide() const { return WindowDockSide::None; }
-bool Window::IsDockingSupported() { return false; }
-bool Window::AnimateBounds(Rectangle) { return false; }
-bool Window::IsBoundsAnimationSupported() { return false; }
-bool Window::SetVisibleOnFullScreen(bool) { return false; }
-bool Window::IsVisibleOnFullScreen() const { return false; }
-bool Window::IsVisibleOnFullScreenSupported() { return false; }
-bool Window::GrabKeyboard() { return false; }
-bool Window::UngrabKeyboard() { return false; }
-bool Window::IsKeyboardGrabbed() const { return false; }
-bool Window::IsKeyboardGrabSupported() { return false; }
+#define NATIVEAPI_WINDOW_CUSTOM_OCCLUSION
+#define NATIVEAPI_WINDOW_CUSTOM_MAXIMIZE
+#define NATIVEAPI_WINDOW_CUSTOM_CONTENT_BOUNDS
+#define NATIVEAPI_WINDOW_CUSTOM_FRAME_INSETS
+#define NATIVEAPI_WINDOW_CUSTOM_MIN_SIZE
+#define NATIVEAPI_WINDOW_CUSTOM_MAX_SIZE
+#define NATIVEAPI_WINDOW_CUSTOM_WINDOW_FLAGS
+#define NATIVEAPI_WINDOW_CUSTOM_FULLSCREENABLE
+#define NATIVEAPI_WINDOW_CUSTOM_PARENT
+#define NATIVEAPI_WINDOW_CUSTOM_ASPECT_RATIO
+#define NATIVEAPI_WINDOW_CUSTOM_NON_ACTIVATING
+#define NATIVEAPI_WINDOW_CUSTOM_TITLE_BAR_STYLE
+#define NATIVEAPI_WINDOW_CUSTOM_CONTENT_UNDER_TITLE_BAR
+#define NATIVEAPI_WINDOW_CUSTOM_CONTENT_PROTECTION
+#define NATIVEAPI_WINDOW_CUSTOM_CORNER_PREFERENCE
+#define NATIVEAPI_WINDOW_CUSTOM_SHADOW
+#define NATIVEAPI_WINDOW_CUSTOM_BACKGROUND_COLOR
+#define NATIVEAPI_WINDOW_CUSTOM_IGNORE_MOUSE_EVENTS
+#define NATIVEAPI_WINDOW_CUSTOM_FOCUSABLE
+#define NATIVEAPI_WINDOW_CUSTOM_TITLE_BAR_DOUBLE_CLICK
+#define NATIVEAPI_WINDOW_CUSTOM_START_DRAGGING
+#define NATIVEAPI_WINDOW_CUSTOM_SHAPE
+#define NATIVEAPI_WINDOW_CUSTOM_CUSTOM_SHADOW
+#include "../shared/stubs/window_desktop_noop.inl"
 
 }  // namespace nativeapi

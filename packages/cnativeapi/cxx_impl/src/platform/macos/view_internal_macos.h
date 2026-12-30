@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../../image.h"
 #include "../../view_impl.h"
@@ -22,18 +23,33 @@ class View;
 @property(nonatomic, assign) nativeapi::ViewInternal::Impl* impl;
 @property(nonatomic, assign) BOOL multiline;
 - (void)buttonClicked:(id)sender;
+- (void)mouseEntered:(NSEvent*)event;
+- (void)mouseExited:(NSEvent*)event;
+- (void)mouseMoved:(NSEvent*)event;
 @end
 
 /// Plain container with a top-left origin, so subview frames need no flipping.
 @interface NativeApiContainerView : NSView
+@property(nonatomic, assign) BOOL hitTestVisible;
+@property(nonatomic, strong) NSCursor* nativeCursor;
 @end
 
 /// Text fields that report focus themselves. The delegate's begin / end editing
 /// callbacks only come once the user types; focus arrives earlier, when the
 /// field becomes first responder, and leaves when its field editor ends.
 @interface NativeApiTextField : NSTextField
+@property(nonatomic, assign) BOOL hitTestVisible;
+@property(nonatomic, strong) NSCursor* nativeCursor;
 @end
 @interface NativeApiSecureTextField : NSSecureTextField
+@property(nonatomic, assign) BOOL hitTestVisible;
+@property(nonatomic, strong) NSCursor* nativeCursor;
+@end
+
+/// Receives cursorUpdate: for views that are not custom subclasses (buttons,
+/// image views, or borrowed root NSViews).
+@interface NativeApiCursorTracker : NSObject
+@property(nonatomic, assign) nativeapi::ViewInternal::Impl* impl;
 @end
 
 namespace nativeapi {
@@ -46,18 +62,14 @@ struct View::Impl::Platform {
   NSView* view;
   NativeApiViewBridge* bridge = nil;
   NSObject* frame_observer = nil;
+  ::id input_monitor = nil;
+  NSTrackingArea* cursor_tracking_area = nil;
+  NativeApiCursorTracker* cursor_tracker = nil;
+  NSTrackingArea* tracking_area = nil;
+  NSTimeInterval last_move_timestamp = -1.0;
+  bool pointer_inside = false;
+  bool pointer_captured = false;
   bool listening = false;
-
-  // Text controls remember what "default" was so a zero-alpha colour or a
-  // zero size can restore it.
-  Color text_color{0, 0, 0, 0};
-  double font_size = 0.0;
-  std::optional<std::string> font_family;
-  int font_weight = 0;
-  bool bordered = true;
-  bool secure = false;
-  bool multiline = false;
-  std::shared_ptr<Image> image;
 
   /// Swaps the native control for `replacement`, keeping frame, superview,
   /// z-order and the listening state. Used when a text field turns secure.
@@ -65,6 +77,13 @@ struct View::Impl::Platform {
   /// (Re)applies target / action / delegate to the current control.
   void HookControl();
   void UnhookControl();
+  void InstallInputMonitor();
+  void RemoveInputMonitor();
+  void RemoveCursorTracking();
+  void UpdateTrackingArea();
+  void RemoveTrackingArea();
+  void ApplyTransform();
+  void ApplyVisualProperties();
 };
 
 /// Reads the CGFloat size AppKit reports as "no intrinsic metric" as 0.

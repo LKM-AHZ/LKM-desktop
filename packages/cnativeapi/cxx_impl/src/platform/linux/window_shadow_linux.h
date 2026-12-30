@@ -1,8 +1,12 @@
 #pragma once
 
 #include "gtk_compat_linux.h"
+#include <cstring>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "../window_shadow_blur.h"
 
@@ -26,7 +30,6 @@ inline int ReservedMargin() {
 
 #if NATIVEAPI_GTK4
 struct State {
-  GtkWidget* target = nullptr;
   int margin = 0;
   std::shared_ptr<WindowShadow> custom;
   bool enabled = true;
@@ -41,16 +44,9 @@ struct State {
   WindowShape polygon;
   GtkCssProvider* css_provider = nullptr;
   ~State() {
-    if (css_provider) {
-      if (target && GTK_IS_WIDGET(target)) {
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-        gtk_style_context_remove_provider(gtk_widget_get_style_context(target),
-                                          GTK_STYLE_PROVIDER(css_provider));
-        G_GNUC_END_IGNORE_DEPRECATIONS
-      }
-      g_object_unref(css_provider);
-      css_provider = nullptr;
-    }
+    // Window finalization can release this data after GTK has destroyed the CSS node.
+    // The style context owns its own provider reference, so only drop ours here.
+    g_clear_object(&css_provider);
   }
 };
 
@@ -78,7 +74,8 @@ inline void ApplyCss(GtkWidget* widget, State* state) {
   }
   std::string css;
   if (!state->enabled) {
-    css = "window { box-shadow: none; }";
+    css =
+        "window, window.csd { box-shadow: none; border-radius: 0; outline: none; }";
   } else if (state->custom) {
     const auto& s = *state->custom;
     const auto c = s.GetColor();
@@ -91,16 +88,39 @@ inline void ApplyCss(GtkWidget* widget, State* state) {
           std::to_string(static_cast<int>(off.y)) + "px " +
           std::to_string(static_cast<int>(blur)) + "px rgba(" + std::to_string(c.r) + "," +
           std::to_string(c.g) + "," + std::to_string(c.b) + "," + alpha_buf + "); }";
+  } else {
+    // Ensure custom-titlebar CSD windows always carry crisp GNOME/Adwaita-style
+    // rounded corners, subtle 1px border separation on light backgrounds, and
+    // soft drop shadow (flattening automatically when maximized/fullscreen/tiled).
+    css =
+        "window.csd:not(.maximized):not(.fullscreen):not(.tiled) {"
+        "  border-radius: 12px;"
+        "  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.12);"
+        "}"
+        "window.csd:backdrop:not(.maximized):not(.fullscreen):not(.tiled) {"
+        "  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.09);"
+        "}"
+        "window.csd.maximized, window.csd.fullscreen, window.csd.tiled {"
+        "  border-radius: 0;"
+        "  box-shadow: none;"
+        "}";
   }
   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   gtk_css_provider_load_from_data(state->css_provider, css.c_str(), -1);
   G_GNUC_END_IGNORE_DEPRECATIONS
 }
 inline void Remove(GtkWidget* widget) {
-  if (!Get(widget)) {
+  auto* state = Get(widget);
+  if (!state) {
     return;
   }
   ClearShadowInput(widget);
+  if (state->css_provider) {
+    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    gtk_style_context_remove_provider(gtk_widget_get_style_context(widget),
+                                      GTK_STYLE_PROVIDER(state->css_provider));
+    G_GNUC_END_IGNORE_DEPRECATIONS
+  }
   g_object_set_data(G_OBJECT(widget), kState, nullptr);
   gtk_widget_queue_draw(widget);
 }
@@ -112,7 +132,6 @@ inline State* Ensure(GtkWidget* widget) {
     return nullptr;
   }
   auto* state = new State;
-  state->target = widget;
   if (auto* config = static_cast<WindowShadow*>(g_object_get_data(G_OBJECT(widget), kConfig))) {
     state->custom = std::make_shared<WindowShadow>(*config);
   }
@@ -193,19 +212,172 @@ struct State {
   bool decided = false;
   gulong decide_on_map = 0;
   guint decide_timeout = 0;
+  struct AsyncRenderBridge {
+    struct PendingRequest {
+      uint64_t generation = 0;
+      int width = 0;
+      int height = 0;
+      int surface_w = 0;
+      int surface_h = 0;
+      WindowShape polygon;
+      WindowShadow options;
+    };
+
+    std::mutex mutex;
+    uint64_t generation = 0;
+    bool alive = true;
+    bool worker_running = false;
+    bool has_pending = false;
+    PendingRequest pending;
+    GtkWidget* widget = nullptr;
+    State* state = nullptr;
+  };
   bool dirty = true;
   int width = 0, height = 0;
+  int image_w = 0, image_h = 0;
+  int pending_width = -1, pending_height = -1;
   WindowShape polygon;
   cairo_surface_t* image = nullptr;
+  std::shared_ptr<AsyncRenderBridge> async_bridge = std::make_shared<AsyncRenderBridge>();
   ~State() {
+    if (async_bridge) {
+      std::lock_guard<std::mutex> lock(async_bridge->mutex);
+      async_bridge->alive = false;
+      async_bridge->has_pending = false;
+      async_bridge->widget = nullptr;
+      async_bridge->state = nullptr;
+    }
     if (decide_timeout)
       g_source_remove(decide_timeout);
     if (image)
       cairo_surface_destroy(image);
   }
 };
+
+struct AsyncShadowResult {
+  std::shared_ptr<State::AsyncRenderBridge> bridge;
+  uint64_t generation = 0;
+  int content_width = 0;
+  int content_height = 0;
+  int surface_w = 0;
+  int surface_h = 0;
+  std::vector<uint32_t> pixels;
+};
+
+inline void DestroyAsyncShadowResult(gpointer user_data) {
+  delete static_cast<AsyncShadowResult*>(user_data);
+}
+
+inline gboolean ApplyAsyncShadowResult(gpointer user_data) {
+  auto* res = static_cast<AsyncShadowResult*>(user_data);
+  if (!res || !res->bridge) {
+    return G_SOURCE_REMOVE;
+  }
+  GtkWidget* widget = nullptr;
+  State* state = nullptr;
+  {
+    std::lock_guard<std::mutex> lock(res->bridge->mutex);
+    if (!res->bridge->alive || res->generation != res->bridge->generation ||
+        !res->bridge->state || !res->bridge->widget) {
+      return G_SOURCE_REMOVE;
+    }
+    widget = res->bridge->widget;
+    state = res->bridge->state;
+  }
+  if (!GTK_IS_WIDGET(widget) ||
+      res->pixels.size() != static_cast<size_t>(res->surface_w) * res->surface_h) {
+    return G_SOURCE_REMOVE;
+  }
+  cairo_surface_t* next =
+      cairo_image_surface_create(CAIRO_FORMAT_ARGB32, res->surface_w, res->surface_h);
+  if (!next || cairo_surface_status(next) != CAIRO_STATUS_SUCCESS) {
+    if (next) cairo_surface_destroy(next);
+    return G_SOURCE_REMOVE;
+  }
+  cairo_surface_flush(next);
+  std::memcpy(cairo_image_surface_get_data(next), res->pixels.data(),
+              res->pixels.size() * sizeof(uint32_t));
+  cairo_surface_mark_dirty(next);
+  if (state->image) {
+    cairo_surface_destroy(state->image);
+  }
+  state->image = next;
+  state->width = res->content_width;
+  state->height = res->content_height;
+  state->image_w = res->surface_w;
+  state->image_h = res->surface_h;
+  gtk_widget_queue_draw(widget);
+  return G_SOURCE_REMOVE;
+}
+
+inline void ScheduleAsyncShadowRender(GtkWidget* widget,
+                                      State* state,
+                                      int width,
+                                      int height,
+                                      int w,
+                                      int h,
+                                      const WindowShadow& options) {
+  if (!state || !state->async_bridge) {
+    return;
+  }
+  WindowShape polygon_copy;
+  for (size_t i = 0; i < state->polygon.GetPointCount(); ++i) {
+    polygon_copy.AddPoint(state->polygon.GetPointAt(i));
+  }
+  state->dirty = false;
+  state->pending_width = width;
+  state->pending_height = height;
+
+  bool spawn_worker = false;
+  auto bridge = state->async_bridge;
+  {
+    std::lock_guard<std::mutex> lock(bridge->mutex);
+    if (!bridge->alive) {
+      return;
+    }
+    bridge->widget = widget;
+    bridge->state = state;
+    const uint64_t gen = ++bridge->generation;
+    bridge->pending = State::AsyncRenderBridge::PendingRequest{
+        gen, width, height, w, h, std::move(polygon_copy), options};
+    bridge->has_pending = true;
+    if (!bridge->worker_running) {
+      bridge->worker_running = true;
+      spawn_worker = true;
+    }
+  }
+  if (!spawn_worker) {
+    return;
+  }
+  std::thread([bridge = std::move(bridge)]() mutable {
+    for (;;) {
+      State::AsyncRenderBridge::PendingRequest req;
+      {
+        std::lock_guard<std::mutex> lock(bridge->mutex);
+        if (!bridge->alive || !bridge->has_pending) {
+          bridge->worker_running = false;
+          return;
+        }
+        req = std::move(bridge->pending);
+        bridge->has_pending = false;
+      }
+      auto pixels = window_shadow::Render(req.width, req.height, req.polygon, req.options);
+      bool deliver = false;
+      {
+        std::lock_guard<std::mutex> lock(bridge->mutex);
+        deliver = bridge->alive && req.generation == bridge->generation;
+      }
+      if (deliver) {
+        auto* result = new AsyncShadowResult{
+            bridge, req.generation, req.width, req.height, req.surface_w, req.surface_h,
+            std::move(pixels)};
+        g_idle_add_full(G_PRIORITY_HIGH_IDLE, ApplyAsyncShadowResult, result,
+                        DestroyAsyncShadowResult);
+      }
+    }
+  }).detach();
+}
 inline void Decide(GtkWidget* widget, State* state);
-inline void Trace(const char* where, GtkWidget* widget, State* state);
 inline State* Get(GtkWidget* widget) {
   return widget ? static_cast<State*>(g_object_get_data(G_OBJECT(widget), kState)) : nullptr;
 }
@@ -283,26 +455,44 @@ inline gboolean Paint(GtkWidget* widget, cairo_t* cr, gpointer data, bool inside
   const int w = width + kMargin * 2, h = height + kMargin * 2;
   if (w <= 0 || h <= 0 || static_cast<int64_t>(w) * h > 16000000)
     return FALSE;
-  if (state->dirty || width != state->width || height != state->height) {
+  if (!state->image) {
+    // First paint: compute synchronously so initial window presentation has no
+    // missing-shadow frame; subsequent resizes/dirty redraws offload off UI thread.
     state->dirty = false;
     state->width = width;
     state->height = height;
-    if (state->image)
-      cairo_surface_destroy(state->image);
+    state->pending_width = width;
+    state->pending_height = height;
     state->image = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
-    if (cairo_surface_status(state->image) != CAIRO_STATUS_SUCCESS) {
-      cairo_surface_destroy(state->image);
-      state->image = nullptr;
+    if (!state->image || cairo_surface_status(state->image) != CAIRO_STATUS_SUCCESS) {
+      if (state->image) {
+        cairo_surface_destroy(state->image);
+        state->image = nullptr;
+      }
       state->dirty = true;
       return FALSE;
     }
     auto pixels = window_shadow::Render(width, height, state->polygon, options);
-    cairo_surface_flush(state->image);
-    if (pixels.size() != static_cast<size_t>(w) * h)
+    if (pixels.size() != static_cast<size_t>(w) * h) {
+      cairo_surface_destroy(state->image);
+      state->image = nullptr;
       return FALSE;
-    std::copy(pixels.begin(), pixels.end(),
-              reinterpret_cast<uint32_t*>(cairo_image_surface_get_data(state->image)));
+    }
+    cairo_surface_flush(state->image);
+    std::memcpy(cairo_image_surface_get_data(state->image), pixels.data(),
+                pixels.size() * sizeof(uint32_t));
     cairo_surface_mark_dirty(state->image);
+    state->image_w = w;
+    state->image_h = h;
+  } else {
+    const bool size_mismatch = (width != state->width || height != state->height);
+    if (state->dirty || (size_mismatch && (width != state->pending_width ||
+                                           height != state->pending_height))) {
+      ScheduleAsyncShadowRender(widget, state, width, height, w, h, options);
+    }
+  }
+  if (!state->image || state->image_w <= 0 || state->image_h <= 0) {
+    return FALSE;
   }
   cairo_save(cr);
   // GTK invokes this after content painting. Only draw outside the content path,
@@ -316,7 +506,14 @@ inline gboolean Paint(GtkWidget* widget, cairo_t* cr, gpointer data, bool inside
     Path(cr, state, width, height);
   cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD);
   cairo_clip(cr);
-  cairo_set_source_surface(cr, state->image, -kMargin, -kMargin);
+  if (state->image_w != w || state->image_h != h) {
+    cairo_translate(cr, -kMargin, -kMargin);
+    cairo_scale(cr, static_cast<double>(w) / static_cast<double>(state->image_w),
+                static_cast<double>(h) / static_cast<double>(state->image_h));
+    cairo_set_source_surface(cr, state->image, 0.0, 0.0);
+  } else {
+    cairo_set_source_surface(cr, state->image, -kMargin, -kMargin);
+  }
   cairo_paint(cr);
   cairo_restore(cr);
   return FALSE;
@@ -438,7 +635,6 @@ inline void ClearGutterBackground(GtkWidget* widget) {
 // GDK would not shrink it now anyway. CSD follows GTK's own fitted geometry.
 inline gboolean StateChanged(GtkWidget* widget, GdkEventWindowState* event, gpointer data) {
   auto* state = static_cast<State*>(data);
-  Trace("state-event", widget, state);
   if (!state->decided) {
     // The compositor's first configure brings the states: a fitted one, or none, in
     // which case the focus GDK assumed on show goes away. GDK's own show-time event
@@ -538,21 +734,9 @@ inline void AddGutter(GtkWidget* widget, State* state) {
   gtk_window_resize(GTK_WINDOW(widget), width + extra * 2, height + extra * 2);
   gtk_window_move(GTK_WINDOW(widget), x - extra, y - extra);
 }
-inline void Trace(const char* where, GtkWidget* widget, State* state) {
-  static const bool on = g_getenv("NATIVEAPI_SHADOW_TRACE") != nullptr;
-  if (!on) return;
-  auto* window = gtk_widget_get_window(widget);
-  int w = 0, h = 0;
-  gtk_window_get_size(GTK_WINDOW(widget), &w, &h);
-  g_printerr("[shadow %ld] %s: state 0x%x mapped %d decided %d fitted %d gutter %d size %dx%d\n",
-             (long)(g_get_monotonic_time() / 1000), where,
-             window ? (unsigned)gdk_window_get_state(window) : 0u, gtk_widget_get_mapped(widget),
-             state->decided, state->fitted, state->gutter, w, h);
-}
 inline void Decide(GtkWidget* widget, State* state) {
   if (state->decided)
     return;
-  Trace("decide", widget, state);
   state->decided = true;
   if (state->decide_on_map) {
     g_signal_handler_disconnect(widget, state->decide_on_map);
@@ -570,7 +754,6 @@ inline void Decide(GtkWidget* widget, State* state) {
 inline gboolean DecideOnTimeout(gpointer data) {
   auto* state = static_cast<State*>(data);
   state->decide_timeout = 0;
-  Trace("timeout", state->target, state);
   Decide(state->target, state);
   return G_SOURCE_REMOVE;
 }
@@ -656,7 +839,6 @@ inline State* Ensure(GtkWidget* widget) {
     ClearGutterBackground(widget);
   // The gutter belongs to GTK, not the application's render tree. Keeping it
   // reserved while disabled avoids geometry changes when toggling the shadow.
-  Trace("ensure", widget, state);
   DecideWhenKnown(widget, state);
   return state;
 }

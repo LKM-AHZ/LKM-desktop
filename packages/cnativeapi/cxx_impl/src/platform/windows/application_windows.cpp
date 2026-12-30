@@ -4,6 +4,7 @@
 #include <shellapi.h>
 #include <shobjidl.h>
 #include <dwmapi.h>
+#include <wtsapi32.h>
 // clang-format on
 #include <cstdint>
 #include <filesystem>
@@ -14,6 +15,7 @@
 
 #include "../../application.h"
 #include "../../foundation/dispatcher.h"
+#include "../../foundation/log.h"
 #include "../../menu.h"
 #include "../../window_manager.h"
 #include "application_theme_windows.h"
@@ -190,10 +192,25 @@ class Application::Impl {
     // Initialize COM
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (FAILED(hr)) {
+      NATIVEAPI_LOG_WARN("Application", "CoInitializeEx failed, hr=0x"
+                                            << std::hex << static_cast<unsigned long>(hr)
+                                            << std::dec);
       return false;
     }
 
     return true;
+  }
+
+  template <typename RunFn>
+  int RunWithLifecycle(RunFn&& run_fn) {
+    // Run() is on the main thread by definition: prime the dispatcher here, so
+    // a Quit() from a worker thread has a window to post to.
+    (void)IsMainThread();
+    app_->running_ = true;
+    const int result = run_fn();
+    app_->running_ = false;
+    app_->Emit<ApplicationExitingEvent>(result);
+    return result;
   }
 
   int Run() {
@@ -207,6 +224,7 @@ class Application::Impl {
 
       if (result == -1) {
         // Error occurred
+        NATIVEAPI_LOG_ERROR("Application", "GetMessage failed, error=" << GetLastError());
         exit_code = -1;
         break;
       } else if (result == 0) {
@@ -223,11 +241,13 @@ class Application::Impl {
     return exit_code;
   }
 
+  bool terminate_after_close = true;
+
   static LRESULT CALLBACK PrimaryWindowQuitProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
                                                 UINT_PTR subclass_id, DWORD_PTR) {
     if (msg == WM_NCDESTROY) {
       RemoveWindowSubclass(hwnd, PrimaryWindowQuitProc, subclass_id);
-      PostQuitMessage(0);
+      if (Application::GetInstance().ShouldTerminateAfterLastWindowClosed()) PostQuitMessage(0);
     }
     return DefSubclassProc(hwnd, msg, wp, lp);
   }
@@ -266,31 +286,7 @@ class Application::Impl {
     window->Show();
     window->Focus();
 
-    // Start the message loop
-    MSG msg = {};
-    ApplicationMessages messages;
-    int exit_code = 0;
-
-    while (true) {
-      // Get message from the message queue
-      BOOL result = messages.Next(&msg);
-
-      if (result == -1) {
-        // Error occurred
-        exit_code = -1;
-        break;
-      } else if (result == 0) {
-        // WM_QUIT received
-        exit_code = static_cast<int>(msg.wParam);
-        break;
-      } else {
-        // Translate and dispatch the message
-        TranslateMessage(&msg);
-        DispatchMessage(&msg);
-      }
-    }
-
-    return exit_code;
+    return Run();
   }
 
   void Quit(int exit_code) {
@@ -348,6 +344,9 @@ class Application::Impl {
     HICON big_icon = load(GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
     HICON small_icon = load(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
     if (!big_icon || !small_icon) {
+      const DWORD err = GetLastError();
+      NATIVEAPI_LOG_WARN("Application",
+                         "LoadImageW failed for '" << icon_path << "', error=" << err);
       if (big_icon) DestroyIcon(big_icon);
       if (small_icon) DestroyIcon(small_icon);
       return false;
@@ -444,6 +443,9 @@ class Application::Impl {
           GetWindowThreadProcessId(hwnd, &process_id);
           if (process_id != GetCurrentProcessId())
             return TRUE;
+          // Preserve per-window brightness overrides.
+          if (GetWindowBrightnessOverride(hwnd) != Brightness::System)
+            return TRUE;
           auto& update = *reinterpret_cast<ThemeUpdate*>(data);
           HRESULT hr = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &update.dark,
                                              sizeof(update.dark));
@@ -459,16 +461,7 @@ class Application::Impl {
   }
 
   Brightness GetSystemBrightness() const {
-    DWORD value = 1;
-    DWORD size = sizeof(value);
-    LSTATUS status = RegGetValueW(
-        HKEY_CURRENT_USER,
-        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size);
-    if (status == ERROR_SUCCESS && value == 0) {
-      return Brightness::Dark;
-    }
-    return Brightness::Light;
+    return SystemPrefersDark() ? Brightness::Dark : Brightness::Light;
   }
 
   void StartEventMonitoring() {
@@ -483,12 +476,20 @@ class Application::Impl {
     wc.hInstance = hinstance_;
     wc.lpszClassName = kClassName;
     RegisterClassExW(&wc);
-    // Top-level hidden window (not HWND_MESSAGE) so it receives broadcast WM_SETTINGCHANGE.
+    // Top-level hidden window (not HWND_MESSAGE) so it receives broadcast
+    // WM_SETTINGCHANGE, WM_QUERYENDSESSION, and WM_WTSSESSION_CHANGE.
     theme_hwnd_ = CreateWindowExW(0, kClassName, L"", WS_OVERLAPPED, 0, 0, 0, 0, nullptr, nullptr,
                                   hinstance_, this);
+    if (!theme_hwnd_) {
+      NATIVEAPI_LOG_WARN("Application",
+                         "CreateWindowExW for theme monitor failed, error=" << GetLastError());
+      return;
+    }
+    RegisterSessionNotifications();
   }
 
   void StopEventMonitoring() {
+    UnregisterSessionNotifications();
     if (theme_hwnd_) {
       DestroyWindow(theme_hwnd_);
       theme_hwnd_ = nullptr;
@@ -559,17 +560,92 @@ class Application::Impl {
         Brightness current = self->GetSystemBrightness();
         if (current != self->last_system_brightness_) {
           self->last_system_brightness_ = current;
+          if (application_brightness.load() == Brightness::System) {
+            self->SetBrightness(Brightness::System);
+          }
           self->app_->Emit<ApplicationSystemBrightnessChangedEvent>(current);
         }
       }
+    } else if (self && msg == WM_QUERYENDSESSION) {
+      const SystemShutdownReason reason =
+          (lp & ENDSESSION_LOGOFF) != 0 ? SystemShutdownReason::Logoff
+                                        : SystemShutdownReason::Shutdown;
+      self->app_->Emit<ApplicationSystemShutdownEvent>(reason);
+      return DefWindowProcW(hwnd, msg, wp, lp);
+    } else if (self && msg == WM_WTSSESSION_CHANGE) {
+      static constexpr std::pair<WPARAM, SystemSessionChangeReason> kReasons[] = {
+          {WTS_CONSOLE_CONNECT, SystemSessionChangeReason::ConsoleConnect},
+          {WTS_CONSOLE_DISCONNECT, SystemSessionChangeReason::ConsoleDisconnect},
+          {WTS_REMOTE_CONNECT, SystemSessionChangeReason::RemoteConnect},
+          {WTS_REMOTE_DISCONNECT, SystemSessionChangeReason::RemoteDisconnect},
+          {WTS_SESSION_LOGON, SystemSessionChangeReason::SessionLogon},
+          {WTS_SESSION_LOGOFF, SystemSessionChangeReason::SessionLogoff},
+          {WTS_SESSION_LOCK, SystemSessionChangeReason::SessionLock},
+          {WTS_SESSION_UNLOCK, SystemSessionChangeReason::SessionUnlock},
+          {WTS_SESSION_REMOTE_CONTROL, SystemSessionChangeReason::RemoteControl},
+      };
+      SystemSessionChangeReason reason = SystemSessionChangeReason::Unknown;
+      for (const auto& [code, mapped] : kReasons) {
+        if (wp == code) {
+          reason = mapped;
+          break;
+        }
+      }
+      self->app_->Emit<ApplicationSystemSessionChangedEvent>(reason, static_cast<int>(lp));
+      return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
+  }
+
+  void RegisterSessionNotifications() {
+    if (!theme_hwnd_ || wts_registered_) {
+      return;
+    }
+    if (!wtsapi32_) {
+      wtsapi32_ = LoadLibraryW(L"wtsapi32.dll");
+    }
+    if (!wtsapi32_) {
+      NATIVEAPI_LOG_WARN("Application",
+                         "LoadLibraryW(wtsapi32.dll) failed, error=" << GetLastError());
+      return;
+    }
+    using RegisterFn = BOOL(WINAPI*)(HWND, DWORD);
+    auto fn = reinterpret_cast<RegisterFn>(
+        GetProcAddress(wtsapi32_, "WTSRegisterSessionNotification"));
+    if (!fn) {
+      NATIVEAPI_LOG_WARN("Application", "WTSRegisterSessionNotification not found in wtsapi32.dll");
+      return;
+    }
+    if (fn(theme_hwnd_, NOTIFY_FOR_THIS_SESSION)) {
+      wts_registered_ = true;
+    } else {
+      NATIVEAPI_LOG_WARN("Application",
+                         "WTSRegisterSessionNotification failed, error=" << GetLastError());
+    }
+  }
+
+  void UnregisterSessionNotifications() {
+    if (wts_registered_ && theme_hwnd_ && wtsapi32_) {
+      using UnregisterFn = BOOL(WINAPI*)(HWND);
+      auto fn = reinterpret_cast<UnregisterFn>(
+          GetProcAddress(wtsapi32_, "WTSUnRegisterSessionNotification"));
+      if (fn) {
+        fn(theme_hwnd_);
+      }
+    }
+    wts_registered_ = false;
+    if (wtsapi32_) {
+      FreeLibrary(wtsapi32_);
+      wtsapi32_ = nullptr;
+    }
   }
 
   Application* app_;
   HINSTANCE hinstance_;
   detail::SingleInstanceWindows single_instance_;
   HWND theme_hwnd_ = nullptr;
+  HMODULE wtsapi32_ = nullptr;
+  bool wts_registered_ = false;
   Brightness last_system_brightness_ = Brightness::System;
   // SetIcon()'s icons, held by the windows they were set on.
   HICON big_icon_ = nullptr;
@@ -630,45 +706,24 @@ Application::~Application() {
   ReleaseSingleInstanceLock();
   ShutdownEmitter();
   InvalidateQuitRequest();
+  // Release the primary window (and any WinUI 3 XAML Island / view tree it
+  // owns) before CleanupEventMonitoring() calls CoUninitialize().
+  primary_window_.reset();
   // Clean up platform-specific event monitoring
   pimpl_->CleanupEventMonitoring();
 }
 
 int Application::Run() {
-  // Run() is on the main thread by definition: prime the dispatcher here, so
-  // a Quit() from a worker thread has a window to post to.
-  (void)IsMainThread();
-  running_ = true;
-
-  // Start the platform-specific main event loop
-  int result = pimpl_->Run();
-
-  running_ = false;
-
-  // Emit exit event
-  Emit<ApplicationExitingEvent>(result);
-
-  return result;
+  return pimpl_->RunWithLifecycle([this] { return pimpl_->Run(); });
 }
 
 int Application::Run(std::shared_ptr<Window> window) {
   if (!window) {
-    return -1;  // Invalid window
+    return -1;
   }
-
-  // See Run() above.
-  (void)IsMainThread();
-  running_ = true;
-
-  // Start the platform-specific main event loop with window
-  int result = pimpl_->Run(window);
-
-  running_ = false;
-
-  // Emit exit event
-  Emit<ApplicationExitingEvent>(result);
-
-  return result;
+  return pimpl_->RunWithLifecycle([this, window = std::move(window)] {
+    return pimpl_->Run(window);
+  });
 }
 
 void Application::Quit(int exit_code) {
@@ -717,6 +772,23 @@ bool Application::SetIcon(const std::string& icon_path) {
   return pimpl_->SetIcon(icon_path);
 }
 
+bool Application::SetTerminateAfterLastWindowClosed(bool is_enabled) {
+  pimpl_->terminate_after_close = is_enabled;
+  return true;
+}
+
+bool Application::ShouldTerminateAfterLastWindowClosed() const {
+  return pimpl_->terminate_after_close;
+}
+
+bool Application::IsActive() const {
+  DWORD process = 0;
+  HWND window = GetForegroundWindow();
+  return window && GetWindowThreadProcessId(window, &process) && process == GetCurrentProcessId();
+}
+
+bool Application::Deactivate() { return false; }
+
 bool Application::SetDockIconVisible(bool visible) {
   return pimpl_->SetDockIconVisible(visible);
 }
@@ -754,30 +826,55 @@ std::vector<std::shared_ptr<Window>> Application::GetAllWindows() const {
   return window_manager.GetAll();
 }
 
-void Application::StartEventListening() {
-  auto update = CreateGuardedCallback<>(std::function<void()>([this] {
-    if (pimpl_ && GetTotalListenerCount() > 0) {
-      pimpl_->StartEventMonitoring();
-    }
-  }));
-  if (IsMainThread()) {
-    update();
-  } else {
-    (void)RunOnMainThread(std::move(update));
+FrontmostApplication Application::GetFrontmostApplication() const {
+  FrontmostApplication info;
+  HWND foreground = GetForegroundWindow();
+  if (!foreground) {
+    return info;
   }
+  DWORD pid = 0;
+  GetWindowThreadProcessId(foreground, &pid);
+  if (pid == 0) {
+    return info;
+  }
+  info.process_id = static_cast<size_t>(pid);
+  HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (process) {
+    std::wstring path(32768, L'\0');
+    DWORD size = static_cast<DWORD>(path.size());
+    if (QueryFullProcessImageNameW(process, 0, path.data(), &size) && size > 0) {
+      path.resize(size);
+      std::filesystem::path image_path(path);
+      info.identifier = WStringToString(image_path.filename().wstring());
+      info.name = WStringToString(image_path.stem().wstring());
+    }
+    CloseHandle(process);
+  }
+  return info;
+}
+
+static void ScheduleMonitoringSync(Application* app, bool start, std::function<void()> fn) {
+  if (IsMainThread()) {
+    fn();
+  } else {
+    (void)RunOnMainThread(std::move(fn));
+  }
+  (void)app;
+  (void)start;
+}
+
+void Application::StartEventListening() {
+  ScheduleMonitoringSync(
+      this, true, CreateGuardedCallback<>(std::function<void()>([this] {
+        if (pimpl_ && GetTotalListenerCount() > 0) pimpl_->StartEventMonitoring();
+      })));
 }
 
 void Application::StopEventListening() {
-  auto update = CreateGuardedCallback<>(std::function<void()>([this] {
-    if (pimpl_ && GetTotalListenerCount() == 0) {
-      pimpl_->StopEventMonitoring();
-    }
-  }));
-  if (IsMainThread()) {
-    update();
-  } else {
-    (void)RunOnMainThread(std::move(update));
-  }
+  ScheduleMonitoringSync(
+      this, false, CreateGuardedCallback<>(std::function<void()>([this] {
+        if (pimpl_ && GetTotalListenerCount() == 0) pimpl_->StopEventMonitoring();
+      })));
 }
 
 }  // namespace nativeapi

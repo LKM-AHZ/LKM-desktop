@@ -87,6 +87,21 @@ class EventRequest;
 class EventDecision;
 class WindowTaskbar;
 class TaskbarThumbnailButton;
+class CaptureSource;
+class ScreenRecorder;
+class Toggle;
+class Checkbox;
+class Slider;
+class Picker;
+class ProgressBar;
+class ScrollView;
+class VirtualList;
+class CanvasView;
+class TextView;
+class AudioCapturer;
+class RunningApplication;
+class ClipboardScope;
+class Separator;
 namespace capi { class EventDelivery; }
 
 // ---------------------------------------------------------------------------
@@ -219,6 +234,76 @@ template <>
 struct IdTypeTag<TaskbarThumbnailButton> {
   static constexpr uint32_t value = 29;
 };
+template <>
+struct IdTypeTag<CaptureSource> {
+  static constexpr uint32_t value = 30;
+};
+template <>
+struct IdTypeTag<ScreenRecorder> {
+  static constexpr uint32_t value = 31;
+};
+template <>
+struct IdTypeTag<Toggle> {
+  static constexpr uint32_t value = 32;
+  using Base = View;
+};
+template <>
+struct IdTypeTag<Checkbox> {
+  static constexpr uint32_t value = 33;
+  using Base = View;
+};
+template <>
+struct IdTypeTag<Slider> {
+  static constexpr uint32_t value = 34;
+  using Base = View;
+};
+template <>
+struct IdTypeTag<Picker> {
+  static constexpr uint32_t value = 35;
+  using Base = View;
+};
+template <>
+struct IdTypeTag<ProgressBar> {
+  static constexpr uint32_t value = 36;
+  using Base = View;
+};
+template <>
+struct IdTypeTag<ScrollView> {
+  static constexpr uint32_t value = 37;
+  using Base = View;
+};
+template <>
+struct IdTypeTag<VirtualList> {
+  static constexpr uint32_t value = 38;
+  using Base = View;
+};
+template <>
+struct IdTypeTag<CanvasView> {
+  static constexpr uint32_t value = 39;
+  using Base = View;
+};
+template <>
+struct IdTypeTag<TextView> {
+  static constexpr uint32_t value = 40;
+  using Base = View;
+};
+template <>
+struct IdTypeTag<AudioCapturer> {
+  static constexpr uint32_t value = 41;
+};
+template <>
+struct IdTypeTag<RunningApplication> {
+  static constexpr uint32_t value = 42;
+};
+template <>
+struct IdTypeTag<ClipboardScope> {
+  static constexpr uint32_t value = 43;
+};
+template <>
+struct IdTypeTag<Separator> {
+  static constexpr uint32_t value = 44;
+  using Base = View;
+};
 
 /**
  * Thread-safe ID allocator with type information.
@@ -318,23 +403,21 @@ class IdAllocator {
     // An unregistered type fails to compile rather than returning kInvalidId.
     constexpr uint32_t type_value = GetTypeValue<T>();
 
-    // Atomically increment the sequence counter for this type and skip 0.
-    // Using relaxed memory ordering is safe here because we only need
-    // atomicity, not ordering guarantees between different operations. This
-    // provides optimal performance while maintaining thread safety.
-    uint32_t sequence = GetCounter<T>().fetch_add(1, std::memory_order_relaxed) + 1u;
-
-    // Check for overflow: if sequence wraps around to 0 in the low 24 bits,
-    // treat as allocation failure to avoid returning kInvalidId
-    if ((sequence & kSequenceMask) == 0u) {
-      // Sequence counter overflowed - this happens after 2^24 allocations
-      // Return kInvalidId to indicate allocation failure
-      return kInvalidId;
+    // Atomically increment the sequence counter and saturate at kSequenceMask
+    // (2^24 - 1) so further allocations always return kInvalidId instead of
+    // wrapping the 24-bit sequence field and colliding with live IDs.
+    auto& counter = GetCounter<T>();
+    uint32_t current = counter.load(std::memory_order_relaxed);
+    while (true) {
+      if (current >= kSequenceMask) {
+        return kInvalidId;
+      }
+      if (counter.compare_exchange_weak(current, current + 1u, std::memory_order_relaxed,
+                                        std::memory_order_relaxed)) {
+        const uint32_t sequence = current + 1u;
+        return (type_value << kTypeShift) | sequence;
+      }
     }
-
-    // Encode the ID: high 8 bits = type, low 24 bits = sequence
-    // This creates a unique ID that encodes both type and sequence information
-    return (type_value << kTypeShift) | (sequence & kSequenceMask);
   }
 
   /**

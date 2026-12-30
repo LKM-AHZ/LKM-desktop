@@ -5,6 +5,7 @@
 //
 // The source lists mirror core/src/CMakeLists.txt; keep the two in step.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
@@ -45,53 +46,78 @@ void main(List<String> args) async {
       _ => 'event_loop_other.cpp',
     };
 
-    final sources = [
+    final manifestUri = src.resolve('modules.json');
+    output.dependencies.add(manifestUri);
+    final manifest = jsonDecode(
+      File.fromUri(manifestUri).readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final winui3Excluded = Set<String>.from(
+      (manifest[winui3 ? 'winui3_replaced_sources' : 'winui3_sources'] as List)
+          .cast<String>(),
+    );
+
+    final coreSources = [
       ..._list(src, '', '.cpp'),
       ..._list(src, 'foundation/', '.cpp'),
       ..._list(src, 'capi/', '.cpp'),
-      ..._list(src, 'platform/$platformDir/', apple ? '.mm' : '.cpp').where(
-        winui3
-            ? (path) =>
-                  !RegExp(r'(^|[\\/])message_dialog_windows\.cpp$')
-                      .hasMatch(path)
-            :
-              // The WinUI 3 backend is opt-in in core's CMake build and needs
-              // the Windows App SDK; the Win32 implementations stand in for it.
-              (path) => !RegExp(
-                r'(menu_winui3|message_dialog_winui3|window_winui3|winui3_runtime|view_winui3)_windows\.cpp$',
-              ).hasMatch(path),
+      ..._list(src, 'platform/$platformDir/', apple ? '.mm' : '.cpp').where((
+        path,
+      ) {
+        final fileName = path.replaceAll('\\', '/').split('/').last;
+        return !winui3Excluded.contains('platform/$platformDir/$fileName');
+      }),
+    ];
+
+    final moduleFilter = _filterCoreModules(
+      src,
+      coreSources,
+      manifest: manifest,
+      platform: platformDir,
+      includeModules: _moduleList(
+        input,
+        userDefineKey: 'include_modules',
+        envKey: 'NATIVEAPI_INCLUDE_MODULES',
       ),
+      excludeModules: _moduleList(
+        input,
+        userDefineKey: 'exclude_modules',
+        envKey: 'NATIVEAPI_EXCLUDE_MODULES',
+      ),
+    );
+
+    final sources = [
+      ...moduleFilter.sources,
       shim.resolve(shimSource).toFilePath(),
     ];
 
     final flags = <String>[];
-    final defines = <String, String?>{};
+    final defines = <String, String?>{...moduleFilter.defines};
     final libraries = <String>[];
     final libraryDirectories = <String>[];
     var frameworks = <String>[];
+    final platformLinks =
+        ((manifest['platform_links'] as Map<String, dynamic>)[platformDir]
+            as Map<String, dynamic>?) ??
+        const <String, dynamic>{};
+    List<String> linkList(String key) =>
+        ((platformLinks[key] as List?)?.cast<String>() ?? const <String>[])
+            .toList();
+
     _WinUI3Paths? winui3Paths;
     switch (targetOS) {
       case OS.macOS:
         flags.addAll(_objectiveCpp);
         flags.addAll(_sizeAndVisibilityFlags);
         flags.addAll(_appleLinkerStripFlags);
-        // SMAppService is macOS 13+, so link ServiceManagement weakly. With a
-        // normal link dyld refuses to load the whole library on macOS 12,
-        // even when the app never calls launch-at-login.
-        flags.addAll(['-weak_framework', 'ServiceManagement']);
-        frameworks = [
-          'Cocoa',
-          'QuartzCore',
-          'Carbon',
-          'IOKit',
-          'CoreGraphics',
-          'ApplicationServices',
-        ];
+        for (final weak in linkList('weak_frameworks')) {
+          flags.addAll(['-weak_framework', weak]);
+        }
+        frameworks = linkList('frameworks');
       case OS.iOS:
         flags.addAll(_objectiveCpp);
         flags.addAll(_sizeAndVisibilityFlags);
         flags.addAll(_appleLinkerStripFlags);
-        frameworks = ['UIKit', 'Foundation', 'CoreGraphics'];
+        frameworks = linkList('frameworks');
       case OS.linux:
         final backend = _linuxBackend(input);
         final linuxPackages = [
@@ -121,22 +147,10 @@ void main(List<String> args) async {
       case OS.android:
         flags.addAll(_sizeAndVisibilityFlags);
         flags.addAll(_elfLinkerStripFlags);
-        libraries.addAll(['log', 'android']);
+        libraries.addAll(linkList('libs'));
       case OS.windows:
         flags.addAll(['/EHsc', '/utf-8']);
-        libraries.addAll([
-          'user32',
-          'shell32',
-          'ole32',
-          'uuid',
-          'comctl32',
-          'dwmapi',
-          'gdiplus',
-          'crypt32',
-          'advapi32',
-          'version',
-          'gdi32',
-        ]);
+        libraries.addAll(linkList('libs'));
         if (winui3) {
           winui3Paths = await _prepareWinUI3(input, output, core);
           // Pass generated C++/WinRT and Windows App SDK include directories
@@ -150,7 +164,6 @@ void main(List<String> args) async {
             '/I${winui3Paths.includeDir}',
           ]);
           defines.addAll({'NATIVEAPI_ENABLE_WINUI3': null, 'NOMINMAX': null});
-          libraries.add('windowsapp');
         }
     }
 
@@ -242,6 +255,128 @@ const _appleLinkerStripFlags = ['-Wl,-dead_strip', '-Wl,-x'];
 /// The Linux GTK backend to link against: `gtk3` (default, matching Flutter's
 /// Linux embedder) or `gtk4`. Configured via
 /// `hooks.user_defines.cnativeapi.linux_backend` or `NATIVEAPI_LINUX_BACKEND`.
+List<String> _moduleList(
+  BuildInput input, {
+  required String userDefineKey,
+  required String envKey,
+}) {
+  final defined = input.userDefines[userDefineKey];
+  final rawItems = <String>[];
+  if (defined is List) {
+    for (final entry in defined) {
+      rawItems.add(entry.toString());
+    }
+  } else if (defined != null) {
+    rawItems.addAll(defined.toString().split(RegExp(r'[,;]')));
+  } else {
+    final envVal = Platform.environment[envKey];
+    if (envVal != null && envVal.isNotEmpty) {
+      rawItems.addAll(envVal.split(RegExp(r'[,;]')));
+    }
+  }
+  final seen = <String>{};
+  final result = <String>[];
+  for (final item in rawItems) {
+    final trimmed = item.trim();
+    if (trimmed.isNotEmpty && seen.add(trimmed)) {
+      result.add(trimmed);
+    }
+  }
+  return result;
+}
+
+String _sourceStem(String rel) {
+  final fileName = rel.split('/').last;
+  final dot = fileName.lastIndexOf('.');
+  final base = dot >= 0 ? fileName.substring(0, dot) : fileName;
+  if (rel.startsWith('capi/') && base.endsWith('_c')) {
+    return base.substring(0, base.length - 2);
+  }
+  if (rel.startsWith('platform/')) {
+    final parts = rel.split('/');
+    if (parts.length >= 3) {
+      final suffix = '_${parts[1]}';
+      if (base.endsWith(suffix)) {
+        final stem = base.substring(0, base.length - suffix.length);
+        return stem.endsWith('_winui3')
+            ? stem.substring(0, stem.length - '_winui3'.length)
+            : stem;
+      }
+    }
+  }
+  return base;
+}
+
+String _upperMacroToken(String name) =>
+    name.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9_]'), '_');
+
+({List<String> sources, Map<String, String?> defines}) _filterCoreModules(
+  Uri srcRootUri,
+  List<String> coreSources, {
+  required Map<String, dynamic> manifest,
+  required String platform,
+  required List<String> includeModules,
+  required List<String> excludeModules,
+}) {
+  if (includeModules.isEmpty && excludeModules.isEmpty) {
+    return (sources: coreSources, defines: const {});
+  }
+
+  final srcRootPath = Directory.fromUri(srcRootUri).resolveSymbolicLinksSync();
+  final srcRootNorm = srcRootPath.replaceAll('\\', '/');
+  final srcRootPrefix = srcRootNorm.endsWith('/')
+      ? srcRootNorm
+      : '$srcRootNorm/';
+
+  String? toRel(String absPath) {
+    final norm = File(absPath).resolveSymbolicLinksSync().replaceAll('\\', '/');
+    if (!norm.startsWith(srcRootPrefix)) return null;
+    return norm.substring(srcRootPrefix.length);
+  }
+
+  final baseSources = Set<String>.from(
+    (manifest['base_sources'] as List).cast<String>(),
+  );
+  final allowedStems = <String>{};
+  if (includeModules.isNotEmpty) {
+    final baseModules =
+        (manifest['base_modules'] as Map<String, dynamic>)[platform] as List?;
+    if (baseModules != null) {
+      allowedStems.addAll(baseModules.cast<String>());
+    }
+    final closures =
+        ((manifest['module_closures'] as Map<String, dynamic>)[platform]
+            as Map<String, dynamic>?) ??
+        const <String, dynamic>{};
+    for (final mod in includeModules) {
+      allowedStems.add(mod);
+      final deps = closures[mod] as List?;
+      if (deps != null) allowedStems.addAll(deps.cast<String>());
+    }
+  }
+
+  final defines = <String, String?>{};
+  final excludeSet = excludeModules.toSet();
+  for (final mod in excludeModules) {
+    defines['NATIVEAPI_EXCLUDE_${_upperMacroToken(mod)}'] = '1';
+  }
+
+  final filteredSources = <String>[];
+  for (final abs in coreSources) {
+    final rel = toRel(abs);
+    if (rel == null) continue;
+    final stem = _sourceStem(rel);
+    if (excludeSet.contains(stem)) continue;
+    if (includeModules.isEmpty ||
+        rel.startsWith('foundation/') ||
+        baseSources.contains(rel) ||
+        allowedStems.contains(stem)) {
+      filteredSources.add(abs);
+    }
+  }
+  return (sources: filteredSources, defines: defines);
+}
+
 String _linuxBackend(BuildInput input) {
   final defined = input.userDefines['linux_backend'];
   final raw =

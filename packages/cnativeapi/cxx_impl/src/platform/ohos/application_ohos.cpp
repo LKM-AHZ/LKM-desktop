@@ -1,10 +1,11 @@
 #include <deviceinfo.h>
-#include <hilog/log.h>
 #include <multimedia/image_framework/image/pixelmap_native.h>
+#include <exception>
 #include <limits>
 #include "../../application.h"
 #include "../../application_quit_dispatch.h"
 #include "../../foundation/dispatcher.h"
+#include "../../foundation/log.h"
 #include "../../image.h"
 #include "../../window_manager.h"
 #include "ohos_application.h"
@@ -61,7 +62,10 @@ void Hidden(const std::shared_ptr<AppState>& state, bool hidden) {
   if (before != after && state->visibility_notify) {
     try {
       state->visibility_notify(after);
+    } catch (const std::exception& e) {
+      NATIVEAPI_LOG_ERROR("Application", "Visibility listener threw: " << e.what());
     } catch (...) {
+      NATIVEAPI_LOG_ERROR("Application", "Visibility listener threw an unknown exception");
     }
   }
 }
@@ -135,6 +139,7 @@ struct Termination {
       napi_get_value_int32(env, error, &code);
     const bool ok = !count || type == napi_undefined || null_error || code == 0;
     if (!ok) {
+      NATIVEAPI_LOG_WARN("Application", "terminateSelf failed, code=" << code);
       state->terminating = false;
       detail::ApplicationQuitDispatch::ReleaseFromHost(state->quit);
       state->quit.reset();
@@ -213,8 +218,11 @@ void Application::Quit(int exit_code) try {
     if (state->alive)
       RequestQuit(exit_code);
   });
+} catch (const std::exception& e) {
+  NATIVEAPI_LOG_ERROR("Application", "Quit threw: " << e.what());
 } catch (...) {
   // A failed allocation or UI submission must not terminate from the caller.
+  NATIVEAPI_LOG_ERROR("Application", "Quit threw an unknown exception");
 }
 void Application::PerformQuit(int) {
   auto state = pimpl_->state;
@@ -235,6 +243,7 @@ void Application::PerformQuit(int) {
     detail::ApplicationQuitDispatch::HoldForHost(state->quit);
     state->terminating = true;
     if (!ohos::js::Call(env, context, "terminateSelf", {callback}, ignored)) {
+      NATIVEAPI_LOG_ERROR("Application", "context.terminateSelf call failed");
       state->terminating = false;
       detail::ApplicationQuitDispatch::ReleaseFromHost(state->quit);
       state->quit.reset();
@@ -267,14 +276,6 @@ bool Application::IsSingleInstance() const {
   });
   return result;
 }
-bool Application::RequestSingleInstanceLock(const std::string&,
-                                            const std::vector<std::string>&) {
-  return false;
-}
-bool Application::HasSingleInstanceLock() const {
-  return false;
-}
-void Application::ReleaseSingleInstanceLock() {}
 
 bool Application::Show() {
   return Visibility(pimpl_->state, true);
@@ -302,13 +303,20 @@ bool Application::SetIcon(const std::string& path) {
     // OH_PixelmapNative_Clone() is API 22 and the pinned SDK may predate it. A 1:1
     // scaled pixelmap is a copy of the source (PixelMap::Create + scale(1, 1)), so
     // the conversion below still gets an independent image to hand to the host.
-    if (!source ||
-        OH_PixelmapNative_CreateScaledPixelMap(source, &copy, 1.0f, 1.0f) != IMAGE_SUCCESS ||
-        !copy)
+    if (!source)
       return;
+    const auto scale_status = OH_PixelmapNative_CreateScaledPixelMap(source, &copy, 1.0f, 1.0f);
+    if (scale_status != IMAGE_SUCCESS || !copy) {
+      NATIVEAPI_LOG_ERROR("Application",
+                          "OH_PixelmapNative_CreateScaledPixelMap failed, status=" << scale_status);
+      return;
+    }
     auto converted = OH_PixelmapNative_ConvertPixelmapNativeToNapi(env, copy, &pixels);
     OH_PixelmapNative_Destroy(&copy);
     if (converted != IMAGE_SUCCESS) {
+      NATIVEAPI_LOG_ERROR("Application",
+                          "OH_PixelmapNative_ConvertPixelmapNativeToNapi failed, status="
+                              << converted);
       ohos::js::ClearException(env);
       return;
     }
@@ -318,12 +326,6 @@ bool Application::SetIcon(const std::string& path) {
     submitted = request->Start(env, "setMissionWindowIcon", context, {pixels});
   });
   return request->Result(submitted);
-}
-bool Application::SetDockIconVisible(bool) {
-  return false;
-}
-bool Application::SetProgressBar(double) {
-  return false;
 }
 bool Application::SetBadgeLabel(const std::string& label) {
   int32_t number = 0;
@@ -337,9 +339,6 @@ bool Application::SetBadgeLabel(const std::string& label) {
       submitted = request->Start(env, "setBadgeNumber", module, {ohos::Number(env, number)});
   });
   return request->Result(submitted);
-}
-bool Application::SetMenuBar(std::shared_ptr<Menu>) {
-  return false;
 }
 
 bool Application::SetBrightness(Brightness brightness) {
@@ -415,8 +414,30 @@ std::vector<std::shared_ptr<Window>> Application::GetAllWindows() const {
   ohos::WithEnvironment([&](napi_env) { result = WindowManager::GetInstance().GetAll(); });
   return result;
 }
-void Application::StartEventListening() {}
-void Application::StopEventListening() {}
+
+#define NATIVEAPI_APPLICATION_CUSTOM_LIFECYCLE
+#define NATIVEAPI_APPLICATION_CUSTOM_RUNNING
+#define NATIVEAPI_APPLICATION_CUSTOM_SINGLE_INSTANCE
+#define NATIVEAPI_APPLICATION_CUSTOM_VISIBILITY
+#define NATIVEAPI_APPLICATION_CUSTOM_ICON
+#define NATIVEAPI_APPLICATION_CUSTOM_BADGE
+#define NATIVEAPI_APPLICATION_CUSTOM_BRIGHTNESS
+#define NATIVEAPI_APPLICATION_CUSTOM_SYSTEM_BRIGHTNESS
+#define NATIVEAPI_APPLICATION_CUSTOM_PRIMARY_WINDOW
+#define NATIVEAPI_APPLICATION_CUSTOM_ALL_WINDOWS
+#include "../shared/stubs/application_noop.inl"
+
+namespace {
+void NotifyLifecycle(const std::shared_ptr<AppState>& state, ohos::AbilityLifecycle event) {
+  try {
+    state->notify(event);
+  } catch (const std::exception& e) {
+    NATIVEAPI_LOG_ERROR("Application", "Lifecycle listener threw: " << e.what());
+  } catch (...) {
+    NATIVEAPI_LOG_ERROR("Application", "Lifecycle listener threw an unknown exception");
+  }
+}
+}  // namespace
 
 namespace ohos {
 bool ApplicationHidesWindow(const std::shared_ptr<WindowState>& window) {
@@ -485,10 +506,7 @@ bool HandleApplicationLifecycle(napi_env env, napi_value context, AbilityLifecyc
     state->alive = true;
     state->foreground = state->terminating = state->primary_override = state->sdk_hidden = false;
     state->visibility_pending = -1;
-    try {
-      state->notify(event);
-    } catch (...) {
-    }
+    NotifyLifecycle(state, event);
     return true;
   }
   if (!same || !state->alive)
@@ -517,20 +535,14 @@ bool HandleApplicationLifecycle(napi_env env, napi_value context, AbilityLifecyc
     const auto generation = state->generation;
     state->context = nullptr;
     DetachContext(env, context);
-    try {
-      state->notify(event);
-    } catch (...) {
-    }
+    NotifyLifecycle(state, event);
     napi_delete_reference(env, reference);
     if (state->generation == generation) {
       state->terminating = false;
       state->quit.reset();
     }
   } else if (visible_before != Visible(state)) {
-    try {
-      state->notify(event);
-    } catch (...) {
-    }
+    NotifyLifecycle(state, event);
   }
   return true;
 }

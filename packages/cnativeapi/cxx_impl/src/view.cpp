@@ -1,10 +1,18 @@
 #include "view.h"
 
 #include <algorithm>
+#include <atomic>
+#include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <list>
+#include <mutex>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "foundation/dispatcher.h"
+#include "foundation/event_request_dispatch.h"
+#include "image.h"
 #include "view_impl.h"
 #include "view_layout.h"
 
@@ -36,6 +44,153 @@ bool SameFrame(Rectangle a, Rectangle b) {
   return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
 }
 
+uint64_t CanonicalDoubleBits(double value) {
+  if (value == 0.0) {
+    value = 0.0;  // Canonicalize -0.0 to +0.0.
+  }
+  uint64_t bits = 0;
+  std::memcpy(&bits, &value, sizeof(bits));
+  return bits;
+}
+
+void HashCombine(size_t& seed, size_t value) noexcept {
+  seed ^= value + static_cast<size_t>(0x9e3779b97f4a7c15ULL) + (seed << 6) + (seed >> 2);
+}
+
+std::atomic<uint64_t> g_text_metrics_cache_epoch{1};
+
+struct TextMeasureCacheKey {
+  uint64_t epoch = 0;
+  int backend = 0;
+  std::string text;
+  std::string font_family;
+  uint64_t font_size_bits = 0;
+  int font_weight = 400;
+  bool italic = false;
+  uint64_t max_width_bits = 0;
+  int line_limit = 0;
+  uint64_t line_spacing_bits = 0;
+  uint64_t tracking_bits = 0;
+
+  bool operator==(const TextMeasureCacheKey& o) const {
+    return epoch == o.epoch && backend == o.backend && font_size_bits == o.font_size_bits &&
+           font_weight == o.font_weight && italic == o.italic &&
+           max_width_bits == o.max_width_bits && line_limit == o.line_limit &&
+           line_spacing_bits == o.line_spacing_bits && tracking_bits == o.tracking_bits &&
+           font_family == o.font_family && text == o.text;
+  }
+};
+
+struct TextMeasureCacheKeyHash {
+  size_t operator()(const TextMeasureCacheKey& k) const noexcept {
+    size_t h = std::hash<std::string>{}(k.text);
+    HashCombine(h, std::hash<std::string>{}(k.font_family));
+    HashCombine(h, std::hash<uint64_t>{}(k.epoch));
+    HashCombine(h, static_cast<size_t>(k.backend));
+    HashCombine(h, std::hash<uint64_t>{}(k.font_size_bits));
+    HashCombine(h, static_cast<size_t>(k.font_weight));
+    HashCombine(h, static_cast<size_t>(k.italic ? 1 : 0));
+    HashCombine(h, std::hash<uint64_t>{}(k.max_width_bits));
+    HashCombine(h, static_cast<size_t>(k.line_limit));
+    HashCombine(h, std::hash<uint64_t>{}(k.line_spacing_bits));
+    HashCombine(h, std::hash<uint64_t>{}(k.tracking_bits));
+    return h;
+  }
+};
+
+struct FontMetricsCacheKey {
+  uint64_t epoch = 0;
+  int backend = 0;
+  std::string font_family;
+  uint64_t font_size_bits = 0;
+  int font_weight = 400;
+  bool italic = false;
+
+  bool operator==(const FontMetricsCacheKey& o) const {
+    return epoch == o.epoch && backend == o.backend && font_size_bits == o.font_size_bits &&
+           font_weight == o.font_weight && italic == o.italic && font_family == o.font_family;
+  }
+};
+
+struct FontMetricsCacheKeyHash {
+  size_t operator()(const FontMetricsCacheKey& k) const noexcept {
+    size_t h = std::hash<std::string>{}(k.font_family);
+    HashCombine(h, std::hash<uint64_t>{}(k.epoch));
+    HashCombine(h, static_cast<size_t>(k.backend));
+    HashCombine(h, std::hash<uint64_t>{}(k.font_size_bits));
+    HashCombine(h, static_cast<size_t>(k.font_weight));
+    HashCombine(h, static_cast<size_t>(k.italic ? 1 : 0));
+    return h;
+  }
+};
+
+template <typename Key, typename Value, typename Hash, size_t Capacity>
+class BoundedLruCache {
+ public:
+  bool Get(const Key& key, Value* out) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = index_.find(key);
+    if (it == index_.end()) {
+      return false;
+    }
+    order_.splice(order_.begin(), order_, it->second);
+    *out = it->second->second;
+    return true;
+  }
+
+  void Put(const Key& key, const Value& value) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = index_.find(key);
+    if (it != index_.end()) {
+      it->second->second = value;
+      order_.splice(order_.begin(), order_, it->second);
+      return;
+    }
+    if (order_.size() >= Capacity) {
+      index_.erase(order_.back().first);
+      order_.pop_back();
+    }
+    order_.emplace_front(key, value);
+    index_.emplace(order_.front().first, order_.begin());
+  }
+
+  void Clear() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    order_.clear();
+    index_.clear();
+  }
+
+ private:
+  std::mutex mutex_;
+  std::list<std::pair<Key, Value>> order_;
+  std::unordered_map<Key, typename std::list<std::pair<Key, Value>>::iterator, Hash> index_;
+};
+
+BoundedLruCache<TextMeasureCacheKey, Size, TextMeasureCacheKeyHash, 1024>& TextMeasureCache() {
+  static auto* cache =
+      new BoundedLruCache<TextMeasureCacheKey, Size, TextMeasureCacheKeyHash, 1024>();
+  return *cache;
+}
+
+BoundedLruCache<FontMetricsCacheKey, FontMetrics, FontMetricsCacheKeyHash, 256>&
+FontMetricsCache() {
+  static auto* cache =
+      new BoundedLruCache<FontMetricsCacheKey, FontMetrics, FontMetricsCacheKeyHash, 256>();
+  return *cache;
+}
+
+bool HasOnlyAbsoluteAncestors(const ViewInternal::Impl* impl) {
+  const ViewInternal::Impl* cur = impl;
+  while (cur) {
+    if (cur->layout != ViewLayout::Absolute || cur->host_layout) {
+      return false;
+    }
+    auto parent_view = cur->parent.lock();
+    cur = parent_view ? &ViewInternal::Of(*parent_view) : nullptr;
+  }
+  return true;
+}
+
 class LayoutPass {
  public:
   LayoutPass() {
@@ -47,7 +202,61 @@ class LayoutPass {
   LayoutPass& operator=(const LayoutPass&) = delete;
 };
 
+struct LiveViewRegistry {
+  std::mutex mutex;
+  std::unordered_map<ViewId, View*> by_id;
+};
+
+LiveViewRegistry& GetLiveViewRegistry() {
+  // HandleTable can be constructed before the first view, so unregistering
+  // its final views must remain safe during static teardown. Like the window
+  // registry, this non-owning index outlives the process's static objects.
+  static auto* registry = new LiveViewRegistry;
+  return *registry;
+}
+
+void RegisterLiveView(ViewId id, View* view) {
+  if (id == IdAllocator::kInvalidId || !view) {
+    return;
+  }
+  auto& registry = GetLiveViewRegistry();
+  std::lock_guard<std::mutex> lock(registry.mutex);
+  registry.by_id[id] = view;
+}
+
+void UnregisterLiveView(ViewId id, View* view) {
+  if (id == IdAllocator::kInvalidId) {
+    return;
+  }
+  auto& registry = GetLiveViewRegistry();
+  std::lock_guard<std::mutex> lock(registry.mutex);
+  auto it = registry.by_id.find(id);
+  if (it != registry.by_id.end() && it->second == view) {
+    registry.by_id.erase(it);
+  }
+}
+
+View* LookupLiveView(ViewId id) {
+  if (id == IdAllocator::kInvalidId) {
+    return nullptr;
+  }
+  auto& registry = GetLiveViewRegistry();
+  std::lock_guard<std::mutex> lock(registry.mutex);
+  auto it = registry.by_id.find(id);
+  return it != registry.by_id.end() ? it->second : nullptr;
+}
+
 }  // namespace
+
+namespace detail {
+
+void InvalidateViewTextMetricsCache() {
+  g_text_metrics_cache_epoch.fetch_add(1, std::memory_order_acq_rel);
+  TextMeasureCache().Clear();
+  FontMetricsCache().Clear();
+}
+
+}  // namespace detail
 
 // ---------------------------------------------------------------------------
 // Impl: the shared half
@@ -62,7 +271,23 @@ View* View::Impl::Root() const {
 }
 
 void View::Impl::RelayoutTree() {
-  Root()->pimpl_->RequestLayout();
+  // Walk up only through contiguous Row/Column ancestors; an Absolute parent
+  // ignores its children's intrinsic sizes and only needs relayout itself if
+  // this subtree has no explicit frame or a host_layout is installed on it.
+  Impl* cur = this;
+  while (auto parent_view = cur->parent.lock()) {
+    Impl* parent_impl = parent_view->pimpl_.get();
+    if (parent_impl->layout == ViewLayout::Absolute && !parent_impl->host_layout) {
+      if (!cur->has_frame && !cur->is_root) {
+        parent_impl->RequestLayout();
+        return;
+      }
+      cur->RequestLayout();
+      return;
+    }
+    cur = parent_impl;
+  }
+  cur->RequestLayout();
 }
 
 void View::Impl::RequestLayout() {
@@ -78,6 +303,31 @@ void View::Impl::RequestLayout() {
 }
 
 void View::Impl::InvalidateIntrinsicSize() {
+  auto apply_intrinsic_frame = [this]() {
+    const Rectangle target = AbsoluteFrame();
+    const Rectangle before = GetNativeFrame();
+    if (SameFrame(before, target)) return;
+    SetNativeFrame(target);
+    if (before.width != target.width || before.height != target.height) {
+      EmitResizedIfNeeded();
+      if (!subviews.empty()) RequestLayout();
+    }
+  };
+  auto parent_view = parent.lock();
+  if (!parent_view) {
+    if (host_layout) {
+      RequestLayout();
+    } else if (!is_root && !has_frame) {
+      apply_intrinsic_frame();
+    }
+    return;
+  }
+  if (parent_view->pimpl_->layout == ViewLayout::Absolute && !parent_view->pimpl_->host_layout) {
+    // An Absolute parent's layout and intrinsic size never depend on a child's
+    // intrinsic size. If this view has an explicit frame, nothing can change.
+    if (!has_frame) apply_intrinsic_frame();
+    return;
+  }
   RelayoutTree();
 }
 
@@ -92,13 +342,29 @@ void View::Impl::EmitResizedIfNeeded() {
   if (!listening_events) {
     return;
   }
+  auto lifetime = owner->weak_from_this().lock();
+  if (editor) editor->ReportHeight();
   const Rectangle current = GetNativeFrame();
   const Size size{current.width, current.height};
   if (size.width != last_emitted_size.width || size.height != last_emitted_size.height) {
     last_emitted_size = size;
-    auto keep_alive = owner->weak_from_this().lock();
     Emit(ViewResizedEvent(id, size));
   }
+}
+
+bool View::Impl::EmitKeyEvent(int key_code,
+                              bool is_key_down,
+                              int modifiers,
+                              std::string characters,
+                              bool cancelable) {
+  auto lifetime = owner ? owner->weak_from_this().lock() : nullptr;
+  auto request = detail::EventRequestDispatch::Create(cancelable, [](bool) {});
+  Emit(ViewKeyEvent(id, key_code, is_key_down, modifiers, std::move(characters), request));
+  if (request) {
+    detail::EventRequestDispatch::Finish(request);
+    return cancelable && request->IsCancelled();
+  }
+  return false;
 }
 
 Size View::Impl::IntrinsicSize() const {
@@ -145,13 +411,29 @@ void View::Impl::Relayout() {
   if (g_pending_layouts)
     g_pending_layouts->erase(this);
   if (layout == ViewLayout::Absolute) {
-    // Re-applied on every pass: on platforms whose native origin is bottom-left
-    // a child's position depends on the parent's height.
+    // Re-applied when a child's frame differs (including y-flip after a parent
+    // height change on bottom-left platforms), while skipping unchanged frames
+    // and avoiding recursion into untouched Absolute subtrees.
     for (const auto& subview : subviews) {
-      subview->pimpl_->SetNativeFrame(subview->pimpl_->AbsoluteFrame());
-      subview->pimpl_->EmitResizedIfNeeded();
+      auto& child = *subview->pimpl_;
+      const Rectangle target = child.AbsoluteFrame();
+      const Rectangle before = child.GetNativeFrame();
+      const bool frame_changed = !SameFrame(before, target);
+      const bool size_changed = before.width != target.width || before.height != target.height;
+      if (frame_changed) {
+        child.SetNativeFrame(target);
+        if (size_changed) {
+          child.EmitResizedIfNeeded();
+        }
+      }
+      if (size_changed || child.layout != ViewLayout::Absolute ||
+          (g_pending_layouts && g_pending_layouts->count(&child))) {
+        child.Relayout();
+      }
     }
-  } else if (!subviews.empty()) {
+    return;
+  }
+  if (!subviews.empty()) {
     std::vector<LayoutChild> children;
     children.reserve(subviews.size());
     for (const auto& subview : subviews) {
@@ -183,13 +465,20 @@ void View::Impl::InitializeRoot(const std::shared_ptr<View>& view, std::weak_ptr
 // View
 // ---------------------------------------------------------------------------
 
-View::View() : pimpl_(std::make_unique<Impl>(this, nullptr, true)) {}
+View::View() : pimpl_(std::make_unique<Impl>(this, nullptr, true)) {
+  RegisterLiveView(pimpl_->id, this);
+}
 
-View::View(void* native_view) : pimpl_(std::make_unique<Impl>(this, native_view, false)) {}
+View::View(void* native_view) : pimpl_(std::make_unique<Impl>(this, native_view, false)) {
+  RegisterLiveView(pimpl_->id, this);
+}
 
-View::View(NativeControl control) : pimpl_(std::make_unique<Impl>(this, control.native, true)) {}
+View::View(NativeControl control) : pimpl_(std::make_unique<Impl>(this, control.native, true)) {
+  RegisterLiveView(pimpl_->id, this);
+}
 
 View::~View() {
+  UnregisterLiveView(pimpl_->id, this);
   // Main-thread TLS may already be gone when the process handle table releases
   // its last Views. Do not resurrect or access a destroyed update queue.
   if (g_pending_layouts)
@@ -252,6 +541,238 @@ bool View::IsUpdating() {
   // Synchronous native notifications during EndUpdates still observe a batch,
   // so hosts can defer their own work until its final publication boundary.
   return g_update_depth > 0 || g_flushing_updates;
+}
+
+void View::SetFrames(const std::vector<ViewFrameUpdate>& updates) {
+  if (updates.empty()) {
+    return;
+  }
+  BeginUpdates();
+  for (const auto& entry : updates) {
+    if (View* target = LookupLiveView(entry.view_id)) {
+      auto keep_alive = target->weak_from_this().lock();
+      target->SetFrame(entry.frame);
+    }
+  }
+  EndUpdates();
+}
+
+namespace {
+
+void NormalizeFontSizeAndWeight(double& font_size, int& font_weight) {
+  if (!std::isfinite(font_size) || font_size < 0.0) font_size = 0.0;
+  font_weight = font_weight <= 0 ? 400 : std::clamp(font_weight, 100, 900);
+}
+
+}  // namespace
+
+Size View::MeasureText(const std::string& text, const TextMeasureOptions& options) {
+  if (text.empty()) {
+    return Size{0.0, 0.0};
+  }
+  TextMeasureOptions normalized = options;
+  NormalizeFontSizeAndWeight(normalized.font_size, normalized.font_weight);
+  if (!std::isfinite(normalized.max_width) || normalized.max_width <= 0.0) normalized.max_width = 0.0;
+  if (normalized.line_limit < 0) normalized.line_limit = 0;
+  if (!std::isfinite(normalized.line_spacing)) normalized.line_spacing = 0.0;
+  if (!std::isfinite(normalized.tracking)) normalized.tracking = 0.0;
+  constexpr size_t kMaxCachedTextBytes = 4096;
+  const bool cacheable = text.size() <= kMaxCachedTextBytes;
+  TextMeasureCacheKey key;
+  if (cacheable) {
+    key = TextMeasureCacheKey{
+        g_text_metrics_cache_epoch.load(std::memory_order_acquire),
+        static_cast<int>(View::GetDefaultBackend()),
+        text,
+        normalized.font_family,
+        CanonicalDoubleBits(normalized.font_size),
+        normalized.font_weight,
+        normalized.italic,
+        CanonicalDoubleBits(normalized.max_width),
+        normalized.line_limit,
+        CanonicalDoubleBits(normalized.line_spacing),
+        CanonicalDoubleBits(normalized.tracking),
+    };
+    Size cached{0.0, 0.0};
+    if (TextMeasureCache().Get(key, &cached)) {
+      return cached;
+    }
+  }
+  const Size measured = Impl::MeasureNativeText(text, normalized);
+  if (cacheable) {
+    TextMeasureCache().Put(key, measured);
+  }
+  return measured;
+}
+
+FontMetrics View::MeasureFontMetrics(const FontMetricsOptions& options) {
+  FontMetricsOptions normalized = options;
+  NormalizeFontSizeAndWeight(normalized.font_size, normalized.font_weight);
+  const FontMetricsCacheKey key{
+      g_text_metrics_cache_epoch.load(std::memory_order_acquire),
+      static_cast<int>(View::GetDefaultBackend()),
+      normalized.font_family,
+      CanonicalDoubleBits(normalized.font_size),
+      normalized.font_weight,
+      normalized.italic,
+  };
+  FontMetrics cached{};
+  if (FontMetricsCache().Get(key, &cached)) {
+    return cached;
+  }
+  const FontMetrics result = Impl::MeasureNativeFontMetrics(normalized);
+  if (result.valid) {
+    FontMetricsCache().Put(key, result);
+  }
+  return result;
+}
+
+namespace {
+
+bool IsWideCodePoint(uint32_t cp) {
+  return (cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) ||
+         (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) ||
+         (cp >= 0xFE10 && cp <= 0xFE6F) || (cp >= 0xFF00 && cp <= 0xFF60) ||
+         (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x20000 && cp <= 0x2FFFD);
+}
+
+uint32_t DecodeUtf8(const std::string& text, size_t& index) {
+  const auto byte0 = static_cast<unsigned char>(text[index]);
+  if (byte0 < 0x80) {
+    ++index;
+    return byte0;
+  }
+  auto next_cont = [&](size_t offset) -> unsigned char {
+    if (index + offset >= text.size()) {
+      return 0;
+    }
+    return static_cast<unsigned char>(text[index + offset]);
+  };
+  if ((byte0 & 0xE0) == 0xC0 && index + 1 < text.size()) {
+    const unsigned char b1 = next_cont(1);
+    if ((b1 & 0xC0) == 0x80) {
+      index += 2;
+      return ((byte0 & 0x1Fu) << 6) | (b1 & 0x3Fu);
+    }
+  } else if ((byte0 & 0xF0) == 0xE0 && index + 2 < text.size()) {
+    const unsigned char b1 = next_cont(1);
+    const unsigned char b2 = next_cont(2);
+    if ((b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80) {
+      index += 3;
+      return ((byte0 & 0x0Fu) << 12) | ((b1 & 0x3Fu) << 6) | (b2 & 0x3Fu);
+    }
+  } else if ((byte0 & 0xF8) == 0xF0 && index + 3 < text.size()) {
+    const unsigned char b1 = next_cont(1);
+    const unsigned char b2 = next_cont(2);
+    const unsigned char b3 = next_cont(3);
+    if ((b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80 && (b3 & 0xC0) == 0x80) {
+      index += 4;
+      return ((byte0 & 0x07u) << 18) | ((b1 & 0x3Fu) << 12) | ((b2 & 0x3Fu) << 6) | (b3 & 0x3Fu);
+    }
+  }
+  ++index;
+  return 0xFFFD;
+}
+
+double FallbackGlyphAdvance(uint32_t cp, double font_size, bool monospace, double weight_scale) {
+  if (cp == '\t') {
+    return font_size * (monospace ? 2.4 : 2.2) * weight_scale;
+  }
+  if (IsWideCodePoint(cp)) {
+    return font_size * weight_scale;
+  }
+  if (monospace) {
+    return font_size * 0.6 * weight_scale;
+  }
+  if (cp == ' ') {
+    return font_size * 0.28 * weight_scale;
+  }
+  if (cp == 'i' || cp == 'l' || cp == 'I' || cp == '.' || cp == ',' || cp == ':' || cp == ';' ||
+      cp == '!' || cp == '|') {
+    return font_size * 0.30 * weight_scale;
+  }
+  if (cp == 'm' || cp == 'w' || cp == 'M' || cp == 'W') {
+    return font_size * 0.78 * weight_scale;
+  }
+  return font_size * 0.55 * weight_scale;
+}
+
+}  // namespace
+
+Size View::Impl::MeasureTextFallback(const std::string& text, const TextMeasureOptions& options) {
+  if (text.empty()) {
+    return Size{0.0, 0.0};
+  }
+  const double font_size = options.font_size > 0.0 ? options.font_size : 14.0;
+  const double line_height = font_size * 1.25;
+  const bool monospace =
+      options.font_family == "monospace" || options.font_family == "ui-monospace";
+  const double weight_scale = options.font_weight >= 600 ? 1.04 : 1.0;
+  const double max_width = options.max_width > 0.0 ? options.max_width : 0.0;
+  const int line_limit = options.line_limit > 0 ? options.line_limit : 0;
+
+  double max_line_width = 0.0;
+  double current_line_width = 0.0;
+  size_t current_line_chars = 0;
+  int line_count = 1;
+
+  auto finish_line = [&]() -> bool {
+    max_line_width = std::max(max_line_width, current_line_width);
+    if (line_limit > 0 && line_count >= line_limit) {
+      return false;
+    }
+    ++line_count;
+    current_line_width = 0.0;
+    current_line_chars = 0;
+    return true;
+  };
+
+  size_t i = 0;
+  while (i < text.size()) {
+    const uint32_t cp = DecodeUtf8(text, i);
+    if (cp == '\r') {
+      continue;
+    }
+    if (cp == '\n') {
+      if (!finish_line()) {
+        break;
+      }
+      continue;
+    }
+    const double glyph_w = FallbackGlyphAdvance(cp, font_size, monospace, weight_scale);
+    const double step = current_line_chars > 0 ? (glyph_w + options.tracking) : glyph_w;
+    if (max_width > 0.0 && current_line_chars > 0 && current_line_width + step > max_width) {
+      if (!finish_line()) {
+        break;
+      }
+      current_line_width = glyph_w;
+      current_line_chars = 1;
+    } else {
+      current_line_width += step;
+      ++current_line_chars;
+    }
+  }
+  max_line_width = std::max(max_line_width, current_line_width);
+  const double height = line_count * line_height +
+                        (line_count > 1 ? (line_count - 1) * options.line_spacing : 0.0);
+  return Size{std::max(0.0, max_line_width), std::max(0.0, height)};
+}
+
+Rectangle View::Impl::AccumulateBoundsInRoot(const Impl& root) const {
+  const Rectangle own = GetNativeFrame();
+  if (this == &root) {
+    return Rectangle{0.0, 0.0, own.width, own.height};
+  }
+  double x = own.x;
+  double y = own.y;
+  auto current = parent.lock();
+  while (current && current->pimpl_.get() != &root) {
+    const Rectangle frame = current->pimpl_->GetNativeFrame();
+    x += frame.x;
+    y += frame.y;
+    current = current->pimpl_->parent.lock();
+  }
+  return Rectangle{x, y, own.width, own.height};
 }
 
 bool View::RequestUpdate() {
@@ -319,7 +840,17 @@ void View::InsertSubview(size_t index, std::shared_ptr<View> view) {
   view->pimpl_->parent = weak_from_this();
   pimpl_->subviews.insert(pimpl_->subviews.begin() + static_cast<std::ptrdiff_t>(index), view);
   pimpl_->AddNativeSubview(*view->pimpl_, index);
-  pimpl_->RelayoutTree();
+  if (HasOnlyAbsoluteAncestors(pimpl_.get())) {
+    LayoutPass pass;
+    const Rectangle target = view->pimpl_->AbsoluteFrame();
+    view->pimpl_->SetNativeFrame(target);
+    view->pimpl_->EmitResizedIfNeeded();
+    if (!view->pimpl_->subviews.empty() || view->pimpl_->host_layout) {
+      view->pimpl_->RequestLayout();
+    }
+  } else {
+    pimpl_->RelayoutTree();
+  }
 }
 
 bool View::RemoveSubview(std::shared_ptr<View> subview) {
@@ -344,7 +875,9 @@ bool View::RemoveSubviewAt(size_t index) {
   subviews.erase(subviews.begin() + static_cast<std::ptrdiff_t>(index));
   view->pimpl_->parent.reset();
   pimpl_->RemoveNativeSubview(*view->pimpl_);
-  pimpl_->RelayoutTree();
+  if (!HasOnlyAbsoluteAncestors(pimpl_.get())) {
+    pimpl_->RelayoutTree();
+  }
   return true;
 }
 
@@ -406,11 +939,25 @@ Rectangle View::GetFrame() const {
   return pimpl_->GetNativeFrame();
 }
 
+Rectangle View::GetBoundsInRoot() const {
+  if (!pimpl_->native) {
+    return Rectangle{0.0, 0.0, 0.0, 0.0};
+  }
+  const View* root = pimpl_->Root();
+  if (!root || !root->pimpl_ || !root->pimpl_->native) {
+    return Rectangle{0.0, 0.0, 0.0, 0.0};
+  }
+  return pimpl_->GetNativeBoundsInRoot(*root->pimpl_);
+}
+
 void View::SetPreferredSize(Size size) {
   if (pimpl_->preferred_size.width == size.width && pimpl_->preferred_size.height == size.height)
     return;
   pimpl_->preferred_size = size;
-  pimpl_->RelayoutTree();
+  if (auto parent = pimpl_->parent.lock();
+      (parent && parent->pimpl_->layout != ViewLayout::Absolute) || pimpl_->host_layout) {
+    pimpl_->RelayoutTree();
+  }
 }
 
 Size View::GetPreferredSize() const {
@@ -423,62 +970,53 @@ Size View::GetIntrinsicSize() const {
 
 void View::SetFlex(double flex) {
   flex = std::max(0.0, flex);
-  if (pimpl_->flex == flex)
-    return;
-  pimpl_->flex = flex < 0.0 ? 0.0 : flex;
-  pimpl_->RelayoutTree();
+  if (pimpl_->flex == flex) return;
+  pimpl_->flex = flex;
+  if (auto p = pimpl_->parent.lock(); p && p->pimpl_->layout != ViewLayout::Absolute) {
+    pimpl_->RelayoutTree();
+  }
 }
 
-double View::GetFlex() const {
-  return pimpl_->flex;
-}
+double View::GetFlex() const { return pimpl_->flex; }
 
 void View::SetAlignment(ViewAlignment alignment) {
-  if (pimpl_->alignment == alignment)
-    return;
+  if (pimpl_->alignment == alignment) return;
   pimpl_->alignment = alignment;
-  pimpl_->RelayoutTree();
+  if (auto p = pimpl_->parent.lock(); p && p->pimpl_->layout != ViewLayout::Absolute) {
+    pimpl_->RelayoutTree();
+  }
 }
 
-ViewAlignment View::GetAlignment() const {
-  return pimpl_->alignment;
-}
+ViewAlignment View::GetAlignment() const { return pimpl_->alignment; }
 
 void View::SetLayout(ViewLayout layout) {
-  if (pimpl_->layout == layout)
-    return;
+  if (pimpl_->layout == layout) return;
   pimpl_->layout = layout;
   pimpl_->RelayoutTree();
 }
 
-ViewLayout View::GetLayout() const {
-  return pimpl_->layout;
-}
+ViewLayout View::GetLayout() const { return pimpl_->layout; }
 
 void View::SetSpacing(double spacing) {
   spacing = std::max(0.0, spacing);
-  if (pimpl_->spacing == spacing)
-    return;
-  pimpl_->spacing = spacing < 0.0 ? 0.0 : spacing;
-  pimpl_->RelayoutTree();
+  if (pimpl_->spacing == spacing) return;
+  pimpl_->spacing = spacing;
+  if (pimpl_->layout != ViewLayout::Absolute) pimpl_->RelayoutTree();
 }
 
-double View::GetSpacing() const {
-  return pimpl_->spacing;
-}
+double View::GetSpacing() const { return pimpl_->spacing; }
 
 void View::SetPadding(EdgeInsets padding) {
   const auto old = pimpl_->padding;
   if (old.top == padding.top && old.right == padding.right && old.bottom == padding.bottom &&
-      old.left == padding.left)
+      old.left == padding.left) {
     return;
+  }
   pimpl_->padding = padding;
-  pimpl_->RelayoutTree();
+  if (pimpl_->layout != ViewLayout::Absolute) pimpl_->RelayoutTree();
 }
 
-EdgeInsets View::GetPadding() const {
-  return pimpl_->padding;
-}
+EdgeInsets View::GetPadding() const { return pimpl_->padding; }
 
 // === Appearance & state ===
 
@@ -520,6 +1058,150 @@ Color View::GetBackgroundColor() const {
   return pimpl_->background_color;
 }
 
+void View::SetBorder(const Color& color, double width) {
+  if (!std::isfinite(width) || width < 0.0) {
+    width = 0.0;
+  }
+  if (pimpl_->border_color.ToRGBA() == color.ToRGBA() && pimpl_->border_width == width) {
+    return;
+  }
+  pimpl_->border_color = color;
+  pimpl_->border_width = width;
+  pimpl_->SetNativeBorder(color, width);
+}
+
+Color View::GetBorderColor() const {
+  return pimpl_->border_color;
+}
+
+double View::GetBorderWidth() const {
+  return pimpl_->border_width;
+}
+
+void View::SetCornerRadius(double radius) {
+  if (!std::isfinite(radius) || radius < 0.0) {
+    radius = 0.0;
+  }
+  if (pimpl_->corner_radius == radius) {
+    return;
+  }
+  pimpl_->corner_radius = radius;
+  pimpl_->SetNativeCornerRadius(radius);
+}
+
+double View::GetCornerRadius() const {
+  return pimpl_->corner_radius;
+}
+
+void View::SetOpacity(double opacity) {
+  if (!std::isfinite(opacity)) {
+    return;
+  }
+  opacity = std::clamp(opacity, 0.0, 1.0);
+  if (pimpl_->opacity == opacity) {
+    return;
+  }
+  pimpl_->opacity = opacity;
+  pimpl_->SetNativeOpacity(opacity);
+}
+
+double View::GetOpacity() const {
+  return pimpl_->opacity;
+}
+
+void View::SetClipToBounds(bool is_clip_to_bounds) {
+  if (pimpl_->clip_to_bounds == is_clip_to_bounds) {
+    return;
+  }
+  pimpl_->clip_to_bounds = is_clip_to_bounds;
+  pimpl_->SetNativeClipToBounds(is_clip_to_bounds);
+}
+
+bool View::IsClipToBounds() const {
+  return pimpl_->clip_to_bounds;
+}
+
+void View::SetHitTestVisible(bool is_hit_test_visible) {
+  if (pimpl_->hit_test_visible == is_hit_test_visible) {
+    return;
+  }
+  pimpl_->hit_test_visible = is_hit_test_visible;
+  pimpl_->SetNativeHitTestVisible(is_hit_test_visible);
+}
+
+bool View::IsHitTestVisible() const {
+  return pimpl_->hit_test_visible;
+}
+
+void View::SetInactiveHoverEnabled(bool is_inactive_hover_enabled) {
+  if (pimpl_->inactive_hover_enabled == is_inactive_hover_enabled) {
+    return;
+  }
+  pimpl_->inactive_hover_enabled = is_inactive_hover_enabled;
+  pimpl_->SetNativeInactiveHoverEnabled(is_inactive_hover_enabled);
+}
+
+bool View::IsInactiveHoverEnabled() const {
+  return pimpl_->inactive_hover_enabled;
+}
+
+void View::SetShadow(const Color& color, double radius, double offset_x, double offset_y) {
+  if (!std::isfinite(radius) || radius < 0.0) {
+    radius = 0.0;
+  }
+  if (!std::isfinite(offset_x)) {
+    offset_x = 0.0;
+  }
+  if (!std::isfinite(offset_y)) {
+    offset_y = 0.0;
+  }
+  if (pimpl_->has_shadow && pimpl_->shadow_color.ToRGBA() == color.ToRGBA() &&
+      pimpl_->shadow_radius == radius && pimpl_->shadow_offset_x == offset_x &&
+      pimpl_->shadow_offset_y == offset_y) {
+    return;
+  }
+  pimpl_->has_shadow = true;
+  pimpl_->shadow_color = color;
+  pimpl_->shadow_radius = radius;
+  pimpl_->shadow_offset_x = offset_x;
+  pimpl_->shadow_offset_y = offset_y;
+  pimpl_->SetNativeShadow(true, color, radius, offset_x, offset_y);
+}
+
+void View::ClearShadow() {
+  if (!pimpl_->has_shadow) {
+    return;
+  }
+  pimpl_->has_shadow = false;
+  pimpl_->shadow_color = Color{0, 0, 0, 0};
+  pimpl_->shadow_radius = 0.0;
+  pimpl_->shadow_offset_x = 0.0;
+  pimpl_->shadow_offset_y = 0.0;
+  pimpl_->SetNativeShadow(false, pimpl_->shadow_color, 0.0, 0.0, 0.0);
+}
+
+bool View::HasShadow() const {
+  return pimpl_->has_shadow;
+}
+
+void View::SetTransform(double scale_x, double scale_y, double rotation_degrees) {
+  if (!std::isfinite(scale_x) || !std::isfinite(scale_y) || !std::isfinite(rotation_degrees)) {
+    return;
+  }
+  if (pimpl_->scale_x == scale_x && pimpl_->scale_y == scale_y &&
+      pimpl_->rotation_degrees == rotation_degrees) {
+    return;
+  }
+  pimpl_->scale_x = scale_x;
+  pimpl_->scale_y = scale_y;
+  pimpl_->rotation_degrees = rotation_degrees;
+  pimpl_->SetNativeTransform(scale_x, scale_y, rotation_degrees);
+}
+
+void View::ResetTransform() {
+  SetTransform(1.0, 1.0, 0.0);
+}
+
 void View::SetTooltip(const std::optional<std::string>& tooltip) {
   if (pimpl_->tooltip == tooltip)
     return;
@@ -529,6 +1211,29 @@ void View::SetTooltip(const std::optional<std::string>& tooltip) {
 
 std::optional<std::string> View::GetTooltip() const {
   return pimpl_->tooltip;
+}
+
+ViewCursor View::Impl::EffectiveCursor() const {
+  const View::Impl* cur = this;
+  while (cur) {
+    if (cur->cursor != ViewCursor::Inherit) {
+      return cur->cursor;
+    }
+    auto p = cur->parent.lock();
+    cur = p ? p->pimpl_.get() : nullptr;
+  }
+  return ViewCursor::Inherit;
+}
+
+void View::SetCursor(ViewCursor cursor) {
+  if (pimpl_->cursor == cursor)
+    return;
+  pimpl_->cursor = cursor;
+  pimpl_->SetNativeCursor(cursor);
+}
+
+ViewCursor View::GetCursor() const {
+  return pimpl_->cursor;
 }
 
 void View::SetAccessibilityLabel(const std::optional<std::string>& label) {
@@ -593,12 +1298,248 @@ std::shared_ptr<View> Window::ContentViewFor(void* native_content_view) const {
   return view;
 }
 
-// The controls' constructors and methods are platform code; only the
-// destructors are shared.
+// Shared control state helpers, getters, and typography/alignment setters.
+
+void View::Impl::SetControlTextColor(Color color) {
+  if (text_color.ToRGBA() == color.ToRGBA()) return;
+  text_color = color;
+  ApplyNativeTextColor();
+}
+
+void View::Impl::SetControlFontSize(double size) {
+  if (!std::isfinite(size)) return;
+  const double clamped = size < 0.0 ? 0.0 : size;
+  if (font_size == clamped) return;
+  font_size = clamped;
+  ApplyNativeFont();
+  InvalidateIntrinsicSize();
+}
+
+void View::Impl::SetControlFontFamily(const std::optional<std::string>& family) {
+  if ((family && family->find('\0') != std::string::npos) || font_family == family) return;
+  font_family = family;
+  ApplyNativeFont();
+  InvalidateIntrinsicSize();
+}
+
+void View::Impl::SetControlFontWeight(int weight) {
+  const int clamped = weight <= 0 ? 0 : std::clamp(weight, 100, 900);
+  if (font_weight == clamped) return;
+  font_weight = clamped;
+  ApplyNativeFont();
+  InvalidateIntrinsicSize();
+}
+
+void View::Impl::SetControlTextAlignment(TextAlignment alignment) {
+  if (text_alignment == alignment) return;
+  text_alignment = alignment;
+  ApplyNativeTextAlignment();
+}
 
 Label::~Label() = default;
+void Label::SetTextColor(Color color) { pimpl_->SetControlTextColor(color); }
+Color Label::GetTextColor() const { return pimpl_->text_color; }
+void Label::SetFontSize(double size) { pimpl_->SetControlFontSize(size); }
+double Label::GetFontSize() const { return pimpl_->font_size; }
+void Label::SetFontFamily(const std::optional<std::string>& family) { pimpl_->SetControlFontFamily(family); }
+std::optional<std::string> Label::GetFontFamily() const { return pimpl_->font_family; }
+void Label::SetFontWeight(int weight) { pimpl_->SetControlFontWeight(weight); }
+int Label::GetFontWeight() const { return pimpl_->font_weight; }
+void Label::SetTextAlignment(TextAlignment alignment) { pimpl_->SetControlTextAlignment(alignment); }
+TextAlignment Label::GetTextAlignment() const { return pimpl_->text_alignment; }
+void Label::SetLineLimit(int limit) {
+  const int normalized = limit > 0 ? limit : 0;
+  if (pimpl_->line_limit == normalized) return;
+  pimpl_->line_limit = normalized;
+  pimpl_->ApplyNativeLabelTypography(pimpl_->line_spacing);
+  pimpl_->InvalidateIntrinsicSize();
+}
+int Label::GetLineLimit() const { return pimpl_->line_limit; }
+void Label::SetLineHeight(double height) {
+  if (!std::isfinite(height) || height < 0.0 || pimpl_->line_height == height) return;
+  pimpl_->line_height = height;
+  pimpl_->ApplyNativeLabelTypography(pimpl_->line_spacing);
+  pimpl_->InvalidateIntrinsicSize();
+}
+double Label::GetLineHeight() const { return pimpl_->line_height; }
+void Label::SetLineSpacing(double spacing) {
+  if (!std::isfinite(spacing) || pimpl_->line_spacing == spacing) return;
+  const double prev = pimpl_->line_spacing;
+  pimpl_->line_spacing = spacing;
+  pimpl_->ApplyNativeLabelTypography(prev);
+  pimpl_->InvalidateIntrinsicSize();
+}
+double Label::GetLineSpacing() const { return pimpl_->line_spacing; }
+void Label::SetTracking(double tracking) {
+  if (!std::isfinite(tracking) || pimpl_->tracking == tracking) return;
+  pimpl_->tracking = tracking;
+  pimpl_->ApplyNativeLabelTypography(pimpl_->line_spacing);
+  pimpl_->InvalidateIntrinsicSize();
+}
+double Label::GetTracking() const { return pimpl_->tracking; }
+
 Button::~Button() = default;
+void Button::SetFontSize(double size) { pimpl_->SetControlFontSize(size); }
+double Button::GetFontSize() const { return pimpl_->font_size; }
+void Button::SetFontFamily(const std::optional<std::string>& family) { pimpl_->SetControlFontFamily(family); }
+std::optional<std::string> Button::GetFontFamily() const { return pimpl_->font_family; }
+void Button::SetFontWeight(int weight) { pimpl_->SetControlFontWeight(weight); }
+int Button::GetFontWeight() const { return pimpl_->font_weight; }
+
 TextField::~TextField() = default;
+void TextField::SetTextColor(Color color) { pimpl_->SetControlTextColor(color); }
+Color TextField::GetTextColor() const { return pimpl_->text_color; }
+void TextField::SetFontSize(double size) { pimpl_->SetControlFontSize(size); }
+double TextField::GetFontSize() const { return pimpl_->font_size; }
+void TextField::SetFontFamily(const std::optional<std::string>& family) { pimpl_->SetControlFontFamily(family); }
+std::optional<std::string> TextField::GetFontFamily() const { return pimpl_->font_family; }
+void TextField::SetFontWeight(int weight) { pimpl_->SetControlFontWeight(weight); }
+int TextField::GetFontWeight() const { return pimpl_->font_weight; }
+void TextField::SetTextAlignment(TextAlignment alignment) { pimpl_->SetControlTextAlignment(alignment); }
+TextAlignment TextField::GetTextAlignment() const { return pimpl_->text_alignment; }
+std::optional<std::string> TextField::GetPlaceholder() const { return pimpl_->placeholder; }
+bool TextField::IsEditable() const { return pimpl_->editable; }
+bool TextField::IsSecure() const { return pimpl_->secure; }
+bool TextField::IsMultiline() const { return pimpl_->multiline; }
+bool TextField::IsBordered() const { return pimpl_->bordered; }
+
 ImageView::~ImageView() = default;
+std::shared_ptr<Image> ImageView::GetImage() const { return pimpl_->image; }
+
+void TextEditor::ReportHeight() {
+  if (!measure || !impl->listening_events) return;
+  double height = measure();
+  if (std::abs(height - last_height) < 0.01) return;
+  last_height = height;
+  impl->Emit(TextViewContentHeightChangedEvent(impl->id, height));
+}
+
+void TextEditor::Refresh() {
+  if (apply) apply();
+  ReportHeight();
+}
+
+void TextEditor::Changed() {
+  auto lifetime = impl->owner->weak_from_this().lock();
+  ReportHeight();
+  if (impl->listening_events) impl->Emit(TextViewChangedEvent(impl->id, read()));
+}
+
+bool TextEditor::Submit(bool command, bool shift) {
+  if (!editable || shift || IsComposing() ||
+      submit_mode != (command ? TextViewSubmitMode::CommandReturn : TextViewSubmitMode::Return))
+    return false;
+  impl->Emit(TextViewSubmittedEvent(impl->id));
+  return true;
+}
+
+bool TextEditor::InterceptPaste() {
+  if (pasting || !impl->listening_events) return false;
+  if (!editable) return true;
+  auto weak = weak_from_this();
+  auto request = detail::EventRequestDispatch::Create(true, [weak](bool accepted) {
+    if (!accepted) return;
+    auto resume = [weak] {
+      auto editor = weak.lock();
+      if (!editor || !editor->editable || !editor->paste) return;
+      auto lifetime = editor->impl->owner->weak_from_this().lock();
+      editor->pasting = true;
+      editor->paste();
+      editor->pasting = false;
+    };
+    if (IsMainThread()) resume();
+    else RunOnMainThread(std::move(resume));
+  });
+  if (!request) return true;
+  impl->Emit(TextViewPasteRequestedEvent(impl->id, request));
+  detail::EventRequestDispatch::Finish(request);
+  return true;
+}
+
+TextView::~TextView() {
+  ShutdownEmitter();
+  if (pimpl_->editor->detach) pimpl_->editor->detach();
+  pimpl_->editor.reset();
+}
+
+void TextView::SetText(const std::string& text) {
+  auto editor = pimpl_->editor;
+  if (editor->write) editor->write(text);
+  editor->ReportHeight();
+}
+std::string TextView::GetText() const {
+  auto& read = pimpl_->editor->read;
+  return read ? read() : std::string{};
+}
+void TextView::SetEditable(bool value) {
+  auto editor = pimpl_->editor;
+  editor->editable = value;
+  editor->Refresh();
+}
+bool TextView::IsEditable() const { return pimpl_->editor->editable; }
+void TextView::SetSelectable(bool value) {
+  auto editor = pimpl_->editor;
+  editor->selectable = value;
+  editor->Refresh();
+}
+bool TextView::IsSelectable() const { return pimpl_->editor->selectable; }
+void TextView::SetFontSize(double value) {
+  if (!std::isfinite(value) || value <= 0) return;
+  auto editor = pimpl_->editor;
+  editor->font_size = value;
+  editor->Refresh();
+}
+double TextView::GetFontSize() const { return pimpl_->editor->font_size; }
+void TextView::SetLineHeight(double value) {
+  if (!std::isfinite(value) || value < 0) return;
+  auto editor = pimpl_->editor;
+  editor->line_height = value;
+  editor->Refresh();
+}
+double TextView::GetLineHeight() const { return pimpl_->editor->line_height; }
+void TextView::SetSelectionColor(Color value) {
+  auto editor = pimpl_->editor;
+  editor->selection_color = value;
+  editor->Refresh();
+}
+Color TextView::GetSelectionColor() const { return pimpl_->editor->selection_color; }
+void TextView::SetPlaceholder(const std::optional<std::string>& value) {
+  auto editor = pimpl_->editor;
+  editor->placeholder = value;
+  editor->Refresh();
+}
+std::optional<std::string> TextView::GetPlaceholder() const { return pimpl_->editor->placeholder; }
+void TextView::SetPlaceholderColor(Color value) {
+  auto editor = pimpl_->editor;
+  editor->placeholder_color = value;
+  editor->Refresh();
+}
+Color TextView::GetPlaceholderColor() const { return pimpl_->editor->placeholder_color; }
+void TextView::SetPlaceholderWrapped(bool value) {
+  auto editor = pimpl_->editor;
+  editor->placeholder_wrapped = value;
+  editor->Refresh();
+}
+bool TextView::IsPlaceholderWrapped() const { return pimpl_->editor->placeholder_wrapped; }
+void TextView::SetSubmitMode(TextViewSubmitMode value) {
+  auto editor = pimpl_->editor;
+  editor->submit_mode = value;
+}
+TextViewSubmitMode TextView::GetSubmitMode() const { return pimpl_->editor->submit_mode; }
+void TextView::SetAccessibilityIdentifier(const std::optional<std::string>& value) {
+  auto editor = pimpl_->editor;
+  editor->accessibility_identifier = value;
+  editor->Refresh();
+}
+std::optional<std::string> TextView::GetAccessibilityIdentifier() const { return pimpl_->editor->accessibility_identifier; }
+bool TextView::IsComposing() const { return pimpl_->editor->IsComposing(); }
+void TextView::SelectAll() {
+  auto& editor = *pimpl_->editor;
+  if (editor.selectable && editor.select_all) editor.select_all();
+}
+double TextView::GetContentHeight() const {
+  auto& measure = pimpl_->editor->measure;
+  return measure ? measure() : 0;
+}
 
 }  // namespace nativeapi
