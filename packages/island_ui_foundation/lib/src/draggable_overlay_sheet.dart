@@ -47,6 +47,7 @@ class DraggableOverlaySheet extends StatefulWidget {
 
 class _DraggableOverlaySheetState extends State<DraggableOverlaySheet> {
   late double _height;
+  bool _isDragging = false;
 
   @override
   void initState() {
@@ -141,7 +142,10 @@ class _DraggableOverlaySheetState extends State<DraggableOverlaySheet> {
           right: 0,
           bottom: 0,
           child: AnimatedContainer(
-            duration: widget.animationDuration,
+            // Follow the pointer 1:1 while dragging; only animate the snap
+            // after release (and tap toggles) instead of chasing every drag
+            // update through an implicit animation.
+            duration: _isDragging ? Duration.zero : widget.animationDuration,
             curve: widget.animationCurve,
             height: sheetExtent,
             decoration: BoxDecoration(
@@ -160,10 +164,20 @@ class _DraggableOverlaySheetState extends State<DraggableOverlaySheet> {
               children: [
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  onVerticalDragStart: (_) {
+                    setState(() => _isDragging = true);
+                  },
                   onVerticalDragUpdate: (details) {
                     _setHeight(_height - details.delta.dy);
                   },
-                  onVerticalDragEnd: (_) => _snapToNearest(),
+                  onVerticalDragEnd: (_) {
+                    setState(() => _isDragging = false);
+                    _snapToNearest();
+                  },
+                  onVerticalDragCancel: () {
+                    setState(() => _isDragging = false);
+                    _snapToNearest();
+                  },
                   onTap: () {
                     final points = _snapHeights;
                     if (_isCollapsed && points.length > 1) {
