@@ -55,6 +55,9 @@ sealed class SnPost with _$SnPost {
     @Default([]) List<dynamic> reactions,
     @Default([]) List<SnPostTag> tags,
     @Default([]) List<SnPostCategory> categories,
+    // 关联板块（content.boards 的 id）与共创专栏（columns 的 id）。
+    @JsonKey(name: 'board_id') @Default(null) String? boardId,
+    @JsonKey(name: 'column_id') @Default(null) String? columnId,
     // Legacy/unspecified collections field.
     // Prefer using [publisherCollections] for post-collection integration.
     @Default([]) List<dynamic> collections,

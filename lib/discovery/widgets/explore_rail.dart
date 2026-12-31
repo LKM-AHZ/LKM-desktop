@@ -27,6 +27,7 @@ class ExploreRail extends ConsumerStatefulWidget {
     required this.onToggleTag,
     required this.onClearFilters,
     required this.onOpenItem,
+    this.onCollapse,
   });
 
   final List<LkmContentItem> items;
@@ -37,6 +38,9 @@ class ExploreRail extends ConsumerStatefulWidget {
   final ValueChanged<String> onToggleTag;
   final VoidCallback onClearFilters;
   final ValueChanged<LkmContentItem> onOpenItem;
+
+  /// 收纳整个右侧栏；为空时不显示收纳按钮。
+  final VoidCallback? onCollapse;
 
   @override
   ConsumerState<ExploreRail> createState() => _ExploreRailState();
@@ -103,193 +107,229 @@ class _ExploreRailState extends ConsumerState<ExploreRail> {
     final hotItems = [...weekly]..sort((a, b) => _heat(b).compareTo(_heat(a)));
     final activeUsers = _activeUsers(weekly);
 
-    return Scrollbar(
-      controller: _scroll,
-      thumbVisibility: false,
-      child: ListView(
-        controller: _scroll,
-        primary: false,
-        padding: const EdgeInsets.fromLTRB(2, 24, 6, 40),
-        children: [
-          _RailBlock(
-            first: true,
-            title: '热门板块',
-            icon: Symbols.category,
-            subtitle: '正在被讨论的学科角落',
-            trailing: TextButton(
-              onPressed: () => context.router.push(HubRoute()),
-              style: _linkStyle,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('全部 ${publicBoards.length}'),
-                  const Icon(Symbols.chevron_right, size: 14),
-                ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.onCollapse != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: IconButton(
+                tooltip: '收纳侧栏',
+                onPressed: widget.onCollapse,
+                icon: const Icon(Symbols.right_panel_close, size: 18),
+                color: ExplorePalette.muted,
+                visualDensity: VisualDensity.compact,
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: _hotBoardsExpanded
-                      ? _HotBoards(
-                          boardsAsync: boardsAsync,
-                          boards: rankedBoards,
-                          counts: boardCount,
-                          onRetry: () => ref.invalidate(contentBoardsProvider),
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
-                _CollapseButton(
-                  expanded: _hotBoardsExpanded,
-                  expandedLabel: '收起板块',
-                  collapsedLabel: '展开板块',
-                  onTap: () =>
-                      setState(() => _hotBoardsExpanded = !_hotBoardsExpanded),
-                ),
-              ],
-            ),
           ),
-          _RailDivider(),
-          _RailBlock(
-            title: '我关注的板块',
-            icon: Symbols.category,
-            subtitle: '勾选后，信息流只展示这些板块的讨论',
-            trailing: _CountLabel('已选 ${widget.selectedBoardIds.length}'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        Expanded(
+          child: Scrollbar(
+            controller: _scroll,
+            thumbVisibility: false,
+            child: ListView(
+              controller: _scroll,
+              primary: false,
+              padding: EdgeInsets.fromLTRB(
+                2,
+                widget.onCollapse != null ? 6 : 24,
+                6,
+                40,
+              ),
               children: [
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: _followedExpanded
-                      ? followedAsync.when(
-                          loading: () => const _FollowSkeleton(),
-                          error: (_, _) => _InlineError(
-                            message: '暂时无法读取关注的板块',
-                            onRetry: () =>
-                                ref.invalidate(exploreFollowedBoardsProvider),
-                          ),
-                          data: (followed) => followed.isEmpty
-                              ? const _EmptyHint(
-                                  text: '还没有关注的板块。登录后可以在板块主页关注，并在这里快速勾选。',
-                                )
-                              : Column(
-                                  children: [
-                                    for (final board in followed)
-                                      _FollowedBoardRow(
-                                        board: board,
-                                        count: boardCount[board.boardId] ?? 0,
-                                        checked: widget.selectedBoardIds
-                                            .contains(board.boardId),
-                                        onTap: () =>
-                                            widget.onToggleBoard(board.boardId),
-                                      ),
-                                  ],
-                                ),
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
-                const _HintLine('可多选 · 与标签同时勾选时取交集'),
-                _CollapseButton(
-                  expanded: _followedExpanded,
-                  expandedLabel: '收起板块',
-                  collapsedLabel: '展开板块',
-                  onTap: () =>
-                      setState(() => _followedExpanded = !_followedExpanded),
-                ),
-              ],
-            ),
-          ),
-          _RailDivider(),
-          _RailBlock(
-            title: '快速标签',
-            icon: Symbols.tag,
-            iconColor: ExplorePalette.violet,
-            subtitle: '勾选后只看带这些标签的帖子',
-            trailing: _CountLabel('已选 ${widget.selectedTags.length}'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: _tagsExpanded
-                      ? quickTags.isEmpty
-                            ? const _EmptyHint(text: '等到有带标签的讨论出现，这里会列出热门话题。')
-                            : Padding(
-                                padding: const EdgeInsets.only(
-                                  top: 10,
-                                  bottom: 5,
-                                ),
-                                child: Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    for (final tag in quickTags)
-                                      _QuickTagChip(
-                                        label: tag,
-                                        checked: widget.selectedTags.contains(
-                                          tag,
-                                        ),
-                                        onTap: () => widget.onToggleTag(tag),
-                                      ),
-                                  ],
-                                ),
+                _RailBlock(
+                  first: true,
+                  title: '热门板块',
+                  icon: Symbols.category,
+                  subtitle: '正在被讨论的学科角落',
+                  trailing: TextButton(
+                    onPressed: () => context.router.push(HubRoute()),
+                    style: _linkStyle,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('全部 ${publicBoards.length}'),
+                        const Icon(Symbols.chevron_right, size: 14),
+                      ],
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: _hotBoardsExpanded
+                            ? _HotBoards(
+                                boardsAsync: boardsAsync,
+                                boards: rankedBoards,
+                                counts: boardCount,
+                                onRetry: () =>
+                                    ref.invalidate(contentBoardsProvider),
                               )
-                      : const SizedBox(width: double.infinity),
+                            : const SizedBox(width: double.infinity),
+                      ),
+                      _CollapseButton(
+                        expanded: _hotBoardsExpanded,
+                        expandedLabel: '收起板块',
+                        collapsedLabel: '展开板块',
+                        onTap: () => setState(
+                          () => _hotBoardsExpanded = !_hotBoardsExpanded,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                _CollapseButton(
-                  expanded: _tagsExpanded,
-                  expandedLabel: '收起标签',
-                  collapsedLabel: '展开标签',
-                  onTap: () => setState(() => _tagsExpanded = !_tagsExpanded),
+                _RailDivider(),
+                _RailBlock(
+                  title: '我关注的板块',
+                  icon: Symbols.category,
+                  subtitle: '勾选后，信息流只展示这些板块的讨论',
+                  trailing: _CountLabel('已选 ${widget.selectedBoardIds.length}'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: _followedExpanded
+                            ? followedAsync.when(
+                                loading: () => const _FollowSkeleton(),
+                                error: (_, _) => _InlineError(
+                                  message: '暂时无法读取关注的板块',
+                                  onRetry: () => ref.invalidate(
+                                    exploreFollowedBoardsProvider,
+                                  ),
+                                ),
+                                data: (followed) => followed.isEmpty
+                                    ? const _EmptyHint(
+                                        text: '还没有关注的板块。登录后可以在板块主页关注，并在这里快速勾选。',
+                                      )
+                                    : Column(
+                                        children: [
+                                          for (final board in followed)
+                                            _FollowedBoardRow(
+                                              board: board,
+                                              count:
+                                                  boardCount[board.boardId] ??
+                                                  0,
+                                              checked: widget.selectedBoardIds
+                                                  .contains(board.boardId),
+                                              onTap: () => widget.onToggleBoard(
+                                                board.boardId,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                      const _HintLine('可多选 · 与标签同时勾选时取交集'),
+                      _CollapseButton(
+                        expanded: _followedExpanded,
+                        expandedLabel: '收起板块',
+                        collapsedLabel: '展开板块',
+                        onTap: () => setState(
+                          () => _followedExpanded = !_followedExpanded,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                _RailDivider(),
+                _RailBlock(
+                  title: '快速标签',
+                  icon: Symbols.tag,
+                  iconColor: ExplorePalette.violet,
+                  subtitle: '勾选后只看带这些标签的帖子',
+                  trailing: _CountLabel('已选 ${widget.selectedTags.length}'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: _tagsExpanded
+                            ? quickTags.isEmpty
+                                  ? const _EmptyHint(
+                                      text: '等到有带标签的讨论出现，这里会列出热门话题。',
+                                    )
+                                  : Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: 10,
+                                        bottom: 5,
+                                      ),
+                                      child: Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final tag in quickTags)
+                                            _QuickTagChip(
+                                              label: tag,
+                                              checked: widget.selectedTags
+                                                  .contains(tag),
+                                              onTap: () =>
+                                                  widget.onToggleTag(tag),
+                                            ),
+                                        ],
+                                      ),
+                                    )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                      _CollapseButton(
+                        expanded: _tagsExpanded,
+                        expandedLabel: '收起标签',
+                        collapsedLabel: '展开标签',
+                        onTap: () =>
+                            setState(() => _tagsExpanded = !_tagsExpanded),
+                      ),
+                    ],
+                  ),
+                ),
+                _RailDivider(),
+                _RailBlock(
+                  title: '本周热议',
+                  icon: Symbols.trending_up,
+                  subtitle: '大家这一周都在聊什么',
+                  child: _HotTopics(
+                    items: hotItems.take(4).toList(growable: false),
+                    onOpen: widget.onOpenItem,
+                    loading: widget.items.isEmpty,
+                  ),
+                ),
+                _RailDivider(),
+                _RailBlock(
+                  title: '本周活跃用户',
+                  icon: Symbols.local_fire_department,
+                  iconColor: ExplorePalette.amber,
+                  subtitle: '这一周参与讨论最积极的伙伴',
+                  child: _ActiveUsers(
+                    users: activeUsers,
+                    loading: widget.items.isEmpty,
+                  ),
+                ),
+                if (widget.selectedBoardIds.isNotEmpty ||
+                    widget.selectedTags.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: widget.onClearFilters,
+                        style: _linkStyle,
+                        child: const Text('清除全部筛选'),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
-          _RailDivider(),
-          _RailBlock(
-            title: '本周热议',
-            icon: Symbols.trending_up,
-            subtitle: '大家这一周都在聊什么',
-            child: _HotTopics(
-              items: hotItems.take(4).toList(growable: false),
-              onOpen: widget.onOpenItem,
-              loading: widget.items.isEmpty,
-            ),
-          ),
-          _RailDivider(),
-          _RailBlock(
-            title: '本周活跃用户',
-            icon: Symbols.local_fire_department,
-            iconColor: ExplorePalette.amber,
-            subtitle: '这一周参与讨论最积极的伙伴',
-            child: _ActiveUsers(
-              users: activeUsers,
-              loading: widget.items.isEmpty,
-            ),
-          ),
-          if (widget.selectedBoardIds.isNotEmpty ||
-              widget.selectedTags.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: widget.onClearFilters,
-                  style: _linkStyle,
-                  child: const Text('清除全部筛选'),
-                ),
-              ),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

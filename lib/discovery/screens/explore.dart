@@ -141,6 +141,17 @@ final communityFeedProvider =
       CommunityFeedState
     >(CommunityFeedNotifier.new);
 
+/// 桌面端右侧栏是否收起（收纳后仅保留一条可展开的窄栏）。
+class ExploreRailCollapsed extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
+}
+
+final exploreRailCollapsedProvider =
+    NotifierProvider<ExploreRailCollapsed, bool>(ExploreRailCollapsed.new);
+
 // ---------------------------------------------------------------------------
 // 新版探索页
 // ---------------------------------------------------------------------------
@@ -325,6 +336,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final showRail = constraints.maxWidth >= 1040;
+            final railCollapsed = ref.watch(exploreRailCollapsedProvider);
             final row = Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -352,17 +364,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
                 if (showRail)
                   SizedBox(
-                    width: 322,
-                    child: ExploreRail(
-                      items: items,
-                      boardTitles: boardTitles,
-                      selectedBoardIds: _selectedBoardIds,
-                      selectedTags: _selectedTags,
-                      onToggleBoard: _toggleBoard,
-                      onToggleTag: _toggleTag,
-                      onClearFilters: _clearFilters,
-                      onOpenItem: _openItem,
-                    ),
+                    width: railCollapsed ? 56 : 322,
+                    child: railCollapsed
+                        ? _ExploreRailMini(
+                            onExpand: () => ref
+                                .read(exploreRailCollapsedProvider.notifier)
+                                .set(false),
+                          )
+                        : ExploreRail(
+                            items: items,
+                            boardTitles: boardTitles,
+                            selectedBoardIds: _selectedBoardIds,
+                            selectedTags: _selectedTags,
+                            onToggleBoard: _toggleBoard,
+                            onToggleTag: _toggleTag,
+                            onClearFilters: _clearFilters,
+                            onOpenItem: _openItem,
+                            onCollapse: () => ref
+                                .read(exploreRailCollapsedProvider.notifier)
+                                .set(true),
+                          ),
                   ),
               ],
             );
@@ -376,6 +397,16 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         ),
       ),
     );
+  }
+
+  /// feed 内各板块的条目数，供分类条排序。
+  Map<String, int> boardCounts(List<LkmContentItem> items) {
+    final counts = <String, int>{};
+    for (final item in items) {
+      final id = item.boardId;
+      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return counts;
   }
 
   List<String> _deriveQuickTags(List<LkmContentItem> items) {
@@ -461,6 +492,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           onSection: (value) => setState(() => _section = value),
           onFilter: () =>
               _showFilterSheet(boards: boards, quickTags: quickTags),
+          onClear: _clearFilters,
+        ),
+        SizedBox(height: mobile ? 10 : 12),
+        _CategoryStrip(
+          mobile: mobile,
+          boards: boards,
+          boardCounts: boardCounts(items),
+          tags: quickTags,
+          selectedBoardIds: _selectedBoardIds,
+          selectedTags: _selectedTags,
+          onToggleBoard: _toggleBoard,
+          onToggleTag: _toggleTag,
           onClear: _clearFilters,
         ),
         if (hasQuickFilters) ...[
@@ -1139,6 +1182,214 @@ class _TabsRow extends StatelessWidget {
   }
 }
 
+/// 页内分类/标签体系：板块（分类）与快速标签的横向滑动条。
+///
+/// 独立的横向滚动控制器；点选即过滤信息流，与筛选弹层共用同一组选中状态。
+class _CategoryStrip extends StatelessWidget {
+  const _CategoryStrip({
+    required this.mobile,
+    required this.boards,
+    required this.boardCounts,
+    required this.tags,
+    required this.selectedBoardIds,
+    required this.selectedTags,
+    required this.onToggleBoard,
+    required this.onToggleTag,
+    required this.onClear,
+  });
+
+  final bool mobile;
+  final List<LkmBoard> boards;
+  final Map<String, int> boardCounts;
+  final List<String> tags;
+  final Set<String> selectedBoardIds;
+  final Set<String> selectedTags;
+  final ValueChanged<String> onToggleBoard;
+  final ValueChanged<String> onToggleTag;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final ranked =
+        boards
+            .where((b) => b.isPublic && b.isActive && b.parentId == null)
+            .toList()
+          ..sort((a, b) {
+            final byCount = (boardCounts[b.id] ?? 0).compareTo(
+              boardCounts[a.id] ?? 0,
+            );
+            if (byCount != 0) return byCount;
+            return a.title.compareTo(b.title);
+          });
+    final noFilter = selectedBoardIds.isEmpty && selectedTags.isEmpty;
+    final chips = <Widget>[
+      _CategoryChip(
+        label: '全部',
+        active: noFilter,
+        compact: mobile,
+        accent: ExplorePalette.brand600,
+        onTap: onClear,
+      ),
+      for (final board in ranked.take(8))
+        _CategoryChip(
+          label: board.title,
+          count: boardCounts[board.id],
+          active: selectedBoardIds.contains(board.id),
+          compact: mobile,
+          accent: ExplorePalette.brand600,
+          onTap: () => onToggleBoard(board.id),
+        ),
+      for (final tag in tags.take(8))
+        _CategoryChip(
+          label: '#$tag',
+          active: selectedTags.contains(tag),
+          compact: mobile,
+          accent: ExplorePalette.violet,
+          onTap: () => onToggleTag(tag),
+        ),
+    ];
+
+    return SizedBox(
+      height: mobile ? 34 : 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.only(right: 8),
+        itemCount: chips.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 7),
+        itemBuilder: (_, index) => Center(child: chips[index]),
+      ),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({
+    required this.label,
+    required this.active,
+    required this.compact,
+    required this.accent,
+    required this.onTap,
+    this.count,
+  });
+
+  final String label;
+  final bool active;
+  final bool compact;
+  final Color accent;
+  final VoidCallback onTap;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: active
+          ? accent.withValues(alpha: .12)
+          : Colors.white.withValues(alpha: .75),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(color: active ? accent : const Color(0x1714231C)),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (active) ...[
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: active
+                      ? accent
+                      : (label == '全部'
+                            ? ExplorePalette.ink2
+                            : const Color(0xFF5F7067)),
+                  fontSize: compact ? 11.8 : 12.3,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+              if (count != null && count! > 0) ...[
+                const SizedBox(width: 4),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    color: active
+                        ? accent.withValues(alpha: .8)
+                        : ExplorePalette.faint,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 收纳态的右侧栏：一条窄栏，仅保留展开入口与常用区块的快捷图标。
+class _ExploreRailMini extends StatelessWidget {
+  const _ExploreRailMini({required this.onExpand});
+
+  final VoidCallback onExpand;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(left: BorderSide(color: ExplorePalette.line, width: 1)),
+      ),
+      child: Column(
+        children: [
+          Tooltip(
+            message: '展开侧栏',
+            child: IconButton(
+              onPressed: onExpand,
+              icon: const Icon(Symbols.right_panel_open, size: 18),
+              color: ExplorePalette.ink2,
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+          Container(height: 1, color: ExplorePalette.line),
+          for (final entry in const [
+            (Symbols.category, '板块与标签'),
+            (Symbols.trending_up, '本周热议'),
+            (Symbols.local_fire_department, '活跃用户'),
+          ]) ...[
+            Tooltip(
+              message: entry.$2,
+              child: IconButton(
+                onPressed: onExpand,
+                icon: Icon(entry.$1, size: 19),
+                color: ExplorePalette.muted,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ],
+          const Spacer(),
+        ],
+      ),
+    );
+  }
+}
+
 class _Tab extends StatelessWidget {
   const _Tab({
     required this.label,
@@ -1159,8 +1410,8 @@ class _Tab extends StatelessWidget {
     return Material(
       color: active ? Colors.white : Colors.transparent,
       borderRadius: BorderRadius.circular(11),
-      elevation: active ? 0.5 : 0,
-      shadowColor: const Color(0x22123428),
+      elevation: 0,
+      shadowColor: Colors.transparent,
       child: InkWell(
         onTap: locked ? null : onTap,
         borderRadius: BorderRadius.circular(11),

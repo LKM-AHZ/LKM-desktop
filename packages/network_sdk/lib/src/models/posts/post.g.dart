@@ -107,6 +107,8 @@ _SnPost _$SnPostFromJson(Map<String, dynamic> json) => _SnPost(
           ?.map((e) => SnPostCategory.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const [],
+  boardId: json['board_id'] as String? ?? null,
+  columnId: json['column_id'] as String? ?? null,
   collections: json['collections'] as List<dynamic>? ?? const [],
   publisherCollections:
       (json['publisher_collections'] as List<dynamic>?)
@@ -189,6 +191,8 @@ Map<String, dynamic> _$SnPostToJson(_SnPost instance) => <String, dynamic>{
   'reactions': instance.reactions,
   'tags': instance.tags.map((e) => e.toJson()).toList(),
   'categories': instance.categories.map((e) => e.toJson()).toList(),
+  'board_id': instance.boardId,
+  'column_id': instance.columnId,
   'collections': instance.collections,
   'publisher_collections': instance.publisherCollections
       .map((e) => e.toJson())

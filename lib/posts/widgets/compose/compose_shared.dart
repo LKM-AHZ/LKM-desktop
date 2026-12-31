@@ -68,6 +68,10 @@ class ComposeState {
   final ValueNotifier<List<String>> collectionIds;
   // Co-authors credited alongside the signing account
   final ValueNotifier<List<SnAccount>> coauthors;
+  // 关联板块（content.boards.id；可空 = 不关联）
+  final ValueNotifier<String?> boardId;
+  // 共创专栏（columns.id；可空 = 不挂专栏）
+  final ValueNotifier<String?> columnId;
   Timer? _autoSaveTimer;
 
   /// Content editor backed by Markdown,
@@ -120,9 +124,13 @@ class ComposeState {
     String? thumbnailId,
     List<String>? collectionIds,
     List<SnAccount>? coauthors,
+    String? boardId,
+    String? columnId,
   }) : embeds = ValueNotifier<List<Map<String, dynamic>>>(embeds ?? []),
        thumbnailId = ValueNotifier<String?>(thumbnailId),
        coauthors = ValueNotifier<List<SnAccount>>(coauthors ?? []),
+       boardId = ValueNotifier<String?>(boardId),
+       columnId = ValueNotifier<String?>(columnId),
        collectionIds = ValueNotifier<List<String>>(collectionIds ?? []),
        lastOwnPostPublishedAt = ValueNotifier<DateTime?>(null),
        chainWithPrevious = ValueNotifier<bool>(true),
@@ -315,6 +323,8 @@ class ComposeSubmissionSnapshot {
   final String? thumbnailId;
   final List<String> collectionIds;
   final List<String> coauthorIds;
+  final String? boardId;
+  final String? columnId;
   final String? originalPostId;
   final String? repliedPostId;
   final String? forwardedPostId;
@@ -342,6 +352,8 @@ class ComposeSubmissionSnapshot {
     required this.thumbnailId,
     required this.collectionIds,
     required this.coauthorIds,
+    required this.boardId,
+    required this.columnId,
     required this.originalPostId,
     required this.repliedPostId,
     required this.forwardedPostId,
@@ -470,6 +482,8 @@ class ComposeLogic {
       thumbnailId: thumbnailId,
       collectionIds: collectionIds,
       coauthors: List<SnAccount>.from(originalPost?.coauthors ?? const []),
+      boardId: originalPost?.boardId,
+      columnId: originalPost?.columnId,
     );
   }
 
@@ -511,6 +525,8 @@ class ComposeLogic {
       thumbnailId: thumbnailId,
       collectionIds: collectionIds,
       coauthors: List<SnAccount>.from(draft.coauthors),
+      boardId: draft.boardId,
+      columnId: draft.columnId,
     );
   }
 
@@ -541,6 +557,8 @@ class ComposeLogic {
             .toList() ??
         <String>[];
     state.coauthors.value = List<SnAccount>.from(draft.coauthors);
+    state.boardId.value = draft.boardId;
+    state.columnId.value = draft.columnId;
     state.scheduledAt.value = scheduledTimeOf(draft);
   }
 
@@ -583,6 +601,8 @@ class ComposeLogic {
       thumbnailId: state.thumbnailId.value,
       collectionIds: List<String>.from(state.collectionIds.value),
       coauthorIds: state.coauthors.value.map((e) => e.id).toList(),
+      boardId: state.boardId.value,
+      columnId: state.columnId.value,
       originalPostId: serverBackedPostId(originalPost),
       repliedPostId: repliedPost?.id,
       forwardedPostId: forwardedPost?.id,
@@ -764,6 +784,8 @@ class ComposeLogic {
           )
           .toList(),
       categories: state.categories.value,
+      boardId: state.boardId.value,
+      columnId: state.columnId.value,
       collections: [],
       embedView: state.embedView.value,
       createdAt: DateTime.now(),
@@ -833,6 +855,8 @@ class ComposeLogic {
           )
           .toList(),
       categories: snapshot.categories,
+      boardId: snapshot.boardId,
+      columnId: snapshot.columnId,
       collections: [],
       embedView: snapshot.embedView,
       createdAt: DateTime.now(),
@@ -874,6 +898,8 @@ class ComposeLogic {
         'collection_ids': state.collectionIds.value,
       if (state.coauthors.value.isNotEmpty)
         'coauthor_ids': state.coauthors.value.map((e) => e.id).toList(),
+      if (state.boardId.value != null) 'board_id': state.boardId.value,
+      if (state.columnId.value != null) 'column_id': state.columnId.value,
       'drafted_at': now,
       'published_at': null,
     };
@@ -1758,6 +1784,8 @@ class ComposeLogic {
           'collection_ids': state.collectionIds.value,
         if (state.coauthors.value.isNotEmpty)
           'coauthor_ids': state.coauthors.value.map((e) => e.id).toList(),
+        if (state.boardId.value != null) 'board_id': state.boardId.value,
+        if (state.columnId.value != null) 'column_id': state.columnId.value,
       };
 
       final effectivePayload = payload;
@@ -2120,6 +2148,8 @@ class ComposeLogic {
           'collection_ids': snapshot.collectionIds,
         if (snapshot.coauthorIds.isNotEmpty)
           'coauthor_ids': snapshot.coauthorIds,
+        if (snapshot.boardId != null) 'board_id': snapshot.boardId,
+        if (snapshot.columnId != null) 'column_id': snapshot.columnId,
         if (snapshot.scheduledAtIso != null)
           'published_at': snapshot.scheduledAtIso
         else if (snapshot.publishNow)
@@ -2435,6 +2465,8 @@ class ComposeLogic {
     state.coauthors.dispose();
     state.tags.dispose();
     state.categories.dispose();
+    state.boardId.dispose();
+    state.columnId.dispose();
     state.embedView.dispose();
     state.embeds.dispose();
     state.thumbnailId.dispose();

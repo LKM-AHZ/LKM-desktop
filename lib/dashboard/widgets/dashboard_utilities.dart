@@ -39,14 +39,6 @@ class DashboardMiniAppsPanel extends ConsumerWidget {
         color: palette.panel,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: palette.line),
-        boxShadow: [
-          if (!palette.isDark)
-            BoxShadow(
-              color: WorkbenchPalette.hero.withValues(alpha: .035),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -196,14 +188,6 @@ class _CompactMiniAppsPanel extends ConsumerWidget {
         color: palette.panel,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: palette.line),
-        boxShadow: [
-          if (!palette.isDark)
-            BoxShadow(
-              color: WorkbenchPalette.hero.withValues(alpha: .035),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

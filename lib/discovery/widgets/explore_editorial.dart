@@ -214,13 +214,6 @@ class ExploreEditorialHero extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: ExplorePalette.brand,
                     borderRadius: BorderRadius.circular(999),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x59143428),
-                        blurRadius: 14,
-                        offset: Offset(0, 7),
-                      ),
-                    ],
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -475,13 +468,6 @@ class _PlanetArt extends StatelessWidget {
                 ],
                 stops: [0, .42, .74],
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x8C0F3B2E),
-                  blurRadius: 34,
-                  offset: Offset(0, 22),
-                ),
-              ],
             ),
             child: Container(
               width: 22,
@@ -489,9 +475,6 @@ class _PlanetArt extends StatelessWidget {
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
                 color: ExplorePalette.lime,
-                boxShadow: [
-                  BoxShadow(color: Color(0x99D8F08F), blurRadius: 22),
-                ],
               ),
             ),
           ),
@@ -523,11 +506,7 @@ class _PlanetArt extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-        boxShadow: const [BoxShadow(color: Color(0x6BD8F08F), spreadRadius: 3)],
-      ),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
     );
   }
 
@@ -548,13 +527,6 @@ class _PlanetArt extends StatelessWidget {
           color: faded ? const Color(0xB8FFFFFF) : const Color(0xE6FFFFFF),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: const Color(0x1A0F3B2E)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x45123428),
-              blurRadius: 16,
-              offset: Offset(0, 8),
-            ),
-          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

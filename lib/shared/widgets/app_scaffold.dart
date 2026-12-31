@@ -572,7 +572,8 @@ class WebSocketIndicator extends HookConsumerWidget {
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
                 child: Material(
-                  elevation: 4,
+                  elevation: 0,
+                  shadowColor: Colors.transparent,
                   borderRadius: BorderRadius.circular(999),
                   clipBehavior: Clip.antiAlias,
                   child: GestureDetector(

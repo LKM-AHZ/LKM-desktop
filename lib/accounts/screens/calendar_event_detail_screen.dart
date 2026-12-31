@@ -441,7 +441,8 @@ class _CalendarEventDetailContent extends HookConsumerWidget {
           key: ValueKey(
             '${startTime.toIso8601String()}|${endTime.toIso8601String()}',
           ),
-          elevation: 4,
+          elevation: 0,
+          shadowColor: Colors.transparent,
           color: colorScheme.surfaceContainerHigh,
           child: Column(
             spacing: 16,

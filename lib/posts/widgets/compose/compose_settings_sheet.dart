@@ -8,6 +8,11 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/posts/pods/post_collections.dart';
 import 'package:island/posts/pods/post_categories.dart';
+import 'package:island/posts/screens/post_detail.dart'
+    show contentBoardsProvider;
+import 'package:island/core/api/content_api.dart' show LkmBoard;
+import 'package:island/core/api/columns_api.dart' show ColumnSummary;
+import 'package:island/hub/pods/hub_pod.dart' show columnsProvider;
 import 'package:island/posts/widgets/compose/compose_schedule.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:island/core/network.dart';
@@ -59,7 +64,12 @@ class ComposeSettingsSheet extends HookConsumerWidget {
     final currentCategories = useValueListenable(state.categories);
     final currentTags = useValueListenable(state.tags);
     final currentCollectionIds = useValueListenable(state.collectionIds);
+    final currentBoardId = useValueListenable(state.boardId);
+    final currentColumnId = useValueListenable(state.columnId);
     final postCategories = ref.watch(postCategoriesProvider);
+    final boards = ref.watch(contentBoardsProvider).value ?? const <LkmBoard>[];
+    final columns =
+        ref.watch(columnsProvider).value?.items ?? const <ColumnSummary>[];
     final publisherName = state.currentPublisher.value?.name;
     final isIndividualPublisher = state.currentPublisher.value?.type == 0;
     final publisherCollections =
@@ -333,6 +343,92 @@ class ComposeSettingsSheet extends HookConsumerWidget {
                   ),
                 );
               }).toList();
+            },
+            buttonStyleData: const FormFieldButtonStyleData(
+              padding: EdgeInsets.only(left: 16, right: 8),
+              height: 38,
+            ),
+            menuItemStyleData: const MenuItemStyleData(
+              padding: EdgeInsets.zero,
+            ),
+          ),
+
+          // Linked board field（关联板块）
+          DropdownButtonFormField2<String?>(
+            isExpanded: true,
+            decoration: InputDecoration(
+              contentPadding: const EdgeInsets.symmetric(vertical: 9),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            hint: Text('关联板块', style: const TextStyle(fontSize: 15)),
+            items: [
+              DropdownItem<String?>(
+                value: null,
+                child: const Text(
+                  '不关联板块',
+                  style: TextStyle(color: Colors.grey, fontSize: 14),
+                ).padding(left: 16, right: 8),
+              ),
+              for (final board in boards)
+                DropdownItem<String?>(
+                  value: board.id,
+                  child: Text(
+                    board.title,
+                    style: const TextStyle(fontSize: 14),
+                  ).padding(left: 16, right: 8),
+                ),
+            ],
+            valueListenable: ValueNotifier(
+              boards.any((b) => b.id == currentBoardId) ? currentBoardId : null,
+            ),
+            onChanged: (value) {
+              state.boardId.value = value;
+            },
+            buttonStyleData: const FormFieldButtonStyleData(
+              padding: EdgeInsets.only(left: 16, right: 8),
+              height: 38,
+            ),
+            menuItemStyleData: const MenuItemStyleData(
+              padding: EdgeInsets.zero,
+            ),
+          ),
+
+          // Co-created column field（共创专栏）
+          DropdownButtonFormField2<String?>(
+            isExpanded: true,
+            decoration: InputDecoration(
+              contentPadding: const EdgeInsets.symmetric(vertical: 9),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            hint: Text('共创专栏', style: const TextStyle(fontSize: 15)),
+            items: [
+              DropdownItem<String?>(
+                value: null,
+                child: const Text(
+                  '不挂专栏',
+                  style: TextStyle(color: Colors.grey, fontSize: 14),
+                ).padding(left: 16, right: 8),
+              ),
+              for (final column in columns)
+                DropdownItem<String?>(
+                  value: column.id,
+                  child: Text(
+                    column.title,
+                    style: const TextStyle(fontSize: 14),
+                  ).padding(left: 16, right: 8),
+                ),
+            ],
+            valueListenable: ValueNotifier(
+              columns.any((c) => c.id == currentColumnId)
+                  ? currentColumnId
+                  : null,
+            ),
+            onChanged: (value) {
+              state.columnId.value = value;
             },
             buttonStyleData: const FormFieldButtonStyleData(
               padding: EdgeInsets.only(left: 16, right: 8),
