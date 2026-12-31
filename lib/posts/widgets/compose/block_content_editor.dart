@@ -138,15 +138,17 @@ class _BlockContentEditorState extends ConsumerState<BlockContentEditor> {
               }
               // The editor hosts an internal Overlay that requires finite
               // constraints. Inside a host scrollable (compose form/card) the
-              // height is unbounded, so cap the editor with an IntrinsicHeight:
-              // it hugs its content (one line empty) and stops growing at
-              // [_maxEditorHeight], scrolling internally past that.
+              // height is unbounded, so cap the editor with a ConstrainedBox:
+              // the shrink-wrapped viewport measures its own content and stops
+              // growing at [_maxEditorHeight], scrolling internally past that.
+              // Never ask a viewport for intrinsic height: IntrinsicHeight
+              // cannot measure a nested scroll view and throws during layout.
               return ConstrainedBox(
                 constraints: const BoxConstraints(
                   minHeight: 56,
                   maxHeight: _maxEditorHeight,
                 ),
-                child: IntrinsicHeight(child: editor),
+                child: editor,
               );
             },
           ),

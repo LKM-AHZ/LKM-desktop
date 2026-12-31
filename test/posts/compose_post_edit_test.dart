@@ -471,6 +471,30 @@ void main() {
     expect(attempts, greaterThan(1));
   });
 
+  testWidgets('editor inside an unbounded scroll host sizes up to its cap', (
+    tester,
+  ) async {
+    final state = ComposeLogic.createState();
+    addTearDown(() => ComposeLogic.dispose(state));
+    state.contentController.text = '第一段';
+    state.ensureEditorLoaded();
+    await pump(
+      tester,
+      ListView(children: [BlockContentEditor(state: state, enabled: true)]),
+    );
+    await frames(tester);
+    expect(tester.takeException(), isNull);
+    final short = tester.getSize(find.byType(BlockContentEditor)).height;
+    expect(short, greaterThan(56));
+
+    state.contentController.text = List.filled(30, '很长的一段正文').join('\n');
+    await frames(tester, count: 20);
+    expect(tester.takeException(), isNull);
+    final capped = tester.getSize(find.byType(BlockContentEditor)).height;
+    expect(capped, greaterThan(short));
+    expect(capped, lessThanOrEqualTo(320 + 16));
+  });
+
   testWidgets('embeds and the sticker picker share the dock without overflow', (
     tester,
   ) async {
