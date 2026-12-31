@@ -8,9 +8,14 @@ import 'package:island/accounts/widgets/account/friends_overview.dart'
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/content_api.dart';
 import 'package:island/core/api/timeline_api.dart';
+import 'package:island/core/config.dart';
 import 'package:island/core/services/responsive.dart';
+import 'package:island/discovery/models/explore_algorithm.dart';
 import 'package:island/discovery/pods/explore_content_pods.dart';
+import 'package:island/discovery/utils/explore_ranking.dart';
 import 'package:island/discovery/utils/search_navigation.dart';
+import 'package:island/discovery/widgets/explore_algorithm_controls.dart';
+import 'package:island/discovery/widgets/explore_create_fab.dart';
 import 'package:island/discovery/widgets/explore_editorial.dart';
 import 'package:island/discovery/widgets/explore_post_tile.dart';
 import 'package:island/discovery/widgets/explore_rail.dart';
@@ -203,6 +208,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     });
   }
 
+  void _setAlgorithm(ExploreAlgorithm algorithm) {
+    final settings = ref.read(appSettingsProvider).exploreSettings;
+    if (settings.mode == algorithm.storageValue) return;
+    ref
+        .read(appSettingsProvider.notifier)
+        .setExploreSettings(settings.copyWith(mode: algorithm.storageValue));
+  }
+
   Future<void> _showFilterSheet({
     required List<LkmBoard> boards,
     required List<String> quickTags,
@@ -235,6 +248,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final state = feedAsync.value;
     final items = state?.items ?? const <LkmContentItem>[];
     final signedIn = ref.watch(lkmApiSessionProvider).isSignedIn;
+    final algorithm = ExploreAlgorithm.fromStorage(
+      ref.watch(
+        appSettingsProvider.select((settings) => settings.exploreSettings.mode),
+      ),
+    );
+    final preferences = ref.watch(sharedPreferencesProvider);
     final boardsAsync = ref.watch(contentBoardsProvider);
     final boards = boardsAsync.value ?? const <LkmBoard>[];
     final boardTitles = <String, String>{
@@ -276,6 +295,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           .where((it) => it.tags.any(_selectedTags.contains))
           .toList(growable: false);
     }
+    visible = rankExploreItems(
+      visible,
+      algorithm: algorithm,
+      followedBoardIds: followedIds,
+    );
 
     final quickTags = _deriveQuickTags(items);
     final activeCount = _selectedBoardIds.length + _selectedTags.length;
@@ -303,12 +327,15 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     activeCount: activeCount,
                     hasQuickFilters: hasQuickFilters,
                     hasAnyFilter: hasAnyFilter,
+                    algorithm: algorithm,
+                    onAlgorithmSelected: _setAlgorithm,
                   ),
                 ),
               ),
               if (signedIn)
-                _DraggableCreateFab(
+                ExploreCreateFab(
                   bounds: Size(constraints.maxWidth, constraints.maxHeight),
+                  preferences: preferences,
                   onPick: _openCreateContent,
                 ),
             ],
@@ -345,6 +372,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         activeCount: activeCount,
                         hasQuickFilters: hasQuickFilters,
                         hasAnyFilter: hasAnyFilter,
+                        algorithm: algorithm,
+                        onAlgorithmSelected: _setAlgorithm,
                       ),
                     ),
                   ),
@@ -426,6 +455,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     required int activeCount,
     required bool hasQuickFilters,
     required bool hasAnyFilter,
+    required ExploreAlgorithm algorithm,
+    required ValueChanged<ExploreAlgorithm> onAlgorithmSelected,
   }) {
     final horizontal = mobile ? 20.0 : 32.0;
     final hero = (!hasAnyFilter && (_section == null || !signedIn))
@@ -457,6 +488,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           signedIn: signedIn,
           section: _section,
           activeCount: activeCount,
+          algorithm: algorithm,
+          onAlgorithmSelected: onAlgorithmSelected,
           onSection: (value) => setState(() => _section = value),
           onFilter: () =>
               _showFilterSheet(boards: boards, quickTags: quickTags),
@@ -495,6 +528,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         SizedBox(height: mobile ? 14 : 17),
         _FeedHeading(
           mobile: mobile,
+          title: switch (algorithm) {
+            ExploreAlgorithm.personalized => '为你推荐',
+            ExploreAlgorithm.top => '热门讨论',
+            ExploreAlgorithm.latest => '最新讨论',
+          },
           countLabel: hasAnyFilter
               ? '· ${visible.length} 条结果'
               : (state != null ? '· ${state.total} 条' : ''),
@@ -591,109 +629,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         await context.router.push(BlogComposeRoute());
         break;
     }
-  }
-}
-
-/// Long-press draggable create action used on narrow layouts.
-///
-/// A quick tap opens the same three create choices through a bottom sheet.
-/// Holding for the long-press threshold lets the button follow the pointer;
-/// releasing snaps it to the nearest horizontal edge while keeping its height.
-class _DraggableCreateFab extends StatefulWidget {
-  const _DraggableCreateFab({required this.bounds, required this.onPick});
-
-  final Size bounds;
-  final ValueChanged<CreateContentKind> onPick;
-
-  @override
-  State<_DraggableCreateFab> createState() => _DraggableCreateFabState();
-}
-
-class _DraggableCreateFabState extends State<_DraggableCreateFab> {
-  static const _size = 58.0;
-  static const _edge = 18.0;
-  static const _topSafe = 56.0;
-  Offset? _position;
-  Offset _dragStart = Offset.zero;
-  bool _dragging = false;
-
-  double get _maxX =>
-      (widget.bounds.width - _size - _edge).clamp(_edge, 10000).toDouble();
-  double get _maxY =>
-      (widget.bounds.height - _size - _edge).clamp(_topSafe, 10000).toDouble();
-
-  Offset _defaultPosition() => Offset(_maxX, _maxY);
-
-  Offset _clamped(Offset value) => Offset(
-    value.dx.clamp(_edge, _maxX).toDouble(),
-    value.dy.clamp(_topSafe, _maxY).toDouble(),
-  );
-
-  void _snap(Offset current) {
-    final x = current.dx + _size / 2 < widget.bounds.width / 2 ? _edge : _maxX;
-    setState(() {
-      _dragging = false;
-      _position = _clamped(Offset(x, current.dy));
-    });
-  }
-
-  Future<void> _showChoices() async {
-    final kind = await showCreateContentSheet(context);
-    if (kind != null && mounted) widget.onPick(kind);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final position = _clamped(_position ?? _defaultPosition());
-    return AnimatedPositioned(
-      duration: _dragging ? Duration.zero : const Duration(milliseconds: 340),
-      curve: Curves.easeOutCubic,
-      left: position.dx,
-      top: position.dy,
-      width: _size,
-      height: _size,
-      child: Semantics(
-        button: true,
-        label: '新建内容，长按可拖动',
-        child: GestureDetector(
-          key: const ValueKey('explore-create-fab'),
-          behavior: HitTestBehavior.opaque,
-          onTap: _showChoices,
-          onLongPressStart: (details) {
-            setState(() {
-              _dragging = true;
-              _position = position;
-              _dragStart = position;
-            });
-          },
-          onLongPressMoveUpdate: (details) {
-            setState(() {
-              _position = _clamped(_dragStart + details.offsetFromOrigin);
-            });
-          },
-          onLongPressEnd: (details) {
-            final current = _position ?? _defaultPosition();
-            _snap(current);
-          },
-          child: AnimatedScale(
-            duration: const Duration(milliseconds: 160),
-            scale: _dragging ? 1.07 : 1,
-            child: Material(
-              elevation: 0,
-              shadowColor: Colors.transparent,
-              color: _dragging
-                  ? ExplorePalette.brand700
-                  : ExplorePalette.brand600,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: const Center(
-                child: Icon(Symbols.add, color: Color(0xFFD8F08F), size: 27),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -925,6 +860,8 @@ class _TabsRow extends StatelessWidget {
     required this.signedIn,
     required this.section,
     required this.activeCount,
+    required this.algorithm,
+    required this.onAlgorithmSelected,
     required this.onSection,
     required this.onFilter,
     required this.onClear,
@@ -934,6 +871,8 @@ class _TabsRow extends StatelessWidget {
   final bool signedIn;
   final String? section;
   final int activeCount;
+  final ExploreAlgorithm algorithm;
+  final ValueChanged<ExploreAlgorithm> onAlgorithmSelected;
   final ValueChanged<String?> onSection;
   final VoidCallback onFilter;
   final VoidCallback onClear;
@@ -973,62 +912,67 @@ class _TabsRow extends StatelessWidget {
         ],
       ),
     );
-    final filter = Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onFilter,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 11),
-          decoration: BoxDecoration(
+    final filter = mobile
+        ? Material(
+            color: Colors.white,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0x1714231C)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Symbols.tune,
-                size: 16,
-                color: ExplorePalette.brand600,
-              ),
-              const SizedBox(width: 5),
-              const Text(
-                '筛选',
-                style: TextStyle(
-                  color: ExplorePalette.ink2,
-                  fontSize: 12.3,
-                  fontWeight: FontWeight.w700,
+            child: InkWell(
+              onTap: onFilter,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 11),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0x1714231C)),
                 ),
-              ),
-              if (activeCount > 0) ...[
-                const SizedBox(width: 5),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 17),
-                  height: 17,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: ExplorePalette.brand,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '$activeCount',
-                    style: const TextStyle(
-                      color: Color(0xFFF6FFE9),
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Symbols.tune,
+                      size: 16,
+                      color: ExplorePalette.brand600,
                     ),
-                  ),
+                    const SizedBox(width: 5),
+                    const Text(
+                      '筛选',
+                      style: TextStyle(
+                        color: ExplorePalette.ink2,
+                        fontSize: 12.3,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (activeCount > 0) ...[
+                      const SizedBox(width: 5),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 17),
+                        height: 17,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: ExplorePalette.brand,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$activeCount',
+                          style: const TextStyle(
+                            color: Color(0xFFF6FFE9),
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
+              ),
+            ),
+          )
+        : ExploreAlgorithmMenuButton(
+            selected: algorithm,
+            onSelected: onAlgorithmSelected,
+          );
 
     return Row(
       children: [
@@ -1251,11 +1195,13 @@ class _FilterPill extends StatelessWidget {
 class _FeedHeading extends StatelessWidget {
   const _FeedHeading({
     required this.mobile,
+    required this.title,
     required this.countLabel,
     required this.onRefresh,
   });
 
   final bool mobile;
+  final String title;
   final String countLabel;
   final VoidCallback onRefresh;
 
@@ -1264,7 +1210,7 @@ class _FeedHeading extends StatelessWidget {
     return Row(
       children: [
         Text(
-          '最新讨论',
+          title,
           style: TextStyle(
             color: ExplorePalette.ink,
             fontSize: mobile ? 16.5 : 16,
@@ -1634,7 +1580,7 @@ class _FeedFooter extends StatelessWidget {
 // Mobile / filter sheet
 // ---------------------------------------------------------------------------
 
-class _ExploreFilterSheet extends StatefulWidget {
+class _ExploreFilterSheet extends ConsumerStatefulWidget {
   const _ExploreFilterSheet({
     required this.boards,
     required this.followed,
@@ -1656,15 +1602,29 @@ class _ExploreFilterSheet extends StatefulWidget {
   final VoidCallback onClear;
 
   @override
-  State<_ExploreFilterSheet> createState() => _ExploreFilterSheetState();
+  ConsumerState<_ExploreFilterSheet> createState() =>
+      _ExploreFilterSheetState();
 }
 
-class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
+class _ExploreFilterSheetState extends ConsumerState<_ExploreFilterSheet> {
   late final Set<String> _boards = {...widget.initialBoardIds};
   late final Set<String> _tags = {...widget.initialTags};
 
+  void _setAlgorithm(ExploreAlgorithm algorithm) {
+    final settings = ref.read(appSettingsProvider).exploreSettings;
+    if (settings.mode == algorithm.storageValue) return;
+    ref
+        .read(appSettingsProvider.notifier)
+        .setExploreSettings(settings.copyWith(mode: algorithm.storageValue));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final algorithm = ExploreAlgorithm.fromStorage(
+      ref.watch(
+        appSettingsProvider.select((settings) => settings.exploreSettings.mode),
+      ),
+    );
     final followedBoardIds = widget.followed.map((e) => e.boardId).toSet();
     final knownBoardIds = {for (final b in widget.boards) b.id};
     final selectableBoards = widget.followed.isNotEmpty
@@ -1739,7 +1699,7 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
                       ),
                       SizedBox(height: 5),
                       Text(
-                        '勾选想看的板块或标签，帖子流会实时更新',
+                        '切换排序方式，或勾选想看的板块与标签',
                         style: TextStyle(
                           color: ExplorePalette.muted,
                           fontSize: 11.5,
@@ -1766,6 +1726,11 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+            ExploreAlgorithmCard(
+              selected: algorithm,
+              onSelected: _setAlgorithm,
             ),
             const SizedBox(height: 16),
             Row(
