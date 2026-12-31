@@ -8,6 +8,7 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:island/posts/widgets/compose/standalone_editor.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_blurhash/flutter_blurhash.dart';
 import 'package:gap/gap.dart';
@@ -18,7 +19,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/content_api.dart';
-import 'package:island/discovery/screens/explore.dart' show communityFeedProvider;
+import 'package:island/discovery/screens/explore.dart'
+    show communityFeedProvider;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:island/core/config.dart';
 import 'package:island/posts/widgets/compose/post_watch_sheet.dart';
@@ -3684,20 +3686,36 @@ class ContentCommentsNotifier extends AsyncNotifier<ContentCommentsState> {
 
   /// Posts a comment and reloads the first page so server-side ordering,
   /// floor numbers and counts are authoritative.
-  Future<void> add(String content) async {
+  Future<bool> add(String content, {String? parentId}) async {
     final current = state.value;
-    if (current == null || current.posting || content.trim().isEmpty) return;
+    if (current == null || current.posting || content.trim().isEmpty) {
+      return false;
+    }
 
     state = AsyncData(current.copyWith(posting: true, clearError: true));
     final session = ref.read(lkmApiSessionProvider);
     final api = ref.read(contentApiProvider);
     try {
-      await session.run(() => api.addComment(itemId, content.trim()));
-      final refreshed = await _page(1);
-      state = AsyncData(refreshed);
+      await session.run(
+        () => api.addComment(itemId, content.trim(), parentId: parentId),
+      );
     } catch (error) {
-      state = AsyncData(current.copyWith(posting: false, error: '$error'));
+      if (ref.mounted) {
+        state = AsyncData(current.copyWith(posting: false, error: '$error'));
+      }
+      return false;
     }
+    // A failed refresh must not invite resubmitting an accepted comment.
+    if (!ref.mounted) return true;
+    try {
+      final refreshed = await _page(1);
+      if (ref.mounted) state = AsyncData(refreshed);
+    } catch (error) {
+      if (ref.mounted) {
+        state = AsyncData(current.copyWith(posting: false, error: '$error'));
+      }
+    }
+    return true;
   }
 }
 
@@ -3832,7 +3850,10 @@ class _DetailBody extends HookConsumerWidget {
     final comments = ref.watch(contentCommentsProvider(item.id));
     final notifier = ref.read(contentCommentsProvider(item.id).notifier);
     final signedIn = ref.watch(lkmApiSessionProvider).isSignedIn;
-    final controller = useTextEditingController();
+    final composer = useStandaloneComposer(targetId: item.id);
+    final replyTo = useState<LkmContentComment?>(null);
+    final posting = comments.value?.posting ?? false;
+    final scroll = useScrollController();
     final muted = theme.colorScheme.onSurfaceVariant;
 
     // View bookkeeping is background accounting: silence every failure so a
@@ -3846,10 +3867,14 @@ class _DetailBody extends HookConsumerWidget {
     }, [item.id, signedIn]);
 
     Future<void> send() async {
-      final text = controller.text.trim();
-      if (text.isEmpty) return;
-      controller.clear();
-      await notifier.add(text);
+      final markdown = composer.readMarkdown();
+      if (posting || markdown.trim().isEmpty) return;
+      final sent = await notifier.add(markdown, parentId: replyTo.value?.id);
+      if (!context.mounted || composer.disposed) return;
+      if (sent) {
+        composer.contentController.clear();
+        replyTo.value = null;
+      }
       final failure = ref.read(contentCommentsProvider(item.id)).value?.error;
       if (failure != null && context.mounted) {
         showSnackBar(failure);
@@ -3857,6 +3882,7 @@ class _DetailBody extends HookConsumerWidget {
     }
 
     return ListView(
+      controller: scroll,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
       children: [
         Text(
@@ -3970,6 +3996,20 @@ class _DetailBody extends HookConsumerWidget {
               for (final comment in state.items)
                 _CommentTile(
                   comment: comment,
+                  onReply: signedIn && !posting
+                      ? () {
+                          replyTo.value = comment;
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (context.mounted && scroll.hasClients) {
+                              scroll.animateTo(
+                                scroll.position.maxScrollExtent,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOut,
+                              );
+                            }
+                          });
+                        }
+                      : null,
                   onToggleLike: signedIn
                       ? () => notifier.toggleCommentLike(comment.id)
                       : null,
@@ -3995,27 +4035,35 @@ class _DetailBody extends HookConsumerWidget {
           ),
         ),
         const SizedBox(height: 16),
+        if (signedIn && replyTo.value != null)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${'postReplyingTo'.tr()} ${replyTo.value!.authorName}',
+                ),
+              ),
+              IconButton(
+                tooltip: 'cancel'.tr(),
+                onPressed: posting ? null : () => replyTo.value = null,
+                icon: const Icon(Symbols.close),
+              ),
+            ],
+          ),
         if (signedIn)
           Row(
             children: [
               Expanded(
-                child: TextField(
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: 4,
-                  decoration: InputDecoration(
-                    hintText: 'contentCommentHint'.tr(),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    isDense: true,
-                  ),
+                child: StandaloneEditor(
+                  placeholder: 'contentCommentHint'.tr(),
+                  state: composer,
+                  enabled: !posting,
                 ),
               ),
               const SizedBox(width: 8),
               IconButton.filled(
                 tooltip: 'contentCommentSend'.tr(),
-                onPressed: send,
+                onPressed: posting || comments.value == null ? null : send,
                 icon: const Icon(Symbols.send_rounded),
               ),
             ],
@@ -4187,7 +4235,9 @@ class _ActionsRow extends HookConsumerWidget {
 }
 
 class _CommentTile extends StatelessWidget {
-  const _CommentTile({required this.comment, this.onToggleLike});
+  const _CommentTile({required this.comment, this.onToggleLike, this.onReply});
+
+  final VoidCallback? onReply;
 
   final LkmContentComment comment;
   final VoidCallback? onToggleLike;
@@ -4218,6 +4268,12 @@ class _CommentTile extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onReply != null)
+                IconButton(
+                  tooltip: 'reply'.tr(),
+                  onPressed: onReply,
+                  icon: const Icon(Symbols.reply, size: 18),
+                ),
               Text(
                 '#${comment.floorNumber} · ${_formatDate(comment.createdAt)}',
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),
@@ -4225,7 +4281,7 @@ class _CommentTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          SelectableText(comment.content, style: theme.textTheme.bodyMedium),
+          MarkdownTextContent(content: comment.content, isSelectable: true),
           const SizedBox(height: 4),
           InkWell(
             onTap: onToggleLike,

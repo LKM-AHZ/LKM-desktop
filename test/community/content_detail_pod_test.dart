@@ -1,5 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:material_ui/material_ui.dart' as mui;
+import 'package:island/posts/screens/compose_post.dart';
+import 'package:island/posts/widgets/compose/standalone_editor.dart';
+import 'package:super_editor/super_editor.dart' as se;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:island/posts/screens/post_detail.dart';
@@ -26,7 +31,9 @@ class _FakeContent implements ContentApi {
   Future<LkmContentItem?> item(String id) async => null;
 
   @override
-  Future<List<LkmBoard>> boards() async => const [];
+  Future<List<LkmBoard>> boards() async => const [
+    LkmBoard(id: 'board', slug: 'board', title: 'Board', status: 'active'),
+  ];
 
   @override
   Future<ApiPage<LkmContentItem>> items({
@@ -43,7 +50,10 @@ class _FakeContent implements ContentApi {
     required String title,
     required String content,
     List<String> tags = const [],
-  }) async => 'new-item';
+  }) async {
+    posted.add(content);
+    return 'new-item';
+  }
 
   @override
   Future<void> deleteItem(String contentId) async {}
@@ -102,12 +112,15 @@ class _FakeContent implements ContentApi {
     return commentPages[requestedPages.length - 1];
   }
 
+  String? replyParent;
+
   @override
   Future<void> addComment(
     String itemId,
     String content, {
     String? parentId,
   }) async {
+    replyParent = parentId;
     posted.add(content);
   }
 
@@ -139,8 +152,7 @@ class _FakeContent implements ContentApi {
   Future<bool> watchState(String contentId) async => false;
 
   @override
-  Future<bool> setWatch(String contentId, {required bool watch}) async =>
-      watch;
+  Future<bool> setWatch(String contentId, {required bool watch}) async => watch;
 
   @override
   Future<ApiPage<LkmSavedItem>> watchedPosts({
@@ -251,6 +263,58 @@ Future<ProviderContainer> _viewerContainer(_FakeContent fake) async {
 }
 
 void main() {
+  testWidgets(
+    'forum submits the editor Markdown and keeps uploads in its own flow',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final fake = _FakeContent(const []);
+      final session = ApiSession(
+        prefs: prefs,
+        serverUrl: 'https://community.example',
+      );
+      await tester.runAsync(() async {
+        await EasyLocalization.ensureInitialized();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              lkmApiSessionProvider.overrideWithValue(session),
+              contentApiProvider.overrideWithValue(fake),
+            ],
+            child: EasyLocalization(
+              supportedLocales: const [mui.Locale('en')],
+              path: 'assets/i18n',
+              saveLocale: false,
+              child: mui.Builder(
+                builder: (context) => mui.MaterialApp(
+                  locale: const mui.Locale('en'),
+                  supportedLocales: const [mui.Locale('en')],
+                  localizationsDelegates: context.localizationDelegates,
+                  home: const mui.Material(
+                    child: ForumComposeSheet(initialBoardId: 'board'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(se.SuperEditor), findsOneWidget);
+      await tester.enterText(find.byType(mui.TextField).first, 'Title');
+      final state = tester
+          .widget<StandaloneEditor>(find.byType(StandaloneEditor))
+          .state;
+      state.contentController.text = '**Bold**';
+      state.insertContent(' 正文');
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+      expect(fake.posted.single, contains('正文'));
+      expect(fake.posted.single, contains('**Bold'));
+    },
+  );
+
   test('viewer state seeds from GraphQL, then adopts server counts', () async {
     final fake = _FakeContent(const [])
       ..viewer = const LkmViewerState(
@@ -369,6 +433,21 @@ void main() {
     expect(state.items.first.id, 'new');
     expect(state.posting, isFalse);
     expect(fake.requestedPages, [1, 1]);
+  });
+
+  test('a direct reply keeps its Markdown and parent id', () async {
+    final fake = _FakeContent([
+      _page([_comment('a')], page: 1, pages: 1),
+      _page([_comment('a'), _comment('reply')], page: 1, pages: 1),
+    ]);
+    final container = await _container(fake);
+    await container.read(contentCommentsProvider('item-1').future);
+    final sent = await container
+        .read(contentCommentsProvider('item-1').notifier)
+        .add('**你好** @alice', parentId: 'a');
+    expect(sent, isTrue);
+    expect(fake.replyParent, 'a');
+    expect(fake.posted.single, '**你好** @alice');
   });
 
   test('an empty body is not posted', () async {

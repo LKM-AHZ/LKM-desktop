@@ -12,6 +12,7 @@ export 'src/security/certificate_pinning.dart';
 export 'src/cloud_files.dart';
 export 'src/cloud_file_widgets.dart';
 export 'src/format.dart';
+export 'src/content_style.dart';
 export 'src/markdown.dart';
 export 'src/markdown_content.dart';
 export 'src/media_kit_init.dart';

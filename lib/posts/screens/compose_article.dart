@@ -18,13 +18,13 @@ import 'package:island/posts/widgets/compose/compose_bottom_dock.dart';
 import 'package:island/posts/widgets/compose/compose_form_fields.dart';
 import 'package:island/posts/widgets/compose/compose_metadata_bar.dart';
 import 'package:island/posts/widgets/compose/compose_settings_sheet.dart';
+import 'package:island/editor/content/content_editor.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:island/posts/widgets/compose/compose_state_utils.dart';
 import 'package:island/posts/widgets/compose/compose_toolbar.dart';
 import 'package:island/posts/widgets/compose/publishers_modal.dart';
 import 'package:island/shared/widgets/app_scaffold.dart' hide PageBackButton;
 import 'package:island/shared/widgets/content/markdown.dart';
-import 'package:island_editor/island_editor.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:network_sdk/network_sdk.dart';
 
@@ -96,9 +96,6 @@ class _ArticlePreviewPane extends HookWidget {
               MarkdownTextContent(
                 content: content.text,
                 isSelectable: true,
-                textStyle:
-                    (theme.textTheme.bodyLarge ?? const TextStyle(fontSize: 16))
-                        .copyWith(fontSize: 16, height: 1.6),
                 attachments: attachments
                     .where((e) => e.isOnCloud)
                     .map((e) => e.data as IDisplayableCloudFile)
@@ -221,7 +218,7 @@ class ArticleComposeScreen extends HookConsumerWidget {
     useListenable(stateNotifier);
 
     // Boot the block editor from the (possibly restored) content markdown.
-    ComposeStateUtils.useEditorBootstrap(state);
+    ComposeStateUtils.useEditorBootstrap(state, scene: EditorScene.article);
 
     final restorePrompted = useState(false);
 
@@ -789,14 +786,6 @@ class _ArticleCharacterCounter extends HookWidget {
 
   const _ArticleCharacterCounter({required this.state});
 
-  static int _countNodeCharacters(Node node) {
-    var total = node.delta?.toPlainText().characters.length ?? 0;
-    for (final child in node.children) {
-      total += _countNodeCharacters(child);
-    }
-    return total;
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -814,7 +803,7 @@ class _ArticleCharacterCounter extends HookWidget {
     useListenable(listenable);
 
     final count = controller != null
-        ? _countNodeCharacters(controller.editorState.document.root)
+        ? controller.characterCount
         : state.contentController.text.characters.length;
 
     return Container(

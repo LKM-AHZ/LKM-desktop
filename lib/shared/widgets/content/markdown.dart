@@ -292,15 +292,18 @@ class MarkdownTextContent extends HookConsumerWidget {
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final baseStyle = MarkdownStyleSheet.fromTheme(theme);
-    final bodyStyle = textStyle ?? baseStyle.p;
+    final bodyStyle = ContentStyle.body(theme, textStyle);
+    final styles = ContentStyle(scheme);
+    final mentionStyle = styles.mention(bodyStyle);
+    final stickerStyle = styles.sticker(bodyStyle);
     final codeStyle = GoogleFonts.robotoMono(
-      fontSize: ((bodyStyle?.fontSize ?? 14) - 1).clamp(12, 16).toDouble(),
+      fontSize: ((bodyStyle.fontSize ?? 14) - 1).clamp(12, 16).toDouble(),
       color: scheme.primary,
       backgroundColor: scheme.surfaceContainerHighest.withValues(
         alpha: isDark ? 0.9 : 0.75,
       ),
     );
-    final blockSpacing = linesMargin?.vertical ?? 12;
+    final blockSpacing = linesMargin?.vertical ?? ContentStyle.paragraphGap;
 
     final onMentionTap = useCallback((String type, String id) {
       if (type == 'accounts') {
@@ -326,20 +329,17 @@ class MarkdownTextContent extends HookConsumerWidget {
       ),
       if (!noMentionChip)
         'mention-chip': MentionChipGenerator(
-          backgroundColor: scheme.secondary,
-          foregroundColor: scheme.onSecondary,
+          style: mentionStyle,
           onTap: onMentionTap,
         ),
-      'highlight': HighlightGenerator(
-        highlightColor: scheme.primaryContainer,
-      ),
+      'highlight': HighlightGenerator(),
       'spoiler': SpoilerGenerator(
         revealed: spoilerRevealed.value,
         onToggle: () => spoilerRevealed.value = !spoilerRevealed.value,
       ),
       'sticker': StickerGenerator(
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
+        backgroundColor: stickerStyle.backgroundColor!,
+        foregroundColor: stickerStyle.color!,
         content: content,
       ),
       if (embedPostLinks) postLinkEmbedTag: PostLinkEmbedBuilder(),
@@ -384,7 +384,7 @@ class MarkdownTextContent extends HookConsumerWidget {
           ),
         ),
         codeblockPadding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-        blockquote: bodyStyle?.copyWith(color: scheme.onSurfaceVariant),
+        blockquote: bodyStyle.copyWith(color: scheme.onSurfaceVariant),
         blockquotePadding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
         blockquoteDecoration: BoxDecoration(
           border: Border(
@@ -533,13 +533,11 @@ class _StickerInlineSyntax extends markdown.InlineSyntax {
 
 class MentionChipGenerator extends MarkdownElementBuilder {
   MentionChipGenerator({
-    required this.backgroundColor,
-    required this.foregroundColor,
+    required this.style,
     required this.onTap,
   });
 
-  final Color backgroundColor;
-  final Color foregroundColor;
+  final TextStyle style;
   final void Function(String type, String id) onTap;
 
   @override
@@ -556,8 +554,7 @@ class MentionChipGenerator extends MarkdownElementBuilder {
       mentionType: type,
       id: id,
       alias: attributes['alias'] ?? '',
-      backgroundColor: backgroundColor,
-      foregroundColor: foregroundColor,
+      style: style,
       onTap: () => onTap(type, id),
     );
   }
@@ -567,16 +564,14 @@ class _MentionChipContent extends HookConsumerWidget {
   final String mentionType;
   final String id;
   final String alias;
-  final Color backgroundColor;
-  final Color foregroundColor;
+  final TextStyle style;
   final VoidCallback onTap;
 
   const _MentionChipContent({
     required this.mentionType,
     required this.id,
     required this.alias,
-    required this.backgroundColor,
-    required this.foregroundColor,
+    required this.style,
     required this.onTap,
   });
 
@@ -613,21 +608,14 @@ class _MentionChipContent extends HookConsumerWidget {
       _ => Symbols.person_rounded,
     };
     return _buildChip(
-      Icon(icon, size: 14, color: foregroundColor, fill: 1).padding(all: 2),
+      Icon(icon, size: 14, color: style.color, fill: 1).padding(all: 2),
       id,
       isHovered,
     );
   }
 
   Widget _buildFallback() {
-    return Text(
-      alias,
-      style: TextStyle(
-        color: backgroundColor,
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-      ),
-    );
+    return Text(alias, style: style);
   }
 
   Widget _buildChip(
@@ -640,15 +628,10 @@ class _MentionChipContent extends HookConsumerWidget {
       onHover: (value) => isHovered.value = value,
       borderRadius: BorderRadius.circular(32),
       child: Container(
-        padding: const EdgeInsets.only(
-          left: 5,
-          right: 7,
-          top: 2.5,
-          bottom: 2.5,
-        ),
+        padding: const EdgeInsets.only(left: 5, right: 7),
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
-          color: backgroundColor.withOpacity(0.1),
+          color: style.color!.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(32),
         ),
         child: Row(
@@ -657,19 +640,12 @@ class _MentionChipContent extends HookConsumerWidget {
           children: [
             Container(
               decoration: BoxDecoration(
-                color: backgroundColor.withOpacity(0.5),
+                color: style.color!.withValues(alpha: 0.12),
                 borderRadius: const BorderRadius.all(Radius.circular(32)),
               ),
               child: avatar,
             ),
-            Text(
-              displayName,
-              style: TextStyle(
-                color: backgroundColor,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            Text('@$displayName', style: style),
           ],
         ),
       ),
@@ -781,10 +757,11 @@ class _StickerInlineContent extends ConsumerWidget {
             final packPrefix =
                 sticker?.pack?.prefix ?? (parts.isNotEmpty ? parts[0] : '');
             final stickerCode = ':$placeholder:';
-            final renderSize = sticker == null
-                ? _StickerRenderSize.medium
-                : _resolveStickerRenderSize(sticker, isStandalone);
-            final dimension = _stickerRenderDimension(renderSize);
+            final dimension = sticker == null
+                ? null
+                : _stickerRenderDimension(
+                    _resolveStickerRenderSize(sticker, isStandalone),
+                  );
             final label = sticker?.name?.trim().isNotEmpty == true
                 ? sticker!.name!
                 : sticker?.slug ?? placeholder;
@@ -804,13 +781,18 @@ class _StickerInlineContent extends ConsumerWidget {
                     width: dimension,
                     height: dimension,
                     child: sticker == null
-                        ? Icon(
-                            Symbols.emoji_symbols,
-                            size: dimension * 0.45,
-                            color: foregroundColor,
+                        ? Text(
+                            stickerCode,
+                            style: ContentStyle.body(
+                              flutter.Theme.of(context),
+                            ).copyWith(
+                              color: foregroundColor,
+                              backgroundColor: backgroundColor,
+                            ),
                           )
                         : CloudImageWidget(
                             file: sticker.image,
+                            imageOnly: true,
                             fit: BoxFit.contain,
                             noBlurhash: true,
                           ),
@@ -822,12 +804,12 @@ class _StickerInlineContent extends ConsumerWidget {
           loading: () => _StickerLoadingPlaceholder(
             backgroundColor: backgroundColor,
             foregroundColor: foregroundColor,
-            dimension: 48,
+            dimension: isStandalone ? 48 : 24,
           ),
           error: (_, _) => _StickerLoadingPlaceholder(
             backgroundColor: backgroundColor,
             foregroundColor: foregroundColor,
-            dimension: 48,
+            dimension: isStandalone ? 48 : 24,
           ),
         )
         .clipRRect(all: 8);
@@ -851,7 +833,7 @@ class _StickerLoadingPlaceholder extends StatelessWidget {
       width: dimension,
       height: dimension,
       decoration: BoxDecoration(
-        color: flutter.Colors.white.withOpacity(0.1),
+        color: backgroundColor,
         borderRadius: const BorderRadius.all(Radius.circular(8)),
       ),
       child: Icon(

@@ -16,6 +16,7 @@ import 'package:island_editor/island_editor.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 
+import '../content_style.dart';
 import 'blocks/code_block.dart';
 import 'blocks/highlight_spoiler_syntaxes.dart';
 import 'blocks/image_block.dart';
@@ -35,6 +36,7 @@ class EditorConfig {
     this.markdownNodeParsers = const [],
     this.slashTriggerCharacter = '/',
     this.imageUrlResolver,
+    this.inlineMediaBuilder,
     this.onPickImage,
     this.onPaste,
     this.onEscape,
@@ -53,6 +55,11 @@ class EditorConfig {
 
   /// The character that opens the insert menu. Defaults to `/`.
   final String slashTriggerCharacter;
+
+  /// Optional host rendering for a mention or sticker run. Keep its UTF-16
+  /// length unchanged so selection offsets still refer to the source delta.
+  final InlineSpan? Function(String source, TextStyle style, bool standalone)?
+      inlineMediaBuilder;
 
   /// Resolves an image block's `src` to a widget. Return null to fall back
   /// to Island Editor's default rendering (network/base64/local file).
@@ -201,14 +208,18 @@ class EditorController {
     contentChanged.value++;
     if (onChange != null) {
       _onChangeDebounce?.cancel();
-      _onChangeDebounce = Timer(const Duration(milliseconds: 120), () {
-        if (_disposed) return;
-        final prev = _markdown;
-        final next = markdown;
-        if (next == prev) return;
-        onChange?.call(next);
-      });
+      _onChangeDebounce = Timer(const Duration(milliseconds: 120), flushPendingChanges);
     }
+  }
+
+  /// A submit may happen before the debounce timer fires.
+  void flushPendingChanges() {
+    if (_disposed || _onChangeDebounce == null) return;
+    _onChangeDebounce?.cancel();
+    _onChangeDebounce = null;
+    final previous = _markdown;
+    final next = markdown;
+    if (previous != next) onChange?.call(next);
   }
 
   /// Replaces the document contents with [markdown]. History is cleared — an
@@ -418,6 +429,9 @@ class _BlockEditorState extends State<BlockEditor> {
   BlockComponentConfiguration _configuration() {
     final placeholder = widget.controller.config.placeholder;
     return BlockComponentConfiguration(
+      padding: (_) => const EdgeInsets.symmetric(
+        vertical: ContentStyle.paragraphGap / 2,
+      ),
       placeholderText: (node) => placeholder,
       placeholderTextStyle: (node, {textSpan}) => TextStyle(
         color: Theme.of(context).colorScheme.onSurfaceVariant
@@ -577,10 +591,7 @@ class _BlockEditorState extends State<BlockEditor> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final baseTextStyle =
-        widget.textStyle ??
-        theme.textTheme.bodyMedium ??
-        const TextStyle(fontSize: 14);
+    final baseTextStyle = ContentStyle.body(theme, widget.textStyle);
     final style = EditorStyle.desktop(
       cursorColor: theme.colorScheme.primary,
       selectionColor: theme.colorScheme.primary.withValues(alpha: 0.2),
@@ -737,33 +748,29 @@ class _BlockEditorState extends State<BlockEditor> {
     final attributes = text.attributes;
     if (attributes == null || attributes.isEmpty) return after;
 
-    final theme = Theme.of(context);
-    TextStyle? style;
-
-    final highlight = attributes[InlineKeys.highlight] == true;
-    final spoiler = attributes[InlineKeys.spoiler] == true;
-    final mention = attributes[InlineKeys.mention];
-    final sticker = attributes[InlineKeys.sticker];
-
-    final base = (style ?? after.style) ?? const TextStyle();
-    if (highlight) {
-      style = base.copyWith(
-        backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
-      );
+    final styles = ContentStyle(Theme.of(context).colorScheme);
+    final base = after.style ?? const TextStyle();
+    final TextStyle style;
+    if (attributes[InlineKeys.spoiler] == true) {
+      style = styles.spoiler(base, revealed: widget.editable);
+    } else if (attributes[InlineKeys.highlight] == true) {
+      style = styles.highlight(base);
+    } else if (attributes[InlineKeys.mention] is String) {
+      style = styles.mention(base);
+    } else if (attributes[InlineKeys.sticker] is String) {
+      style = styles.sticker(base);
+    } else {
+      return after;
     }
-    if (spoiler) {
-      style = base.copyWith(
-        backgroundColor: theme.colorScheme.surfaceContainerHighest,
-        color: Colors.transparent,
+    if (attributes[InlineKeys.mention] is String ||
+        attributes[InlineKeys.sticker] is String) {
+      final media = widget.controller.config.inlineMediaBuilder?.call(
+        text.text,
+        style,
+        node.delta?.toPlainText().trim() == text.text,
       );
+      if (media != null) return media;
     }
-    if (mention is String || sticker is String) {
-      style = base.copyWith(
-        color: theme.colorScheme.primary,
-        fontWeight: FontWeight.w500,
-      );
-    }
-    if (style == null) return after;
     return TextSpan(text: after.text, style: style, children: after.children);
   }
 }

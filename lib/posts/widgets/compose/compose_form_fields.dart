@@ -177,10 +177,6 @@ class ComposeFormFields extends HookConsumerWidget {
                     state: state,
                     enabled: enabled && state.currentPublisher.value != null,
                     shrinkWrap: false,
-                    textStyle:
-                        (theme.textTheme.bodyLarge ??
-                                const TextStyle(fontSize: 16))
-                            .copyWith(fontSize: 16),
                   ),
                 )
               else
@@ -191,10 +187,6 @@ class ComposeFormFields extends HookConsumerWidget {
                   ),
                   state: state,
                   enabled: enabled && state.currentPublisher.value != null,
-                  textStyle:
-                      (theme.textTheme.bodyLarge ??
-                              const TextStyle(fontSize: 16))
-                          .copyWith(fontSize: 16),
                 ),
             ],
           ),

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/core/config.dart';
+import 'package:island/editor/content/content_editor.dart';
+import 'package:island/editor/content/default_editor.dart';
 import 'package:island/discovery/models/autocomplete_response.dart';
 import 'package:island/posts/widgets/compose/block_mention_autocomplete.dart';
 import 'package:network_foundation/network_foundation.dart';
@@ -39,7 +41,7 @@ AutocompleteSuggestion _user(String nick) => AutocompleteSuggestion(
 class _Host extends StatefulWidget {
   const _Host({super.key, required this.controller, required this.theme});
 
-  final EditorController controller;
+  final ContentEditorController controller;
   final _Harness theme;
 
   @override
@@ -54,7 +56,7 @@ class _HostState extends State<_Host> {
     super.didChangeDependencies();
     autocomplete ??= BlockMentionAutocomplete(
       context,
-      widget.controller.editorState,
+      widget.controller,
       onFetchSuggestions: (query) async {
         widget.theme.queries.add(query);
         return widget.theme.suggestions;
@@ -70,8 +72,10 @@ class _HostState extends State<_Host> {
   }
 
   @override
-  Widget build(BuildContext context) => BlockEditor(
-    controller: widget.controller,
+  Widget build(BuildContext context) => widget.controller.buildEditor(
+    editable: true,
+    shrinkWrap: false,
+    textStyle: null,
     onKeyEvent: (event) => autocomplete?.handleKey(event),
   );
 }
@@ -94,7 +98,14 @@ class _Harness {
 }
 
 Future<_Harness> _pump(WidgetTester tester, String seed) async {
-  final controller = EditorController(initialMarkdown: seed);
+  final controller = createIslandEditor(
+    initialMarkdown: seed,
+    placeholder: 'Write',
+    onChange: (_) {},
+    onPaste: () async => false,
+    onPickImage: () async => null,
+    imageUrlResolver: (_, _) => null,
+  );
   addTearDown(controller.dispose);
   final harness = _Harness();
   final key = GlobalKey<_HostState>();
@@ -116,10 +127,8 @@ Future<_Harness> _pump(WidgetTester tester, String seed) async {
   return harness;
 }
 
-EditorController? _controllerOf(WidgetTester tester) {
-  final host = tester.widget<_Host>(find.byType(_Host));
-  return host.controller;
-}
+EditorState _stateOf(WidgetTester tester) =>
+    tester.widget<BlockEditor>(find.byType(BlockEditor)).controller.editorState;
 
 void main() {
   testWidgets('an @query fetches after the debounce and opens a popup', (
@@ -127,7 +136,7 @@ void main() {
   ) async {
     final harness = await _pump(tester, 'hello ');
     harness.suggestions = [_user('alice')];
-    final state = _controllerOf(tester)!.editorState;
+    final state = _stateOf(tester);
     harness.type(state, 'hello @ali');
     harness.autocomplete!.onTransaction();
 
@@ -146,7 +155,7 @@ void main() {
   ) async {
     final harness = await _pump(tester, 'hello ');
     harness.suggestions = [_user('alice')];
-    harness.type(_controllerOf(tester)!.editorState, 'hello @ali there');
+    harness.type(_stateOf(tester), 'hello @ali there');
     harness.autocomplete!.onTransaction();
 
     await tester.pump(const Duration(milliseconds: 700));
@@ -159,7 +168,7 @@ void main() {
     final harness = await _pump(tester, 'hello ');
     harness.enabled = false;
     harness.suggestions = [_user('alice')];
-    harness.type(_controllerOf(tester)!.editorState, 'hello @ali');
+    harness.type(_stateOf(tester), 'hello @ali');
     harness.autocomplete!.onTransaction();
 
     await tester.pump(const Duration(milliseconds: 700));
@@ -173,7 +182,7 @@ void main() {
   ) async {
     final harness = await _pump(tester, 'hello ');
     harness.suggestions = [_user('alice')];
-    final state = _controllerOf(tester)!.editorState;
+    final state = _stateOf(tester);
     harness.type(state, 'hello @ali there', caretOffset: 'hello @ali'.length);
     harness.autocomplete!.onTransaction();
 
@@ -202,7 +211,7 @@ void main() {
     tester,
   ) async {
     final harness = await _pump(tester, 'hello ');
-    harness.type(_controllerOf(tester)!.editorState, 'hello @ali');
+    harness.type(_stateOf(tester), 'hello @ali');
     expect(
       harness.autocomplete!.handleKey(
         const KeyDownEvent(

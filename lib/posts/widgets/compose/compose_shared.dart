@@ -11,6 +11,7 @@ import 'package:island/posts/widgets/compose/compose_location_sheet.dart';
 import 'package:island/posts/widgets/compose/compose_survey.dart';
 import 'package:island/posts/widgets/compose/compose_recorder.dart';
 import 'package:logging/logging.dart';
+import 'package:network_foundation/network_foundation.dart' show FileUploadMode;
 import 'package:mime/mime.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -26,7 +27,8 @@ import 'package:island/core/network.dart';
 import 'package:island/creators/signer.dart';
 import 'package:island/tasks/models/app_task.dart';
 import 'package:island/tasks/pods/tasks_notifier.dart';
-import 'package:network_foundation/network_foundation.dart';
+import 'package:island/editor/content/content_editor.dart';
+import 'package:island/editor/content/default_editor.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/posts/pods/compose_storage_db.dart';
 import 'package:island/shared/widgets/alert.dart';
@@ -68,20 +70,20 @@ class ComposeState {
   final ValueNotifier<List<SnAccount>> coauthors;
   Timer? _autoSaveTimer;
 
-  /// LKM block editor (Island Editor-based, Notion-like) over markdown blocks,
+  /// Content editor backed by Markdown,
   /// created lazily by [ensureEditorLoaded]. Edits flow editor → markdown
   /// into [contentController]; external writes to [contentController]
   /// (draft restore, placeholder insertion, imports) re-import through
   /// [syncContentFromTextController]. Owned and disposed with the rest of
   /// the state.
-  EditorController? _editor;
+  ContentEditorController? _editor;
 
   /// Fires (true) when the editor controller is created, so the widget tree
   /// can swap from the loading placeholder to the editor.
   final ValueNotifier<bool> editorLoaded = ValueNotifier<bool>(false);
 
   /// The LKM editor controller, or null before [ensureEditorLoaded].
-  EditorController? get editorController => _editor;
+  ContentEditorController? get editorController => _editor;
 
   /// True while [contentController] and the editor are being synced, to
   /// prevent listener loops.
@@ -137,38 +139,50 @@ class ComposeState {
   /// [ensureEditorLoaded] is called from a widget hook, so the image picker
   /// needs a context; it is captured lazily via [editorContext] which the
   /// widget assigns on mount.
-  void ensureEditorLoaded() {
+  void ensureEditorLoaded({
+    EditorScene scene = EditorScene.post,
+    ContentEditorFactory? createEditor,
+    String? placeholder,
+    bool allowAttachments = true,
+  }) {
     if (_editor != null) return;
-    final editor = EditorController(
+    final editor = (createEditor ?? editorFor(scene))(
       initialMarkdown: contentController.text,
-      config: EditorConfig(
-        placeholder: 'Start writing or use "/" to insert something',
-        onPickImage: pickCloudImageForEditor,
-        onPaste: () => ComposeLogic.handlePaste(editorRef!, this),
-        imageUrlResolver: (context, src) {
-          final uri = Uri.tryParse(src);
-          if (uri == null ||
-              uri.scheme != 'lkm' ||
-              uri.host != 'files' ||
-              uri.pathSegments.isEmpty) {
-            return null;
-          }
-          return _EditorCloudAttachment(
-            fileId: uri.pathSegments.first,
-            attachments: attachments,
-          );
-        },
-      ),
+      placeholder:
+          placeholder ?? 'Start writing or use "/" to insert something',
+      onPickImage: allowAttachments ? pickCloudImageForEditor : null,
+      onPaste: () async => allowAttachments && editorRef != null
+          ? ComposeLogic.handlePaste(editorRef!, this)
+          : false,
+      imageUrlResolver: (context, src) {
+        final uri = Uri.tryParse(src);
+        if (uri == null ||
+            uri.scheme != 'lkm' ||
+            uri.host != 'files' ||
+            uri.pathSegments.isEmpty) {
+          return null;
+        }
+        return _EditorCloudAttachment(
+          fileId: uri.pathSegments.first,
+          attachments: attachments,
+        );
+      },
+      onChange: (markdown) {
+        if (_syncingContent || disposed) return;
+        _syncingContent = true;
+        _lastSyncedText = markdown;
+        contentController.text = markdown;
+        _syncingContent = false;
+      },
     );
-    editor.onChange = (markdown) {
-      if (_syncingContent || disposed) return;
-      _syncingContent = true;
-      _lastSyncedText = markdown;
-      contentController.text = markdown;
-      _syncingContent = false;
-    };
     _editor = editor;
     editorLoaded.value = true;
+  }
+
+  /// Read from the same Markdown mirror for all submission and draft paths.
+  String readMarkdown() {
+    _editor?.flushPendingChanges();
+    return contentController.text;
   }
 
   /// Opens the existing cloud file picker and returns the markdown image
@@ -553,7 +567,7 @@ class ComposeLogic {
       cloudDraftId: state.cloudDraftId.value,
       title: state.titleController.text,
       description: state.descriptionController.text,
-      content: state.contentController.text,
+      content: state.readMarkdown(),
       slug: state.slugController.text,
       visibility: state.visibility.value,
       language: state.language.value,
@@ -585,7 +599,7 @@ class ComposeLogic {
     final hasContent =
         state.titleController.text.trim().isNotEmpty ||
         state.descriptionController.text.trim().isNotEmpty ||
-        state.contentController.text.trim().isNotEmpty;
+        state.readMarkdown().trim().isNotEmpty;
     final hasAttachments = state.attachments.value.isNotEmpty;
 
     if (!hasContent && !hasAttachments) {
@@ -650,7 +664,7 @@ class ComposeLogic {
     final hasContent =
         state.titleController.text.trim().isNotEmpty ||
         state.descriptionController.text.trim().isNotEmpty ||
-        state.contentController.text.trim().isNotEmpty;
+        state.readMarkdown().trim().isNotEmpty;
     final hasAttachments = state.attachments.value.isNotEmpty;
 
     if (!hasContent && !hasAttachments) {
@@ -702,7 +716,7 @@ class ComposeLogic {
       draftedAt: state.cloudDraftId.value != null ? DateTime.now() : null,
       publishedAt: state.scheduledAt.value,
       visibility: state.visibility.value,
-      content: state.contentController.text,
+      content: state.readMarkdown(),
       slug: state.slugController.text,
       type: state.postType,
       meta: meta.isEmpty ? null : meta,
@@ -840,7 +854,7 @@ class ComposeLogic {
     final payload = {
       'title': state.titleController.text,
       'description': state.descriptionController.text,
-      'content': state.contentController.text,
+      'content': state.readMarkdown(),
       if (state.slugController.text.isNotEmpty)
         'slug': state.slugController.text,
       'visibility': state.visibility.value,
@@ -1631,7 +1645,7 @@ class ComposeLogic {
     final hasContent =
         state.titleController.text.trim().isNotEmpty ||
         state.descriptionController.text.trim().isNotEmpty ||
-        state.contentController.text.trim().isNotEmpty;
+        state.readMarkdown().trim().isNotEmpty;
     final hasAttachments = state.attachments.value.isNotEmpty;
 
     if (!hasContent && !hasAttachments) {
@@ -1719,7 +1733,7 @@ class ComposeLogic {
       final payload = {
         'title': state.titleController.text,
         'description': state.descriptionController.text,
-        'content': state.contentController.text,
+        'content': state.readMarkdown(),
         'language': state.language.value,
         if (state.slugController.text.isNotEmpty)
           'slug': state.slugController.text,
@@ -1888,7 +1902,7 @@ class ComposeLogic {
     final hasContent =
         state.titleController.text.trim().isNotEmpty ||
         state.descriptionController.text.trim().isNotEmpty ||
-        state.contentController.text.trim().isNotEmpty;
+        state.readMarkdown().trim().isNotEmpty;
     final hasAttachments = state.attachments.value.isNotEmpty;
 
     if (!hasContent && !hasAttachments) {
@@ -2379,7 +2393,7 @@ class ComposeLogic {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
     // Paste is handled by the editor's own Cmd/Ctrl+V command
-    // ([EditorConfig.onPaste] → [ComposeLogic.handlePaste]); the
+    // (onPaste → [ComposeLogic.handlePaste]); the
     // KeyboardListener wrapping the compose form never holds focus while the
     // editor does, so intercepting here would only double-handle it.
     final isSave = event.logicalKey == LogicalKeyboardKey.keyS;

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/screens/me/account_settings.dart';
+import 'package:island/editor/content/content_editor.dart';
 import 'package:island/core/database.dart';
 import 'package:island/creators/signer.dart';
 import 'package:island/posts/models/compose.dart';
@@ -62,9 +63,12 @@ class ComposeStateUtils {
   /// Keyed by [state]: a composer that swapped its state (a different post,
   /// a different request) must boot the editor for the new one, otherwise
   /// the content field has no editor to render and cannot receive input.
-  static void useEditorBootstrap(ComposeState state) {
+  static void useEditorBootstrap(
+    ComposeState state, {
+    EditorScene scene = EditorScene.post,
+  }) {
     useEffect(() {
-      state.ensureEditorLoaded();
+      state.ensureEditorLoaded(scene: scene);
       return null;
     }, [state]);
   }

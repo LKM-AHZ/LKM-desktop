@@ -2,21 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:island_editor/island_editor.dart';
-import 'package:network_foundation/network_foundation.dart';
-
 import 'package:island/discovery/services/discovery_service.dart';
 import 'package:island/posts/widgets/compose/block_mention_autocomplete.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 
-/// The lkm compose content editor: the shared [BlockEditor]
-/// (Island Editor-based, Notion-like) over the markdown-backed
-/// [ComposeState.contentController].
-///
-/// Edits flow editor → [EditorController.onChange] → markdown →
-/// `contentController`; external writes (draft restore, attachment
-/// placeholders, imports) flow back through
-/// [ComposeState.syncContentFromTextController].
 class BlockContentEditor extends ConsumerStatefulWidget {
   const BlockContentEditor({
     super.key,
@@ -70,18 +59,15 @@ class _BlockContentEditorState extends ConsumerState<BlockContentEditor> {
     if (controller == null || _autocomplete != null) return;
     _autocomplete = BlockMentionAutocomplete(
       context,
-      controller.editorState,
+      controller,
       onFetchSuggestions: (query) =>
           ref.read(autocompleteServiceProvider).getGeneralSuggestions(query),
       isEnabled: () => widget.enabled,
     );
-    _transactionSub = controller.editorState.transactionStream.listen((value) {
-      final (time, _, _) = value;
-      if (time == TransactionTime.after) {
-        _autocomplete?.onTransaction();
-      }
-    });
-    _selectionNotifier = controller.editorState.selectionNotifier;
+    _transactionSub = controller.edits.listen(
+      (_) => _autocomplete?.onTransaction(),
+    );
+    _selectionNotifier = controller.selectionChanged;
     _selectionNotifier?.addListener(_onSelectionChanged);
   }
 
@@ -134,8 +120,7 @@ class _BlockContentEditorState extends ConsumerState<BlockContentEditor> {
           return const SizedBox(height: 48);
         }
 
-        final editor = BlockEditor(
-          controller: controller,
+        final editor = controller.buildEditor(
           editable: widget.enabled,
           shrinkWrap: widget.shrinkWrap,
           textStyle: widget.textStyle,
@@ -169,38 +154,4 @@ class _BlockContentEditorState extends ConsumerState<BlockContentEditor> {
       },
     );
   }
-}
-
-/// lkm's editor theme hooks, shared by every host surface.
-EditorConfig lkmEditorConfig() {
-  return const EditorConfig();
-}
-
-/// lkm's inline styling for LKM-specific attributes (mention,
-/// highlight, spoiler, sticker) — mirrored in the editor bridge.
-TextStyle? lkmSpanStyle(
-  BuildContext context,
-  TextStyle base,
-  Map<String, dynamic> attributes,
-) {
-  final theme = Theme.of(context);
-  if (attributes[InlineKeys.highlight] == true) {
-    return base.copyWith(
-      backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
-    );
-  }
-  if (attributes[InlineKeys.spoiler] == true) {
-    return base.copyWith(
-      backgroundColor: theme.colorScheme.surfaceContainerHighest,
-      color: Colors.transparent,
-    );
-  }
-  if (attributes[InlineKeys.mention] is String ||
-      attributes[InlineKeys.sticker] is String) {
-    return base.copyWith(
-      color: theme.colorScheme.primary,
-      fontWeight: FontWeight.w500,
-    );
-  }
-  return null;
 }

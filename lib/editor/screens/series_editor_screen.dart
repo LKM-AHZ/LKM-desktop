@@ -11,6 +11,7 @@ import 'package:island/core/api/blog_api.dart';
 import 'package:island/core/config.dart';
 import 'package:island/editor/data/document_store.dart';
 import 'package:island/posts/widgets/compose/block_content_editor.dart';
+import 'package:island/editor/content/content_editor.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
 
@@ -65,7 +66,7 @@ class _EditorState extends ConsumerState<_Editor> {
     'series': series.text,
     'path': path.text,
     'title': compose.titleController.text,
-    'content': compose.contentController.text,
+    'content': compose.readMarkdown(),
     'baseContent': savedContent,
     'baseVersion': savedVersion,
   };
@@ -79,7 +80,7 @@ class _EditorState extends ConsumerState<_Editor> {
       widget.userId,
     );
     compose = ComposeLogic.createState();
-    compose.ensureEditorLoaded();
+    compose.ensureEditorLoaded(scene: EditorScene.series);
     newDocument();
     for (final c in [
       compose.contentController,
@@ -402,6 +403,7 @@ class _EditorState extends ConsumerState<_Editor> {
 
   @override
   void dispose() {
+    compose.contentController.removeListener(changed);
     timer?.cancel();
     // Every keystroke is also persisted on leaving, including before debounce.
     unawaited(store.save(document));
@@ -633,7 +635,10 @@ class _EditorState extends ConsumerState<_Editor> {
                     ),
                 ],
                 selected: {mode},
-                onSelectionChanged: (v) => setState(() => mode = v.first),
+                onSelectionChanged: (v) {
+                  compose.readMarkdown();
+                  setState(() => mode = v.first);
+                },
               ),
               IconButton(
                 tooltip: 'seriesEditor.image'.tr(),

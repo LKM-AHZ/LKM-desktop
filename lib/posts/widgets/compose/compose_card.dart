@@ -182,7 +182,8 @@ class PostComposeForm extends HookConsumerWidget {
             toolbarChrome +
             writingAreaChrome +
             publisherNoticeChrome;
-        const minEditorHeight = 32.0;
+        // One text line, the compact formatting bar and field padding.
+        const minEditorHeight = 32.0 + 40.0 + 8.0;
         final hasContextBanner =
             originalPost != null ||
             repliedPost != null ||

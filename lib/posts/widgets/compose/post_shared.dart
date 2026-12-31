@@ -6,6 +6,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blurhash/flutter_blurhash.dart';
 import 'package:island/core/theme.dart';
+import 'package:flutter/material.dart' as flutter show Theme;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -2092,9 +2093,9 @@ class PostBody extends ConsumerWidget {
     final previewContent = shouldClampRegularBody
         ? _truncateRegularPostBody(resolvedContent)
         : (item.isTruncated ? '$resolvedContent...' : resolvedContent);
-    final baseTextStyle = TextStyle(
-      fontSize:
-          Theme.of(context).textTheme.bodyMedium!.fontSize! * (textScale ?? 1),
+    final body = ContentStyle.body(flutter.Theme.of(context));
+    final baseTextStyle = body.copyWith(
+      fontSize: (body.fontSize ?? 16) * (textScale ?? 1),
     );
     // The attachment carousel splits its gutter: `CarouselView` wraps every
     // card, so half of [CloudFileList.itemGap] goes to the view and the rest of
@@ -2340,11 +2341,6 @@ class PostBody extends ConsumerWidget {
                     ],
                   ).padding(bottom: item.type == 2 && isFullPost ? 12 : 4),
                 MarkdownTextContent(
-                  linesMargin: item.type == 1 && !useCompactArticlePreview
-                      ? const EdgeInsets.symmetric(vertical: 8)
-                      : item.type == 2 && isFullPost
-                      ? const EdgeInsets.symmetric(vertical: 6)
-                      : const EdgeInsets.symmetric(vertical: 4),
                   textStyle: baseTextStyle,
                   content: previewContent,
                   isSelectable: isTextSelectable,

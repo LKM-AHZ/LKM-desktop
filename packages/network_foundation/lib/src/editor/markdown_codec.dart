@@ -339,7 +339,7 @@ const _mentionBoundary = r'[^A-Za-z0-9._%+\-/\[]';
 _RunMatch? _startMatch(String text, int start) {
   final scanners = <RunKind, RegExp>{
     RunKind.sticker: RegExp(r':[a-z0-9_]+\+[a-z0-9_\-]+:'),
-    RunKind.spoiler: RegExp(r'=![^!]+!'),
+    RunKind.spoiler: RegExp(r'=![^!]+!='),
     RunKind.highlight: RegExp(r'==[^=]+=='),
     RunKind.mention: RegExp(r'@[A-Za-z0-9_./\-]+'),
   };
@@ -372,7 +372,7 @@ _RunMatch? _startMatch(String text, int start) {
         start: best.start,
         end: best.end,
         text: best.text,
-        inner: best.text.substring(2, best.text.length - 1),
+        inner: best.text.substring(2, best.text.length - 2),
       ),
     RunKind.highlight => _RunMatch(
         kind: best.kind,

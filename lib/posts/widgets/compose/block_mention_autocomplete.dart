@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:island_editor/island_editor.dart';
+import 'package:island/editor/content/content_editor.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,7 +16,7 @@ import 'package:network_sdk/network_sdk.dart';
 ///
 /// The host widget state owns one instance per editor and wires three
 /// callbacks: [onFetchSuggestions] hits the autocomplete endpoint, [isEnabled]
-/// reports whether the composer accepts input, and the [EditorState] comes
+/// reports whether the composer accepts input, and the [ContentEditorController] comes
 /// from the LKM controller. Call [onTransaction] from the editor's
 /// transaction stream, [handleKey] from the editor's key handler, and
 /// [dispose] when the widget unmounts.
@@ -28,7 +28,7 @@ import 'package:network_sdk/network_sdk.dart';
 class BlockMentionAutocomplete {
   BlockMentionAutocomplete(
     this._context,
-    this._editorState, {
+    this._editor, {
     required Future<List<AutocompleteSuggestion>> Function(String query)
     onFetchSuggestions,
     required bool Function() isEnabled,
@@ -36,7 +36,7 @@ class BlockMentionAutocomplete {
        _isEnabled = isEnabled;
 
   final BuildContext _context;
-  final EditorState _editorState;
+  final ContentEditorController _editor;
   final Future<List<AutocompleteSuggestion>> Function(String query) _fetch;
   final bool Function() _isEnabled;
 
@@ -70,13 +70,10 @@ class BlockMentionAutocomplete {
   /// `triggerAtCaret`: the nearest `@` or `:` before the caret with no
   /// whitespace in between, preceded by start-of-line or whitespace.
   ({int index, String token})? _triggerAtCaret() {
-    final selection = _editorState.selection;
-    if (selection == null || !selection.isCollapsed) return null;
-    final node = _editorState.getNodeAtPath(selection.start.path);
-    final delta = node?.delta;
-    if (node == null || delta == null) return null;
-    final plain = delta.toPlainText();
-    final caret = selection.start.offset.clamp(0, plain.length);
+    final cursor = _editor.caret;
+    if (cursor == null) return null;
+    final plain = cursor.text;
+    final caret = cursor.offset;
     if (caret < 1) return null;
     final before = plain.substring(0, caret);
     final atIndex = before.lastIndexOf('@');
@@ -91,19 +88,6 @@ class BlockMentionAutocomplete {
     return (index: triggerIndex, token: token);
   }
 
-  /// The token spans from the trigger index to the first whitespace at or
-  /// after the caret (the caret may sit mid-token after moving left).
-  int _tokenEnd() {
-    final selection = _editorState.selection!;
-    final node = _editorState.getNodeAtPath(selection.start.path)!;
-    final plain = node.delta!.toPlainText();
-    var end = selection.start.offset.clamp(0, plain.length);
-    while (end < plain.length && !RegExp(r'\s').hasMatch(plain[end])) {
-      end++;
-    }
-    return end;
-  }
-
   /// Replaces the active token with [suggestion.keyword] plus a trailing space
   /// and closes.
   void _select(AutocompleteSuggestion suggestion) {
@@ -112,16 +96,14 @@ class BlockMentionAutocomplete {
       close();
       return;
     }
-    final selection = _editorState.selection!;
-    final node = _editorState.getNodeAtPath(selection.start.path)!;
-    final end = _tokenEnd();
-    final inserted = '${suggestion.keyword} ';
-    final transaction = _editorState.transaction
-      ..replaceText(node, trigger.index, end - trigger.index, inserted)
-      ..afterSelection = Selection.collapsed(
-        Position(path: node.path, offset: trigger.index + inserted.length),
-      );
-    _editorState.apply(transaction);
+    final cursor = _editor.caret!;
+    // Include the suffix when the caret is in the middle of a token.
+    var end = cursor.offset;
+    while (end < cursor.text.length &&
+        !RegExp(r'\s').hasMatch(cursor.text[end])) {
+      end++;
+    }
+    _editor.replaceInCurrentBlock(trigger.index, end, '${suggestion.keyword} ');
     close();
   }
 
@@ -171,24 +153,7 @@ class BlockMentionAutocomplete {
   }
 
   void _show() {
-    final selection = _editorState.selection;
-    if (selection == null) return;
-
-    Rect? globalRect = _editorState.selectionRects().firstOrNull;
-    if (globalRect == null) {
-      final node = _editorState.getNodeAtPath(selection.start.path);
-      final selectable = node?.selectable;
-      final localRect = selectable?.getCursorRectInPosition(
-        selection.start,
-        shiftWithBaseOffset: true,
-      );
-      if (selectable != null && localRect != null) {
-        globalRect = selectable.transformRectToGlobal(
-          localRect,
-          shiftWithBaseOffset: true,
-        );
-      }
-    }
+    final globalRect = _editor.globalCaretRect;
     if (globalRect == null) return;
     _caretRect = globalRect;
 

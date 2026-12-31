@@ -12,6 +12,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:island/posts/widgets/compose/standalone_editor.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/discovery/widgets/pill_app_bar.dart';
@@ -314,10 +315,7 @@ class _PostComposeLoadFailed extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onClose;
 
-  const _PostComposeLoadFailed({
-    required this.onRetry,
-    required this.onClose,
-  });
+  const _PostComposeLoadFailed({required this.onRetry, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -568,9 +566,7 @@ class _PostComposeEditor extends HookConsumerWidget {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Icon(
-                  originalPost != null ? Symbols.edit : Symbols.upload,
-                ),
+              : Icon(originalPost != null ? Symbols.edit : Symbols.upload),
           tooltip: originalPost != null
               ? 'postUpdate'.tr()
               : 'postPublish'.tr(),
@@ -738,10 +734,7 @@ class _PostComposeEditor extends HookConsumerWidget {
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ),
-                          if (!isMinimized) ...[
-                            previewToggle,
-                            settingsButton,
-                          ],
+                          if (!isMinimized) ...[previewToggle, settingsButton],
                           if (onToggleMinimize != null)
                             IconButton(
                               icon: Icon(
@@ -1047,7 +1040,7 @@ class ForumComposeSheet extends HookConsumerWidget {
     final filesApi = ref.watch(filesApiProvider);
     final session = ref.read(lkmApiSessionProvider);
     final title = useTextEditingController();
-    final body = useTextEditingController();
+    final body = useStandaloneComposer(targetId: initialBoardId);
     final tags = useTextEditingController();
     final selected = useState<String?>(initialBoardId);
     final submitting = useState(false);
@@ -1058,8 +1051,8 @@ class ForumComposeSheet extends HookConsumerWidget {
     final activeBoards = (boards.value ?? const <LkmBoard>[])
         .where((board) => board.isActive)
         .toList(growable: false);
-    final boardId = selected.value ??
-        (activeBoards.isEmpty ? null : activeBoards.first.id);
+    final boardId =
+        selected.value ?? (activeBoards.isEmpty ? null : activeBoards.first.id);
 
     void update(String localId, _Attachment Function(_Attachment) change) {
       attachments.value = [
@@ -1177,10 +1170,10 @@ class ForumComposeSheet extends HookConsumerWidget {
 
     Future<void> submit() async {
       final heading = title.text.trim();
-      final content = body.text.trim();
+      final content = body.readMarkdown();
       if (boardId == null ||
           heading.isEmpty ||
-          content.isEmpty ||
+          content.trim().isEmpty ||
           submitting.value) {
         return;
       }
@@ -1200,23 +1193,25 @@ class ForumComposeSheet extends HookConsumerWidget {
               '![${attachment.name}](${filesApi.previewUrl(attachment.fileId!)})',
         ].join('\n\n');
         final id = await session.run(
-          () => ref.read(contentApiProvider).createDiscussion(
-            boardId: boardId,
-            title: heading,
-            content: withImages,
-            tags: tags.text
-                .split(',')
-                .map((tag) => tag.trim())
-                .where((tag) => tag.isNotEmpty)
-                .toSet()
-                .toList(growable: false),
-          ),
+          () => ref
+              .read(contentApiProvider)
+              .createDiscussion(
+                boardId: boardId,
+                title: heading,
+                content: withImages,
+                tags: tags.text
+                    .split(',')
+                    .map((tag) => tag.trim())
+                    .where((tag) => tag.isNotEmpty)
+                    .toSet()
+                    .toList(growable: false),
+              ),
         );
         if (context.mounted) Navigator.of(context).pop(id);
       } catch (failure) {
-        error.value = '$failure';
+        if (context.mounted) error.value = '$failure';
       } finally {
-        submitting.value = false;
+        if (context.mounted) submitting.value = false;
       }
     }
 
@@ -1288,15 +1283,11 @@ class ForumComposeSheet extends HookConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: body,
-            minLines: 8,
-            maxLines: 20,
-            decoration: InputDecoration(
-              labelText: 'postContent'.tr(),
-              border: const OutlineInputBorder(),
-              alignLabelWithHint: true,
-            ),
+          StandaloneEditor(
+            placeholder: 'postContent'.tr(),
+            state: body,
+            enabled: !submitting.value,
+            height: 240,
           ),
           const SizedBox(height: 12),
           TextField(

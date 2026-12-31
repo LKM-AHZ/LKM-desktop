@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:super_editor/super_editor.dart' as se;
+import 'package:island/posts/widgets/compose/compose_bottom_dock.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -9,11 +11,18 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/screens/me/account_settings.dart';
+import 'package:island/accounts/screens/profile.dart' show accountProvider;
+import 'package:island/shared/widgets/content/markdown.dart'
+    show stickerLookupProvider;
+import 'package:island/shared/widgets/content/cloud_files.dart'
+    show ProfilePictureWidget, CloudImageWidget;
+import 'package:island/stickers/models/sticker.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/database.dart';
 import 'package:island/core/network.dart';
 import 'package:island/creators/screens/publishers_form.dart';
 import 'package:island/data/database.dart';
+import 'package:island/editor/content/content_editor.dart';
 import 'package:island/posts/screens/compose_post.dart';
 import 'package:island/posts/screens/post_detail.dart';
 import 'package:island/posts/widgets/compose/block_content_editor.dart';
@@ -87,10 +96,44 @@ class _EditorHost extends HookWidget {
   }
 }
 
+class _TestEditor extends Fake implements ContentEditorController {
+  final imports = <String>[];
+  late ValueChanged<String> publish;
+  bool disposed = false;
+
+  @override
+  void setMarkdown(String markdown) => imports.add(markdown);
+
+  @override
+  void dispose() => disposed = true;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   final publisher = _publisher();
+  final alice = SnAccount.fromJson({
+    'id': 'account-1',
+    'name': 'alice',
+    'nick': 'Alice',
+    'language': 'en-US',
+    'is_superuser': false,
+    'automated_id': null,
+    'profile': {
+      'id': 'profile-1',
+      'picture': {'id': 'avatar-file'},
+      'experience': 0,
+      'level': 0,
+      'leveling_progress': 0.0,
+      'created_at': '2026-01-01T00:00:00Z',
+      'updated_at': '2026-01-01T00:00:00Z',
+    },
+    'perk_subscription': null,
+    'activated_at': '2026-01-01T00:00:00Z',
+    'created_at': '2026-01-01T00:00:00Z',
+    'updated_at': '2026-01-01T00:00:00Z',
+    'deleted_at': null,
+  });
   late AppDatabase database;
 
   setUpAll(() async {
@@ -122,6 +165,19 @@ void main() {
             overrides: [
               sharedPreferencesProvider.overrideWithValue(prefs),
               databaseProvider.overrideWithValue(database),
+              accountProvider('alice').overrideWith((_) async => alice),
+              stickerLookupProvider('pack+wave').overrideWith(
+                (_) async => SnSticker(
+                  id: 'wave',
+                  slug: 'wave',
+                  packId: 'pack',
+                  pack: null,
+                  deletedAt: null,
+                  image: const SnCloudFileReference(id: 'wave-file'),
+                  createdAt: DateTime.utc(2026),
+                  updatedAt: DateTime.utc(2026),
+                ),
+              ),
               apiClientProvider.overrideWithValue(
                 Dio()..httpClientAdapter = _EmptyResponseAdapter(),
               ),
@@ -170,14 +226,148 @@ void main() {
     }
   }
 
+  final surface = find.byType(se.SuperEditor);
   String editorText(WidgetTester tester) {
-    final editor = tester.widget<BlockEditor>(
-      find.byType(BlockEditor),
-    );
-    return editor.controller.editorState.document.root.children
-        .map((node) => node.delta?.toPlainText() ?? '')
+    final editor = tester.widget<se.SuperEditor>(surface);
+    return se.StandardEditables(editor.editor).document
+        .whereType<se.TextNode>()
+        .map((node) => node.text.toPlainText())
         .join('\n');
   }
+
+  for (final scene in [EditorScene.article, EditorScene.series]) {
+    testWidgets('$scene restores Markdown in Island Editor', (tester) async {
+      final state = ComposeLogic.createState();
+      addTearDown(() => ComposeLogic.dispose(state));
+      state.contentController.text = '**长文**';
+      state.ensureEditorLoaded(scene: scene);
+      await pump(tester, BlockContentEditor(state: state, enabled: true));
+      await frames(tester);
+      expect(find.byType(BlockEditor), findsOneWidget);
+      expect(surface, findsNothing);
+      expect(state.editorController!.characterCount, 2);
+      expect(state.contentController.text, '**长文**');
+    });
+  }
+
+  testWidgets('Island renders inline media and preserves spoiler delimiters', (
+    tester,
+  ) async {
+    const source = '@alice :pack+wave: ==高亮== =!秘密!=';
+    final state = ComposeLogic.createState();
+    addTearDown(() => ComposeLogic.dispose(state));
+    state.contentController.text = source;
+    state.ensureEditorLoaded(scene: EditorScene.article);
+    await pump(tester, BlockContentEditor(state: state, enabled: true));
+    await frames(tester);
+    final editor = tester.widget<BlockEditor>(find.byType(BlockEditor));
+    expect(
+      editorDocumentToMarkdown(editor.controller.editorState.document).trim(),
+      source,
+    );
+    final colors = Theme.of(
+      tester.element(find.byType(BlockEditor)),
+    ).colorScheme;
+    final styles = <String, TextStyle>{};
+    for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
+      rich.text.visitChildren((span) {
+        if (span is TextSpan && span.text != null && span.style != null) {
+          styles[span.text!] = span.style!;
+        }
+        return true;
+      });
+    }
+    expect(find.text('@'), findsOneWidget);
+    expect(
+      tester
+          .widget<ProfilePictureWidget>(find.byType(ProfilePictureWidget))
+          .file
+          ?.id,
+      'avatar-file',
+    );
+    expect(
+      tester.widget<CloudImageWidget>(find.byType(CloudImageWidget)).file?.id,
+      'wave-file',
+    );
+    expect(styles['高亮']?.backgroundColor, colors.tertiaryContainer);
+    expect(styles['秘密']?.color, colors.onInverseSurface);
+  });
+
+  testWidgets(
+    'Super Editor shows profile and sticker files without changing source offsets',
+    (tester) async {
+      const source = '@alice :pack+wave:';
+      final state = ComposeLogic.createState();
+      addTearDown(() => ComposeLogic.dispose(state));
+      state.contentController.text = source;
+      state.ensureEditorLoaded();
+      await pump(tester, BlockContentEditor(state: state, enabled: true));
+      await frames(tester);
+      expect(find.text('@'), findsOneWidget);
+      expect(
+        tester
+            .widget<ProfilePictureWidget>(find.byType(ProfilePictureWidget))
+            .file
+            ?.id,
+        'avatar-file',
+      );
+      expect(
+        tester.widget<CloudImageWidget>(find.byType(CloudImageWidget)).file?.id,
+        'wave-file',
+      );
+      expect(editorText(tester), source);
+      state.insertContent(' ok');
+      await frames(tester);
+      expect(state.contentController.text.trim(), '$source ok');
+    },
+  );
+
+  for (final scene in EditorScene.values) {
+    testWidgets('$scene captures the final keystroke before debounce', (
+      tester,
+    ) async {
+      final state = ComposeLogic.createState();
+      addTearDown(() => ComposeLogic.dispose(state));
+      state.ensureEditorLoaded(scene: scene);
+      await pump(tester, BlockContentEditor(state: state, enabled: true));
+      await frames(tester);
+      state.insertContent('最后一个字');
+      final snapshot = ComposeLogic.createSubmissionSnapshot(state);
+      expect(snapshot.content.trim(), '最后一个字');
+      expect(state.contentController.text, snapshot.content);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(state.readMarkdown(), snapshot.content);
+    });
+  }
+
+  test('composer syncs Markdown without echoing editor changes', () {
+    final state = ComposeLogic.createState(originalPost: _post(content: 'old'));
+    final editor = _TestEditor();
+    state.ensureEditorLoaded(
+      createEditor:
+          ({
+            required initialMarkdown,
+            required onChange,
+            required placeholder,
+            required onPickImage,
+            required onPaste,
+            required imageUrlResolver,
+          }) {
+            expect(initialMarkdown, 'old');
+            editor.publish = onChange;
+            return editor;
+          },
+    );
+    state.ensureEditorLoaded();
+    expect(state.editorController, same(editor));
+    editor.publish('**edited**');
+    expect(state.contentController.text, '**edited**');
+    expect(editor.imports, isEmpty);
+    state.contentController.text = 'restored';
+    expect(editor.imports, ['restored']);
+    ComposeLogic.dispose(state);
+    expect(editor.disposed, isTrue);
+  });
 
   testWidgets('an editor booted after the field mounted still renders', (
     tester,
@@ -187,7 +377,7 @@ void main() {
     await frames(tester);
 
     // Before any state exists the field is a placeholder.
-    expect(find.byType(BlockEditor), findsNothing);
+    expect(surface, findsNothing);
 
     // This is the edit composer's shape: the state (and its editor) only
     // exists once the post being edited arrived.
@@ -198,7 +388,7 @@ void main() {
     current.value = state;
     await frames(tester);
 
-    expect(find.byType(BlockEditor), findsOneWidget);
+    expect(surface, findsOneWidget);
     expect(editorText(tester), 'body');
   });
 
@@ -222,12 +412,13 @@ void main() {
     current.value = second;
     await frames(tester);
 
-    expect(find.byType(BlockEditor), findsOneWidget);
-    expect(
-      tester.widget<BlockEditor>(find.byType(BlockEditor)).controller,
-      same(second.editorController),
-    );
+    expect(surface, findsOneWidget);
     expect(editorText(tester), 'new');
+    second.contentController.text = '**你好**👋🏽';
+    await frames(tester);
+    expect(editorText(tester), '你好👋🏽');
+    expect(second.editorController!.characterCount, 3);
+    expect(first.contentController.text, 'old');
   });
 
   testWidgets('editing a server post waits for its full copy', (tester) async {
@@ -247,7 +438,7 @@ void main() {
     // editor is never seeded from the abridged body — and, because no form
     // was built, none of the composer's timers are running either.
     expect(find.byType(PostComposeForm), findsNothing);
-    expect(find.byType(BlockEditor), findsNothing);
+    expect(surface, findsNothing);
     // The pane builds material_ui's spinner, not flutter/material's.
     expect(find.byType(mui.CircularProgressIndicator), findsOneWidget);
   });
@@ -271,7 +462,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await frames(tester);
 
-    expect(find.byType(BlockEditor), findsNothing);
+    expect(surface, findsNothing);
     expect(find.text('Failed to load post'), findsOneWidget);
 
     await tester.tap(find.text('Retry'));
@@ -296,7 +487,11 @@ void main() {
 
     // Nothing attached yet: the dock does not render at all, so no empty
     // band is left between the tags row and the toolbar.
-    expect(find.byType(CustomScrollView), findsNothing);
+    final dockScroll = find.descendant(
+      of: find.byType(ComposeBottomDock),
+      matching: find.byType(CustomScrollView),
+    );
+    expect(dockScroll, findsNothing);
 
     state.embeds.value = [
       {'type': 'survey', 'title': 'A survey'},
@@ -311,6 +506,6 @@ void main() {
     // picker scroll together and the form never paints an overflow stripe.
     expect(tester.takeException(), isNull);
     expect(find.text('A survey'), findsOneWidget);
-    expect(find.byType(CustomScrollView), findsWidgets);
+    expect(dockScroll, findsOneWidget);
   });
 }

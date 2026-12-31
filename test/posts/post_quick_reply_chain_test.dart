@@ -12,6 +12,8 @@ import 'package:island/core/config.dart';
 import 'package:island/core/network.dart';
 import 'package:island/creators/screens/publishers_form.dart';
 import 'package:island/posts/widgets/compose/post_quick_reply.dart';
+import 'package:island/posts/widgets/compose/standalone_editor.dart';
+import 'package:super_editor/super_editor.dart' as se;
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -135,9 +137,7 @@ void main() {
                 Dio()..httpClientAdapter = adapter,
               ),
               sphereNetworkClientProvider.overrideWithValue(
-                NetworkClient.fromDio(
-                  Dio()..httpClientAdapter = adapter,
-                ),
+                NetworkClient.fromDio(Dio()..httpClientAdapter = adapter),
               ),
               publishersManagedProvider.overrideWith(
                 (ref) async => <SnPublisher>[
@@ -176,6 +176,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  void enterReply(WidgetTester tester, String text, {String? hint}) {
+    final editor = tester.widget<se.SuperEditor>(find.byType(se.SuperEditor));
+    if (hint != null) {
+      expect(
+        editor.componentBuilders
+            .whereType<se.HintComponentBuilder>()
+            .single
+            .hint,
+        hint,
+      );
+    }
+    final field = tester.widget<StandaloneEditor>(
+      find.byType(StandaloneEditor),
+    );
+    field.state.insertContent(text);
+  }
+
   Future<void> send(WidgetTester tester) async {
     await tester.runAsync(() async {
       await tester.tap(find.byIcon(Symbols.send));
@@ -207,10 +224,7 @@ void main() {
       'Chain Post',
     );
 
-    final field = tester.widget<mui.TextField>(find.byType(mui.TextField));
-    expect(field.decoration?.hintText, 'Add to your chain');
-
-    await tester.enterText(find.byType(mui.TextField), 'continuation');
+    enterReply(tester, 'continuation', hint: 'Add to your chain');
     await tester.pump();
 
     await send(tester);
@@ -242,14 +256,12 @@ void main() {
       'Reply',
     );
 
-    final field = tester.widget<mui.TextField>(find.byType(mui.TextField));
-    expect(field.decoration?.hintText, 'Post your reply');
-
-    await tester.enterText(find.byType(mui.TextField), 'a reply');
+    enterReply(tester, 'a reply', hint: 'Post your reply');
     await tester.pump();
 
     await send(tester);
 
+    expect(adapter.lastBody?['content'], 'a reply');
     expect(adapter.lastBody?['replied_post_id'], 'head');
     expect(adapter.lastBody?.containsKey('chained_post_id'), isFalse);
     expect(adapter.lastQuery?['org'], 'default');
@@ -272,7 +284,7 @@ void main() {
     expect(find.byIcon(Symbols.link), findsOneWidget);
     expect(find.byIcon(Symbols.reply), findsNothing);
 
-    await tester.enterText(find.byType(mui.TextField), 'continue');
+    enterReply(tester, 'continue');
     await tester.pump();
     await send(tester);
 

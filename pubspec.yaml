@@ -203,10 +203,8 @@ dependencies:
   material_ui: ^1.14.0
   flutter_image_compress: ^2.5.1
   shared_preferences_platform_interface: ^2.4.2
-  # lib/core/mock/mock_websocket.dart implements StreamChannelMixin, which lives
-  # in stream_channel; it is already present transitively via web_socket_channel
-  # but has to be direct because production code imports it.
   stream_channel: ^2.1.4
+  super_editor: 0.3.0-dev.52
 dev_dependencies:
   flutter_test:
     sdk: flutter

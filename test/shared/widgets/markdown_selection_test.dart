@@ -8,6 +8,8 @@ import 'package:island/core/config.dart';
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_ui/material_ui.dart' as mui;
+import 'package:network_foundation/network_foundation.dart'
+    show ContentStyle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _firstParagraph = 'Alpha bravo charlie';
@@ -101,6 +103,41 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
   });
+
+  testWidgets(
+    'post Markdown uses the shared colors and reveals spoilers on tap',
+    (tester) async {
+      await _pump(
+        tester,
+        ProviderScope(
+          overrides: [
+            stickerLookupProvider('pack+wave').overrideWith((_) async => null),
+          ],
+          child: const MarkdownTextContent(
+            content: '@r/alice :pack+wave: ==高亮== =!秘密!=',
+          ),
+        ),
+      );
+      final theme = Theme.of(tester.element(find.byType(MarkdownTextContent)));
+      final colors = theme.colorScheme;
+      TextStyle style(String text) =>
+          tester.widget<Text>(find.text(text)).style!;
+      expect(style('@alice').color, colors.primary);
+      expect(style('@alice').fontSize, ContentStyle.body(theme).fontSize);
+      expect(
+        tester
+            .widget<StickerSpanNode>(find.byType(StickerSpanNode))
+            .backgroundColor,
+        colors.secondaryContainer,
+      );
+      expect(style(':pack+wave:').backgroundColor, colors.secondaryContainer);
+      expect(style('高亮').backgroundColor, colors.tertiaryContainer);
+      expect(style('秘密').color, Colors.transparent);
+      await tester.tap(find.text('秘密'));
+      await tester.pumpAndSettle();
+      expect(style('秘密').color, colors.onInverseSurface);
+    },
+  );
 
   testWidgets('a single drag selects across paragraphs', (tester) async {
     await _pump(

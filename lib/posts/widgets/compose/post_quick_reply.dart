@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:island/posts/widgets/compose/standalone_editor.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/screens/me/account_settings.dart'
@@ -77,21 +78,22 @@ class PostQuickReply extends HookConsumerWidget {
 
     final submitting = useState(false);
 
-    final contentController = useTextEditingController();
+    final composer = useStandaloneComposer(targetId: parent.id);
 
     Future<void> performAction() async {
-      if (contentController.text.isEmpty) {
+      final markdown = composer.readMarkdown();
+      if (submitting.value || markdown.trim().isEmpty) {
         return;
       }
 
       submitting.value = true;
       try {
-        final client = ref.watch(sphereNetworkClientProvider);
+        final client = ref.read(sphereNetworkClientProvider);
         // Use raw Dio call since we need to pass publisher name as query param
         await client.dio.post(
           '/sphere/posts',
           data: {
-            'content': contentController.text,
+            'content': markdown,
             if (isChain)
               'chained_post_id': parent.id
             else
@@ -99,12 +101,13 @@ class PostQuickReply extends HookConsumerWidget {
           },
           queryParameters: signerQueryParams(currentPublisher.value),
         );
-        contentController.clear();
+        if (!context.mounted || composer.disposed) return;
+        composer.contentController.clear();
         onPosted?.call();
       } catch (err) {
         showErrorAlert(err);
       } finally {
-        submitting.value = false;
+        if (context.mounted) submitting.value = false;
       }
     }
 
@@ -146,27 +149,14 @@ class PostQuickReply extends HookConsumerWidget {
                   },
                 ).padding(right: 12),
                 Expanded(
-                  child: TextField(
-                    controller: contentController,
-                    decoration: InputDecoration(
-                      hintText: isChain
-                          ? 'postChainPlaceholder'.tr()
-                          : 'postReplyPlaceholder'.tr(),
-                      border: InputBorder.none,
-                      filled: false,
-                      isDense: true,
-                      isCollapsed: true,
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 14,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    style: TextStyle(fontSize: 14),
-                    minLines: 1,
-                    maxLines: 5,
-                    onTapOutside: (_) =>
-                        FocusManager.instance.primaryFocus?.unfocus(),
+                  child: StandaloneEditor(
+                    placeholder: isChain
+                        ? 'postChainPlaceholder'.tr()
+                        : 'postReplyPlaceholder'.tr(),
+                    state: composer,
+                    enabled: !submitting.value,
+                    height: 104,
+                    outlined: false,
                   ),
                 ),
                 const Gap(8),
@@ -178,7 +168,7 @@ class PostQuickReply extends HookConsumerWidget {
                     final value = await PostComposeScreen.show(
                       context,
                       initialState: PostComposeInitialState(
-                        content: contentController.text,
+                        content: composer.readMarkdown(),
                         replyingTo: isChain ? null : parent,
                         chainingTo: isChain ? parent : null,
                       ),
