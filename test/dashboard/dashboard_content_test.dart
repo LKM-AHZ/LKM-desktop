@@ -226,6 +226,15 @@ void main() {
     'home reads real public contracts and excludes ineligible records',
     () async {
       final (c, _, a) = await _container();
+      final subscriptions = [
+        for (final kind in ['questions', 'projects', 'columns', 'competitions'])
+          c.listen(dashboardEntriesProvider(kind), (_, _) {}),
+      ];
+      addTearDown(() {
+        for (final subscription in subscriptions) {
+          subscription.close();
+        }
+      });
       final questions = await c.read(
         dashboardEntriesProvider('questions').future,
       );

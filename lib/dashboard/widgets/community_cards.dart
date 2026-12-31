@@ -173,7 +173,7 @@ final dashboardEntriesProvider = FutureProvider.autoDispose
         default:
           throw ArgumentError.value(kind, 'kind');
       }
-    });
+    }, retry: (_, _) => null);
 
 class CommunityDashboardCard extends ConsumerWidget {
   const CommunityDashboardCard({
@@ -286,37 +286,49 @@ class CommunityDashboardCard extends ConsumerWidget {
                       ),
                     ),
                     SizedBox(width: compact ? 9 : 10),
-                    Text(
-                      title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: palette.ink,
-                        fontSize: compact ? 15 : 16.5,
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              softWrap: false,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: palette.ink,
+                                fontSize: compact ? 15 : 16.5,
+                                fontWeight: FontWeight.w700,
+                                height: 1.25,
+                              ),
+                            ),
+                          ),
+                          if (count > 0) ...[
+                            SizedBox(width: compact ? 6 : 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.soft,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                countKey.tr(args: ['$count']),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: palette.muted,
+                                  fontSize: compact ? 9.4 : 10.5,
+                                  height: 1.55,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    if (count > 0) ...[
-                      SizedBox(width: compact ? 6 : 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.soft,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          countKey.tr(args: ['$count']),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: palette.muted,
-                            fontSize: compact ? 9.4 : 10.5,
-                            height: 1.55,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
                     IconButton(
                       tooltip: 'refresh'.tr(),
                       onPressed: refresh,

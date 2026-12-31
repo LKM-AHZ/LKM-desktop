@@ -12,6 +12,7 @@ import 'package:island/chat/pods/chat_room.dart';
 import 'package:island/chat/pods/chat_summary.dart';
 import 'package:island/chat/screens/chat_list_screen.dart';
 import 'package:island/core/config.dart';
+import 'package:island/core/navigation/workbench_sidebar.dart';
 import 'package:island/core/database.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/data/database.dart';
@@ -180,7 +181,7 @@ void main() {
       final list = tester.getRect(find.byType(ChatListWidget));
       // The room pane is the Card the wide branch wraps the routed room in.
       final card = tester.getRect(find.byType(Card).last);
-      final rail = tester.getRect(find.byType(NavigationRail));
+      final rail = tester.getRect(find.byType(WorkbenchSidebar));
 
       // The split reads as one even frame: the rail-to-list gutter, the
       // list-to-room gap and the room-to-window gutter are all the same.

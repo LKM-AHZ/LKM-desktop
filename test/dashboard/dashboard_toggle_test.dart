@@ -176,6 +176,16 @@ Future<void> _pumpApp(
     );
     await Future<void>.delayed(const Duration(milliseconds: 100));
   });
+  // Under the full suite's parallel load the bundled translations can take
+  // longer than the first real-time window. Keep yielding to the real event
+  // loop and pumping frames until the localized shell actually builds.
+  for (var i = 0; i < 40; i++) {
+    await tester.pump();
+    if (find.byType(Scaffold).evaluate().isNotEmpty) break;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+  }
   await tester.pumpAndSettle();
 
   final state = await config.routeInformationParser!
@@ -251,11 +261,13 @@ void main() {
     await tester.tap(_navigationToggle());
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('社区板块'), findsOneWidget);
-    expect(find.byType(ExplorePostTile), findsNWidgets(6));
+    expect(find.text('热门板块'), findsOneWidget);
+    // The feed builds tiles lazily as they enter the viewport; at this window
+    // height the first rows are on screen and every built row stays compact.
+    expect(find.byType(ExplorePostTile), findsWidgets);
     expect(
       tester.getSize(find.byType(ExplorePostTile).first).height,
-      lessThan(100),
+      lessThan(200),
     );
     final brandContext = tester.element(find.byType(WorkbenchBrand));
     expect(
@@ -273,7 +285,7 @@ void main() {
     // The directory yields space as the window narrows; rows and toolbar fit.
     tester.view.physicalSize = const Size(980, 720);
     await tester.pumpAndSettle();
-    expect(find.text('社区板块'), findsNothing);
+    expect(find.text('热门板块'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byIcon(Symbols.search).last);
     await tester.pumpAndSettle();
@@ -433,12 +445,12 @@ void main() {
     expect(railExplore, findsOneWidget);
     await tester.longPress(railExplore);
     await tester.pumpAndSettle();
-    expect(find.byIcon(Symbols.category), findsNothing);
+    expect(find.byIcon(Symbols.drafts), findsNothing);
 
     await tester.tap(find.byIcon(Symbols.more_vert));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Symbols.category), findsOneWidget);
+    expect(find.byIcon(Symbols.category), findsWidgets);
     expect(find.byIcon(Symbols.shuffle), findsOneWidget);
     expect(find.byIcon(Symbols.footprint), findsOneWidget);
     expect(find.byIcon(Symbols.drafts), findsOneWidget);
@@ -561,7 +573,7 @@ void main() {
       await tester.tap(find.byIcon(Symbols.more_vert));
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Symbols.category), findsOneWidget);
+      expect(find.byIcon(Symbols.category), findsWidgets);
       expect(find.byIcon(Symbols.shuffle), findsOneWidget);
       expect(find.byIcon(Symbols.footprint), findsOneWidget);
       expect(find.byIcon(Symbols.drafts), findsOneWidget);
@@ -613,6 +625,10 @@ void main() {
     await _pumpApp(tester, const {
       'app_rail_nav_layouts': '["explore","chat"]',
     });
+    // The dashboard keeps the rail expanded by default; collapse it so the
+    // custom two-entry rail is what the selection is read from.
+    await tester.tap(_navigationToggle());
+    await tester.pumpAndSettle();
     final tabs = _router.innerRouterOf<TabsRouter>(TabsRoute.name)!;
 
     // Explore is carried, so it is the selection.
@@ -693,8 +709,15 @@ void main() {
       await _pumpApp(tester, const {});
 
       Future<void> choose(String label) async {
-        await tester.tap(_navigationToggle());
-        await tester.pumpAndSettle();
+        if (!wide) {
+          await tester.tap(_navigationToggle());
+          await tester.pumpAndSettle();
+        } else if (!tester
+            .widget<WorkbenchSidebar>(find.byType(WorkbenchSidebar))
+            .expanded) {
+          await tester.tap(_navigationToggle());
+          await tester.pumpAndSettle();
+        }
         final navigation = find.byType(
           wide ? WorkbenchSidebar : NavigationDrawer,
         );

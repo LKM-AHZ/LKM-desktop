@@ -220,29 +220,41 @@ class _CompactMiniAppsPanel extends ConsumerWidget {
                 child: Icon(Symbols.apps, size: 17, color: palette.accent),
               ),
               const SizedBox(width: 9),
-              Text(
-                'miniApps.title'.tr(),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: palette.ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  height: 1.3,
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'miniApps.title'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: palette.ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        'home.miniAppsCommon'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: TextStyle(
+                          color: palette.faint,
+                          fontSize: 9.3,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  'home.miniAppsCommon'.tr(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: palette.faint,
-                    fontSize: 9.3,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-              const Spacer(),
+              const SizedBox(width: 8),
               InkWell(
                 key: const ValueKey('dashboard-manage-mini-apps'),
                 onTap: () => context.router.pushPath('/mini-apps'),
@@ -910,7 +922,7 @@ class _GuestWelcomeCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 7),
+                const SizedBox(height: 6),
                 Text(
                   'home.guestCardBody'.tr(),
                   maxLines: 2,
@@ -921,46 +933,51 @@ class _GuestWelcomeCard extends StatelessWidget {
                     height: 1.65,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    for (final (icon, label) in traits)
-                      Container(
-                        height: 23,
-                        padding: const EdgeInsetsDirectional.only(
-                          start: 6,
-                          end: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.panel.withValues(alpha: .7),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: palette.isDark
-                                ? palette.line
-                                : const Color(0xFFC4DAD1),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final (index, (icon, label)) in traits.indexed) ...[
+                        if (index > 0) const SizedBox(width: 6),
+                        Container(
+                          height: 23,
+                          padding: const EdgeInsetsDirectional.only(
+                            start: 6,
+                            end: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.panel.withValues(alpha: .7),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: palette.isDark
+                                  ? palette.line
+                                  : const Color(0xFFC4DAD1),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(icon, size: 13, color: palette.accent),
+                              const SizedBox(width: 4),
+                              Text(
+                                label,
+                                style: TextStyle(
+                                  color: palette.muted,
+                                  fontSize: 10.3,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(icon, size: 13, color: palette.accent),
-                            const SizedBox(width: 4),
-                            Text(
-                              label,
-                              style: TextStyle(
-                                color: palette.muted,
-                                fontSize: 10.3,
-                                height: 1.1,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
+                      ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 9),
+                const SizedBox(height: 7),
                 Material(
                   color: primary,
                   borderRadius: BorderRadius.circular(10),

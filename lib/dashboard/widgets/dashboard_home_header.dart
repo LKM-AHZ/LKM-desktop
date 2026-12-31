@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/community/pods/user_pod.dart';
 import 'package:island/core/theme/workbench_theme.dart';
 import 'package:island/dashboard/widgets/weather.dart';
+import 'package:island/shared/widgets/page_app_bar.dart';
 import 'package:island/route.gr.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,8 +68,12 @@ class DashboardHomeHeader extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
+                if (SolDrawerButton.isShownIn(context)) ...[
+                  const SolDrawerButton(),
+                  const SizedBox(width: 4),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,7 +155,13 @@ class DashboardHomeHeader extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                compactTools,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: compactTools,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 3),

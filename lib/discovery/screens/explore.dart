@@ -22,6 +22,7 @@ import 'package:island/route.gr.dart';
 import 'package:island/shared/widgets/app_scaffold.dart';
 import 'package:island/shared/widgets/attention_modal.dart';
 import 'package:island/shared/widgets/create_content_menu.dart';
+import 'package:island/shared/widgets/page_app_bar.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -701,6 +702,78 @@ class _DraggableCreateFabState extends State<_DraggableCreateFab> {
 // Header pieces
 // ---------------------------------------------------------------------------
 
+/// Opens the explore entrances sheet (categories/tags, shuffle, footprints,
+/// and draft box). Both the desktop and mobile headers expose the same entry.
+void _showExploreEntrancesSheet(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    showDragHandle: false,
+    constraints: const BoxConstraints(maxWidth: 480),
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+              child: Text(
+                'explore'.tr(),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: const Icon(Symbols.category),
+              title: Text('categoriesAndTags'.tr()),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.router.push(PostCategoriesListRoute());
+              },
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: const Icon(Symbols.shuffle),
+              title: Text('postShuffle'.tr()),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.router.push(const PostShuffleRoute());
+              },
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: const Icon(Symbols.footprint),
+              title: Text('browseFootprints'.tr()),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.router.push(const BookmarksRoute());
+              },
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: const Icon(Symbols.drafts),
+              title: Text('draftBox'.tr()),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.router.push(const DraftBoxRoute());
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _exploreEntrancesButton(BuildContext context) => IconButton(
+  icon: const Icon(Symbols.more_vert),
+  tooltip: 'more'.tr(),
+  onPressed: () => _showExploreEntrancesSheet(context),
+);
+
 class _DesktopPageHead extends StatelessWidget {
   const _DesktopPageHead({required this.itemCount});
   final int itemCount;
@@ -781,6 +854,7 @@ class _DesktopPageHead extends StatelessWidget {
               ],
             ),
           ),
+        _exploreEntrancesButton(context),
       ],
     );
   }
@@ -804,6 +878,7 @@ class _MobileAppBar extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (SolDrawerButton.isShownIn(context)) const SolDrawerButton(),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -856,6 +931,8 @@ class _MobileAppBar extends StatelessWidget {
             tooltip: 'notifications'.tr(),
             showDot: true,
           ),
+          const SizedBox(width: 4),
+          _exploreEntrancesButton(context),
         ],
       ),
     );

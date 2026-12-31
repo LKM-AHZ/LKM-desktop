@@ -289,13 +289,17 @@ class _MoreCommunitySections extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(
-                  'home.moreCommunityTitle'.tr(),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: palette.ink,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    height: 1.4,
+                Flexible(
+                  child: Text(
+                    'home.moreCommunityTitle'.tr(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: palette.ink,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      height: 1.4,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -310,33 +314,43 @@ class _MoreCommunitySections extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (showChips)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final (index, id) in ids.indexed) ...[
-                        if (index > 0) const SizedBox(width: 6),
-                        Container(
-                          height: 23,
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(horizontal: 9),
-                          decoration: BoxDecoration(
-                            color: palette.panel.withValues(alpha: .65),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: palette.line),
-                          ),
-                          child: Text(
-                            '${'${index + 1}'.padLeft(2, '0')} ${labels[id] ?? id}',
-                            style: TextStyle(
-                              color: palette.muted,
-                              fontSize: 10,
-                              height: 1.1,
+                if (showChips) ...[
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      reverse: true,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final (index, id) in ids.indexed) ...[
+                            if (index > 0) const SizedBox(width: 6),
+                            Container(
+                              height: 23,
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.panel.withValues(alpha: .65),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: palette.line),
+                              ),
+                              child: Text(
+                                '${'${index + 1}'.padLeft(2, '0')} ${labels[id] ?? id}',
+                                style: TextStyle(
+                                  color: palette.muted,
+                                  fontSize: 10,
+                                  height: 1.1,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
-                    ],
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 13),

@@ -98,7 +98,7 @@ void main() {
     test('group chat includes room picture URL and word avatar fallback', () {
       final room = _makeRoom(
         id: 'group-1',
-        name: 'LKM Team',
+        name: 'Phientist Team',
         type: 0,
         picture: const SnCloudFileReference(
           id: 'pic-group-1',
@@ -117,10 +117,10 @@ void main() {
       );
 
       expect(payload['roomId'], 'group-1');
-      expect(payload['displayName'], 'LKM Team');
+      expect(payload['displayName'], 'Phientist Team');
       expect(payload['isDirect'], isFalse);
       expect(payload['roomPictureUrl'], '$serverUrl/api/v1/files/pic-group-1/preview');
-      expect(payload['avatarFallbackText'], 'ST');
+      expect(payload['avatarFallbackText'], 'PT');
       expect(payload['recipientPictureUrl'], isNull);
     });
 

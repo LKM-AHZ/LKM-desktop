@@ -250,38 +250,51 @@ class _CompactCommunitySpotlight extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              'home.communityTitle'.tr(),
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: palette.ink,
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -.05,
-                height: 1.35,
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      'home.communityTitle'.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: palette.ink,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.05,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                  if (updates > 0) ...[
+                    const SizedBox(width: 7),
+                    Container(
+                      height: 21,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: palette.panel.withValues(alpha: .62),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: palette.line),
+                      ),
+                      child: Text(
+                        'home.communityUpdates'.tr(args: ['$updates']),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: palette.muted,
+                          fontSize: 8.9,
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            if (updates > 0) ...[
-              const SizedBox(width: 7),
-              Container(
-                height: 21,
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: palette.panel.withValues(alpha: .62),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: palette.line),
-                ),
-                child: Text(
-                  'home.communityUpdates'.tr(args: ['$updates']),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: palette.muted,
-                    fontSize: 8.9,
-                    height: 1.1,
-                  ),
-                ),
-              ),
-            ],
-            const Spacer(),
+            const SizedBox(width: 8),
             InkWell(
               key: const ValueKey('dashboard-enter-community'),
               onTap: onEnterCommunity,

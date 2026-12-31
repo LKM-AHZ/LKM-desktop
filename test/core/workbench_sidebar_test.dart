@@ -75,49 +75,54 @@ void main() {
       var accounts = 0;
       var projects = 0;
       var columns = 0;
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: EasyLocalization(
-            supportedLocales: const [Locale('zh')],
-            startLocale: const Locale('zh'),
-            saveLocale: false,
-            path: 'assets/i18n',
-            child: Builder(
-              builder: (context) => MaterialApp(
-                locale: context.locale,
-                supportedLocales: context.supportedLocales,
-                localizationsDelegates: context.localizationDelegates,
-                theme: createAppTheme(
-                  dark ? Brightness.dark : Brightness.light,
-                  container.read(appSettingsProvider),
-                ),
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(
-                    context,
-                  ).copyWith(textScaler: TextScaler.linear(scale)),
-                  child: child!,
-                ),
-                home: Scaffold(
-                  body: Align(
-                    alignment: Alignment.centerLeft,
-                    child: SizedBox(
-                      width: expanded
-                          ? WorkbenchSidebar.expandedWidth
-                          : WorkbenchSidebar.collapsedWidth,
-                      child: WorkbenchSidebar(
-                        expanded: expanded,
-                        destinations: destinations,
-                        selectedIndex: 0,
-                        signedIn: true,
-                        displayName: '林间观测者',
-                        handle: 'linjian',
-                        unreadChatCount: 4,
-                        onSelect: (index) => selected = index,
-                        onToggle: () => toggles++,
-                        onAccount: () => accounts++,
-                        onOpenProjects: () => projects++,
-                        onOpenColumns: () => columns++,
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: EasyLocalization(
+              supportedLocales: const [Locale('zh')],
+              startLocale: const Locale('zh'),
+              saveLocale: false,
+              path: 'assets/i18n',
+              child: Builder(
+                builder: (context) => MaterialApp(
+                  locale: context.locale,
+                  supportedLocales: context.supportedLocales,
+                  localizationsDelegates: [
+                    ...context.localizationDelegates,
+                    ...GlobalMaterialLocalizations.delegates,
+                  ],
+                  theme: createAppTheme(
+                    dark ? Brightness.dark : Brightness.light,
+                    container.read(appSettingsProvider),
+                  ),
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: TextScaler.linear(scale)),
+                    child: child!,
+                  ),
+                  home: Scaffold(
+                    body: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: expanded
+                            ? WorkbenchSidebar.expandedWidth
+                            : WorkbenchSidebar.collapsedWidth,
+                        child: WorkbenchSidebar(
+                          expanded: expanded,
+                          destinations: destinations,
+                          selectedIndex: 0,
+                          signedIn: true,
+                          displayName: '林间观测者',
+                          handle: 'linjian',
+                          unreadChatCount: 4,
+                          onSelect: (index) => selected = index,
+                          onToggle: () => toggles++,
+                          onAccount: () => accounts++,
+                          onOpenProjects: () => projects++,
+                          onOpenColumns: () => columns++,
+                        ),
                       ),
                     ),
                   ),
@@ -125,8 +130,9 @@ void main() {
               ),
             ),
           ),
-        ),
-      );
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.tap(find.byKey(const ValueKey('workbench-nav-explore')));

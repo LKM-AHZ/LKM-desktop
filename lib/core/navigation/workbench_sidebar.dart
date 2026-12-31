@@ -80,6 +80,7 @@ class WorkbenchSidebar extends StatelessWidget {
               activeId,
               badge: unreadChatCount > 0 ? '$unreadChatCount' : null,
             ),
+          if (byId['library'] != null) _entryFor(byId['library']!, activeId),
         ];
         final createEntries = <_SidebarEntry>[
           if (onOpenProjects != null)

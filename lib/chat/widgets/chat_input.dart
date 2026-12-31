@@ -1,3 +1,4 @@
+import 'package:island/shared/widgets/app_animated_size.dart';
 import 'package:island/core/api/file_upload_service.dart';
 import 'package:island/chat/widgets/chat_share_picker.dart';
 import "dart:async";
@@ -2372,7 +2373,7 @@ class ChatInput extends HookConsumerWidget {
                       )
                     : const SizedBox.shrink(key: ValueKey('no-action')),
               ),
-              AnimatedSize(
+              AppAnimatedSize(
                 duration: reduceMotion
                     ? Duration.zero
                     : const Duration(milliseconds: 160),

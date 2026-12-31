@@ -112,7 +112,10 @@ void main() {
     tester,
   ) async {
     final container = await _memberContainer();
-    await tester.pumpWidget(_wrap(container, const DashboardIdentityCard()));
+    await tester.runAsync(() async {
+      await tester.pumpWidget(_wrap(container, const DashboardIdentityCard()));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
@@ -157,7 +160,10 @@ void main() {
       ],
     );
     addTearDown(guest.dispose);
-    await tester.pumpWidget(_wrap(guest, const DashboardIdentityCard()));
+    await tester.runAsync(() async {
+      await tester.pumpWidget(_wrap(guest, const DashboardIdentityCard()));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

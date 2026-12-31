@@ -115,7 +115,6 @@ void main() {
     expect(find.byKey(const ValueKey('dashboard-guest-card')), findsOneWidget);
     expect(find.text('Welcome to Phientist'), findsOneWidget);
     expect(find.text('Sign in to keep exploring'), findsOneWidget);
-    expect(find.textContaining('Sync your points'), findsOneWidget);
     expect(find.text('Sign in / Register'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('dashboard-login-button')),

@@ -48,6 +48,10 @@ class StartupSplashView extends StatelessWidget {
                 : compact
                 ? 164.0
                 : 240.0;
+            // The wordmark already carries the brand name; skip a translation
+            // that simply repeats it (English) instead of printing it twice.
+            final brandName = 'startupBrandName'.tr();
+            final showBrandSubtitle = brandName != 'Phientist';
 
             final illustration = SizedBox.square(
               dimension: illustrationSize,
@@ -135,15 +139,17 @@ class StartupSplashView extends StatelessWidget {
                                   letterSpacing: 1.5,
                                 ),
                               ),
-                              const SizedBox(width: SolSpace.md),
-                              Flexible(
-                                child: Text(
-                                  'startupBrandName'.tr(),
-                                  style: type.bodyMedium?.copyWith(
-                                    color: colors.onSurfaceVariant,
+                              if (showBrandSubtitle) ...[
+                                const SizedBox(width: SolSpace.md),
+                                Flexible(
+                                  child: Text(
+                                    brandName,
+                                    style: type.bodyMedium?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                           Padding(

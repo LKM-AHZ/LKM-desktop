@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/shared/widgets/app_animated_size.dart';
 import 'package:island/chat/pods/chat_room_state.dart';
 import 'package:island/chat/widgets/message_item.dart';
 import 'package:island/data/message.dart';
@@ -130,7 +131,7 @@ class MessageItemWrapper extends HookConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              AnimatedSize(
+              AppAnimatedSize(
                 duration: animDuration,
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.centerLeft,

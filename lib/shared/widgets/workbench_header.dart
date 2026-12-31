@@ -380,7 +380,7 @@ class WorkbenchBrand extends StatelessWidget {
       width: expanded ? 228 : 80,
       height: 84,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: expanded ? 20 : 22),
+        padding: EdgeInsets.symmetric(horizontal: expanded ? 20 : 18),
         child: Row(
           children: [
             Container(
