@@ -373,34 +373,41 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       return AppScaffold(
         isNoBackground: true,
         body: LayoutBuilder(
-          builder: (context, constraints) => Stack(
-            children: [
-              Positioned.fill(
-                child: ColoredBox(
-                  color: ExplorePalette.bg,
-                  child: _buildFeedScroll(
-                    context,
-                    mobile: true,
-                    signedIn: signedIn,
-                    state: state,
-                    feedAsync: feedAsync,
-                    items: items,
-                    visible: visible,
-                    boards: boards,
-                    boardTitles: boardTitles,
-                    activeCount: activeCount,
-                    hasQuickFilters: hasQuickFilters,
-                    hasAnyFilter: hasAnyFilter,
+          builder: (context, constraints) {
+            final bottomClearance = MediaQuery.paddingOf(context).bottom;
+            final fabHeight = (constraints.maxHeight - bottomClearance).clamp(
+              0.0,
+              double.infinity,
+            );
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: ExplorePalette.bg,
+                    child: _buildFeedScroll(
+                      context,
+                      mobile: true,
+                      signedIn: signedIn,
+                      state: state,
+                      feedAsync: feedAsync,
+                      items: items,
+                      visible: visible,
+                      boards: boards,
+                      boardTitles: boardTitles,
+                      activeCount: activeCount,
+                      hasQuickFilters: hasQuickFilters,
+                      hasAnyFilter: hasAnyFilter,
+                    ),
                   ),
                 ),
-              ),
-              ExploreCreateFab(
-                bounds: Size(constraints.maxWidth, constraints.maxHeight),
-                preferences: preferences,
-                onPick: _openCreateContent,
-              ),
-            ],
-          ),
+                ExploreCreateFab(
+                  bounds: Size(constraints.maxWidth, fabHeight.toDouble()),
+                  preferences: preferences,
+                  onPick: _openCreateContent,
+                ),
+              ],
+            );
+          },
         ),
       );
     }
