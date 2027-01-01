@@ -4,16 +4,17 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/api/columns_api.dart' show ColumnSummary;
 import 'package:island/core/api/content_api.dart';
 import 'package:island/core/network.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/core/theme.dart';
 import 'package:island/accounts/pods/account_pod.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
+import 'package:island/hub/pods/hub_pod.dart' show columnsProvider;
 import 'package:island/shared/widgets/content/cloud_files.dart';
 import 'package:island/shared/widgets/layouts/sheet_scaffold.dart';
 import 'package:island/posts/pods/post_categories.dart';
-import 'package:island/posts/pods/post_collections.dart';
 import 'package:island/posts/screens/post_detail.dart'
     show contentBoardsProvider;
 import 'package:island/posts/widgets/compose/compose_settings_sheet.dart';
@@ -324,18 +325,24 @@ class ComposeAudienceBar extends HookConsumerWidget {
     );
   }
 
-  static String _collectionName(SnPostCollection collection) {
-    final name = collection.name?.trim() ?? '';
-    return name.isEmpty ? collection.slug : name;
+  static String _columnTitle(ColumnSummary column) {
+    final title = column.title.trim();
+    return title.isEmpty ? (column.slug ?? column.id) : title;
+  }
+
+  static String _columnSubtitle(ColumnSummary column) {
+    final description = column.description.trim();
+    return description.isNotEmpty ? description : '@${column.slug}';
   }
 
   Future<void> _showColumnSheet(
     BuildContext anchorContext,
     BuildContext context,
-    ComposeState state,
-    List<SnPostCollection> collections,
-    bool loading,
-  ) async {
+    ComposeState state, {
+    required List<ColumnSummary> joinableColumns,
+    required List<ColumnSummary> appliableColumns,
+    required bool loading,
+  }) async {
     if (isWideScreen(context)) {
       await showComposeAnchoredPanel<void>(
         anchorContext: anchorContext,
@@ -343,7 +350,8 @@ class ComposeAudienceBar extends HookConsumerWidget {
         height: 620,
         builder: (panelContext) => _ColumnPanelBody(
           state: state,
-          collections: collections,
+          joinableColumns: joinableColumns,
+          appliableColumns: appliableColumns,
           loading: loading,
           showHeader: true,
           onDone: () => Navigator.of(panelContext).pop(),
@@ -360,10 +368,7 @@ class ComposeAudienceBar extends HookConsumerWidget {
           final theme = Theme.of(sheetContext);
           final colorScheme = theme.colorScheme;
           final mode = state.columnMode.value;
-          final selectedJoinId = state.collectionIds.value.isNotEmpty
-              ? state.collectionIds.value.first
-              : null;
-          final selectedApplyId = state.columnApplyId.value;
+          final selectedColumnId = state.columnApplyId.value;
           final labelStyle = theme.textTheme.labelMedium?.copyWith(
             color: colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w600,
@@ -371,18 +376,19 @@ class ComposeAudienceBar extends HookConsumerWidget {
 
           void selectMode(ColumnParticipationMode next) {
             state.columnMode.value = next;
-            if (next == ColumnParticipationMode.joinExisting) {
-              state.columnApplyId.value = null;
-            } else if (next == ColumnParticipationMode.apply) {
-              state.collectionIds.value = const [];
-            }
+            // 两个模式共用 columnApplyId 存目标专栏；切模式清掉，避免跨列表误选。
+            state.columnApplyId.value = null;
             setSheetState(() {});
           }
+
+          final listForMode = mode == ColumnParticipationMode.joinExisting
+              ? joinableColumns
+              : appliableColumns;
 
           final footerText = switch (mode) {
             ColumnParticipationMode.none => 'composeColumnNoneDesc'.tr(),
             ColumnParticipationMode.joinExisting =>
-              selectedJoinId == null
+              selectedColumnId == null
                   ? 'composeColumnJoinListTitle'.tr()
                   : 'composeColumnJoinFooter'.tr(),
             ColumnParticipationMode.apply => 'composeColumnApplyFooter'.tr(),
@@ -461,7 +467,7 @@ class ComposeAudienceBar extends HookConsumerWidget {
                             padding: EdgeInsets.all(24),
                             child: Center(child: CircularProgressIndicator()),
                           )
-                        else if (collections.isEmpty)
+                        else if (listForMode.isEmpty)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             child: Text(
@@ -472,26 +478,14 @@ class ComposeAudienceBar extends HookConsumerWidget {
                             ),
                           )
                         else
-                          for (final collection in collections)
+                          for (final column in listForMode)
                             _SelectionTile(
                               icon: Symbols.layers,
-                              title: _collectionName(collection),
-                              subtitle:
-                                  (collection.description?.trim().isNotEmpty ??
-                                      false)
-                                  ? collection.description!.trim()
-                                  : '@${collection.slug}',
-                              selected:
-                                  mode == ColumnParticipationMode.joinExisting
-                                  ? selectedJoinId == collection.id
-                                  : selectedApplyId == collection.id,
+                              title: _columnTitle(column),
+                              subtitle: _columnSubtitle(column),
+                              selected: selectedColumnId == column.id,
                               onTap: () {
-                                if (mode ==
-                                    ColumnParticipationMode.joinExisting) {
-                                  state.collectionIds.value = [collection.id];
-                                } else {
-                                  state.columnApplyId.value = collection.id;
-                                }
+                                state.columnApplyId.value = column.id;
                                 setSheetState(() {});
                               },
                             ),
@@ -601,7 +595,6 @@ class ComposeAudienceBar extends HookConsumerWidget {
     final columnMode = useValueListenable(state.columnMode);
     final columnApplyId = useValueListenable(state.columnApplyId);
     final currentCategories = useValueListenable(state.categories);
-    final collectionIds = useValueListenable(state.collectionIds);
 
     final isIndividualPublisher = publisher?.type == 0;
     final isArticle = state.postType == 1;
@@ -622,21 +615,17 @@ class ComposeAudienceBar extends HookConsumerWidget {
     final categoriesLoading =
         categoriesAsync.isLoading && !categoriesAsync.hasValue;
 
-    final publisherName = publisher?.name;
-    final collectionsAsync = publisherName != null && publisherName.isNotEmpty
-        ? ref.watch(
-            publisherCollectionsProvider((
-              name: publisherName,
-              personal: isIndividualPublisher,
-            )),
-          )
-        : null;
-    final collections = collectionsAsync?.value ?? const <SnPostCollection>[];
-    final collectionsLoading =
-        collectionsAsync != null &&
-        collectionsAsync.isLoading &&
-        !collectionsAsync.hasValue;
-    final collectionsLoaded = !collectionsLoading;
+    // 共创专栏数据源：columns 域的专栏列表（含 ownerId，用于区分我的/可投稿）。
+    final me = ref.watch(userInfoProvider).value;
+    final columnsAsync = ref.watch(columnsProvider);
+    final allColumns = columnsAsync.value?.items ?? const <ColumnSummary>[];
+    final columnsLoading = columnsAsync.isLoading && !columnsAsync.hasValue;
+    final myColumns = me == null
+        ? const <ColumnSummary>[]
+        : allColumns.where((c) => c.ownerId == me.id).toList(growable: false);
+    final appliableColumns = me == null
+        ? allColumns
+        : allColumns.where((c) => c.ownerId != me.id).toList(growable: false);
 
     final currentCategory = currentCategories.isNotEmpty
         ? currentCategories.first
@@ -644,19 +633,19 @@ class ComposeAudienceBar extends HookConsumerWidget {
     final selectedBoardTitle = boardId == null
         ? null
         : boards.where((b) => b.id == boardId).map((b) => b.title).firstOrNull;
-    final joinId = collectionIds.isNotEmpty ? collectionIds.first : null;
-    final joinName = joinId == null || !collectionsLoaded
+    final joinId = columnMode == ColumnParticipationMode.joinExisting
+        ? columnApplyId
+        : null;
+    final joinName = joinId == null
         ? null
-        : collections
-              .where((c) => c.id == joinId)
-              .map(_collectionName)
-              .firstOrNull;
-    final applyName = columnApplyId == null || !collectionsLoaded
-        ? null
-        : collections
+        : allColumns.where((c) => c.id == joinId).map(_columnTitle).firstOrNull;
+    final applyName = columnMode == ColumnParticipationMode.apply &&
+            columnApplyId != null
+        ? allColumns
               .where((c) => c.id == columnApplyId)
-              .map(_collectionName)
-              .firstOrNull;
+              .map(_columnTitle)
+              .firstOrNull
+        : null;
     final columnLabel = switch (columnMode) {
       ColumnParticipationMode.none => 'composeColumn'.tr(),
       ColumnParticipationMode.joinExisting =>
@@ -792,8 +781,9 @@ class ComposeAudienceBar extends HookConsumerWidget {
                 pillContext,
                 context,
                 state,
-                collections,
-                collectionsLoading,
+                joinableColumns: myColumns,
+                appliableColumns: appliableColumns,
+                loading: columnsLoading,
               ),
               child: _MetadataPill(
                 icon: Icon(
@@ -1393,14 +1383,16 @@ class _MetadataPill extends StatelessWidget {
 class _ColumnPanelBody extends StatefulWidget {
   const _ColumnPanelBody({
     required this.state,
-    required this.collections,
+    required this.joinableColumns,
+    required this.appliableColumns,
     required this.loading,
     required this.showHeader,
     required this.onDone,
   });
 
   final ComposeState state;
-  final List<SnPostCollection> collections;
+  final List<ColumnSummary> joinableColumns;
+  final List<ColumnSummary> appliableColumns;
   final bool loading;
   final bool showHeader;
   final VoidCallback onDone;
@@ -1415,21 +1407,14 @@ class _ColumnPanelBodyState extends State<_ColumnPanelBody> {
   void _selectMode(ColumnParticipationMode next) {
     setState(() {
       state.columnMode.value = next;
-      if (next == ColumnParticipationMode.joinExisting) {
-        state.columnApplyId.value = null;
-      } else if (next == ColumnParticipationMode.apply) {
-        state.collectionIds.value = const [];
-      }
+      // 两个模式共用 columnApplyId 存目标专栏；切模式清掉，避免跨列表误选。
+      state.columnApplyId.value = null;
     });
   }
 
-  void _selectCollection(SnPostCollection collection) {
+  void _selectColumn(ColumnSummary column) {
     setState(() {
-      if (state.columnMode.value == ColumnParticipationMode.joinExisting) {
-        state.collectionIds.value = [collection.id];
-      } else {
-        state.columnApplyId.value = collection.id;
-      }
+      state.columnApplyId.value = column.id;
     });
   }
 
@@ -1437,10 +1422,10 @@ class _ColumnPanelBodyState extends State<_ColumnPanelBody> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final mode = state.columnMode.value;
-    final selectedJoinId = state.collectionIds.value.isNotEmpty
-        ? state.collectionIds.value.first
-        : null;
-    final selectedApplyId = state.columnApplyId.value;
+    final selectedColumnId = state.columnApplyId.value;
+    final listForMode = mode == ColumnParticipationMode.joinExisting
+        ? widget.joinableColumns
+        : widget.appliableColumns;
     final labelStyle = theme.textTheme.labelMedium?.copyWith(
       color: EditorV9Palette.muted,
       fontWeight: FontWeight.w700,
@@ -1450,7 +1435,7 @@ class _ColumnPanelBodyState extends State<_ColumnPanelBody> {
     final footerText = switch (mode) {
       ColumnParticipationMode.none => 'composeColumnNoneDesc'.tr(),
       ColumnParticipationMode.joinExisting =>
-        selectedJoinId == null
+        selectedColumnId == null
             ? 'composeColumnJoinListTitle'.tr()
             : 'composeColumnJoinFooter'.tr(),
       ColumnParticipationMode.apply => 'composeColumnApplyFooter'.tr(),
@@ -1573,7 +1558,7 @@ class _ColumnPanelBodyState extends State<_ColumnPanelBody> {
                     padding: EdgeInsets.all(24),
                     child: Center(child: CircularProgressIndicator()),
                   )
-                else if (widget.collections.isEmpty)
+                else if (listForMode.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     child: Text(
@@ -1584,18 +1569,13 @@ class _ColumnPanelBodyState extends State<_ColumnPanelBody> {
                     ),
                   )
                 else
-                  for (final collection in widget.collections)
+                  for (final column in listForMode)
                     _SelectionTile(
                       icon: Symbols.layers,
-                      title: ComposeAudienceBar._collectionName(collection),
-                      subtitle:
-                          (collection.description?.trim().isNotEmpty ?? false)
-                          ? collection.description!.trim()
-                          : '@${collection.slug}',
-                      selected: mode == ColumnParticipationMode.joinExisting
-                          ? selectedJoinId == collection.id
-                          : selectedApplyId == collection.id,
-                      onTap: () => _selectCollection(collection),
+                      title: ComposeAudienceBar._columnTitle(column),
+                      subtitle: ComposeAudienceBar._columnSubtitle(column),
+                      selected: selectedColumnId == column.id,
+                      onTap: () => _selectColumn(column),
                     ),
               ],
               if (mode == ColumnParticipationMode.apply) ...[

@@ -20,6 +20,7 @@ const String _columnPostsQuery =
 class ColumnSummary {
   const ColumnSummary({
     required this.id,
+    required this.ownerId,
     required this.title,
     required this.description,
     required this.authorName,
@@ -35,6 +36,7 @@ class ColumnSummary {
   });
 
   final String id;
+  final String ownerId;
   final String title;
   final String description;
   final String authorName;
@@ -52,6 +54,7 @@ class ColumnSummary {
     final tags = json['tags'];
     return ColumnSummary(
       id: '${json['id'] ?? ''}',
+      ownerId: '${json['ownerId'] ?? ''}',
       title: '${json['title'] ?? ''}',
       description: '${json['description'] ?? ''}',
       authorName: '${json['authorName'] ?? ''}',

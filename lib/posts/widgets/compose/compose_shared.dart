@@ -76,9 +76,8 @@ class ComposeState {
   final ValueNotifier<List<SnAccount>> coauthors;
   // 关联板块（content.boards.id；可空 = 不关联）
   final ValueNotifier<String?> boardId;
-  // 共创专栏（columns.id；可空 = 不挂专栏，随发布 payload 提交）
-  final ValueNotifier<String?> columnId;
-  // Optional co-created column participation for articles (draft meta only).
+  // 共创专栏参与（columns.id）：join_existing 直接挂专栏，apply 投稿待审。
+  // 唯一专栏状态；发布 payload 以 column_mode/column_apply_id/column_apply_note 提交。
   final ValueNotifier<ColumnParticipationMode> columnMode;
   final ValueNotifier<String?> columnApplyId;
   final TextEditingController columnApplyNoteController;
@@ -135,7 +134,6 @@ class ComposeState {
     List<String>? collectionIds,
     List<SnAccount>? coauthors,
     String? boardId,
-    String? columnId,
     ColumnParticipationMode columnMode = ColumnParticipationMode.none,
     String? columnApplyId,
     String columnApplyNote = '',
@@ -143,7 +141,6 @@ class ComposeState {
        thumbnailId = ValueNotifier<String?>(thumbnailId),
        coauthors = ValueNotifier<List<SnAccount>>(coauthors ?? []),
        boardId = ValueNotifier<String?>(boardId),
-       columnId = ValueNotifier<String?>(columnId),
        columnMode = ValueNotifier<ColumnParticipationMode>(columnMode),
        columnApplyId = ValueNotifier<String?>(columnApplyId),
        columnApplyNoteController = TextEditingController(text: columnApplyNote),
@@ -340,7 +337,6 @@ class ComposeSubmissionSnapshot {
   final List<String> collectionIds;
   final List<String> coauthorIds;
   final String? boardId;
-  final String? columnId;
   final ColumnParticipationMode columnMode;
   final String? columnApplyId;
   final String columnApplyNote;
@@ -372,7 +368,6 @@ class ComposeSubmissionSnapshot {
     required this.collectionIds,
     required this.coauthorIds,
     required this.boardId,
-    required this.columnId,
     this.columnMode = ColumnParticipationMode.none,
     this.columnApplyId,
     this.columnApplyNote = '',
@@ -430,6 +425,13 @@ class ComposeLogic {
     return ColumnParticipationMode.none;
   }
 
+  /// 与后端 ``posts`` schema 的 ``column_mode`` 契约对齐的 wire 名。
+  static String columnModeApi(ColumnParticipationMode mode) => switch (mode) {
+    ColumnParticipationMode.none => 'none',
+    ColumnParticipationMode.joinExisting => 'join_existing',
+    ColumnParticipationMode.apply => 'apply',
+  };
+
   /// Posts and articles must carry a category before they can be published.
   /// Linked blogs keep their own organization/URL rules and stay unchanged.
   static bool requiresCategory(ComposeState state) =>
@@ -480,11 +482,16 @@ class ComposeLogic {
         <String>[];
     final meta = originalPost?.meta;
     final storedColumnMode = meta?['column_mode'];
-    final columnMode = storedColumnMode == null
-        ? (collectionIds.isNotEmpty
+    // 统一专栏状态推导：草稿 meta 的 column_mode 优先；主时期的旧稿件把专栏
+    // 存在 post.column_id 上，映射为 joinExisting 以便继续编辑。
+    final storedColumnId = originalPost?.columnId;
+    final columnMode = storedColumnMode != null
+        ? _parseColumnMode(storedColumnMode)
+        : (storedColumnId != null
               ? ColumnParticipationMode.joinExisting
-              : ColumnParticipationMode.none)
-        : _parseColumnMode(storedColumnMode);
+              : ColumnParticipationMode.none);
+    final columnApplyId =
+        meta?['column_apply_id'] as String? ?? storedColumnId;
 
     return ComposeState(
       attachments: ValueNotifier<List<UniversalFile>>(
@@ -528,9 +535,8 @@ class ComposeLogic {
       collectionIds: collectionIds,
       coauthors: List<SnAccount>.from(originalPost?.coauthors ?? const []),
       boardId: originalPost?.boardId ?? meta?['board_id'] as String?,
-      columnId: originalPost?.columnId,
       columnMode: columnMode,
-      columnApplyId: meta?['column_apply_id'] as String?,
+      columnApplyId: columnApplyId,
       columnApplyNote: '${meta?['column_apply_note'] ?? ''}',
     );
   }
@@ -545,11 +551,13 @@ class ComposeLogic {
         <String>[];
     final meta = draft.meta;
     final storedColumnMode = meta?['column_mode'];
-    final columnMode = storedColumnMode == null
-        ? (collectionIds.isNotEmpty
+    // 与 createState 相同的推导：meta column_mode 优先，旧稿件 column_id 回退。
+    final columnMode = storedColumnMode != null
+        ? _parseColumnMode(storedColumnMode)
+        : (draft.columnId != null
               ? ColumnParticipationMode.joinExisting
-              : ColumnParticipationMode.none)
-        : _parseColumnMode(storedColumnMode);
+              : ColumnParticipationMode.none);
+    final columnApplyId = meta?['column_apply_id'] as String? ?? draft.columnId;
 
     // Extract embeds from draft meta
     final embeds = (draft.meta?['embeds'] is List)
@@ -581,9 +589,8 @@ class ComposeLogic {
       collectionIds: collectionIds,
       coauthors: List<SnAccount>.from(draft.coauthors),
       boardId: draft.boardId,
-      columnId: draft.columnId,
       columnMode: columnMode,
-      columnApplyId: meta?['column_apply_id'] as String?,
+      columnApplyId: columnApplyId,
       columnApplyNote: '${meta?['column_apply_note'] ?? ''}',
     );
   }
@@ -617,14 +624,14 @@ class ComposeLogic {
     state.collectionIds.value = draftCollectionIds;
     state.coauthors.value = List<SnAccount>.from(draft.coauthors);
     state.boardId.value = draft.boardId;
-    state.columnId.value = draft.columnId;
     final storedColumnMode = draft.meta?['column_mode'];
-    state.columnMode.value = storedColumnMode == null
-        ? (draftCollectionIds.isNotEmpty
+    state.columnMode.value = storedColumnMode != null
+        ? _parseColumnMode(storedColumnMode)
+        : (draft.columnId != null
               ? ColumnParticipationMode.joinExisting
-              : ColumnParticipationMode.none)
-        : _parseColumnMode(storedColumnMode);
-    state.columnApplyId.value = draft.meta?['column_apply_id'] as String?;
+              : ColumnParticipationMode.none);
+    state.columnApplyId.value =
+        draft.meta?['column_apply_id'] as String? ?? draft.columnId;
     state.columnApplyNoteController.text =
         '${draft.meta?['column_apply_note'] ?? ''}';
     state.scheduledAt.value = scheduledTimeOf(draft);
@@ -670,7 +677,6 @@ class ComposeLogic {
       collectionIds: List<String>.from(state.collectionIds.value),
       coauthorIds: state.coauthors.value.map((e) => e.id).toList(),
       boardId: state.boardId.value,
-      columnId: state.columnId.value,
       columnMode: state.columnMode.value,
       columnApplyId: state.columnApplyId.value,
       columnApplyNote: state.columnApplyNoteController.text,
@@ -863,7 +869,10 @@ class ComposeLogic {
           .toList(),
       categories: state.categories.value,
       boardId: state.boardId.value,
-      columnId: state.columnId.value,
+      // 本地草稿沿用 SnPost.column_id 存「已加入」的专栏，restore 时映射回 joinExisting。
+      columnId: state.columnMode.value == ColumnParticipationMode.joinExisting
+          ? state.columnApplyId.value
+          : null,
       collections: [],
       embedView: state.embedView.value,
       createdAt: DateTime.now(),
@@ -941,7 +950,9 @@ class ComposeLogic {
           .toList(),
       categories: snapshot.categories,
       boardId: snapshot.boardId,
-      columnId: snapshot.columnId,
+      columnId: snapshot.columnMode == ColumnParticipationMode.joinExisting
+          ? snapshot.columnApplyId
+          : null,
       collections: [],
       embedView: snapshot.embedView,
       createdAt: DateTime.now(),
@@ -984,7 +995,12 @@ class ComposeLogic {
       if (state.coauthors.value.isNotEmpty)
         'coauthor_ids': state.coauthors.value.map((e) => e.id).toList(),
       if (state.boardId.value != null) 'board_id': state.boardId.value,
-      if (state.columnId.value != null) 'column_id': state.columnId.value,
+      // 专栏参与契约：mode 恒传，target/note 仅在参与时随附。
+      'column_mode': ComposeLogic.columnModeApi(state.columnMode.value),
+      if (state.columnApplyId.value != null)
+        'column_apply_id': state.columnApplyId.value,
+      if (state.columnApplyNoteController.text.isNotEmpty)
+        'column_apply_note': state.columnApplyNoteController.text,
       'drafted_at': now,
       'published_at': null,
     };
@@ -1893,7 +1909,11 @@ class ComposeLogic {
         if (state.coauthors.value.isNotEmpty)
           'coauthor_ids': state.coauthors.value.map((e) => e.id).toList(),
         if (state.boardId.value != null) 'board_id': state.boardId.value,
-        if (state.columnId.value != null) 'column_id': state.columnId.value,
+        'column_mode': ComposeLogic.columnModeApi(state.columnMode.value),
+        if (state.columnApplyId.value != null)
+          'column_apply_id': state.columnApplyId.value,
+        if (state.columnApplyNoteController.text.isNotEmpty)
+          'column_apply_note': state.columnApplyNoteController.text,
       };
 
       final effectivePayload = payload;
@@ -2261,7 +2281,11 @@ class ComposeLogic {
         if (snapshot.coauthorIds.isNotEmpty)
           'coauthor_ids': snapshot.coauthorIds,
         if (snapshot.boardId != null) 'board_id': snapshot.boardId,
-        if (snapshot.columnId != null) 'column_id': snapshot.columnId,
+        'column_mode': ComposeLogic.columnModeApi(snapshot.columnMode),
+        if (snapshot.columnApplyId != null)
+          'column_apply_id': snapshot.columnApplyId,
+        if (snapshot.columnApplyNote.isNotEmpty)
+          'column_apply_note': snapshot.columnApplyNote,
         if (snapshot.scheduledAtIso != null)
           'published_at': snapshot.scheduledAtIso
         else if (snapshot.publishNow)
@@ -2582,7 +2606,6 @@ class ComposeLogic {
     state.tags.dispose();
     state.categories.dispose();
     state.boardId.dispose();
-    state.columnId.dispose();
     state.embedView.dispose();
     state.embeds.dispose();
     state.thumbnailId.dispose();
