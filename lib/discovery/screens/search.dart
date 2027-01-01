@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
 import 'package:island/chat/screens/chat_search_screen.dart';
@@ -550,7 +551,18 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
           if (_tagMode)
             _TagSearchBanner(query: _query)
           else
-            _SearchScopeTabs(scope: selectedScope, onSelected: _selectScope),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: desktop ? 32 : 16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1198),
+                  child: _SearchScopeTabs(
+                    scope: selectedScope,
+                    onSelected: _selectScope,
+                  ),
+                ),
+              ),
+            ),
           const SizedBox(height: 2),
           Expanded(child: _buildResults(effectiveScope)),
         ],
@@ -690,51 +702,63 @@ class _SearchScopeTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 44,
+      width: double.infinity,
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(color: ExplorePalette.line, width: 1),
         ),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Row(
-          children: [
-            for (final option in SearchScope.values)
-              Padding(
-                padding: const EdgeInsets.only(right: 24),
-                child: InkWell(
-                  key: ValueKey('search-scope-tab-${option.id}'),
-                  onTap: () => onSelected(option),
-                  child: Container(
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: option == scope
-                              ? ExplorePalette.brand600
-                              : Colors.transparent,
-                          width: 2,
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.mouse,
+            PointerDeviceKind.trackpad,
+            PointerDeviceKind.stylus,
+            PointerDeviceKind.invertedStylus,
+          },
+        ),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const ClampingScrollPhysics(),
+          child: Row(
+            children: [
+              for (final option in SearchScope.values)
+                Padding(
+                  padding: const EdgeInsets.only(right: 24),
+                  child: InkWell(
+                    key: ValueKey('search-scope-tab-${option.id}'),
+                    onTap: () => onSelected(option),
+                    child: Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: option == scope
+                                ? ExplorePalette.brand600
+                                : Colors.transparent,
+                            width: 2,
+                          ),
                         ),
                       ),
-                    ),
-                    child: Text(
-                      option.label,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: option == scope
-                            ? FontWeight.w700
-                            : FontWeight.w600,
-                        color: option == scope
-                            ? ExplorePalette.brand600
-                            : ExplorePalette.muted,
+                      child: Text(
+                        option.label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: option == scope
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: option == scope
+                              ? ExplorePalette.brand600
+                              : ExplorePalette.muted,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -862,7 +886,10 @@ class _SearchLandingView extends ConsumerStatefulWidget {
 }
 
 class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
-  final PageController _rankingController = PageController();
+  static const _rankingBasePage = 3000;
+  final PageController _rankingController = PageController(
+    initialPage: _rankingBasePage,
+  );
   int _rankingIndex = 0;
 
   @override
@@ -872,17 +899,21 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
   }
 
   void _goToRanking(int index, {bool animate = true}) {
-    final clamped = index.clamp(0, 2);
+    final target = index.clamp(0, 2);
+    final current = _rankingController.page?.round() ?? _rankingBasePage;
+    var delta = (target - current % 3 + 3) % 3;
+    if (delta == 2) delta = -1;
+    final page = current + delta;
     if (animate) {
       _rankingController.animateToPage(
-        clamped,
+        page,
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
       );
     } else {
-      _rankingController.jumpToPage(clamped);
+      _rankingController.jumpToPage(page);
     }
-    setState(() => _rankingIndex = clamped);
+    setState(() => _rankingIndex = target);
   }
 
   @override
@@ -1012,8 +1043,8 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
                               desktop: true,
                               loading: hotAsync.isLoading || auxAsync.isLoading,
                               onSelectRanking: (index) => _goToRanking(index),
-                              onPageChanged: (index) =>
-                                  setState(() => _rankingIndex = index),
+                              onPageChanged: (page) =>
+                                  setState(() => _rankingIndex = page % 3),
                               onSearch: widget.onSearch,
                             ),
                           ),
@@ -1033,8 +1064,8 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
                       desktop: false,
                       loading: hotAsync.isLoading || auxAsync.isLoading,
                       onSelectRanking: (index) => _goToRanking(index),
-                      onPageChanged: (index) =>
-                          setState(() => _rankingIndex = index),
+                      onPageChanged: (page) =>
+                          setState(() => _rankingIndex = page % 3),
                       onSearch: widget.onSearch,
                     ),
                 ],
@@ -1630,21 +1661,34 @@ class _RankingBoard extends StatelessWidget {
 
     final pages = SizedBox(
       height: desktop ? null : 706,
-      child: PageView.builder(
-        controller: controller,
-        physics: desktop
-            ? const NeverScrollableScrollPhysics()
-            : const PageScrollPhysics(),
-        itemCount: rankings.length,
-        onPageChanged: onPageChanged,
-        itemBuilder: (context, page) => Padding(
-          padding: EdgeInsets.only(top: 10, bottom: desktop ? 0 : 4),
-          child: _RankingCard(
-            data: rankings[page],
-            desktop: desktop,
-            loading: loading && rankings[page].entries.isEmpty,
-            onSearch: onSearch,
-          ),
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.mouse,
+            PointerDeviceKind.trackpad,
+            PointerDeviceKind.stylus,
+            PointerDeviceKind.invertedStylus,
+          },
+        ),
+        child: PageView.builder(
+          controller: controller,
+          physics: desktop
+              ? const NeverScrollableScrollPhysics()
+              : const PageScrollPhysics(),
+          onPageChanged: onPageChanged,
+          itemBuilder: (context, page) {
+            final data = rankings[page % rankings.length];
+            return Padding(
+              padding: EdgeInsets.only(top: 10, bottom: desktop ? 0 : 4),
+              child: _RankingCard(
+                data: data,
+                desktop: desktop,
+                loading: loading && data.entries.isEmpty,
+                onSearch: onSearch,
+              ),
+            );
+          },
         ),
       ),
     );

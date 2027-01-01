@@ -394,12 +394,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ),
                 ),
               ),
-              if (signedIn)
-                ExploreCreateFab(
-                  bounds: Size(constraints.maxWidth, constraints.maxHeight),
-                  preferences: preferences,
-                  onPick: _openCreateContent,
-                ),
+              ExploreCreateFab(
+                bounds: Size(constraints.maxWidth, constraints.maxHeight),
+                preferences: preferences,
+                onPick: _openCreateContent,
+              ),
             ],
           ),
         ),
@@ -667,6 +666,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 
   Future<void> _openCreateContent(CreateContentKind kind) async {
+    if (!ref.read(lkmApiSessionProvider).isSignedIn) {
+      await _showGuestAuthDialog();
+      return;
+    }
     switch (kind) {
       case CreateContentKind.post:
         await context.router.push(PostComposeRoute());
@@ -677,6 +680,36 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       case CreateContentKind.blog:
         await context.router.push(BlogComposeRoute());
         break;
+    }
+  }
+
+  Future<void> _showGuestAuthDialog() async {
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('登录后使用完整功能'),
+        content: const Text('注册或登录后，就可以发帖、发文章和发布博客。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('暂不'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('register'),
+            child: const Text('注册'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop('login'),
+            child: const Text('登录'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'register') {
+      await context.router.push(const RegisterRoute());
+    } else {
+      await context.router.push(LoginRoute());
     }
   }
 }
