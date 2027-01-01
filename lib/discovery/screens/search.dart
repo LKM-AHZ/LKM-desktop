@@ -255,6 +255,7 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
               decoration: InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,
+                filled: false,
                 hintText: _searchHint,
                 hintStyle: const TextStyle(
                   color: ExplorePalette.faint,
@@ -918,7 +919,7 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
         accent: const Color(0xFFAD512F),
       ),
       _RankingBoardData(
-        title: '优秀专栏推荐',
+        title: '优秀专栏',
         kicker: "EDITOR'S PICKS",
         summary: '被认真写下，也被认真阅读',
         footer: '${columns.length.clamp(0, 10)} 个精选专栏',
