@@ -156,6 +156,7 @@ final exploreRailCollapsedProvider =
 // 新版探索页
 // ---------------------------------------------------------------------------
 
+@RoutePage()
 class ExploreScreen extends ConsumerStatefulWidget {
   const ExploreScreen({super.key});
 

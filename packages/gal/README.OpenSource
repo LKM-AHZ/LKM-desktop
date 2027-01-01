@@ -1,0 +1,11 @@
+[
+  {
+    "Name": "gal",
+    "License": "BSD 3-Clause License",
+    "License File": "LICENSE",
+    "Version Number": "2.3.3",
+    "Owner": "natsuk4ze",
+    "Upstream URL": "https://github.com/natsuk4ze/gal",
+    "Description": "Flutter plugin to save images/videos to photos gallery with permission handling"
+  }
+]

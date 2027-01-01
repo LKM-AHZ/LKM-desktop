@@ -1,0 +1,13 @@
+# OHOS
+**/oh_modules/
+**/node_modules/
+**/.hvigor/
+**/build/
+**/.cxx/
+**/.preview/
+**/.idea/
+**/local.properties
+**/oh-package-lock.json5
+**/package-lock.json
+**/BuildProfile.ets
+**/flutter_01.log

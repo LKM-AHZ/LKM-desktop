@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
+// ignore_for_file: type=lint
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'chat_detail_screen.dart';
@@ -9,7 +9,6 @@ part of 'chat_detail_screen.dart';
 // FreezedGenerator
 // **************************************************************************
 
-// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -26,21 +25,16 @@ $ChatRoomMemberStateCopyWith<ChatRoomMemberState> get copyWith => _$ChatRoomMemb
 
 @override
 bool operator ==(Object other) {
-  final _this = this as ChatRoomMemberState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatRoomMemberState&&const DeepCollectionEquality().equals(other.members, _this.members)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.total, _this.total) || other.total == _this.total)&&(identical(other.error, _this.error) || other.error == _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatRoomMemberState&&const DeepCollectionEquality().equals(other.members, members)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.total, total) || other.total == total)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
-int get hashCode {
-  final _this = this as ChatRoomMemberState;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.members),_this.isLoading,_this.total,_this.error);
-}
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(members),isLoading,total,error);
 
 @override
 String toString() {
-  final _this = this as ChatRoomMemberState;
-  return 'ChatRoomMemberState(members: ${_this.members}, isLoading: ${_this.isLoading}, total: ${_this.total}, error: ${_this.error})';
+  return 'ChatRoomMemberState(members: $members, isLoading: $isLoading, total: $total, error: $error)';
 }
 
 
@@ -69,7 +63,7 @@ class _$ChatRoomMemberStateCopyWithImpl<$Res>
 /// Create a copy of ChatRoomMemberState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? members = null,Object? isLoading = null,Object? total = null,Object? error = freezed,}) {
-  return _then(ChatRoomMemberState(
+  return _then(_self.copyWith(
 members: null == members ? _self.members : members // ignore: cast_nullable_to_non_nullable
 as List<SnChatMember>,isLoading: null == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
 as bool,total: null == total ? _self.total : total // ignore: cast_nullable_to_non_nullable
@@ -209,7 +203,7 @@ return $default(_that.members,_that.isLoading,_that.total,_that.error);case _:
 
 
 class _ChatRoomMemberState implements ChatRoomMemberState {
-  const _ChatRoomMemberState({required  List<SnChatMember> members, required this.isLoading, required this.total, this.error}): _members = members;
+  const _ChatRoomMemberState({required final  List<SnChatMember> members, required this.isLoading, required this.total, this.error}): _members = members;
   
 
  final  List<SnChatMember> _members;
@@ -233,18 +227,16 @@ _$ChatRoomMemberStateCopyWith<_ChatRoomMemberState> get copyWith => __$ChatRoomM
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatRoomMemberState&&const DeepCollectionEquality().equals(other.members, _members)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.total, total) || other.total == total)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatRoomMemberState&&const DeepCollectionEquality().equals(other._members, _members)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.total, total) || other.total == total)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
-int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_members),isLoading,total,error);
-}
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_members),isLoading,total,error);
 
 @override
 String toString() {
-    return 'ChatRoomMemberState(members: $members, isLoading: $isLoading, total: $total, error: $error)';
+  return 'ChatRoomMemberState(members: $members, isLoading: $isLoading, total: $total, error: $error)';
 }
 
 

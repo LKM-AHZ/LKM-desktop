@@ -55,11 +55,14 @@ dependencies:
   huawei_push:
     path: packages/huawei_push
   flutter_hooks: ^0.21.4
-  hooks_riverpod: ^3.5.0
+  # Pinned to riverpod runtime 3.3.2: riverpod_generator 4.0.4 (the only
+  # version compatible with the ohos SDK analyzer window) binds
+  # riverpod_annotation 4.0.3 <-> riverpod 3.3.2 exactly.
+  hooks_riverpod: ">=3.3.2 <3.4.0"
   quick_actions: ^1.1.1
   styled_widget: ^0.4.1
   shared_preferences: ^2.5.6
-  flutter_riverpod: ^3.5.0
+  flutter_riverpod: ">=3.3.2 <3.4.0"
   path_provider: ^2.1.7
   dio: ^5.11.1
   freezed_annotation: ^3.1.0
@@ -87,7 +90,10 @@ dependencies:
   cross_file: ^0.3.5+5
   image_picker: ^1.2.4
   disk_space_2: ^1.0.13
-  riverpod_annotation: ^4.0.8
+  # 4.0.8 would force riverpod_generator >=4.0.9 (analyzer >=13), which
+  # conflicts with the ohos SDK flutter_test pins; 4.0.3 pairs with
+  # riverpod_generator 4.0.4 (analyzer ^12).
+  riverpod_annotation: ^4.0.3
   image_picker_platform_interface: ^2.11.2
   image_picker_android: ^0.8.13+26
   super_context_menu: ^0.9.1
@@ -115,7 +121,10 @@ dependencies:
   visibility_detector: ^0.4.0+2
   flutter_native_splash: ^2.4.8
   photo_view: ^0.15.0
-  gal: ^3.0.2
+  # Vendored ohos fork of gal (packages/README.md); the git source contains a
+  # symlink pointing outside the repository which pub rejects.
+  gal:
+    path: packages/gal
   dismissible_page: ^2.1.1
   super_sliver_list: ^0.4.1
   livekit_client: ^2.16.0
@@ -234,12 +243,19 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-  build_runner: ^2.16.2+1
-  freezed: ^4.0.3
+  # build_runner >=2.16.2 needs analyzer ^14.3 (incompatible with ohos SDK
+  # pins); 2.15.x allows the analyzer ^12 window.
+  build_runner: ">=2.15.1 <2.16.2"
+  # ohos Flutter SDK pins test_api 0.7.12 -> test 1.31.1 (analyzer >=8 <14).
+  # freezed 4.x needs analyzer ^14; use 3.2.6-dev.1 (analyzer ^12).
+  freezed: ^3.2.6-dev.1
   json_serializable: ^6.15.2
-  riverpod_generator: ^4.0.10
+  # riverpod_generator >=4.0.6 needs analyzer >=13; 4.0.4 matches freezed ^12.
+  riverpod_generator: ">=4.0.4 <4.0.6"
   flutter_launcher_icons: ^0.14.4
-  auto_route_generator: ^10.7.0
+  # auto_route_generator 10.7.0 needs analyzer ^14 (incompatible with ohos
+  # SDK flutter_test pins); 10.6.0 allows analyzer >=10 <14.
+  auto_route_generator: ">=10.6.0 <10.7.0"
   msix: ^3.18.0
   sqflite_common_ffi: ^2.4.8
 
@@ -516,10 +532,6 @@ dependency_overrides:
     git:
       url: https://gitcode.com/oh-flutter/flutter_sharing_intent.git
       ref: 6a07f1fa55f4e87133f8c04b75868a40f9273724
-  gal:
-    git:
-      url: https://gitcode.com/oh-flutter/gal.git
-      ref: e9258df9e420b2876657ffb60a49357698b445ad
   geolocator:
     git:
       url: https://gitcode.com/oh-flutter/geolocator.git

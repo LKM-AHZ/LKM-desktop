@@ -39,6 +39,7 @@ so the tree must stay together.
 | `media_kit` / `media_kit_video` / media libraries | Current playback API with pinned OHOS MPV and system texture transport |
 | `super_native_extensions` | Pinned cross-platform fork with a reproducible OHOS Rust build |
 | `file_saver` / `flutter_inappwebview_platform_interface` / `webf` | OHOS forks vendored locally; OHOS checks use string names so standard Flutter also compiles |
+| `gal` | Vendored ohos fork (`gitcode.com/oh-flutter/gal` at `e9258df9e420b2876657ffb60a49357698b445ad`, 2.3.3, example/ omitted); the git source contains an `example/windows` symlink pointing outside the repository which pub rejects |
 | `dev_packages/*` | Support packages for the vendored forks above (`flutter_inappwebview_internal_annotations`, `generators`) |
 | `wolverinebeach_lints` | Analyzer rule set used by `flutter_timezone`, vendored because its upstream is an SSH-only Git dependency |
 
