@@ -248,17 +248,7 @@ class CommunityDashboardCard extends ConsumerWidget {
       clipBehavior: Clip.antiAlias,
       elevation: 0,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            if (!palette.isDark)
-              BoxShadow(
-                color: WorkbenchPalette.hero.withValues(alpha: .035),
-                blurRadius: 22,
-                offset: const Offset(0, 10),
-              ),
-          ],
-        ),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(18)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,

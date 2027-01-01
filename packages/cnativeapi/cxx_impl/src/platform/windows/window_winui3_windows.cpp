@@ -1,6 +1,8 @@
 #include "window_winui3_windows.h"
 #include "winui3_runtime_windows.h"
+#include <dwmapi.h>
 #undef GetCurrentTime
+#include "../../foundation/log.h"
 #include <winrt/Microsoft.UI.Interop.h>
 #include <winrt/Microsoft.UI.Windowing.h>
 #include <winrt/Windows.Foundation.h>
@@ -20,17 +22,42 @@ bool SetWinUI3Frameless(HWND window) {
   try {
     auto presenter = GetAppWindow(window).Presenter().try_as<W::OverlappedPresenter>();
     if (!presenter) return false;
+    // OverlappedPresenter throws E_INVALIDARG if SetBorderAndTitleBar(false, false)
+    // is called while IsResizable is true.
+    presenter.IsResizable(false);
     presenter.SetBorderAndTitleBar(false, false);
+    // Give frameless WinUI 3 windows (popovers, menus, panels) native Win11
+    // hardware rounded corners and DWM shadow.
+    constexpr DWORD kDwmWindowCornerPreference = 33;
+    constexpr DWORD kDwmCornerRound = 2;
+    DwmSetWindowAttribute(window, kDwmWindowCornerPreference, &kDwmCornerRound,
+                          sizeof(kDwmCornerRound));
     return true;
-  } catch (const winrt::hresult_error&) { return false; }
+  } catch (const winrt::hresult_error& e) {
+    NATIVEAPI_LOG_WARN("Window",
+                       "SetWinUI3Frameless failed: " << winrt::to_string(e.message()));
+    return false;
+  }
 }
 bool SetWinUI3TitleBarStyle(HWND window, TitleBarStyle style) {
   try {
     auto presenter = GetAppWindow(window).Presenter().try_as<W::OverlappedPresenter>();
     if (!presenter || (style != TitleBarStyle::Normal && style != TitleBarStyle::Hidden)) return false;
     presenter.SetBorderAndTitleBar(true, style == TitleBarStyle::Normal);
+    if (style == TitleBarStyle::Hidden) {
+      // Ensure Windows 11 keeps hardware rounded corners when the system
+      // titlebar is hidden behind custom app chrome.
+      constexpr DWORD kDwmWindowCornerPreference = 33;
+      constexpr DWORD kDwmCornerRound = 2;
+      DwmSetWindowAttribute(window, kDwmWindowCornerPreference, &kDwmCornerRound,
+                            sizeof(kDwmCornerRound));
+    }
     return true;
-  } catch (const winrt::hresult_error&) { return false; }
+  } catch (const winrt::hresult_error& e) {
+    NATIVEAPI_LOG_WARN("Window",
+                       "SetWinUI3TitleBarStyle failed: " << winrt::to_string(e.message()));
+    return false;
+  }
 }
 bool SetWinUI3TitleBarColors(HWND window, const Color& background, const Color& foreground) {
   try {
@@ -44,7 +71,11 @@ bool SetWinUI3TitleBarColors(HWND window, const Color& background, const Color& 
     title.ButtonBackgroundColor(bg);
     title.ButtonForegroundColor(fg);
     return true;
-  } catch (const winrt::hresult_error&) { return false; }
+  } catch (const winrt::hresult_error& e) {
+    NATIVEAPI_LOG_WARN("Window",
+                       "SetWinUI3TitleBarColors failed: " << winrt::to_string(e.message()));
+    return false;
+  }
 }
 bool ResetWinUI3TitleBarColors(HWND window) {
   try {
@@ -56,6 +87,10 @@ bool ResetWinUI3TitleBarColors(HWND window) {
     title.ButtonBackgroundColor(nullptr);
     title.ButtonForegroundColor(nullptr);
     return true;
-  } catch (const winrt::hresult_error&) { return false; }
+  } catch (const winrt::hresult_error& e) {
+    NATIVEAPI_LOG_WARN("Window",
+                       "ResetWinUI3TitleBarColors failed: " << winrt::to_string(e.message()));
+    return false;
+  }
 }
 }

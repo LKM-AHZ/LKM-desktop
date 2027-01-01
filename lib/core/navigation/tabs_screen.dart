@@ -291,6 +291,14 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
     final accountRouteIndex = allDestinations
         .firstWhere((d) => d.id == 'account')
         .routeIndex;
+    final activeDestination = allDestinations.firstWhere(
+      (d) => d.routeIndex == tabsRouter.activeIndex,
+      orElse: () => allDestinations.first,
+    );
+    final contextSearchScope = defaultSearchScopeForTab(activeDestination.id);
+    final searchTabIndex = tabsRouter.stackData.indexWhere(
+      (data) => data.name == UniversalSearchRoute.name,
+    );
 
     // The rail stands in for the drawer on wide layouts, so expanding it has
     // to offer every destination — including the ones the user dropped from
@@ -605,24 +613,9 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
                   child: Column(
                     children: [
                       WorkbenchHeader(
-                        title:
-                            allDestinations
-                                    .firstWhere(
-                                      (d) =>
-                                          d.routeIndex ==
-                                          tabsRouter.activeIndex,
-                                      orElse: () => allDestinations.first,
-                                    )
-                                    .id ==
-                                'dashboard'
+                        title: activeDestination.id == 'dashboard'
                             ? 'workbench.overview'.tr()
-                            : allDestinations
-                                  .firstWhere(
-                                    (d) =>
-                                        d.routeIndex == tabsRouter.activeIndex,
-                                    orElse: () => allDestinations.first,
-                                  )
-                                  .label,
+                            : activeDestination.label,
                         avatarUrl: me == null
                             ? null
                             : userAvatarUrl(
@@ -635,8 +628,28 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
                           ref
                               .read(searchFocusRequestProvider.notifier)
                               .request();
-                          tabsRouter.setActiveIndex(2);
+                          if (searchTabIndex >= 0) {
+                            tabsRouter.setActiveIndex(searchTabIndex);
+                          }
                         },
+                        searchScope: contextSearchScope,
+                        onSearchQuery: activeDestination.id == 'search'
+                            ? null
+                            : (query) {
+                                final origin = tabsRouter.activeIndex;
+                                ref
+                                    .read(searchScopeProvider.notifier)
+                                    .select(contextSearchScope);
+                                ref
+                                    .read(searchReturnTabProvider.notifier)
+                                    .set(origin);
+                                ref
+                                    .read(searchQuerySeedProvider.notifier)
+                                    .seed(query);
+                                if (searchTabIndex >= 0) {
+                                  tabsRouter.setActiveIndex(searchTabIndex);
+                                }
+                              },
                         onCreateKind: (kind) {
                           switch (kind) {
                             case CreateContentKind.post:

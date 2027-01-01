@@ -97,19 +97,25 @@ class ApplicationQuitRequestedEvent : public ApplicationEvent {
 };
 
 /**
- * @brief Light or dark appearance for the application's user interface.
+ * @brief Severity threshold for NativeAPI's internal diagnostic log.
  *
- * Passed to Application::SetBrightness() to override the appearance the
- * operating system would otherwise apply to this application's windows,
- * and returned by Application::GetSystemBrightness().
+ * Logging is disabled (`LogLevel::Off`) by default unless configured via
+ * Application::SetLogLevel() or the `NATIVEAPI_LOG` / `NATIVEAPI_LOG_FILE`
+ * environment variables.
  */
-enum class Brightness {
-  /** Follow the operating system's current appearance setting, or unknown. */
-  System,
-  /** Always use the light appearance. */
-  Light,
-  /** Always use the dark appearance. */
-  Dark
+enum class LogLevel {
+  /** Diagnostic logging disabled (default). */
+  Off,
+  /** Operation failures that produce a degraded result or caught exceptions. */
+  Error,
+  /** Recoverable runtime failures where the object remains usable. */
+  Warning,
+  /** Coarse lifecycle milestones. */
+  Info,
+  /** Diagnostic state changes and runtime capability fallbacks. */
+  Debug,
+  /** Verbose trace output. */
+  Trace
 };
 
 /**
@@ -162,6 +168,164 @@ class ApplicationSecondInstanceEvent : public ApplicationEvent {
  private:
   std::vector<std::string> arguments_;
   std::string working_directory_;
+};
+
+/**
+ * @brief AppKit received a reopen request, for example a click on the Dock icon.
+ * The host delegate keeps its normal handling. Only macOS emits this event.
+ */
+class ApplicationReopenedEvent : public ApplicationEvent {
+ public:
+  explicit ApplicationReopenedEvent(bool has_visible_windows)
+      : has_visible_windows_(has_visible_windows) {}
+  /** @brief Returns false if no windows were visible when the app reopened. */
+  bool GetHasVisibleWindows() const { return has_visible_windows_; }
+  std::string GetTypeName() const override { return "ApplicationReopenedEvent"; }
+
+ private:
+  bool has_visible_windows_;
+};
+
+/**
+ * @brief Reason the operating system is ending the user session or shutting down.
+ */
+enum class SystemShutdownReason {
+  /** Unknown or unspecified reason. */
+  Unknown,
+  /** System shutdown or restart. */
+  Shutdown,
+  /** Current user is logging off. */
+  Logoff
+};
+
+/**
+ * @brief Event emitted when the operating system initiates shutdown, restart, or logoff.
+ *
+ * - On macOS, emitted on `NSWorkspaceWillPowerOffNotification` (reports
+ *   `SystemShutdownReason::Shutdown`, as AppKit does not distinguish shutdown/restart from logoff).
+ * - On Windows, emitted when the hidden application monitor window receives `WM_QUERYENDSESSION`,
+ *   returning `TRUE` so the operating system shutdown is not blocked.
+ * - On Linux, emitted on `systemd-logind` `PrepareForShutdown(true)` (`Shutdown`) and when the
+ *   current logind session `State` transitions to `"closing"` (`Logoff`).
+ *
+ * @note Platform availability:
+ * - macOS: ✅ Supported - Emitted on `NSWorkspaceWillPowerOffNotification`
+ * - Windows: ✅ Fully supported - Emitted on `WM_QUERYENDSESSION`
+ * - Linux: ✅ Supported - Emitted via `systemd-logind` D-Bus signals
+ * - Android: ❌ Not implemented - Never emitted
+ * - iOS: ❌ Not implemented - Never emitted
+ * - OpenHarmony: ❌ Not implemented - Never emitted
+ */
+class ApplicationSystemShutdownEvent : public ApplicationEvent {
+ public:
+  explicit ApplicationSystemShutdownEvent(
+      SystemShutdownReason shutdown_reason = SystemShutdownReason::Unknown)
+      : shutdown_reason_(shutdown_reason) {}
+
+  /**
+   * @brief Gets the reason the session or system is ending.
+   * @return SystemShutdownReason::Shutdown, SystemShutdownReason::Logoff, or Unknown.
+   */
+  SystemShutdownReason GetShutdownReason() const { return shutdown_reason_; }
+  std::string GetTypeName() const override { return "ApplicationSystemShutdownEvent"; }
+
+ private:
+  SystemShutdownReason shutdown_reason_;
+};
+
+/**
+ * @brief Reason a user session changed state, such as switching accounts or locking/unlocking.
+ */
+enum class SystemSessionChangeReason {
+  /** Unknown or unrecognized session change. */
+  Unknown,
+  /** Session connected to the console terminal (e.g. switched back to this user account). */
+  ConsoleConnect,
+  /** Session disconnected from the console terminal (e.g. switched away to another user). */
+  ConsoleDisconnect,
+  /** Session connected to a remote terminal (e.g. RDP). */
+  RemoteConnect,
+  /** Session disconnected from a remote terminal. */
+  RemoteDisconnect,
+  /** A user logged on to the session. */
+  SessionLogon,
+  /** A user logged off the session. */
+  SessionLogoff,
+  /** The session was locked. */
+  SessionLock,
+  /** The session was unlocked. */
+  SessionUnlock,
+  /** The session changed its remote-controlled status. */
+  RemoteControl
+};
+
+/**
+ * @brief Event emitted when the user session changes state, such as switching user accounts
+ *        or locking and unlocking the desktop.
+ *
+ * - On macOS, emitted on `NSWorkspaceSessionDidBecomeActiveNotification` (`ConsoleConnect`),
+ *   `NSWorkspaceSessionDidResignActiveNotification` (`ConsoleDisconnect`), and
+ *   `com.apple.screenIsLocked` / `com.apple.screenIsUnlocked` (`SessionLock` / `SessionUnlock`).
+ * - On Windows, emitted when the hidden application monitor window receives
+ *   `WM_WTSSESSION_CHANGE` (registered via `WTSRegisterSessionNotification` for the
+ *   current session).
+ * - On Linux, emitted via `systemd-logind` session `Lock`/`Unlock` signals and `PropertiesChanged`
+ *   (`LockedHint`, `Active`), as well as `org.freedesktop.ScreenSaver` / `org.gnome.ScreenSaver`
+ *   `ActiveChanged` signals on the session bus.
+ *
+ * @note Platform availability:
+ * - macOS: ✅ Supported - Emitted on NSWorkspace session and screen lock/unlock notifications
+ * - Windows: ✅ Fully supported - Emitted on `WM_WTSSESSION_CHANGE`
+ * - Linux: ✅ Supported - Emitted via `systemd-logind` and ScreenSaver D-Bus signals
+ * - Android: ❌ Not implemented - Never emitted
+ * - iOS: ❌ Not implemented - Never emitted
+ * - OpenHarmony: ❌ Not implemented - Never emitted
+ */
+class ApplicationSystemSessionChangedEvent : public ApplicationEvent {
+ public:
+  explicit ApplicationSystemSessionChangedEvent(
+      SystemSessionChangeReason session_change_reason = SystemSessionChangeReason::Unknown,
+      int session_id = -1)
+      : session_change_reason_(session_change_reason), session_id_(session_id) {}
+
+  /**
+   * @brief Gets the reason the user session changed.
+   * @return The session change reason.
+   */
+  SystemSessionChangeReason GetSessionChangeReason() const { return session_change_reason_; }
+
+  /**
+   * @brief Gets the operating system session identifier, or -1 if unavailable.
+   * @return Session ID reported by the platform, or -1.
+   */
+  int GetSessionId() const { return session_id_; }
+  std::string GetTypeName() const override { return "ApplicationSystemSessionChangedEvent"; }
+
+ private:
+  SystemSessionChangeReason session_change_reason_;
+  int session_id_;
+};
+
+/**
+ * @brief Snapshot of the operating system's currently active (frontmost) application.
+ *
+ * Returned by Application::GetFrontmostApplication(). When the foreground
+ * application cannot be determined (for example on Wayland, mobile platforms,
+ * or when no window is focused), `process_id` is 0 and `identifier` and `name`
+ * are empty strings.
+ */
+struct FrontmostApplication {
+  /** Operating system process ID, or 0 when unavailable. */
+  size_t process_id = 0;
+  /**
+   * Platform application identifier, or empty string when unavailable:
+   * - macOS: bundle identifier (e.g. `com.apple.Terminal`), falling back to executable name.
+   * - Windows: executable filename (e.g. `Code.exe`), or empty if inaccessible.
+   * - Linux (X11): `WM_CLASS` instance name (falling back to class name or `/proc/<pid>/comm`).
+   */
+  std::string identifier;
+  /** Human-readable application display name, or empty string when unavailable. */
+  std::string name;
 };
 
 /**
@@ -486,9 +650,60 @@ class Application : public EventEmitter<ApplicationEvent> {
   bool SetIcon(const std::string& icon_path);
 
   /**
+   * @brief Sets whether closing the last window ends the application. Call on the UI thread.
+   * @param is_enabled Set false to stay resident until explicit quit.
+   * @return false if the policy could not be applied.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Overrides the delegate policy. Standalone default is false.
+   * - Windows: ⚠️ Controls primary-window destruction in Run(window), default true.
+   * - Linux: ✅ Controls the GTK application hold for Run(window), default true.
+   * - Android: ❌ Host controlled.
+   * - iOS: ❌ Host controlled.
+   * - OpenHarmony: ❌ Host controlled.
+   */
+  bool SetTerminateAfterLastWindowClosed(bool is_enabled);
+  /**
+   * @brief Checks whether closing the last window terminates the application.
+   * @return false for resident applications and unsupported platforms.
+   * @see SetTerminateAfterLastWindowClosed() for platform availability.
+   */
+  bool ShouldTerminateAfterLastWindowClosed() const;
+
+  /**
+   * @brief Checks current foreground activity on the UI thread, even before any events.
+   * @return false when inactive or unavailable.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ AppKit activation state.
+   * - Windows: ✅ Foreground window belongs to this process.
+   * - Linux: ✅ At least one active GTK top-level window.
+   * - Android: ❌ Returns false.
+   * - iOS: ❌ Returns false.
+   * - OpenHarmony: ❌ Returns false.
+   */
+  bool IsActive() const;
+
+  /**
+   * @brief Relinquishes application activation without hiding windows on the UI thread.
+   * @return false when unsupported or called off the macOS main thread.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Deactivates the application.
+   * - Windows: ❌ Foreground activation is managed by the system.
+   * - Linux: ❌ Activation is managed by the compositor.
+   * - Android: ❌ Not available.
+   * - iOS: ❌ Not available.
+   * - OpenHarmony: ❌ Not available.
+   */
+  bool Deactivate();
+
+  /**
    * @brief Show or hide the dock icon (macOS only)
    *
-   * Controls whether the application appears in the macOS dock.
+   * On macOS, switching to regular policy activates the app to restore its
+   * menu bar. Switching to accessory policy relinquishes activation when
+   * no visible, non-minimized window can become key.
    * This method has no effect on other platforms.
    *
    * @param visible true to show the dock icon, false to hide it
@@ -639,6 +854,67 @@ class Application : public EventEmitter<ApplicationEvent> {
    * @return Vector of shared pointers to all application windows
    */
   std::vector<std::shared_ptr<Window>> GetAllWindows() const;
+
+  /**
+   * @brief Gets the operating system's currently frontmost (active) application.
+   *
+   * Returns a lightweight snapshot without requesting screen-recording or
+   * accessibility permissions. When the active application cannot be
+   * determined, returns a default-initialized FrontmostApplication with
+   * `process_id == 0` and empty `identifier` and `name`.
+   *
+   * @return Snapshot of the currently active application
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - Queries `NSWorkspace.sharedWorkspace.frontmostApplication`
+   * - Windows: ✅ Fully supported - Queries `GetForegroundWindow()` and its owning process
+   * - Linux: ⚠️ X11 only - Queries `_NET_ACTIVE_WINDOW` (`_NET_WM_PID` / `WM_CLASS`); returns empty on Wayland
+   * - Android: ❌ Not applicable - Always returns an empty snapshot
+   * - iOS: ❌ Not applicable - Always returns an empty snapshot
+   * - OpenHarmony: ❌ Not applicable - Always returns an empty snapshot
+   */
+  FrontmostApplication GetFrontmostApplication() const;
+
+  /**
+   * @brief Sets the minimum severity written by NativeAPI's internal logger.
+   *
+   * Logging is disabled (`LogLevel::Off`) by default unless enabled via the
+   * `NATIVEAPI_LOG` or `NATIVEAPI_LOG_FILE` environment variables. Calling
+   * this overrides any environment-variable setting for the rest of the
+   * process lifetime.
+   *
+   * @param level Minimum log level to emit, or LogLevel::Off to disable logging
+   */
+  void SetLogLevel(LogLevel level);
+
+  /**
+   * @brief Gets the current minimum severity written by NativeAPI's internal logger.
+   *
+   * @return Current log level (`LogLevel::Off` when logging is disabled)
+   */
+  LogLevel GetLogLevel() const;
+
+  /**
+   * @brief Redirects NativeAPI's internal log output to a file.
+   *
+   * Lines are appended to the UTF-8 file path and flushed after each entry.
+   * Passing an empty string closes the current log file and returns output to
+   * the platform console (stderr on desktop plus OutputDebugString on Windows,
+   * logcat on Android, hilog on OpenHarmony).
+   *
+   * @param path UTF-8 path to the log file, or an empty string to log to the console
+   * @return true if the file was opened (or closed when `path` is empty), false
+   *         if the file could not be opened (keeping the previous destination)
+   */
+  bool SetLogFile(const std::string& path);
+
+  /**
+   * @brief Gets the current log file path.
+   *
+   * @return UTF-8 path of the active log file, or an empty string when logging
+   *         to the platform console
+   */
+  std::string GetLogFile() const;
 
  protected:
   void StartEventListening() override;

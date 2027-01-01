@@ -10,6 +10,7 @@
 #include "../../application.h"
 #include "../../application_quit_dispatch.h"
 #include "../../foundation/dispatcher.h"
+#include "../../foundation/log.h"
 #include "../../menu.h"
 #include "../../window_manager.h"
 #include "../single_instance_posix.h"
@@ -25,10 +26,21 @@
 @property(nonatomic, assign) BOOL quitRequested;
 @property(nonatomic, assign) int exitCode;
 @property(nonatomic, assign) BOOL usesNotifications;
+// Zero inherits the host's decision. Positive terminates, negative stays resident.
+@property(nonatomic, assign) NSInteger lastWindowPolicy;
 @property(nonatomic, copy) void (^delegateChanged)(void);
 @end
 
 @implementation NativeApplicationDelegate
+
+- (BOOL)applicationShouldHandleReopen:(NSApplication*)sender hasVisibleWindows:(BOOL)visible {
+  if (self.app) self.app->Emit(nativeapi::ApplicationReopenedEvent(visible));
+  return YES;
+}
+
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)sender {
+  return self.lastWindowPolicy > 0;
+}
 
 - (void)applicationDidFinishLaunching:(NSNotification*)notification {
   // Emit application started event
@@ -48,6 +60,7 @@
       self.app->Emit(event);
   } catch (...) {
     // A terminal observer cannot stop an already required native exit.
+    NATIVEAPI_LOG_ERROR("Application", "Exception in applicationWillTerminate");
   }
 }
 
@@ -87,11 +100,50 @@ static bool NativeApiInheritedQuitHook(Class candidate) {
       return true;
   return false;
 }
+// Add the optional methods only once per delegate class and preserve host
+// behavior on unobserved instances (including a delegate that was replaced).
+static void ObserveResidentPolicy(Class cls) {
+  SEL last = @selector(applicationShouldTerminateAfterLastWindowClosed:);
+  Method method = class_getInstanceMethod(cls, last);
+  auto original = method ? reinterpret_cast<BOOL (*)(id, SEL, NSApplication*)>(
+                               method_getImplementation(method)) : nullptr;
+  IMP decision = imp_implementationWithBlock(^BOOL(id host, NSApplication* app) {
+    NativeApplicationDelegate* observer = objc_getAssociatedObject(host, kApplicationQuitObserverKey);
+    if (app.delegate == host && observer.lastWindowPolicy)
+      return observer.lastWindowPolicy > 0;
+    return original ? original(host, last, app) : NO;
+  });
+  class_replaceMethod(cls, last, decision,
+      method_getTypeEncoding(class_getInstanceMethod(NativeApplicationDelegate.class, last)));
+
+  SEL reopen = @selector(applicationShouldHandleReopen:hasVisibleWindows:);
+  Method existing = class_getInstanceMethod(cls, reopen);
+  auto forward = existing ? reinterpret_cast<BOOL (*)(id, SEL, NSApplication*, BOOL)>(
+                                method_getImplementation(existing)) : nullptr;
+  IMP handler = imp_implementationWithBlock(^BOOL(id host, NSApplication* app, BOOL visible) {
+    static thread_local bool forwarding = false;
+    NativeApplicationDelegate* observer = objc_getAssociatedObject(host, kApplicationQuitObserverKey);
+    if (!forwarding && app.delegate == host && observer.app)
+      observer.app->Emit(nativeapi::ApplicationReopenedEvent(visible));
+    if (!forward) return YES;
+    bool previous = forwarding;
+    forwarding = true;
+    @try {
+      return forward(host, reopen, app, visible);
+    } @finally {
+      forwarding = previous;
+    }
+  });
+  class_replaceMethod(cls, reopen, handler,
+      method_getTypeEncoding(class_getInstanceMethod(NativeApplicationDelegate.class, reopen)));
+}
+
 static void NativeApiObserveHostQuit(id<NSApplicationDelegate> host,
                                      NativeApplicationDelegate* observer) {
   static const void* installed_key = &installed_key;
   Class cls = object_getClass(host);
   if (!objc_getAssociatedObject(cls, installed_key)) {
+    ObserveResidentPolicy(cls);
     SEL selector = @selector(applicationShouldTerminate:);
     Method method = class_getInstanceMethod(cls, selector);
     auto original =
@@ -156,6 +208,27 @@ static void NativeApiObserveDelegateChanges(NSApplication* app,
                            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+static int GetCurrentMacSessionId() {
+  CFDictionaryRef session = CGSessionCopyCurrentDictionary();
+  if (!session) {
+    return -1;
+  }
+  int session_id = -1;
+  CFTypeRef value = CFDictionaryGetValue(session, CFSTR("kCGSSessionIDKey"));
+  if (!value) {
+    value = CFDictionaryGetValue(session, CFSTR("kCGSSessionAuditIDKey"));
+  }
+  if (value && CFGetTypeID(value) == CFNumberGetTypeID()) {
+    int32_t id_val = -1;
+    if (CFNumberGetValue(static_cast<CFNumberRef>(value), kCFNumberSInt32Type, &id_val) &&
+        id_val >= 0) {
+      session_id = static_cast<int>(id_val);
+    }
+  }
+  CFRelease(session);
+  return session_id;
+}
+
 namespace nativeapi {
 
 class Application::Impl {
@@ -164,6 +237,8 @@ class Application::Impl {
   ~Impl() {
 #if !__has_feature(objc_arc)
     [notification_observers_ release];
+    [workspace_observers_ release];
+    [distributed_session_observers_ release];
     [delegate_hosts_ release];
 #endif
   }
@@ -173,12 +248,14 @@ class Application::Impl {
       return true;
     // Ensure we're on the main thread
     if (![NSThread isMainThread]) {
+      NATIVEAPI_LOG_ERROR("Application", "Initialize must be called on the main thread");
       return false;
     }
 
     // Get or create NSApplication instance
     NSApplication* ns_app = [NSApplication sharedApplication];
     if (!ns_app) {
+      NATIVEAPI_LOG_ERROR("Application", "NSApplication sharedApplication returned nil");
       return false;
     }
 
@@ -266,6 +343,7 @@ class Application::Impl {
     NSImage* icon = [[NSImage alloc] initWithContentsOfFile:path];
 
     if (!icon) {
+      NATIVEAPI_LOG_WARN("Application", "Failed to load application icon from: " << icon_path);
       return false;
     }
 
@@ -273,11 +351,31 @@ class Application::Impl {
     return true;
   }
 
+  bool SetTerminateAfterLastWindowClosed(bool enabled) {
+    if (![NSThread isMainThread] || !Initialize()) return false;
+    delegate_.lastWindowPolicy = enabled ? 1 : -1;
+    ObserveDelegate();
+    return true;
+  }
+
   bool SetDockIconVisible(bool visible) {
+    if (![NSThread isMainThread] || !Initialize()) return false;
+    auto previous = NSApp.activationPolicy;
+    auto policy = visible ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyAccessory;
+    if (policy == previous) return true;
+    if (![NSApp setActivationPolicy:policy]) return false;
     if (visible) {
-      [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+      if (@available(macOS 14.0, *)) {
+        [NSApp activate];
+      } else {
+        [NSApp activateIgnoringOtherApps:YES];
+      }
     } else {
-      [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+      for (NSWindow* window in NSApp.windows) {
+        if (window.visible && !window.miniaturized && window.canBecomeKeyWindow &&
+            !(window.styleMask & NSWindowStyleMaskNonactivatingPanel)) return true;
+      }
+      [NSApp deactivate];
     }
     return true;
   }
@@ -371,6 +469,8 @@ class Application::Impl {
 
     // Set the application menu
     [NSApp setMainMenu:ns_menu];
+    // Keep native action targets and validation listeners alive with the menu.
+    main_menu_ = std::move(menu);
 
     return true;
   }
@@ -379,6 +479,12 @@ class Application::Impl {
     if (event_monitoring_ || (!delegate_ && !Initialize()))
       return;
     event_monitoring_ = true;
+    ObserveDelegate();
+    MonitorTheme();
+    MonitorSystemEvents();
+  }
+
+  void ObserveDelegate() {
     if (!delegate_hosts_)
       delegate_hosts_ = [[NSHashTable alloc] initWithOptions:NSPointerFunctionsWeakMemory
                                                     capacity:1];
@@ -389,6 +495,9 @@ class Application::Impl {
     delegate_->quitPolicy->ObserveHost(NSApp.delegate);
     NativeApiObserveDelegateChanges(NSApp, delegate_);
     MonitorCurrentHost();
+  }
+
+  void MonitorTheme() {
     if (!theme_observer_) {
       last_system_brightness_ = GetSystemBrightness();
       auto* app = app_;
@@ -406,6 +515,67 @@ class Application::Impl {
 #if !__has_feature(objc_arc)
       [theme_observer_ retain];
 #endif
+    }
+  }
+
+  void MonitorSystemEvents() {
+    auto* app = app_;
+    if (!workspace_observers_) {
+      workspace_observers_ = [[NSMutableArray alloc] init];
+      NSNotificationCenter* ws_center = [[NSWorkspace sharedWorkspace] notificationCenter];
+      id power_off = [ws_center
+          addObserverForName:NSWorkspaceWillPowerOffNotification
+                      object:nil
+                       queue:nil
+                  usingBlock:^(NSNotification*) {
+                    app->Emit<ApplicationSystemShutdownEvent>(SystemShutdownReason::Shutdown);
+                  }];
+      [workspace_observers_ addObject:power_off];
+
+      id session_active = [ws_center
+          addObserverForName:NSWorkspaceSessionDidBecomeActiveNotification
+                      object:nil
+                       queue:nil
+                  usingBlock:^(NSNotification*) {
+                    app->Emit<ApplicationSystemSessionChangedEvent>(
+                        SystemSessionChangeReason::ConsoleConnect, GetCurrentMacSessionId());
+                  }];
+      [workspace_observers_ addObject:session_active];
+
+      id session_resign = [ws_center
+          addObserverForName:NSWorkspaceSessionDidResignActiveNotification
+                      object:nil
+                       queue:nil
+                  usingBlock:^(NSNotification*) {
+                    app->Emit<ApplicationSystemSessionChangedEvent>(
+                        SystemSessionChangeReason::ConsoleDisconnect, GetCurrentMacSessionId());
+                  }];
+      [workspace_observers_ addObject:session_resign];
+    }
+
+    if (!distributed_session_observers_) {
+      distributed_session_observers_ = [[NSMutableArray alloc] init];
+      NSDistributedNotificationCenter* dist_center =
+          [NSDistributedNotificationCenter defaultCenter];
+      id screen_locked = [dist_center
+          addObserverForName:@"com.apple.screenIsLocked"
+                      object:nil
+                       queue:NSOperationQueue.mainQueue
+                  usingBlock:^(NSNotification*) {
+                    app->Emit<ApplicationSystemSessionChangedEvent>(
+                        SystemSessionChangeReason::SessionLock, GetCurrentMacSessionId());
+                  }];
+      [distributed_session_observers_ addObject:screen_locked];
+
+      id screen_unlocked = [dist_center
+          addObserverForName:@"com.apple.screenIsUnlocked"
+                      object:nil
+                       queue:NSOperationQueue.mainQueue
+                  usingBlock:^(NSNotification*) {
+                    app->Emit<ApplicationSystemSessionChangedEvent>(
+                        SystemSessionChangeReason::SessionUnlock, GetCurrentMacSessionId());
+                  }];
+      [distributed_session_observers_ addObject:screen_unlocked];
     }
   }
 
@@ -445,6 +615,8 @@ class Application::Impl {
                         app->Emit<ApplicationExitingEvent>(app->exit_code_);
                       } catch (...) {
                         // Preserve the host's mandatory termination notification.
+                        NATIVEAPI_LOG_ERROR("Application",
+                                            "Exception in applicationWillTerminate notification");
                       }
                     }
                   }];
@@ -460,6 +632,25 @@ class Application::Impl {
       [theme_observer_ release];
 #endif
       theme_observer_ = nil;
+    }
+    if (workspace_observers_) {
+      NSNotificationCenter* ws_center = [[NSWorkspace sharedWorkspace] notificationCenter];
+      for (id token in workspace_observers_)
+        [ws_center removeObserver:token];
+#if !__has_feature(objc_arc)
+      [workspace_observers_ release];
+#endif
+      workspace_observers_ = nil;
+    }
+    if (distributed_session_observers_) {
+      NSDistributedNotificationCenter* dist_center =
+          [NSDistributedNotificationCenter defaultCenter];
+      for (id token in distributed_session_observers_)
+        [dist_center removeObserver:token];
+#if !__has_feature(objc_arc)
+      [distributed_session_observers_ release];
+#endif
+      distributed_session_observers_ = nil;
     }
     for (id token in notification_observers_)
       [NSNotificationCenter.defaultCenter removeObserver:token];
@@ -514,10 +705,13 @@ class Application::Impl {
   NativeApplicationDelegate* delegate_;
   bool event_monitoring_ = false;
   NSMutableArray* notification_observers_ = nil;
+  NSMutableArray* workspace_observers_ = nil;
+  NSMutableArray* distributed_session_observers_ = nil;
   id theme_observer_ = nil;
   Brightness last_system_brightness_ = Brightness::System;
   NSHashTable* delegate_hosts_ = nil;
   detail::SingleInstancePosix single_instance_;
+  std::shared_ptr<Menu> main_menu_;
   NSImageView* dock_icon_view_ = nil;
   NSProgressIndicator* dock_progress_ = nil;
 };
@@ -655,6 +849,27 @@ bool Application::SetIcon(const std::string& icon_path) {
   return pimpl_->SetIcon(icon_path);
 }
 
+bool Application::SetTerminateAfterLastWindowClosed(bool is_enabled) {
+  return pimpl_->SetTerminateAfterLastWindowClosed(is_enabled);
+}
+
+bool Application::ShouldTerminateAfterLastWindowClosed() const {
+  if (![NSThread isMainThread]) return false;
+  id<NSApplicationDelegate> host = NSApp.delegate;
+  return [host respondsToSelector:@selector(applicationShouldTerminateAfterLastWindowClosed:)] &&
+         [host applicationShouldTerminateAfterLastWindowClosed:NSApp];
+}
+
+bool Application::IsActive() const {
+  return [NSThread isMainThread] && NSApp.active;
+}
+
+bool Application::Deactivate() {
+  if (![NSThread isMainThread] || !NSApp) return false;
+  [NSApp deactivate];
+  return true;
+}
+
 bool Application::SetDockIconVisible(bool visible) {
   return pimpl_->SetDockIconVisible(visible);
 }
@@ -690,6 +905,33 @@ void Application::SetPrimaryWindow(std::shared_ptr<Window> window) {
 std::vector<std::shared_ptr<Window>> Application::GetAllWindows() const {
   auto& window_manager = WindowManager::GetInstance();
   return window_manager.GetAll();
+}
+
+FrontmostApplication Application::GetFrontmostApplication() const {
+  FrontmostApplication info;
+  @autoreleasepool {
+    NSRunningApplication* app = [[NSWorkspace sharedWorkspace] frontmostApplication];
+    if (!app) {
+      return info;
+    }
+    const pid_t pid = app.processIdentifier;
+    if (pid > 0) {
+      info.process_id = static_cast<size_t>(pid);
+    }
+    NSString* bundle_id = app.bundleIdentifier;
+    if (bundle_id.length > 0) {
+      info.identifier = bundle_id.UTF8String;
+    } else if (NSString* executable = app.executableURL.lastPathComponent; executable.length > 0) {
+      info.identifier = executable.UTF8String;
+    }
+    NSString* localized_name = app.localizedName;
+    if (localized_name.length > 0) {
+      info.name = localized_name.UTF8String;
+    } else {
+      info.name = info.identifier;
+    }
+  }
+  return info;
 }
 
 }  // namespace nativeapi

@@ -27,9 +27,30 @@ On Windows, configure with `-DNATIVEAPI_ENABLE_WINUI3=ON` to use the WinUI 3 bac
 
 On Linux, window control policies depend on the window manager and decoration type — see [docs/linux-window-controls.md](docs/linux-window-controls.md) for supported behavior and compositor limitations.
 
+Omarchy 4.5 can keep a banner visible after the notification service accepts a close request. When Quickshell serves notifications, `OMARCHY_PATH` is set and `omarchy-shell` is available, nativeapi appends an invisible random identifier to the D-Bus summary for each delivery. The identifier lets `Remove()` dismiss the matching banner without closing others with the same title. The identifier may appear in notification history or raw text copied from it. If the shell command fails, the banner may remain until it expires.
+
 WebAssembly compilation of the C++ API and C ABI is supported with Emscripten.
 This is a compile-only backend; native desktop services are unavailable. See
 [docs/wasm.md](docs/wasm.md) for build commands, embedding and limitations.
+
+### Filtering modules
+
+Use `NATIVEAPI_INCLUDE_MODULES` and `NATIVEAPI_EXCLUDE_MODULES` (CMake cache variables or environment variables, comma- or semicolon-separated `core/src/` stems) to trim what gets compiled:
+
+```bash
+# Exclude specific modules or sub-features (e.g. Mac App Store builds)
+cmake -S . -B build -DNATIVEAPI_EXCLUDE_MODULES="accessibility_manager,keyboard_monitor"
+
+# Include only selected modules (transitive local #include dependencies are resolved automatically)
+cmake -S . -B build -DNATIVEAPI_INCLUDE_MODULES="tray_icon,shortcut_manager"
+
+# Combine both
+cmake -S . -B build \
+  -DNATIVEAPI_INCLUDE_MODULES="application,window,tray_icon,shortcut_manager" \
+  -DNATIVEAPI_EXCLUDE_MODULES="keyboard_monitor"
+```
+
+Each excluded entry `<name>` omits matching source files and defines `NATIVEAPI_EXCLUDE_<UPPER_NAME>=1`.
 
 ## Quick Start
 
@@ -71,4 +92,4 @@ Report all bugs and feature requests in [nativeapi issues](https://github.com/li
 
 ## License
 
-[MIT](LICENSE)
+[MIT](./LICENSE)

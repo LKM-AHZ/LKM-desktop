@@ -32,6 +32,7 @@ submodule. Read them before adding or reshaping public API:
 | `../specs/managers.md` | Singletons, registries, the handle table |
 | `../specs/c-abi.md` | What codegen produces and how types cross the boundary |
 | `../specs/handle-ownership.md` | C ABI handle ownership and invalidation |
+| `../specs/logging.md` | Internal diagnostic logging: off by default, env-var switch, file output |
 
 Each spec also records the open questions and known legacy gaps of its own area inline;
 there is no separate issue list.
@@ -52,6 +53,11 @@ there is no separate issue list.
 7. **New handle types need an `IdTypeTag<T>`** entry in
    [src/foundation/id_allocator.h](src/foundation/id_allocator.h) — append only, never
    renumber.
+8. **Diagnostics go through `NATIVEAPI_LOG_*`** from
+   [src/foundation/log.h](src/foundation/log.h) — never `std::cout`/`std::cerr`/`printf`/
+   `NSLog`/`g_warning`. Logging is off by default; callers can turn it on via
+   `Application::SetLogLevel()` / `SetLogFile()` or `NATIVEAPI_LOG=debug` /
+   `NATIVEAPI_LOG_FILE=<path>`. See `../specs/logging.md`.
 
 ## Public API style
 
@@ -100,6 +106,11 @@ against the relevant program in `examples/`.
 When this repo is the `core/` submodule of the libnativeapi workspace, a change to any
 public header ripples into the generated bindings — run `./codegen sync` from the
 workspace root rather than hand-editing generated files.
+
+For remote cross-platform builds and tests (Windows, Linux, macOS), always use `dazzbuild`
+(`dazzbuild host sync <host>` / `dazzbuild host exec <host> --sync` and
+`dazzbuild -H <host> test ...`) rather than ad-hoc `scp` or raw `ssh`; per-host sync
+targets live in the gitignored `.dazzbuild/hosts.local.yaml`.
 
 ## Commits
 

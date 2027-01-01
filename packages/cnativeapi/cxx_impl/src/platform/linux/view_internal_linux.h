@@ -5,9 +5,11 @@
 
 #include "gtk_compat_linux.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../../image.h"
 #include "../../view_impl.h"
@@ -52,7 +54,28 @@ struct View::Impl::Platform {
 #if NATIVEAPI_GTK4
   GtkEventController* focus_controller = nullptr;
   GtkWidget* focus_controller_widget = nullptr;
-  guint resize_tick_id = 0;
+  GtkGesture* click_gesture = nullptr;
+  GtkGesture* long_press_gesture = nullptr;
+  GtkGesture* touch_drag_gesture = nullptr;
+  GtkEventController* motion_controller = nullptr;
+  GtkEventController* scroll_controller = nullptr;
+  GtkEventController* key_controller = nullptr;
+  GtkWidget* input_controller_widget = nullptr;
+  double last_root_x = 0.0;
+  double last_root_y = 0.0;
+  gulong resize_map_id = 0;
+  gulong resize_unmap_id = 0;
+  GdkFrameClock* resize_clock = nullptr;  // Held only while mapped.
+#else
+  gulong button_press_id = 0;
+  gulong button_release_id = 0;
+  gulong motion_notify_id = 0;
+  gulong enter_notify_id = 0;
+  gulong leave_notify_id = 0;
+  gulong scroll_event_id = 0;
+  gulong key_press_id = 0;
+  gulong key_release_id = 0;
+  int last_click_count = 1;
 #endif
   gulong size_allocate_id = 0;
   /// Idle source of a relayout the root's size-allocate asked for; 0 if none.
@@ -68,28 +91,23 @@ struct View::Impl::Platform {
 
   // The stylesheet. One GtkCssProvider per view, selecting the widget by the
   // unique CSS name set at creation ("nativeapi-view-<id>"); rebuilt whenever
-  // one of the three values changes. A zero alpha / zero size drops the rule.
+  // one of the styled values changes. A zero alpha / zero size drops the rule.
   GtkCssProvider* css_provider = nullptr;
   GtkWidget* css_widget = nullptr;  // where the provider is currently added
   GtkWidget* placeholder_css_widget = nullptr;
-  Color text_color{0, 0, 0, 0};
-  double font_size = 0.0;
-  std::optional<std::string> font_family;
-  int font_weight = 0;
+  std::string last_css;
+  std::string last_font_css;
+  bool last_unbordered_field = false;
+  bool last_has_border = false;
+  int64_t last_border_width_cpx = 0;
+  bool css_dirty = false;
+  bool css_needs_resize = false;
+  std::string label_text;
+  int last_label_clamp_width = -1;
   Color background_color{0, 0, 0, 0};
 
-  // TextField state that the widget cannot hold itself, or that must survive
-  // the single-line / multi-line swap.
-  bool secure = false;
-  bool multiline = false;
-  bool editable = true;
-  bool bordered = true;
-  TextAlignment text_alignment = TextAlignment::Start;
-  std::optional<std::string> placeholder;
-
-  // ImageView: the image and its unscaled pixbuf. GtkImage shows a copy scaled
-  // to the frame; `scaled_width` / `scaled_height` remember which one.
-  std::shared_ptr<Image> image;
+  // ImageView: unscaled pixbuf cached from `impl->image`. GtkImage shows a copy
+  // scaled to the frame; `scaled_width` / `scaled_height` remember which one.
   GdkPixbuf* pixbuf = nullptr;
   int scaled_width = 0;
   int scaled_height = 0;
@@ -110,13 +128,42 @@ struct View::Impl::Platform {
   /// (Re)connects the signals that produce ViewEvents on the current widget.
   void HookControl();
   void UnhookControl();
-  /// Regenerates and reloads the stylesheet from text_color / font_size /
-  /// background_color.
-  void ApplyCss();
+  /// Regenerates and reloads the stylesheet (or defers it while View::IsUpdating()).
+  void ApplyCss(bool affects_layout = true);
+  /// Immediately flushes any deferred CSS update for this view.
+  void FlushCss();
+  /// Formats, deduplicates, and loads the stylesheet immediately.
+  void ApplyCssNow();
   /// ImageView: replaces the GtkImage's pixbuf with one scaled proportionally
   /// into `width` x `height` (the unscaled one when either is zero).
   void ScaleImage(int width, int height);
+  /// Label: re-synchronizes displayed text and Pango attributes against
+  /// `label_text`, `text_runs`, `line_limit`, and current frame width.
+  void SyncLabelDisplay();
 };
+
+/// Maps cross-platform system UI font aliases (such as "Segoe UI" or "SF Pro")
+/// to empty string so Pango measurement and GTK CSS both inherit the exact same
+/// default GTK theme font, and normalizes generic family aliases.
+inline std::string NormalizeLinuxFontFamily(const std::string& family) {
+  if (family.empty() || family == "system-ui" || family == "-apple-system" ||
+      family == "BlinkMacSystemFont" || family == "Segoe UI" || family == "SF Pro" ||
+      family == "SF Pro Text" || family == "SF Pro Display" || family == ".AppleSystemUIFont") {
+    return "";
+  }
+  if (family == "monospace" || family == "ui-monospace" || family == "Consolas" ||
+      family == "SF Mono" || family == "Menlo" || family == "Courier New") {
+    return "monospace";
+  }
+  if (family == "serif" || family == "ui-serif" || family == "Georgia" ||
+      family == "New York" || family == "Times New Roman") {
+    return "serif";
+  }
+  if (family == "sans-serif" || family == "ui-sans-serif") {
+    return "sans-serif";
+  }
+  return family;
+}
 
 /// Disconnects `id` from `instance` if it is still connected, and zeroes it.
 inline void DisconnectSignal(gpointer instance, gulong& id) {

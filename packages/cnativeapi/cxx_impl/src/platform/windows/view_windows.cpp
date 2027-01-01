@@ -3,22 +3,26 @@
 // clang-format off
 #include <windows.h>
 #include <commctrl.h>
+#include <dwrite_1.h>
 #include <objidl.h>
 #include <oleacc.h>
-#include <algorithm>
-// gdiplus.h spells min / max unqualified and breaks under NOMINMAX without these.
-using std::max;
-using std::min;
-#include <gdiplus.h>
+#include "gdiplus_compat.h"
 // clang-format on
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <cwchar>
+#include <functional>
+#include <limits>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "../../foundation/id_allocator.h"
+#include "../../foundation/keyboard.h"
+#include "../../foundation/log.h"
 #include "../../window.h"
 #include "view_internal_windows.h"
 #include "view_update_scheduler_windows.h"
@@ -29,19 +33,34 @@ using std::min;
 
 namespace nativeapi {
 
+namespace detail {
+void InvalidateViewTextMetricsCache();
+void NotifyWin32BackgroundTreeChanged();
+#ifndef NATIVEAPI_EXCLUDE_CANVAS_VIEW
+void FlushPendingWin32Canvases();
+#endif
+}  // namespace detail
+
 const wchar_t* const kViewContainerClass = L"NativeApiView";
+const wchar_t* const kViewImageClass = L"NativeApiImageView";
+const wchar_t* const kViewOpaqueSurfaceProperty = L"NativeApiViewOpaqueSurface";
+const wchar_t* const kViewWheelScrollableProperty = L"NativeApiViewWheelScrollable";
+const wchar_t* const kViewBackgroundProperty = L"NativeApiViewBackground";
+const wchar_t* const kViewImplProperty = L"NativeApiViewImpl";
+const wchar_t* const kViewToggleSwitchProperty = L"NativeApiViewToggleSwitch";
 
 namespace {
 
-// The background colour of a container, as 0x1RRGGBB (the leading 1 tells a
-// black from "no property"). On the HWND so the class procedure, which has no
-// Impl, and the labels underneath, which show through to it, can read it.
-const wchar_t* const kViewBackgroundProperty = L"NativeApiViewBackground";
+const wchar_t* const kViewBorderColorProperty = L"NativeApiViewBorderColor";
+const wchar_t* const kViewBorderWidthProperty = L"NativeApiViewBorderWidth";
+const wchar_t* const kViewCornerRadiusProperty = L"NativeApiViewCornerRadius";
 // The same encoding on a top-level window of the library's own class, set by
-// Window::SetBackgroundColor (window_windows.cpp). Read here only.
+// Window::SetBackgroundColor (window_windows.cpp) as 0x1RRGGBB. Read here only.
 const wchar_t* const kWindowBackgroundProperty = L"NativeAPIBackgroundColor";
 
-constexpr UINT_PTR kEditSubclassId = 0x4E415649;  // 'NAVI'
+constexpr UINT_PTR kEditSubclassId = 0x4E415649;        // 'NAVI'
+constexpr UINT_PTR kInputSubclassId = 0x4E41564A;       // 'NAVJ'
+constexpr UINT_PTR kLabelPaintSubclassId = 0x4E41564B;  // 'NAVK'
 
 constexpr CLSID kClsidAccPropServices = {
     0xb5f8350b, 0x0548, 0x48b1, {0xa6, 0xee, 0x88, 0xbd, 0x00, 0xb4, 0xa5, 0xe7}};
@@ -114,19 +133,6 @@ RECT ParentFrame(HWND hwnd) {
   return frame;
 }
 
-void DamageParent(HWND hwnd, RECT before, RECT after) {
-  const HWND parent = GetAncestor(hwnd, GA_PARENT);
-  if (!parent)
-    return;
-  RECT damage{}, client{};
-  UnionRect(&damage, &before, &after);
-  GetClientRect(parent, &client);
-  if (!IntersectRect(&damage, &damage, &client))
-    return;
-  auto& accumulated = native_updates->damage[parent];
-  UnionRect(&accumulated, &accumulated, &damage);
-}
-
 bool IsContainerClass(HWND hwnd) {
   wchar_t name[64] = {};
   if (!hwnd || !GetClassNameW(hwnd, name, static_cast<int>(sizeof(name) / sizeof(name[0])))) {
@@ -135,14 +141,64 @@ bool IsContainerClass(HWND hwnd) {
   return _wcsicmp(name, kViewContainerClass) == 0;
 }
 
+bool IsOpaqueSurface(HWND hwnd) {
+  if (!hwnd || !IsWindow(hwnd)) {
+    return false;
+  }
+  if (!IsContainerClass(hwnd)) {
+    return true;
+  }
+  return GetPropW(hwnd, kViewBackgroundProperty) != nullptr ||
+         GetPropW(hwnd, kViewOpaqueSurfaceProperty) != nullptr;
+}
+
+HWND FindOpaqueAncestor(HWND hwnd) {
+  for (HWND cur = GetAncestor(hwnd, GA_PARENT); cur; cur = GetAncestor(cur, GA_PARENT)) {
+    if (IsOpaqueSurface(cur)) {
+      return cur;
+    }
+  }
+  return GetAncestor(hwnd, GA_PARENT);
+}
+
+void DamageParent(HWND hwnd, RECT before, RECT after) {
+  const HWND parent = GetAncestor(hwnd, GA_PARENT);
+  if (!parent)
+    return;
+  RECT damage{};
+  UnionRect(&damage, &before, &after);
+  HWND target = IsOpaqueSurface(parent) ? parent : FindOpaqueAncestor(parent);
+  if (!target || !IsWindow(target)) {
+    target = parent;
+  }
+  if (target != parent) {
+    MapWindowPoints(parent, target, reinterpret_cast<POINT*>(&damage), 2);
+  }
+  RECT client{};
+  GetClientRect(target, &client);
+  if (!IntersectRect(&damage, &damage, &client))
+    return;
+  auto& accumulated = native_updates->damage[target];
+  UnionRect(&accumulated, &accumulated, &damage);
+}
+
 ViewKind DetectKind(HWND hwnd) {
   wchar_t name[64] = {};
   if (!hwnd || !GetClassNameW(hwnd, name, static_cast<int>(sizeof(name) / sizeof(name[0])))) {
     return ViewKind::Container;
   }
+  if (_wcsicmp(name, kViewImageClass) == 0) {
+    return ViewKind::ImageView;
+  }
   if (_wcsicmp(name, L"Static") == 0) {
-    const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
-    return (style & SS_TYPEMASK) == SS_BITMAP ? ViewKind::ImageView : ViewKind::Label;
+    const LONG_PTR static_type = GetWindowLongPtrW(hwnd, GWL_STYLE) & SS_TYPEMASK;
+    if (static_type == SS_BITMAP) {
+      return ViewKind::ImageView;
+    }
+    if (static_type == SS_ETCHEDHORZ || static_type == SS_ETCHEDVERT) {
+      return ViewKind::Separator;
+    }
+    return ViewKind::Label;
   }
   if (_wcsicmp(name, L"Button") == 0) {
     return ViewKind::Button;
@@ -150,16 +206,70 @@ ViewKind DetectKind(HWND hwnd) {
   if (_wcsicmp(name, L"Edit") == 0) {
     return ViewKind::TextField;
   }
+  if (_wcsicmp(name, L"NativeApiCanvasView") == 0) {
+    return ViewKind::Canvas;
+  }
+  if (_wcsicmp(name, L"ComboBox") == 0) {
+    return ViewKind::Picker;
+  }
+  if (_wcsicmp(name, L"msctls_trackbar32") == 0) {
+    return ViewKind::Slider;
+  }
+  if (_wcsicmp(name, L"msctls_progress32") == 0) {
+    return ViewKind::ProgressBar;
+  }
+  if (_wcsicmp(name, L"NativeApiVirtualList") == 0) {
+    return ViewKind::VirtualList;
+  }
   return ViewKind::Container;
 }
 
-COLORREF StoredColor(uintptr_t stored) {
+bool IsInteractiveNativeControl(ViewKind kind) {
+  return kind == ViewKind::Button || kind == ViewKind::TextField || kind == ViewKind::Picker ||
+         kind == ViewKind::Slider;
+}
+
+bool IsFontControl(ViewKind kind) {
+  return kind == ViewKind::Label || kind == ViewKind::Button || kind == ViewKind::TextField ||
+         kind == ViewKind::Picker;
+}
+
+Color DecodeArgbColor(uintptr_t stored) {
+  const uint8_t a = static_cast<uint8_t>((stored >> 24) & 0xFF);
+  return Color{static_cast<uint8_t>((stored >> 16) & 0xFF),
+               static_cast<uint8_t>((stored >> 8) & 0xFF), static_cast<uint8_t>(stored & 0xFF),
+               a == 0 ? static_cast<uint8_t>(255) : a};
+}
+
+COLORREF StoredWindowColor(uintptr_t stored) {
   return RGB((stored >> 16) & 0xFF, (stored >> 8) & 0xFF, stored & 0xFF);
+}
+
+void AddRoundedRectToPath(Gdiplus::GraphicsPath& path,
+                          float x,
+                          float y,
+                          float w,
+                          float h,
+                          float r) {
+  const float radius = (std::min)(r, (std::min)(w, h) * 0.5f);
+  if (radius <= 0.5f) {
+    path.AddRectangle(Gdiplus::RectF(x, y, w, h));
+    return;
+  }
+  const float d = radius * 2.0f;
+  path.AddArc(x, y, d, d, 180.0f, 90.0f);
+  path.AddArc(x + w - d, y, d, d, 270.0f, 90.0f);
+  path.AddArc(x + w - d, y + h - d, d, d, 0.0f, 90.0f);
+  path.AddArc(x, y + h - d, d, d, 90.0f, 90.0f);
+  path.CloseFigure();
 }
 
 LRESULT CALLBACK ContainerWindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
   switch (msg) {
     case WM_ERASEBKGND: {
+      if (!IsOpaqueSurface(hwnd)) {
+        return 1;
+      }
       RECT client = {};
       GetClientRect(hwnd, &client);
       HBRUSH brush = CreateSolidBrush(EffectiveBackgroundColor(hwnd));
@@ -169,8 +279,59 @@ LRESULT CALLBACK ContainerWindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
       }
       return 1;
     }
+    case WM_PAINT: {
+      PAINTSTRUCT ps = {};
+      HDC hdc = BeginPaint(hwnd, &ps);
+      const auto border_color_prop =
+          reinterpret_cast<uintptr_t>(GetPropW(hwnd, kViewBorderColorProperty));
+      const auto border_width_prop =
+          reinterpret_cast<uintptr_t>(GetPropW(hwnd, kViewBorderWidthProperty));
+      if (hdc && border_color_prop != 0 && border_width_prop != 0) {
+        RECT client = {};
+        GetClientRect(hwnd, &client);
+        const int w = client.right - client.left;
+        const int h = client.bottom - client.top;
+        const int pen_width = (std::max)(1, static_cast<int>(border_width_prop));
+        const Color border_rgba = DecodeArgbColor(border_color_prop);
+        const auto radius_px =
+            static_cast<int>(reinterpret_cast<uintptr_t>(GetPropW(hwnd, kViewCornerRadiusProperty)));
+        if (w > 0 && h > 0 && radius_px > 0 && EnsureGdiPlusStarted()) {
+          Gdiplus::Graphics g(hdc);
+          g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+          g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+          const COLORREF blended = BlendColorOver(border_rgba, EffectiveBackgroundColor(hwnd));
+          Gdiplus::Pen pen(Gdiplus::Color(255, GetRValue(blended), GetGValue(blended),
+                                          GetBValue(blended)),
+                           static_cast<float>(pen_width));
+          const float half = static_cast<float>(pen_width) * 0.5f;
+          Gdiplus::GraphicsPath path;
+          AddRoundedRectToPath(path, half, half, (std::max)(0.0f, static_cast<float>(w) - pen_width),
+                               (std::max)(0.0f, static_cast<float>(h) - pen_width),
+                               static_cast<float>(radius_px));
+          g.DrawPath(&pen, &path);
+        } else {
+          const COLORREF blended = BlendColorOver(border_rgba, EffectiveBackgroundColor(hwnd));
+          HPEN pen = CreatePen(PS_INSIDEFRAME, pen_width, blended);
+          HGDIOBJ old_pen = pen ? SelectObject(hdc, pen) : nullptr;
+          HGDIOBJ old_brush = SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
+          ::Rectangle(hdc, client.left, client.top, client.right, client.bottom);
+          if (old_brush) SelectObject(hdc, old_brush);
+          if (old_pen) SelectObject(hdc, old_pen);
+          if (pen) DeleteObject(pen);
+        }
+      }
+      EndPaint(hwnd, &ps);
+      return 0;
+    }
     case WM_NCDESTROY:
       RemovePropW(hwnd, kViewBackgroundProperty);
+      RemovePropW(hwnd, kViewBorderColorProperty);
+      RemovePropW(hwnd, kViewBorderWidthProperty);
+      RemovePropW(hwnd, kViewCornerRadiusProperty);
+      RemovePropW(hwnd, kViewOpaqueSurfaceProperty);
+      RemovePropW(hwnd, kViewWheelScrollableProperty);
+      RemovePropW(hwnd, kViewImplProperty);
+      detail::NotifyWin32BackgroundTreeChanged();
       break;
     default:
       break;
@@ -178,27 +339,167 @@ LRESULT CALLBACK ContainerWindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
   return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
-void EnsureContainerClass() {
-  static bool registered = false;
-  if (registered) {
-    return;
+struct SystemMessageFontCache {
+  LOGFONTW logfont = {};
+  bool from_metrics = false;
+};
+
+const SystemMessageFontCache& CachedSystemMessageFont() {
+  static const SystemMessageFontCache cached = []() -> SystemMessageFontCache {
+    SystemMessageFontCache result;
+    NONCLIENTMETRICSW metrics = {};
+    metrics.cbSize = sizeof(metrics);
+    if (SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0)) {
+      result.logfont = metrics.lfMessageFont;
+      result.from_metrics = true;
+    } else {
+      GetObjectW(GetStockObject(DEFAULT_GUI_FONT), sizeof(result.logfont), &result.logfont);
+    }
+    return result;
+  }();
+  return cached;
+}
+
+LOGFONTW BuildWindowsLogFont(const std::optional<std::string>& font_family,
+                             double font_size,
+                             int font_weight,
+                             bool italic,
+                             double scale,
+                             bool underline = false,
+                             bool strikethrough = false) {
+  LOGFONTW logfont = CachedSystemMessageFont().logfont;
+  const double safe_scale = scale > 0.0 ? scale : 1.0;
+  if (font_size > 0.0) {
+    // `font_size` is in logical DIPs (96 DPI), matching SwiftUI logical points.
+    logfont.lfHeight = -ToPixels(font_size, safe_scale);
+  } else {
+    const double sys_scale = ScaleFor(nullptr);
+    logfont.lfHeight = static_cast<LONG>(std::lround(logfont.lfHeight * safe_scale / sys_scale));
   }
+  if (font_weight > 0) {
+    logfont.lfWeight = (std::clamp)(font_weight, 100, 900);
+  }
+  if (italic) {
+    logfont.lfItalic = TRUE;
+  }
+  if (underline) {
+    logfont.lfUnderline = TRUE;
+  }
+  if (strikethrough) {
+    logfont.lfStrikeOut = TRUE;
+  }
+  if (font_family && !font_family->empty() && *font_family != "system-ui") {
+    std::wstring face;
+    if (*font_family == "monospace" || *font_family == "ui-monospace") {
+      face = L"Consolas";
+    } else if (*font_family == "serif" || *font_family == "ui-serif") {
+      face = L"Georgia";
+    } else if (*font_family == "sans-serif") {
+      face = L"Segoe UI";
+    } else {
+      face = StringToWString(*font_family);
+    }
+    if (!face.empty()) {
+      wcsncpy_s(logfont.lfFaceName, LF_FACESIZE, face.c_str(), _TRUNCATE);
+    }
+  }
+  return logfont;
+}
+
+LRESULT CALLBACK ImageWindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+  switch (msg) {
+    case WM_ERASEBKGND:
+      return 1;
+    case WM_PAINT: {
+      PAINTSTRUCT ps = {};
+      HDC hdc = BeginPaint(hwnd, &ps);
+      if (hdc && (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED) == 0 &&
+          EnsureGdiPlusStarted()) {
+        if (auto* impl =
+                reinterpret_cast<ViewInternal::Impl*>(GetPropW(hwnd, kViewImplProperty))) {
+          if (impl->platform) {
+            RECT rc = {};
+            GetClientRect(hwnd, &rc);
+            const int width = rc.right - rc.left;
+            const int height = rc.bottom - rc.top;
+            if (width > 0 && height > 0) {
+              Gdiplus::Graphics g(hdc);
+              g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+              g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+              if (impl->background_color.a != 0) {
+                Gdiplus::SolidBrush bg_brush(Gdiplus::Color(
+                    impl->background_color.a, impl->background_color.r, impl->background_color.g,
+                    impl->background_color.b));
+                g.FillRectangle(&bg_brush, 0, 0, width, height);
+              }
+              auto* source = impl->image
+                                 ? static_cast<Gdiplus::Bitmap*>(impl->image->GetNativeObject())
+                                 : nullptr;
+              if (source) {
+                const double iw = source->GetWidth();
+                const double ih = source->GetHeight();
+                if (iw > 0.0 && ih > 0.0) {
+                  const double fit = (std::min)(width / iw, height / ih);
+                  const int dw = (std::max)(1, static_cast<int>(std::lround(iw * fit)));
+                  const int dh = (std::max)(1, static_cast<int>(std::lround(ih * fit)));
+                  const int dx = (width - dw) / 2;
+                  const int dy = (height - dh) / 2;
+                  g.DrawImage(source, Gdiplus::Rect(dx, dy, dw, dh));
+                }
+              }
+            }
+          }
+        }
+      }
+      EndPaint(hwnd, &ps);
+      return 0;
+    }
+    case WM_SIZE:
+    case kMsgRefreshLayered: {
+      if (auto* impl =
+              reinterpret_cast<ViewInternal::Impl*>(GetPropW(hwnd, kViewImplProperty))) {
+        if (impl->platform) {
+          impl->platform->RenderImage();
+        }
+      }
+      return 0;
+    }
+    case WM_NCDESTROY:
+      RemovePropW(hwnd, kViewImplProperty);
+      break;
+    default:
+      break;
+  }
+  return DefWindowProcW(hwnd, msg, wparam, lparam);
+}
+
+void EnsureSimpleWindowClass(const wchar_t* class_name, WNDPROC proc, bool& registered) {
+  if (registered) return;
   WNDCLASSEXW wc = {};
   wc.cbSize = sizeof(wc);
   wc.style = CS_HREDRAW | CS_VREDRAW;
-  wc.lpfnWndProc = ContainerWindowProc;
+  wc.lpfnWndProc = proc;
   wc.hInstance = GetModuleHandleW(nullptr);
-  wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));  // IDC_ARROW, whatever UNICODE says
-  wc.hbrBackground = nullptr;  // WM_ERASEBKGND paints the stored colour
-  wc.lpszClassName = kViewContainerClass;
+  wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));  // IDC_ARROW
+  wc.lpszClassName = class_name;
   if (RegisterClassExW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
     registered = true;
   }
 }
 
+void EnsureImageClass() {
+  static bool registered = false;
+  EnsureSimpleWindowClass(kViewImageClass, ImageWindowProc, registered);
+}
+
+void EnsureContainerClass() {
+  static bool registered = false;
+  EnsureSimpleWindowClass(kViewContainerClass, ContainerWindowProc, registered);
+}
+
 /// Measures `text` with `font` the way a STATIC draws it: every line, no
 /// mnemonic prefix. An empty text measures one line high and zero wide.
-SIZE MeasureText(HWND hwnd, HFONT font, const std::wstring& text) {
+SIZE MeasureControlText(HWND hwnd, HFONT font, const std::wstring& text) {
   SIZE size = {0, 0};
   HDC hdc = GetDC(hwnd);
   if (!hdc) {
@@ -250,7 +551,7 @@ std::wstring WindowTextWide(HWND hwnd) {
 /// keeps its newline (ES_WANTRETURN).
 void PaintMultilineCue(ViewInternal::Impl& impl, HWND hwnd) {
   auto& platform = *impl.platform;
-  if (!platform.placeholder || platform.placeholder->empty()) {
+  if (!impl.placeholder || impl.placeholder->empty()) {
     return;
   }
   RECT rect = {};
@@ -266,14 +567,13 @@ void PaintMultilineCue(ViewInternal::Impl& impl, HWND hwnd) {
   if (impl.background_color.a != 0) {
     background = ToColorRef(impl.background_color);
   } else {
-    background =
-        GetSysColor(platform.editable && IsWindowEnabled(hwnd) ? COLOR_WINDOW : COLOR_3DFACE);
+    background = GetSysColor(impl.editable && IsWindowEnabled(hwnd) ? COLOR_WINDOW : COLOR_3DFACE);
   }
   COLORREF cue;
-  if (platform.text_color.a != 0 || impl.background_color.a != 0) {
+  if (impl.text_color.a != 0 || impl.background_color.a != 0) {
     const COLORREF text =
-        platform.text_color.a != 0
-            ? ToColorRef(platform.text_color)
+        impl.text_color.a != 0
+            ? ToColorRef(impl.text_color)
             : GetSysColor(IsWindowEnabled(hwnd) ? COLOR_WINDOWTEXT : COLOR_GRAYTEXT);
     auto blend = [](BYTE fg, BYTE bg) -> BYTE {
       return static_cast<BYTE>((static_cast<int>(fg) * 122 + static_cast<int>(bg) * 133 + 127) /
@@ -303,9 +603,11 @@ void PaintMultilineCue(ViewInternal::Impl& impl, HWND hwnd) {
   }
   SelectObject(hdc, font);
   SetBkMode(hdc, TRANSPARENT);
-  SetTextColor(hdc, cue);
+  SetTextColor(hdc, impl.editor ? ToColorRef(impl.editor->placeholder_color) : cue);
   UINT format = DT_TOP | DT_WORDBREAK | DT_EDITCONTROL | DT_NOPREFIX;
-  switch (platform.text_alignment) {
+  if (impl.editor && !impl.editor->placeholder_wrapped)
+    format = DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX;
+  switch (impl.text_alignment) {
     case TextAlignment::Center:
       format |= DT_CENTER;
       break;
@@ -317,7 +619,7 @@ void PaintMultilineCue(ViewInternal::Impl& impl, HWND hwnd) {
       format |= DT_LEFT;
       break;
   }
-  const std::wstring wide = StringToWString(*platform.placeholder);
+  const std::wstring wide = StringToWString(*impl.placeholder);
   DrawTextW(hdc, wide.c_str(), static_cast<int>(wide.size()), &rect, format);
   RestoreDC(hdc, saved);
   if (focused) {
@@ -370,16 +672,36 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd,
                                   UINT_PTR /*subclass_id*/,
                                   DWORD_PTR ref_data) {
   auto* impl = reinterpret_cast<ViewInternal::Impl*>(ref_data);
+  if (impl && impl->editor) {
+    auto editor = impl->editor;
+    if (msg == WM_PASTE && editor->InterceptPaste()) return 0;
+    if (!editor->editable && !editor->selectable &&
+        (msg == WM_LBUTTONDOWN || msg == WM_SETFOCUS || msg == WM_COPY)) return 0;
+    if (msg == WM_KEYDOWN) {
+      editor->suppress_return = false;
+      if (wparam == VK_RETURN && !(GetKeyState(VK_MENU) & 0x8000) &&
+          editor->Submit(GetKeyState(VK_CONTROL) & 0x8000, GetKeyState(VK_SHIFT) & 0x8000)) {
+        editor->suppress_return = true;
+        return 0;
+      }
+      if (wparam == VK_TAB && !editor->IsComposing()) {
+        HWND next = GetNextDlgTabItem(GetAncestor(hwnd, GA_ROOT), hwnd, GetKeyState(VK_SHIFT) & 0x8000);
+        if (next && next != hwnd) SetFocus(next);
+        return 0;
+      }
+    }
+    if (msg == WM_CHAR && (wparam == L'\t' ||
+        (editor->suppress_return && (wparam == L'\r' || wparam == L'\n')))) return 0;
+  }
   auto has_empty_cue = [](ViewInternal::Impl* target, HWND control) {
-    return target && target->platform && target->platform->hwnd == control &&
-           !target->platform->multiline && target->platform->placeholder &&
-           !target->platform->placeholder->empty() && GetWindowTextLengthW(control) == 0;
+    return target && target->platform && target->platform->hwnd == control && !target->multiline &&
+           target->placeholder && !target->placeholder->empty() &&
+           GetWindowTextLengthW(control) == 0;
   };
   auto has_multiline_cue = [](ViewInternal::Impl* target, HWND control) {
-    return target && target->platform && target->platform->hwnd == control &&
-           target->platform->multiline && !target->platform->ime_composing &&
-           target->platform->placeholder && !target->platform->placeholder->empty() &&
-           GetWindowTextLengthW(control) == 0;
+    return target && target->platform && target->platform->hwnd == control && target->multiline &&
+           !target->platform->ime_composing && target->placeholder &&
+           !target->placeholder->empty() && GetWindowTextLengthW(control) == 0;
   };
   switch (msg) {
     case WM_IME_STARTCOMPOSITION:
@@ -425,7 +747,7 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd,
       return painted;
     }
     case WM_KEYDOWN:
-      if (wparam == VK_RETURN && impl && impl->platform && !impl->platform->multiline) {
+      if (wparam == VK_RETURN && impl && impl->platform && !impl->multiline) {
         if (impl->platform->listening) {
           impl->Emit(TextFieldSubmittedEvent(impl->id));
         }
@@ -434,7 +756,7 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd,
       }
       break;
     case WM_CHAR:
-      if (wparam == L'\r' && impl && impl->platform && !impl->platform->multiline) {
+      if (wparam == L'\r' && impl && impl->platform && !impl->multiline) {
         return 0;
       }
       break;
@@ -479,23 +801,306 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd,
 // Shared helpers (view_internal_windows.h)
 // ---------------------------------------------------------------------------
 
-COLORREF EffectiveBackgroundColor(HWND hwnd) {
+uintptr_t EncodeArgbColor(Color color) {
+  return (static_cast<uintptr_t>(color.a) << 24) | (static_cast<uintptr_t>(color.r) << 16) |
+         (static_cast<uintptr_t>(color.g) << 8) | color.b;
+}
+
+bool EnsureGdiPlusStarted() {
+  static bool started = []() -> bool {
+    ULONG_PTR token = 0;
+    Gdiplus::GdiplusStartupInput input;
+    return Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok;
+  }();
+  return started;
+}
+
+namespace {
+
+struct GdiFontKey {
+  LONG height = 0;
+  LONG weight = 0;
+  BYTE italic = 0;
+  BYTE underline = 0;
+  BYTE strike_out = 0;
+  std::wstring face;
+
+  bool operator==(const GdiFontKey& o) const {
+    return height == o.height && weight == o.weight && italic == o.italic &&
+           underline == o.underline && strike_out == o.strike_out && face == o.face;
+  }
+};
+
+struct GdiFontKeyHash {
+  size_t operator()(const GdiFontKey& k) const noexcept {
+    size_t h = std::hash<std::wstring>{}(k.face);
+    auto mix = [&h](size_t v) {
+      h ^= v + static_cast<size_t>(0x9e3779b9u) + (h << 6) + (h >> 2);
+    };
+    mix(static_cast<size_t>(k.height));
+    mix(static_cast<size_t>(k.weight));
+    mix(static_cast<size_t>((k.italic ? 4 : 0) | (k.underline ? 2 : 0) | (k.strike_out ? 1 : 0)));
+    return h;
+  }
+};
+
+struct GdiResourceCache {
+  static constexpr size_t kMaxFonts = 128;
+  HDC mem_dc = nullptr;
+  std::unordered_map<GdiFontKey, HFONT, GdiFontKeyHash> fonts;
+
+  void ClearFonts() {
+    for (auto& [k, f] : fonts) {
+      if (f) DeleteObject(f);
+    }
+    fonts.clear();
+  }
+
+  ~GdiResourceCache() {
+    ClearFonts();
+    if (mem_dc) {
+      DeleteDC(mem_dc);
+      mem_dc = nullptr;
+    }
+  }
+
+  HDC GetMemoryDc() {
+    if (!mem_dc) mem_dc = CreateCompatibleDC(nullptr);
+    return mem_dc;
+  }
+
+  HFONT GetOrCreateFont(const LOGFONTW& lf) {
+    GdiFontKey key{lf.lfHeight, lf.lfWeight, lf.lfItalic, lf.lfUnderline, lf.lfStrikeOut,
+                   std::wstring(lf.lfFaceName)};
+    if (auto it = fonts.find(key); it != fonts.end()) return it->second;
+    HFONT created = CreateFontIndirectW(&lf);
+    if (!created) return nullptr;
+    if (fonts.size() >= kMaxFonts) ClearFonts();
+    fonts.emplace(std::move(key), created);
+    return created;
+  }
+};
+
+GdiResourceCache& ThreadGdiCache() {
+  thread_local GdiResourceCache cache;
+  return cache;
+}
+
+std::atomic<uint64_t> g_bg_tree_generation{1};
+
+struct ParentBgCacheEntry {
+  uint64_t generation = 0;
+  std::vector<std::pair<HWND, int>> bg_children;  // (hwnd, z_index from top=0 downward)
+  std::unordered_map<HWND, int> child_z;
+};
+
+struct ParentBgCache {
+  static constexpr size_t kMaxParents = 256;
+  uint64_t generation = 0;
+  std::unordered_map<HWND, ParentBgCacheEntry> parents;
+};
+
+ParentBgCache& ThreadParentBgCache() {
+  thread_local ParentBgCache cache;
+  return cache;
+}
+
+const ParentBgCacheEntry& GetOrBuildParentBgCache(HWND parent, uint64_t gen) {
+  auto& cache = ThreadParentBgCache();
+  if (cache.generation != gen) {
+    cache.parents.clear();
+    cache.generation = gen;
+  } else if (cache.parents.size() >= ParentBgCache::kMaxParents) {
+    cache.parents.clear();
+  }
+  auto it = cache.parents.find(parent);
+  if (it != cache.parents.end() && it->second.generation == gen) {
+    return it->second;
+  }
+  ParentBgCacheEntry entry;
+  entry.generation = gen;
+  int z = 0;
+  for (HWND child = GetWindow(parent, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT), ++z) {
+    entry.child_z.emplace(child, z);
+    if (GetPropW(child, kViewBackgroundProperty) != nullptr) {
+      entry.bg_children.emplace_back(child, z);
+    }
+  }
+  auto [inserted, _] = cache.parents.insert_or_assign(parent, std::move(entry));
+  return inserted->second;
+}
+
+COLORREF ResolveEffectiveBackground(HWND hwnd, bool include_self) {
+  // Fast path: opaque self background needs no GetWindowRect or tree walk.
+  if (include_self && hwnd) {
+    if (const auto stored = reinterpret_cast<uintptr_t>(GetPropW(hwnd, kViewBackgroundProperty))) {
+      const Color c = DecodeArgbColor(stored);
+      if (c.a == 255) {
+        return RGB(c.r, c.g, c.b);
+      }
+    }
+  }
+
+  std::vector<Color> layers;
+  COLORREF base = GetSysColor(COLOR_WINDOW);
+  RECT target_rc = {};
+  POINT target_pt = {0, 0};
+  bool target_pt_resolved = false;
+  bool has_target_pt = false;
+  auto ensure_target_pt = [&]() -> bool {
+    if (!target_pt_resolved) {
+      target_pt_resolved = true;
+      has_target_pt = hwnd && IsWindow(hwnd) && GetWindowRect(hwnd, &target_rc) &&
+                      target_rc.right > target_rc.left && target_rc.bottom > target_rc.top;
+      if (has_target_pt) {
+        target_pt.x = (target_rc.left + target_rc.right) / 2;
+        target_pt.y = (target_rc.top + target_rc.bottom) / 2;
+      }
+    }
+    return has_target_pt;
+  };
+
+  auto push_layer = [&](uintptr_t stored) -> bool {
+    if (!stored) {
+      return false;
+    }
+    const Color c = DecodeArgbColor(stored);
+    if (c.a == 255) {
+      base = RGB(c.r, c.g, c.b);
+      return true;
+    }
+    layers.push_back(c);
+    return false;
+  };
+
+  const uint64_t bg_gen = g_bg_tree_generation.load(std::memory_order_acquire);
+
   for (HWND ancestor = hwnd; ancestor; ancestor = GetAncestor(ancestor, GA_PARENT)) {
-    if (IsContainerClass(ancestor)) {
+    const bool is_self = (ancestor == hwnd);
+    if (!is_self || include_self) {
       if (const auto stored =
               reinterpret_cast<uintptr_t>(GetPropW(ancestor, kViewBackgroundProperty))) {
-        return StoredColor(stored);
+        if (push_layer(stored)) {
+          break;
+        }
       }
+    }
+    // Check visible ZStack siblings behind `ancestor` whose rect covers `target_pt`
+    // (e.g. a RoundedRectangle CanvasView card/pill behind a TextField or Checkbox).
+    if ((GetWindowLongPtrW(ancestor, GWL_STYLE) & WS_CHILD) != 0) {
+      HWND parent = GetAncestor(ancestor, GA_PARENT);
+      auto* parent_impl =
+          parent ? reinterpret_cast<ViewInternal::Impl*>(GetPropW(parent, kViewImplProperty))
+                 : nullptr;
+      const bool non_overlapping_parent =
+          parent_impl &&
+          (parent_impl->layout != ViewLayout::Absolute ||
+           (parent_impl->platform && parent_impl->platform->kind == ViewKind::VirtualList));
+      if (parent && !non_overlapping_parent) {
+        const auto& parent_cache = GetOrBuildParentBgCache(parent, bg_gen);
+        if (!parent_cache.bg_children.empty() && ensure_target_pt()) {
+          auto check_sibling = [&](HWND sib) -> bool {
+            if ((GetWindowLongPtrW(sib, GWL_STYLE) & WS_VISIBLE) == 0) return false;
+            const auto stored =
+                reinterpret_cast<uintptr_t>(GetPropW(sib, kViewBackgroundProperty));
+            if (!stored) return false;
+            RECT sib_rc = {};
+            return GetWindowRect(sib, &sib_rc) && PtInRect(&sib_rc, target_pt) &&
+                   push_layer(stored);
+          };
+          auto z_it = parent_cache.child_z.find(ancestor);
+          bool hit_opaque = false;
+          if (z_it != parent_cache.child_z.end()) {
+            const int my_z = z_it->second;
+            for (const auto& [sib, sib_z] : parent_cache.bg_children) {
+              if (sib_z > my_z && IsWindow(sib) && check_sibling(sib)) {
+                hit_opaque = true;
+                break;
+              }
+            }
+          } else {
+            for (HWND sib = GetWindow(ancestor, GW_HWNDNEXT); sib;
+                 sib = GetWindow(sib, GW_HWNDNEXT)) {
+              if (check_sibling(sib)) {
+                hit_opaque = true;
+                break;
+              }
+            }
+          }
+          if (hit_opaque) break;
+        }
+      }
+    }
+    if (IsContainerClass(ancestor)) {
       continue;
     }
-    // A window, of the library's class or not: the walk ends here.
+    // A top-level window, of the library's class or not: the walk ends here.
     if (const auto stored =
             reinterpret_cast<uintptr_t>(GetPropW(ancestor, kWindowBackgroundProperty))) {
-      return StoredColor(stored);
+      base = StoredWindowColor(stored);
+      break;
     }
-    break;
+    if ((GetWindowLongPtrW(ancestor, GWL_STYLE) & WS_CHILD) == 0) {
+      break;
+    }
   }
-  return GetSysColor(COLOR_WINDOW);
+  COLORREF result = base;
+  for (auto it = layers.rbegin(); it != layers.rend(); ++it) {
+    result = BlendColorOver(*it, result);
+  }
+  return result;
+}
+
+}  // namespace
+
+namespace detail {
+
+void NotifyWin32BackgroundTreeChanged() {
+  g_bg_tree_generation.fetch_add(1, std::memory_order_acq_rel);
+}
+
+}  // namespace detail
+
+COLORREF EffectiveBackgroundColor(HWND hwnd) {
+  return ResolveEffectiveBackground(hwnd, /*include_self=*/true);
+}
+
+COLORREF EffectiveBackgroundBehind(HWND hwnd) {
+  return ResolveEffectiveBackground(hwnd, /*include_self=*/false);
+}
+
+void InvalidateOpaqueAncestor(HWND hwnd) {
+  if (!hwnd || !IsWindow(hwnd)) {
+    return;
+  }
+  HWND target = FindOpaqueAncestor(hwnd);
+  if (!target || !IsWindow(target)) {
+    InvalidateRect(hwnd, nullptr, TRUE);
+    return;
+  }
+  RECT rc = {};
+  if (!GetWindowRect(hwnd, &rc)) {
+    InvalidateRect(target, nullptr, TRUE);
+    return;
+  }
+  MapWindowPoints(nullptr, target, reinterpret_cast<POINT*>(&rc), 2);
+  RedrawWindow(target, &rc, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+HWND CreateLayeredImageViewHwnd() {
+  EnsureImageClass();
+  HWND host = WindowMessageDispatcher::GetInstance().GetHostWindow();
+  if (!host) {
+    return nullptr;
+  }
+  HWND hwnd = CreateWindowExW(WS_EX_LAYERED, kViewImageClass, L"",
+                              WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, 0, 0, host, nullptr,
+                              GetModuleHandleW(nullptr), nullptr);
+  if (!hwnd) {
+    hwnd = CreateWindowExW(0, kViewImageClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0,
+                           0, 0, host, nullptr, GetModuleHandleW(nullptr), nullptr);
+  }
+  return hwnd;
 }
 
 std::string WindowTextUtf8(HWND hwnd) {
@@ -544,21 +1149,32 @@ void EnsureCommonControls() {
 
 View::Impl::Platform::Platform(Impl* impl, HWND hwnd)
     : impl(impl), hwnd(hwnd), kind(DetectKind(hwnd)) {
-  if (impl->owned && kind != ViewKind::Container) {
-    ApplyFont();
-    Subclass();
+  if (hwnd && IsWindow(hwnd)) {
+    SetPropW(hwnd, kViewImplProperty, impl);
+  }
+  if (impl->owned) {
+    if (IsFontControl(kind)) {
+      ApplyFont();
+    }
+    if (kind == ViewKind::TextField) {
+      Subclass();
+    }
+    UpdateInputSubclass();
   }
 }
 
 View::Impl::Platform::~Platform() {
   UnhookParent();
   Unsubclass();
+  RemoveLabelPaintSubclass();
+  RemoveInputSubclass();
   if (resize_handler_id) {
     WindowMessageDispatcher::GetInstance().UnregisterHandler(resize_handler_id);
     resize_handler_id = 0;
   }
   DestroyTooltip();
   if (hwnd && IsWindow(hwnd)) {
+    RemovePropW(hwnd, kViewImplProperty);
     if (has_acc_name) {
       ApplyHwndAccessibleName(hwnd, has_acc_name, std::nullopt);
     }
@@ -586,8 +1202,9 @@ View::Impl::Platform::~Platform() {
 }
 
 void View::Impl::Platform::HookParent() {
-  if (!hwnd || kind == ViewKind::Container) {
-    return;  // containers paint themselves and send no notifications
+  if (!hwnd || kind == ViewKind::Container || kind == ViewKind::Canvas ||
+      kind == ViewKind::ImageView || kind == ViewKind::VirtualList) {
+    return;  // containers/canvas/image/virtual-list paint themselves and send no WM_CTLCOLOR*
   }
   HWND parent = GetAncestor(hwnd, GA_PARENT);
   auto& dispatcher = WindowMessageDispatcher::GetInstance();
@@ -602,14 +1219,15 @@ void View::Impl::Platform::HookParent() {
   Impl* self = impl;
   if (!color_handler_id) {
     color_handler_id = dispatcher.RegisterHandler(
-        parent, [self](HWND, UINT msg, WPARAM wparam, LPARAM lparam) -> std::optional<LRESULT> {
+        parent, {WM_CTLCOLORSTATIC, WM_CTLCOLOREDIT},
+        [self](HWND, UINT msg, WPARAM wparam, LPARAM lparam) -> std::optional<LRESULT> {
           if ((msg != WM_CTLCOLORSTATIC && msg != WM_CTLCOLOREDIT) || !self->platform ||
               reinterpret_cast<HWND>(lparam) != self->platform->hwnd) {
             return std::nullopt;
           }
           // Borrowing an existing control must preserve the host's appearance
           // unless the caller explicitly requested a View background colour.
-          if (!self->owned && self->background_color.a == 0 && self->platform->text_color.a == 0)
+          if (!self->owned && self->background_color.a == 0 && self->text_color.a == 0)
             return std::nullopt;
           return reinterpret_cast<LRESULT>(
               self->platform->OnControlColor(reinterpret_cast<HDC>(wparam)));
@@ -625,10 +1243,11 @@ void View::Impl::Platform::HookParent() {
     return std::optional<LRESULT>(0);
   };
   if (listening && !command_handler_id) {
-    command_handler_id = dispatcher.RegisterHandler(parent, on_command);
+    command_handler_id = dispatcher.RegisterHandler(parent, {WM_COMMAND}, on_command);
   }
   if (listening && kind == ViewKind::TextField && !host_command_handler_id) {
-    host_command_handler_id = dispatcher.RegisterHandler(dispatcher.GetHostWindow(), on_command);
+    host_command_handler_id =
+        dispatcher.RegisterHandler(dispatcher.GetHostWindow(), {WM_COMMAND}, on_command);
   }
 }
 
@@ -667,28 +1286,787 @@ void View::Impl::Platform::Unsubclass() {
   subclassed = false;
 }
 
+namespace {
+
+int CurrentWin32Modifiers() {
+  uint32_t mods = 0;
+  if (GetKeyState(VK_SHIFT) & 0x8000) mods |= static_cast<uint32_t>(ModifierKey::Shift);
+  if (GetKeyState(VK_CONTROL) & 0x8000) mods |= static_cast<uint32_t>(ModifierKey::Ctrl);
+  if (GetKeyState(VK_MENU) & 0x8000) mods |= static_cast<uint32_t>(ModifierKey::Alt);
+  if ((GetKeyState(VK_LWIN) & 0x8000) || (GetKeyState(VK_RWIN) & 0x8000)) {
+    mods |= static_cast<uint32_t>(ModifierKey::Meta);
+  }
+  if (GetKeyState(VK_CAPITAL) & 0x0001) mods |= static_cast<uint32_t>(ModifierKey::CapsLock);
+  return static_cast<int>(mods);
+}
+
+ViewInternal::Impl* FindListeningRoot(HWND hwnd, ViewInternal::Impl* self) {
+  if (self && self->platform && self->platform->listening) {
+    return self;
+  }
+  for (HWND cur = GetAncestor(hwnd, GA_PARENT); cur; cur = GetAncestor(cur, GA_PARENT)) {
+    auto* candidate = reinterpret_cast<ViewInternal::Impl*>(GetPropW(cur, kViewImplProperty));
+    if (candidate && candidate->platform && candidate->platform->listening) {
+      return candidate;
+    }
+  }
+  if (self) {
+    View* root_view = self->Root();
+    if (root_view) {
+      auto& root_impl = ViewInternal::Of(*root_view);
+      if (root_impl.platform && root_impl.platform->listening) {
+        return &root_impl;
+      }
+    }
+  }
+  return nullptr;
+}
+
+void Win32ToRootCoords(ViewInternal::Impl* target_root,
+                       HWND hwnd,
+                       LPARAM lparam,
+                       bool is_screen_coords,
+                       double* root_x,
+                       double* root_y) {
+  POINT pt{static_cast<int>(static_cast<short>(LOWORD(lparam))),
+           static_cast<int>(static_cast<short>(HIWORD(lparam)))};
+  if (!is_screen_coords) {
+    ::ClientToScreen(hwnd, &pt);
+  }
+  HWND root_hwnd = (target_root && target_root->platform) ? target_root->platform->hwnd : nullptr;
+  if (!root_hwnd || !IsWindow(root_hwnd)) {
+    View* root_view = target_root ? target_root->Root() : nullptr;
+    root_hwnd = (root_view && ViewInternal::Of(*root_view).platform)
+                    ? ViewInternal::Of(*root_view).platform->hwnd
+                    : nullptr;
+  }
+  if (root_hwnd && IsWindow(root_hwnd)) {
+    ::ScreenToClient(root_hwnd, &pt);
+  } else {
+    ::ScreenToClient(hwnd, &pt);
+  }
+  const double scale = ScaleFor(root_hwnd && IsWindow(root_hwnd) ? root_hwnd : hwnd);
+  *root_x = pt.x / scale;
+  *root_y = pt.y / scale;
+}
+
+std::string Win32KeyToUtf8(WPARAM wparam, LPARAM lparam) {
+  BYTE keyboard_state[256] = {};
+  if (!GetKeyboardState(keyboard_state)) {
+    return "";
+  }
+  const UINT scan_code = static_cast<UINT>((lparam >> 16) & 0xFF);
+  wchar_t chars[8] = {};
+  const int count = ToUnicode(static_cast<UINT>(wparam), scan_code, keyboard_state, chars, 8, 0);
+  if (count <= 0) {
+    return "";
+  }
+  return WStringToString(std::wstring(chars, static_cast<size_t>(count)));
+}
+
+int NextWin32ClickCount(ViewInternal::Impl::Platform& platform,
+                        double rx,
+                        double ry,
+                        bool secondary) {
+  const ULONGLONG now = GetTickCount64();
+  const ULONGLONG max_interval = static_cast<ULONGLONG>(GetDoubleClickTime());
+  const bool within_time =
+      platform.last_click_time != 0 && (now - platform.last_click_time) <= max_interval;
+  const bool within_dist =
+      std::fabs(rx - platform.last_click_x) <= 4.0 && std::fabs(ry - platform.last_click_y) <= 4.0;
+  if (within_time && within_dist && platform.last_click_secondary == secondary) {
+    platform.last_click_count = (std::max)(1, platform.last_click_count) + 1;
+  } else {
+    platform.last_click_count = 1;
+  }
+  platform.last_click_time = now;
+  platform.last_click_x = rx;
+  platform.last_click_y = ry;
+  platform.last_click_secondary = secondary;
+  return platform.last_click_count;
+}
+
+LRESULT CALLBACK InputSubclassProc(HWND hwnd,
+                                   UINT msg,
+                                   WPARAM wparam,
+                                   LPARAM lparam,
+                                   UINT_PTR,
+                                   DWORD_PTR ref_data) {
+  auto* impl = reinterpret_cast<ViewInternal::Impl*>(ref_data);
+  if (!impl || !impl->platform) {
+    return DefSubclassProc(hwnd, msg, wparam, lparam);
+  }
+  if (msg == WM_NCHITTEST && !impl->hit_test_visible) {
+    return HTTRANSPARENT;
+  }
+  if (msg == WM_SETCURSOR && LOWORD(lparam) == HTCLIENT) {
+    const ViewCursor effective = impl->EffectiveCursor();
+    if (effective != ViewCursor::Inherit) {
+      LPCTSTR idc = IDC_ARROW;
+      switch (effective) {
+        case ViewCursor::Default:
+          idc = IDC_ARROW;
+          break;
+        case ViewCursor::Pointer:
+        case ViewCursor::Grab:
+        case ViewCursor::Grabbing:
+          idc = IDC_HAND;
+          break;
+        case ViewCursor::Text:
+          idc = IDC_IBEAM;
+          break;
+        case ViewCursor::Crosshair:
+          idc = IDC_CROSS;
+          break;
+        case ViewCursor::ResizeHorizontal:
+          idc = IDC_SIZEWE;
+          break;
+        case ViewCursor::ResizeVertical:
+          idc = IDC_SIZENS;
+          break;
+        case ViewCursor::NotAllowed:
+          idc = IDC_NO;
+          break;
+        case ViewCursor::Inherit:
+        default:
+          break;
+      }
+      if (HCURSOR hcursor = LoadCursor(nullptr, idc)) {
+        ::SetCursor(hcursor);
+        return TRUE;
+      }
+    }
+  }
+
+  // Route mouse wheel to the scrollable ancestor under the cursor even when
+  // focus sits on the top-level window or a non-scrollable child control.
+  if (msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL) {
+    const POINT screen_pt{static_cast<int>(static_cast<short>(LOWORD(lparam))),
+                          static_cast<int>(static_cast<short>(HIWORD(lparam)))};
+    HWND under = WindowFromPoint(screen_pt);
+    HWND my_top = GetAncestor(hwnd, GA_ROOT);
+    if (under && my_top && GetAncestor(under, GA_ROOT) == my_top) {
+      for (HWND cur = under; cur && cur != my_top; cur = GetAncestor(cur, GA_PARENT)) {
+        if (GetPropW(cur, kViewWheelScrollableProperty) != nullptr) {
+          if (cur == hwnd) {
+            break;  // let this scrollable HWND's own subclass handle it
+          }
+          return SendMessageW(cur, msg, wparam, lparam);
+        }
+      }
+    }
+  }
+
+  // Most subclass messages are unrelated to input (e.g. WM_SETTEXT,
+  // WM_PAINT and WM_WINDOWPOSCHANGED). Do not walk the HWND ancestry,
+  // retain owners or query keyboard state for those messages.
+  const bool input_message = (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) ||
+                             (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
+                             msg == WM_MOUSELEAVE || msg == WM_CAPTURECHANGED;
+  if (!input_message) {
+    return DefSubclassProc(hwnd, msg, wparam, lparam);
+  }
+
+  if (msg == WM_CHAR || msg == WM_SYSCHAR) {
+    if (impl->platform->suppress_next_char) {
+      impl->platform->suppress_next_char = false;
+      return 0;
+    }
+    return DefSubclassProc(hwnd, msg, wparam, lparam);
+  }
+
+  if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYUP) {
+    const bool is_down = (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN);
+    impl->platform->suppress_next_char = false;
+    const int mods = CurrentWin32Modifiers();
+    const std::string chars = Win32KeyToUtf8(wparam, lparam);
+    // Capture phase: deliver to listening root view before focused child view.
+    View* root_view = impl->Root();
+    if (root_view && root_view != impl->owner) {
+      auto& root_impl = ViewInternal::Of(*root_view);
+      if (root_impl.platform && root_impl.platform->listening) {
+        if (root_impl.EmitKeyEvent(static_cast<int>(wparam), is_down, mods, chars, true)) {
+          if (is_down) {
+            impl->platform->suppress_next_char = true;
+          }
+          return 0;
+        }
+      }
+    }
+    if (impl->platform->listening) {
+      if (impl->EmitKeyEvent(static_cast<int>(wparam), is_down, mods, chars, true)) {
+        if (is_down) {
+          impl->platform->suppress_next_char = true;
+        }
+        return 0;
+      }
+    }
+    return DefSubclassProc(hwnd, msg, wparam, lparam);
+  }
+
+  const bool forward_pointer =
+      impl->platform->listening || !IsInteractiveNativeControl(impl->platform->kind);
+  ViewInternal::Impl* target = forward_pointer ? FindListeningRoot(hwnd, impl) : nullptr;
+  if (target) {
+    auto keep_self = impl->owner ? impl->owner->weak_from_this().lock() : nullptr;
+    auto keep_target = target->owner ? target->owner->weak_from_this().lock() : nullptr;
+    const int mods = CurrentWin32Modifiers();
+    switch (msg) {
+      case WM_LBUTTONDOWN:
+      case WM_LBUTTONDBLCLK: {
+        if (impl->hit_test_visible) {
+          double rx = 0.0, ry = 0.0;
+          Win32ToRootCoords(target, hwnd, lparam, false, &rx, &ry);
+          const int clicks = NextWin32ClickCount(*target->platform, rx, ry, false);
+          impl->platform->pointer_captured = true;
+          SetCapture(hwnd);
+          target->Emit(
+              ViewPointerEvent(target->id, ViewPointerEventKind::Down, rx, ry, mods, clicks));
+        }
+        break;
+      }
+      case WM_LBUTTONUP: {
+        if (impl->hit_test_visible || impl->platform->pointer_captured) {
+          double rx = 0.0, ry = 0.0;
+          Win32ToRootCoords(target, hwnd, lparam, false, &rx, &ry);
+          const bool was_captured = impl->platform->pointer_captured;
+          impl->platform->pointer_captured = false;
+          if (was_captured && GetCapture() == hwnd) {
+            ReleaseCapture();
+          }
+          const int clicks = (std::max)(1, target->platform->last_click_count);
+          target->Emit(
+              ViewPointerEvent(target->id, ViewPointerEventKind::Up, rx, ry, mods, clicks));
+        }
+        break;
+      }
+      case WM_RBUTTONDOWN:
+      case WM_RBUTTONDBLCLK: {
+        if (impl->hit_test_visible) {
+          double rx = 0.0, ry = 0.0;
+          Win32ToRootCoords(target, hwnd, lparam, false, &rx, &ry);
+          const int clicks = NextWin32ClickCount(*target->platform, rx, ry, true);
+          target->Emit(ViewPointerEvent(target->id, ViewPointerEventKind::SecondaryDown, rx, ry,
+                                        mods, clicks));
+        }
+        break;
+      }
+      case WM_MOUSEMOVE: {
+        if (impl->hit_test_visible || impl->platform->pointer_captured) {
+          double rx = 0.0, ry = 0.0;
+          Win32ToRootCoords(target, hwnd, lparam, false, &rx, &ry);
+          if (!impl->platform->pointer_inside) {
+            impl->platform->pointer_inside = true;
+            TRACKMOUSEEVENT tme = {};
+            tme.cbSize = sizeof(tme);
+            tme.dwFlags = TME_LEAVE;
+            tme.hwndTrack = hwnd;
+            TrackMouseEvent(&tme);
+            target->Emit(ViewPointerEvent(target->id, ViewPointerEventKind::Enter, rx, ry, mods));
+          }
+          target->Emit(ViewPointerEvent(target->id, ViewPointerEventKind::Move, rx, ry, mods));
+        }
+        break;
+      }
+      case WM_MOUSELEAVE: {
+        impl->platform->pointer_inside = false;
+        POINT pt = {};
+        GetCursorPos(&pt);
+        double rx = 0.0, ry = 0.0;
+        Win32ToRootCoords(target, hwnd, MAKELPARAM(pt.x, pt.y), true, &rx, &ry);
+        target->Emit(ViewPointerEvent(target->id, ViewPointerEventKind::Leave, rx, ry, mods));
+        break;
+      }
+      case WM_CAPTURECHANGED: {
+        if (impl->platform->pointer_captured && reinterpret_cast<HWND>(lparam) != hwnd) {
+          impl->platform->pointer_captured = false;
+          POINT pt = {};
+          GetCursorPos(&pt);
+          double rx = 0.0, ry = 0.0;
+          Win32ToRootCoords(target, hwnd, MAKELPARAM(pt.x, pt.y), true, &rx, &ry);
+          target->Emit(ViewPointerEvent(target->id, ViewPointerEventKind::Cancel, rx, ry, mods));
+        }
+        break;
+      }
+      case WM_MOUSEWHEEL:
+      case WM_MOUSEHWHEEL: {
+        if (impl->platform->listening && impl->hit_test_visible) {
+          double rx = 0.0, ry = 0.0;
+          Win32ToRootCoords(target, hwnd, lparam, true, &rx, &ry);
+          const double delta =
+              static_cast<double>(GET_WHEEL_DELTA_WPARAM(wparam)) / static_cast<double>(WHEEL_DELTA);
+          const double dx = msg == WM_MOUSEHWHEEL ? delta : 0.0;
+          const double dy = msg == WM_MOUSEWHEEL ? delta : 0.0;
+          target->Emit(ViewScrollEvent(target->id, rx, ry, dx, dy, mods));
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return DefSubclassProc(hwnd, msg, wparam, lparam);
+}
+
+}  // namespace
+
+void View::Impl::Platform::UpdateInputSubclass() {
+  const bool need = hwnd && IsWindow(hwnd) &&
+                    (listening || impl->owned || !impl->hit_test_visible ||
+                     impl->cursor != ViewCursor::Inherit);
+  if (need && !input_subclassed) {
+    input_subclassed = SetWindowSubclass(hwnd, InputSubclassProc, kInputSubclassId,
+                                         reinterpret_cast<DWORD_PTR>(impl)) != FALSE;
+  } else if (!need && input_subclassed) {
+    RemoveInputSubclass();
+  }
+}
+
+void View::Impl::Platform::RemoveInputSubclass() {
+  pointer_inside = false;
+  pointer_captured = false;
+  if (!input_subclassed) {
+    return;
+  }
+  if (hwnd && IsWindow(hwnd)) {
+    RemoveWindowSubclass(hwnd, InputSubclassProc, kInputSubclassId);
+  }
+  input_subclassed = false;
+}
+
+namespace {
+
+LRESULT CALLBACK LabelPaintSubclassProc(HWND hwnd,
+                                        UINT msg,
+                                        WPARAM wparam,
+                                        LPARAM lparam,
+                                        UINT_PTR,
+                                        DWORD_PTR ref_data) {
+  auto* impl = reinterpret_cast<ViewInternal::Impl*>(ref_data);
+  if (!impl || !impl->platform || impl->platform->kind != ViewKind::Label) {
+    return DefSubclassProc(hwnd, msg, wparam, lparam);
+  }
+  auto* platform = impl->platform.get();
+  const bool needs_custom = !impl->text_runs.empty() || impl->tracking != 0.0 ||
+                            impl->line_spacing != 0.0 || impl->line_limit > 0;
+  if (!needs_custom) {
+    return DefSubclassProc(hwnd, msg, wparam, lparam);
+  }
+
+  if (msg == WM_ERASEBKGND) {
+    if (impl->background_color.a == 0) {
+      return 1;
+    }
+    RECT rc = {};
+    GetClientRect(hwnd, &rc);
+    const COLORREF bg =
+        BlendColorOver(impl->background_color, EffectiveBackgroundBehind(hwnd));
+    HBRUSH brush = CreateSolidBrush(bg);
+    if (brush) {
+      FillRect(reinterpret_cast<HDC>(wparam), &rc, brush);
+      DeleteObject(brush);
+    }
+    return 1;
+  }
+
+  if (msg != WM_PAINT) {
+    return DefSubclassProc(hwnd, msg, wparam, lparam);
+  }
+
+  PAINTSTRUCT ps = {};
+  HDC hdc = BeginPaint(hwnd, &ps);
+  RECT rc = {};
+  GetClientRect(hwnd, &rc);
+  const int avail_w = rc.right - rc.left;
+  const int avail_h = rc.bottom - rc.top;
+  if (!hdc || avail_w <= 0 || avail_h <= 0) {
+    EndPaint(hwnd, &ps);
+    return 0;
+  }
+
+  const COLORREF parent_bg = EffectiveBackgroundBehind(hwnd);
+  const COLORREF bg =
+      impl->background_color.a != 0 ? BlendColorOver(impl->background_color, parent_bg) : parent_bg;
+  if (impl->background_color.a != 0) {
+    HBRUSH brush = CreateSolidBrush(bg);
+    if (brush) {
+      FillRect(hdc, &rc, brush);
+      DeleteObject(brush);
+    }
+  }
+  const COLORREF default_fg =
+      impl->text_color.a != 0
+          ? BlendColorOver(impl->text_color, bg)
+          : GetSysColor(IsWindowEnabled(hwnd) ? COLOR_WINDOWTEXT : COLOR_GRAYTEXT);
+  const double scale = ScaleFor(hwnd);
+  const int prev_bk = SetBkMode(hdc, TRANSPARENT);
+  const COLORREF prev_fg = SetTextColor(hdc, default_fg);
+  const int prev_extra = GetTextCharacterExtra(hdc);
+
+  // Fast path: plain single-line label with tail ellipsis (and optional tracking).
+  if (impl->text_runs.empty() && impl->line_spacing == 0.0 && impl->line_limit == 1) {
+    const std::wstring wide = WindowTextWide(hwnd);
+    HGDIOBJ prev_font = platform->font ? SelectObject(hdc, platform->font) : nullptr;
+    const int extra_px = impl->tracking != 0.0 ? ToPixels(impl->tracking, scale) : 0;
+    if (extra_px != 0) {
+      SetTextCharacterExtra(hdc, extra_px);
+    }
+    UINT flags = DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | DT_EXPANDTABS;
+    if (impl->text_alignment == TextAlignment::Center) {
+      flags |= DT_CENTER;
+    } else if (impl->text_alignment == TextAlignment::End) {
+      flags |= DT_RIGHT;
+    } else {
+      flags |= DT_LEFT;
+    }
+    DrawTextW(hdc, wide.c_str(), static_cast<int>(wide.size()), &rc, flags);
+    SetTextCharacterExtra(hdc, prev_extra);
+    if (prev_font) {
+      SelectObject(hdc, prev_font);
+    }
+    SetTextColor(hdc, prev_fg);
+    SetBkMode(hdc, prev_bk);
+    EndPaint(hwnd, &ps);
+    return 0;
+  }
+
+  struct StyledRun {
+    std::wstring text;
+    HFONT hfont = nullptr;
+    bool owns_font = false;
+    COLORREF fg = 0;
+    int extra_px = 0;
+    int ascent = 0;
+    int height = 1;
+  };
+  std::vector<StyledRun> runs;
+  HGDIOBJ initial_font = GetCurrentObject(hdc, OBJ_FONT);
+
+  auto populate_metrics = [&](StyledRun& r) {
+    if (r.hfont) {
+      SelectObject(hdc, r.hfont);
+    }
+    TEXTMETRICW tm = {};
+    if (GetTextMetricsW(hdc, &tm)) {
+      r.ascent = tm.tmAscent;
+      r.height = (std::max)(1, static_cast<int>(tm.tmHeight + tm.tmExternalLeading));
+    } else {
+      r.ascent = (std::max)(1, ToPixels(11.0, scale));
+      r.height = (std::max)(1, ToPixels(14.0, scale));
+    }
+  };
+
+  if (!impl->text_runs.empty()) {
+    auto& gdi_cache = ThreadGdiCache();
+    runs.reserve(impl->text_runs.size());
+    for (const auto& tr : impl->text_runs) {
+      StyledRun sr;
+      sr.text = StringToWString(tr.text);
+      const std::optional<std::string> fam =
+          !tr.font_family.empty() ? std::optional<std::string>(tr.font_family) : impl->font_family;
+      const double sz = tr.font_size > 0.0 ? tr.font_size : impl->font_size;
+      const int wt = tr.font_weight > 0 ? tr.font_weight : impl->font_weight;
+      const LOGFONTW lf =
+          BuildWindowsLogFont(fam, sz, wt, tr.italic, scale, tr.underline, tr.strikethrough);
+      sr.hfont = gdi_cache.GetOrCreateFont(lf);
+      sr.owns_font = false;
+      if (!sr.hfont) {
+        sr.hfont = platform->font;
+      }
+      sr.fg = tr.has_foreground ? BlendColorOver(tr.foreground, bg) : default_fg;
+      const double eff_tracking = tr.tracking != 0.0 ? tr.tracking : impl->tracking;
+      sr.extra_px = eff_tracking != 0.0 ? ToPixels(eff_tracking, scale) : 0;
+      populate_metrics(sr);
+      runs.push_back(std::move(sr));
+    }
+  } else {
+    StyledRun sr;
+    sr.text = WindowTextWide(hwnd);
+    sr.hfont = platform->font;
+    sr.owns_font = false;
+    sr.fg = default_fg;
+    sr.extra_px = impl->tracking != 0.0 ? ToPixels(impl->tracking, scale) : 0;
+    populate_metrics(sr);
+    runs.push_back(std::move(sr));
+  }
+
+  auto measure_piece = [&](size_t run_idx, const std::wstring& s) -> int {
+    if (s.empty()) {
+      return 0;
+    }
+    const auto& r = runs[run_idx];
+    if (r.hfont) {
+      SelectObject(hdc, r.hfont);
+    }
+    SetTextCharacterExtra(hdc, r.extra_px);
+    SIZE sz = {0, 0};
+    GetTextExtentPoint32W(hdc, s.c_str(), static_cast<int>(s.size()), &sz);
+    return static_cast<int>(sz.cx);
+  };
+
+  struct Token {
+    size_t run_idx = 0;
+    std::wstring text;
+    bool is_newline = false;
+    bool is_space = false;
+  };
+  std::vector<Token> tokens;
+  for (size_t ri = 0; ri < runs.size(); ++ri) {
+    const std::wstring& txt = runs[ri].text;
+    size_t i = 0;
+    while (i < txt.size()) {
+      if (txt[i] == L'\r') {
+        ++i;
+        continue;
+      }
+      if (txt[i] == L'\n') {
+        tokens.push_back({ri, L"", true, false});
+        ++i;
+        continue;
+      }
+      const bool sp = (txt[i] == L' ' || txt[i] == L'\t');
+      size_t j = i + 1;
+      while (j < txt.size() && txt[j] != L'\r' && txt[j] != L'\n' &&
+             ((txt[j] == L' ' || txt[j] == L'\t') == sp)) {
+        ++j;
+      }
+      tokens.push_back({ri, txt.substr(i, j - i), false, sp});
+      i = j;
+    }
+  }
+
+  struct LineSpan {
+    size_t run_idx = 0;
+    std::wstring text;
+    int width = 0;
+  };
+  struct WrappedLine {
+    std::vector<LineSpan> spans;
+    int total_width = 0;
+    int max_ascent = 0;
+    int max_height = 0;
+  };
+  std::vector<WrappedLine> lines;
+  lines.emplace_back();
+
+  auto ensure_line_metrics = [&](WrappedLine& line, size_t run_idx) {
+    line.max_ascent = (std::max)(line.max_ascent, runs[run_idx].ascent);
+    line.max_height = (std::max)(line.max_height, runs[run_idx].height);
+  };
+
+  for (const auto& tok : tokens) {
+    if (tok.is_newline) {
+      ensure_line_metrics(lines.back(), tok.run_idx);
+      lines.emplace_back();
+      continue;
+    }
+    const int tok_w = measure_piece(tok.run_idx, tok.text);
+    WrappedLine& cur = lines.back();
+    if (!cur.spans.empty() && !tok.is_space && cur.total_width + tok_w > avail_w) {
+      lines.emplace_back();
+    }
+    WrappedLine& dst = lines.back();
+    if (dst.spans.empty() && tok.is_space) {
+      // Preserve explicit leading spaces on the first line only; drop after wrap.
+      if (lines.size() > 1) {
+        continue;
+      }
+    }
+    dst.spans.push_back({tok.run_idx, tok.text, tok_w});
+    dst.total_width += tok_w;
+    ensure_line_metrics(dst, tok.run_idx);
+  }
+
+  bool truncated = false;
+  if (impl->line_limit > 0 && lines.size() > static_cast<size_t>(impl->line_limit)) {
+    lines.resize(static_cast<size_t>(impl->line_limit));
+    truncated = true;
+  }
+  if (!lines.empty() && (truncated || (impl->line_limit > 0 && lines.back().total_width > avail_w))) {
+    WrappedLine& last = lines.back();
+    const size_t ell_run = last.spans.empty() ? 0 : last.spans.back().run_idx;
+    if (ell_run < runs.size()) {
+      const std::wstring ell = L"\u2026";
+      const int ell_w = measure_piece(ell_run, ell);
+      const int budget = (std::max)(0, avail_w - ell_w);
+      // Drop whole spans that exceed the available width before binary searching the boundary span.
+      while (!last.spans.empty() && last.total_width > budget) {
+        auto& sp = last.spans.back();
+        const int prefix_w = last.total_width - sp.width;
+        if (sp.text.empty() || prefix_w >= budget) {
+          last.total_width = prefix_w;
+          last.spans.pop_back();
+          continue;
+        }
+        // Binary search longest prefix of sp.text that fits in (budget - prefix_w).
+        const int span_budget = budget - prefix_w;
+        size_t lo = 0;
+        size_t hi = sp.text.size();
+        int best_w = 0;
+        while (lo < hi) {
+          const size_t mid = lo + (hi - lo + 1) / 2;
+          const int w = measure_piece(sp.run_idx, sp.text.substr(0, mid));
+          if (w <= span_budget) {
+            lo = mid;
+            best_w = w;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        // Avoid splitting a UTF-16 surrogate pair.
+        if (lo > 0 && lo < sp.text.size() && sp.text[lo - 1] >= 0xD800 &&
+            sp.text[lo - 1] <= 0xDBFF) {
+          --lo;
+          best_w = lo > 0 ? measure_piece(sp.run_idx, sp.text.substr(0, lo)) : 0;
+        }
+        if (lo == 0) {
+          last.total_width = prefix_w;
+          last.spans.pop_back();
+        } else {
+          sp.text.resize(lo);
+          sp.width = best_w;
+          last.total_width = prefix_w + best_w;
+        }
+        break;
+      }
+      // Trim trailing whitespace before the ellipsis in one measurement per affected span.
+      while (!last.spans.empty() && !last.spans.back().text.empty() &&
+             last.spans.back().text.back() == L' ') {
+        auto& sp = last.spans.back();
+        last.total_width -= sp.width;
+        while (!sp.text.empty() && sp.text.back() == L' ') {
+          sp.text.pop_back();
+        }
+        if (sp.text.empty()) {
+          last.spans.pop_back();
+        } else {
+          sp.width = measure_piece(sp.run_idx, sp.text);
+          last.total_width += sp.width;
+        }
+      }
+      last.spans.push_back({ell_run, ell, ell_w});
+      last.total_width += ell_w;
+      ensure_line_metrics(last, ell_run);
+    }
+  }
+
+  int y = rc.top;
+  const int spacing_px = impl->line_spacing != 0.0 ? ToPixels(impl->line_spacing, scale) : 0;
+  for (const auto& line : lines) {
+    int x = rc.left;
+    if (impl->text_alignment == TextAlignment::Center) {
+      x = rc.left + (std::max)(0, (avail_w - line.total_width) / 2);
+    } else if (impl->text_alignment == TextAlignment::End) {
+      x = rc.right - line.total_width;
+    }
+    for (const auto& sp : line.spans) {
+      const auto& r = runs[sp.run_idx];
+      if (r.hfont) {
+        SelectObject(hdc, r.hfont);
+      }
+      SetTextColor(hdc, r.fg);
+      SetTextCharacterExtra(hdc, r.extra_px);
+      const int draw_y = y + (line.max_ascent - r.ascent);
+      ExtTextOutW(hdc, x, draw_y, ETO_CLIPPED, &rc, sp.text.c_str(),
+                  static_cast<UINT>(sp.text.size()), nullptr);
+      x += sp.width;
+    }
+    y += (line.max_height > 0 ? line.max_height : runs.front().height) + spacing_px;
+  }
+
+  if (initial_font) {
+    SelectObject(hdc, initial_font);
+  }
+  for (auto& r : runs) {
+    if (r.owns_font && r.hfont) {
+      DeleteObject(r.hfont);
+    }
+  }
+  SetTextCharacterExtra(hdc, prev_extra);
+  SetTextColor(hdc, prev_fg);
+  SetBkMode(hdc, prev_bk);
+  EndPaint(hwnd, &ps);
+  return 0;
+}
+
+}  // namespace
+
+void View::Impl::Platform::UpdateLabelPaintSubclass() {
+  const bool need = hwnd && IsWindow(hwnd) && kind == ViewKind::Label &&
+                    (!impl->text_runs.empty() || impl->tracking != 0.0 ||
+                     impl->line_spacing != 0.0 || impl->line_limit > 0);
+  if (need && !label_paint_subclassed) {
+    label_paint_subclassed = SetWindowSubclass(hwnd, LabelPaintSubclassProc, kLabelPaintSubclassId,
+                                               reinterpret_cast<DWORD_PTR>(impl)) != FALSE;
+  } else if (!need && label_paint_subclassed) {
+    RemoveLabelPaintSubclass();
+  }
+}
+
+void View::Impl::Platform::RemoveLabelPaintSubclass() {
+  if (!label_paint_subclassed) {
+    return;
+  }
+  if (hwnd && IsWindow(hwnd)) {
+    RemoveWindowSubclass(hwnd, LabelPaintSubclassProc, kLabelPaintSubclassId);
+  }
+  label_paint_subclassed = false;
+}
+
+void View::Impl::Platform::UpdateCornerRegion() {
+  if (!hwnd || !IsWindow(hwnd) || kind != ViewKind::Container || !IsContainerClass(hwnd)) {
+    return;
+  }
+  if (impl->corner_radius <= 0.0) {
+    RemovePropW(hwnd, kViewCornerRadiusProperty);
+    SetWindowRgn(hwnd, nullptr, TRUE);
+    return;
+  }
+  const int radius_px = (std::max)(1, ToPixels(impl->corner_radius, ScaleFor(hwnd)));
+  SetPropW(hwnd, kViewCornerRadiusProperty,
+           reinterpret_cast<HANDLE>(static_cast<uintptr_t>(radius_px)));
+  RECT client = {};
+  GetClientRect(hwnd, &client);
+  const int w = client.right - client.left;
+  const int h = client.bottom - client.top;
+  if (w <= 0 || h <= 0) {
+    return;
+  }
+  const int r = ToPixels(impl->corner_radius * 2.0, ScaleFor(hwnd));
+  HRGN rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r);
+  if (rgn) {
+    SetWindowRgn(hwnd, rgn, TRUE);
+  }
+}
+
 HBRUSH View::Impl::Platform::OnControlColor(HDC hdc) {
+  // A transparent label leaves the background untouched. A system
+  // or opaque foreground is independent of the pixels behind it.
+  const bool transparent_label = kind == ViewKind::Label && impl->background_color.a == 0;
+  const bool needs_background =
+      !transparent_label || (impl->text_color.a != 0 && impl->text_color.a != 255);
+  const COLORREF parent_bg = needs_background ? EffectiveBackgroundBehind(hwnd) : 0;
+  COLORREF background = parent_bg;
+  if (impl->background_color.a != 0) {
+    background = BlendColorOver(impl->background_color, parent_bg);
+  } else if (kind == ViewKind::TextField && impl->bordered) {
+    // The theme colour: white while editable, face colour while read-only or
+    // disabled, as a plain EDIT would be.
+    background = GetSysColor(impl->editable && IsWindowEnabled(hwnd) ? COLOR_WINDOW : COLOR_3DFACE);
+  }
   COLORREF text;
-  if (text_color.a != 0) {
-    text = ToColorRef(text_color);
+  if (impl->text_color.a != 0) {
+    text = BlendColorOver(impl->text_color, background);
   } else {
     text = GetSysColor(IsWindowEnabled(hwnd) ? COLOR_WINDOWTEXT : COLOR_GRAYTEXT);
   }
   SetTextColor(hdc, text);
-  if (kind == ViewKind::TextField && !bordered && impl->background_color.a == 0) {
+  if (transparent_label) {
     SetBkMode(hdc, TRANSPARENT);
     return static_cast<HBRUSH>(GetStockObject(HOLLOW_BRUSH));
   }
-  COLORREF background;
-  if (impl->background_color.a != 0) {
-    background = ToColorRef(impl->background_color);
-  } else if (kind == ViewKind::TextField) {
-    // The theme colour: white while editable, face colour while read-only or
-    // disabled, as a plain EDIT would be.
-    background = GetSysColor(editable && IsWindowEnabled(hwnd) ? COLOR_WINDOW : COLOR_3DFACE);
-  } else {
-    background = EffectiveBackgroundColor(GetAncestor(hwnd, GA_PARENT));
-  }
+  // Win32 EDIT does not support HOLLOW_BRUSH (it paints solid black); borderless
+  // TextFields use an opaque brush matching the composited surface behind them.
   SetBkColor(hdc, background);
   SetBkMode(hdc, OPAQUE);
   return BrushFor(background);
@@ -709,7 +2087,8 @@ void View::Impl::Platform::OnCommand(UINT code) {
     case ViewKind::TextField:
       if (code == EN_CHANGE) {
         if (!suppress_change) {
-          self->Emit(TextFieldChangedEvent(self->id, WindowTextUtf8(hwnd)));
+          if (self->editor) self->editor->Changed();
+          else self->Emit(TextFieldChangedEvent(self->id, WindowTextUtf8(hwnd)));
         }
       } else if (code == EN_SETFOCUS) {
         self->Emit(ViewFocusedEvent(self->id));
@@ -723,43 +2102,11 @@ void View::Impl::Platform::OnCommand(UINT code) {
 }
 
 void View::Impl::Platform::ApplyFont() {
-  if (!hwnd || kind == ViewKind::Container) {
+  if (!hwnd || !IsFontControl(kind)) {
     return;
   }
-  LOGFONTW logfont = {};
-  NONCLIENTMETRICSW metrics = {};
-  metrics.cbSize = sizeof(metrics);
-  if (SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0)) {
-    logfont = metrics.lfMessageFont;
-  } else {
-    GetObjectW(GetStockObject(DEFAULT_GUI_FONT), sizeof(logfont), &logfont);
-  }
-  const double scale = ScaleFor(hwnd);
-  if (font_size > 0.0) {
-    // Points to pixels at this DPI: 1pt is 96/72 px at 96 DPI.
-    logfont.lfHeight = -ToPixels(font_size * 96.0 / 72.0, scale);
-  } else {
-    // The metrics are for the system DPI; rescale to the control's monitor.
-    logfont.lfHeight = static_cast<LONG>(std::lround(logfont.lfHeight * scale / ScaleFor(nullptr)));
-  }
-  if (font_weight > 0) {
-    logfont.lfWeight = (std::clamp)(font_weight, 100, 900);
-  }
-  if (font_family && !font_family->empty() && *font_family != "system-ui") {
-    std::wstring face;
-    if (*font_family == "monospace" || *font_family == "ui-monospace") {
-      face = L"Consolas";
-    } else if (*font_family == "serif" || *font_family == "ui-serif") {
-      face = L"Georgia";
-    } else if (*font_family == "sans-serif") {
-      face = L"Segoe UI";
-    } else {
-      face = StringToWString(*font_family);
-    }
-    if (!face.empty()) {
-      wcsncpy_s(logfont.lfFaceName, LF_FACESIZE, face.c_str(), _TRUNCATE);
-    }
-  }
+  const LOGFONTW logfont = BuildWindowsLogFont(impl->font_family, impl->font_size,
+                                               impl->font_weight, false, ScaleFor(hwnd));
   HFONT created = CreateFontIndirectW(&logfont);
   if (!created) {
     return;
@@ -769,13 +2116,20 @@ void View::Impl::Platform::ApplyFont() {
     DeleteObject(font);
   }
   font = created;
+  if (kind == ViewKind::Label) {
+    InvalidateOpaqueAncestor(hwnd);
+  }
 }
 
 void View::Impl::Platform::RefreshFontsRecursive() {
-  if (impl->owned)
+  if (impl->owned && IsFontControl(kind)) {
     ApplyFont();
+  }
   if (impl->owned && kind == ViewKind::ImageView) {
     RenderImage();
+  }
+  if (impl->owned && kind == ViewKind::Canvas && hwnd && IsWindow(hwnd)) {
+    SendMessageW(hwnd, kMsgRefreshLayered, 0, 0);
   }
   for (const auto& subview : impl->subviews) {
     if (subview && subview->pimpl_ && subview->pimpl_->platform) {
@@ -805,8 +2159,11 @@ void View::Impl::Platform::ReplaceHwnd(HWND replacement) {
   }
   UnhookParent();
   Unsubclass();
+  RemoveLabelPaintSubclass();
+  RemoveInputSubclass();
   DestroyTooltip();
   if (old && IsWindow(old)) {
+    RemovePropW(old, kViewImplProperty);
     if (has_acc_name) {
       ApplyHwndAccessibleName(old, has_acc_name, std::nullopt);
     }
@@ -829,6 +2186,7 @@ void View::Impl::Platform::ReplaceHwnd(HWND replacement) {
     }
   }
   hwnd = replacement;
+  SetPropW(hwnd, kViewImplProperty, impl);
   ime_composing = false;
   multiline_cue_drawn = false;
   impl->native = replacement;
@@ -843,6 +2201,8 @@ void View::Impl::Platform::ReplaceHwnd(HWND replacement) {
   if (impl->owned || listening) {
     Subclass();
   }
+  UpdateLabelPaintSubclass();
+  UpdateInputSubclass();
   if (had_resize_handler) {
     impl->ObserveNativeResize(true);
   }
@@ -852,44 +2212,114 @@ void View::Impl::Platform::RenderImage() {
   if (!hwnd || kind != ViewKind::ImageView) {
     return;
   }
-  HBITMAP previous = bitmap;
-  bitmap = nullptr;
   RECT rect = {};
-  GetWindowRect(hwnd, &rect);
+  GetClientRect(hwnd, &rect);
   const int width = rect.right - rect.left;
   const int height = rect.bottom - rect.top;
-  auto* source = image ? static_cast<Gdiplus::Bitmap*>(image->GetNativeObject()) : nullptr;
-  if (source && width > 0 && height > 0) {
-    const double image_width = source->GetWidth();
-    const double image_height = source->GetHeight();
-    if (image_width > 0.0 && image_height > 0.0) {
-      // Scaled to fit, up or down, and centred.
-      const double fit = (std::min)(width / image_width, height / image_height);
-      const int dest_width = (std::max)(1, static_cast<int>(std::lround(image_width * fit)));
-      const int dest_height = (std::max)(1, static_cast<int>(std::lround(image_height * fit)));
-      const int dest_x = (width - dest_width) / 2;
-      const int dest_y = (height - dest_height) / 2;
-      // A STATIC blits the bitmap without alpha: flatten onto the background.
-      const COLORREF background = impl->background_color.a != 0
-                                      ? ToColorRef(impl->background_color)
-                                      : EffectiveBackgroundColor(GetAncestor(hwnd, GA_PARENT));
-      const Gdiplus::Color fill(255, GetRValue(background), GetGValue(background),
-                                GetBValue(background));
-      Gdiplus::Bitmap canvas(width, height, PixelFormat32bppARGB);
-      Gdiplus::Graphics graphics(&canvas);
-      graphics.Clear(fill);
-      graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-      graphics.DrawImage(source, Gdiplus::Rect(dest_x, dest_y, dest_width, dest_height));
-      HBITMAP rendered = nullptr;
-      if (canvas.GetHBITMAP(fill, &rendered) == Gdiplus::Ok) {
-        bitmap = rendered;
-      }
+  if (width <= 0 || height <= 0 || !EnsureGdiPlusStarted()) {
+    return;
+  }
+  wchar_t cls[64] = {};
+  const bool is_layered_image =
+      GetClassNameW(hwnd, cls, 64) > 0 && _wcsicmp(cls, kViewImageClass) == 0;
+  auto* source =
+      impl->image ? static_cast<Gdiplus::Bitmap*>(impl->image->GetNativeObject()) : nullptr;
+
+  auto draw_fitted = [&](Gdiplus::Graphics& graphics) {
+    if (!source) return;
+    const double iw = source->GetWidth();
+    const double ih = source->GetHeight();
+    if (iw <= 0.0 || ih <= 0.0) return;
+    const double fit = (std::min)(width / iw, height / ih);
+    const int dw = (std::max)(1, static_cast<int>(std::lround(iw * fit)));
+    const int dh = (std::max)(1, static_cast<int>(std::lround(ih * fit)));
+    graphics.DrawImage(source, Gdiplus::Rect((width - dw) / 2, (height - dh) / 2, dw, dh));
+  };
+
+  if (is_layered_image) {
+    const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    if (!(ex & WS_EX_LAYERED)) {
+      SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (ex & ~WS_EX_TRANSPARENT) | WS_EX_LAYERED);
     }
+    bool layered_ok = false;
+    if ((GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED) != 0) {
+      Gdiplus::Bitmap canvas(width, height, PixelFormat32bppPARGB);
+      Gdiplus::Graphics graphics(&canvas);
+      graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+      graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+      graphics.Clear(impl->background_color.a != 0
+                         ? Gdiplus::Color(impl->background_color.a, impl->background_color.r,
+                                          impl->background_color.g, impl->background_color.b)
+                         : Gdiplus::Color(0, 0, 0, 0));
+      draw_fitted(graphics);
+      HDC screen_dc = GetDC(nullptr);
+      HDC mem_dc = screen_dc ? CreateCompatibleDC(screen_dc) : nullptr;
+      BITMAPINFO bmi = {};
+      bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+      bmi.bmiHeader.biWidth = width;
+      bmi.bmiHeader.biHeight = -height;
+      bmi.bmiHeader.biPlanes = 1;
+      bmi.bmiHeader.biBitCount = 32;
+      bmi.bmiHeader.biCompression = BI_RGB;
+      void* bits = nullptr;
+      HBITMAP dib = mem_dc ? CreateDIBSection(screen_dc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0)
+                           : nullptr;
+      if (dib && bits) {
+        Gdiplus::BitmapData bd{};
+        Gdiplus::Rect lock_rect(0, 0, width, height);
+        if (canvas.LockBits(&lock_rect, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &bd) ==
+            Gdiplus::Ok) {
+          const size_t row_bytes = static_cast<size_t>(width) * 4u;
+          for (int y = 0; y < height; ++y) {
+            std::memcpy(static_cast<uint8_t*>(bits) + static_cast<size_t>(y) * row_bytes,
+                        static_cast<const uint8_t*>(bd.Scan0) + y * bd.Stride, row_bytes);
+          }
+          canvas.UnlockBits(&bd);
+        }
+        HGDIOBJ old_bmp = SelectObject(mem_dc, dib);
+        SIZE sz{width, height};
+        POINT pt_src{0, 0};
+        BLENDFUNCTION bf{AC_SRC_OVER, 0,
+                         static_cast<BYTE>((std::clamp)(std::lround(impl->opacity * 255.0), 0L, 255L)),
+                         AC_SRC_ALPHA};
+        layered_ok = UpdateLayeredWindow(hwnd, screen_dc, nullptr, &sz, mem_dc, &pt_src, 0, &bf,
+                                         ULW_ALPHA) != FALSE;
+        SelectObject(mem_dc, old_bmp);
+      }
+      if (dib) DeleteObject(dib);
+      if (mem_dc) DeleteDC(mem_dc);
+      if (screen_dc) ReleaseDC(nullptr, screen_dc);
+    }
+    if (!layered_ok) {
+      // Manifest-independent fallback: paint alpha bitmap directly in WM_PAINT.
+      const LONG_PTR cur_ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+      SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (cur_ex & ~WS_EX_LAYERED) | WS_EX_TRANSPARENT);
+      const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+      if (style & WS_CLIPSIBLINGS) SetWindowLongPtrW(hwnd, GWL_STYLE, style & ~WS_CLIPSIBLINGS);
+      InvalidateOpaqueAncestor(hwnd);
+    }
+    return;
+  }
+
+  HBITMAP previous = bitmap;
+  bitmap = nullptr;
+  if (source && source->GetWidth() > 0 && source->GetHeight() > 0) {
+    const COLORREF parent_bg = EffectiveBackgroundColor(GetAncestor(hwnd, GA_PARENT));
+    const COLORREF background = impl->background_color.a != 0
+                                    ? BlendColorOver(impl->background_color, parent_bg)
+                                    : parent_bg;
+    const Gdiplus::Color fill(255, GetRValue(background), GetGValue(background),
+                              GetBValue(background));
+    Gdiplus::Bitmap canvas(width, height, PixelFormat32bppARGB);
+    Gdiplus::Graphics graphics(&canvas);
+    graphics.Clear(fill);
+    graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+    draw_fitted(graphics);
+    HBITMAP rendered = nullptr;
+    if (canvas.GetHBITMAP(fill, &rendered) == Gdiplus::Ok) bitmap = rendered;
   }
   SendMessageW(hwnd, STM_SETIMAGE, IMAGE_BITMAP, reinterpret_cast<LPARAM>(bitmap));
-  if (previous) {
-    DeleteObject(previous);
-  }
+  if (previous) DeleteObject(previous);
   InvalidateRect(hwnd, nullptr, TRUE);
 }
 
@@ -976,9 +2406,16 @@ void* View::Impl::CreateNativeContainer() {
   if (!host) {
     return nullptr;  // a WS_CHILD needs a parent
   }
-  return CreateWindowExW(0, kViewContainerClass, L"",
-                         WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 0, 0,
-                         host, nullptr, GetModuleHandleW(nullptr), nullptr);
+  // Transparent by default so ZStack / .background siblings underneath show
+  // through; SetNativeBackgroundColor clears WS_EX_TRANSPARENT when a > 0.
+  HWND hwnd = CreateWindowExW(WS_EX_TRANSPARENT, kViewContainerClass, L"",
+                              WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 0, 0,
+                              host, nullptr, GetModuleHandleW(nullptr), nullptr);
+  if (!hwnd) {
+    NATIVEAPI_LOG_ERROR("View",
+                        "CreateWindowExW for native container failed, error=" << GetLastError());
+  }
+  return hwnd;
 }
 
 void View::Impl::BeginNativeUpdates() {
@@ -987,8 +2424,600 @@ void View::Impl::BeginNativeUpdates() {
 }
 
 bool View::Impl::RequestNativeUpdate() {
-  return backend == ViewBackend::Native &&
+  return (backend == ViewBackend::Native || is_root) &&
          detail::ScheduleViewUpdate(owner->weak_from_this().lock());
+}
+
+namespace {
+
+IDWriteFactory* GetDirectWriteFactory() {
+  static IDWriteFactory* factory = []() -> IDWriteFactory* {
+    HMODULE module = LoadLibraryW(L"dwrite.dll");
+    if (!module) {
+      return nullptr;
+    }
+    using DWriteCreateFactoryFn = HRESULT(WINAPI*)(DWRITE_FACTORY_TYPE, REFIID, IUnknown**);
+    auto create_fn =
+        reinterpret_cast<DWriteCreateFactoryFn>(GetProcAddress(module, "DWriteCreateFactory"));
+    if (!create_fn) {
+      return nullptr;
+    }
+    IUnknown* unknown = nullptr;
+    if (FAILED(create_fn(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), &unknown)) ||
+        !unknown) {
+      return nullptr;
+    }
+    return static_cast<IDWriteFactory*>(unknown);
+  }();
+  return factory;
+}
+
+const std::wstring& UserDefaultLocaleNameCached() {
+  static const std::wstring* locale = []() -> const std::wstring* {
+    wchar_t buf[LOCALE_NAME_MAX_LENGTH] = {};
+    if (GetUserDefaultLocaleName(buf, LOCALE_NAME_MAX_LENGTH) > 0 && buf[0] != L'\0') {
+      return new std::wstring(buf);
+    }
+    return new std::wstring(L"");
+  }();
+  return *locale;
+}
+
+std::wstring ResolveWindowsFontFamily(const std::string& family) {
+  if (family.empty() || family == "system-ui" || family == "-apple-system" ||
+      family == "BlinkMacSystemFont" || family == "sans-serif" || family == "ui-sans-serif" ||
+      family == "Segoe UI" || family == "Segoe UI Variable" ||
+      family == "Segoe UI Variable Text" || family == "SF Pro" || family == "SF Pro Text" ||
+      family == "SF Pro Display" || family == ".AppleSystemUIFont") {
+    static const std::wstring* system_family = []() -> const std::wstring* {
+      // On Windows 11 WinUI 3, XamlAutoFontFamily uses Segoe UI Variable Text
+      // (with Microsoft YaHei UI for CJK via user-locale fallback). Fall back
+      // to the OS message font (e.g. Microsoft YaHei UI / Segoe UI) on older OSes.
+      if (View::GetDefaultBackend() == ViewBackend::WinUI3) {
+        if (IDWriteFactory* factory = GetDirectWriteFactory()) {
+          IDWriteFontCollection* collection = nullptr;
+          if (SUCCEEDED(factory->GetSystemFontCollection(&collection)) && collection) {
+            UINT32 index = 0;
+            BOOL exists = FALSE;
+            const bool has_var =
+                SUCCEEDED(collection->FindFamilyName(L"Segoe UI Variable Text", &index, &exists)) &&
+                exists;
+            collection->Release();
+            if (has_var) {
+              return new std::wstring(L"Segoe UI Variable Text");
+            }
+          }
+        }
+      }
+      const auto& sys = CachedSystemMessageFont();
+      if (sys.from_metrics && sys.logfont.lfFaceName[0] != L'\0') {
+        return new std::wstring(sys.logfont.lfFaceName);
+      }
+      return new std::wstring(L"Segoe UI");
+    }();
+    return *system_family;
+  }
+  if (family == "monospace" || family == "ui-monospace" || family == "SF Mono" ||
+      family == "Menlo") {
+    return L"Consolas";
+  }
+  if (family == "serif" || family == "ui-serif" || family == "New York") {
+    return L"Georgia";
+  }
+  std::wstring wide = StringToWString(family);
+  return wide.empty() ? L"Segoe UI" : wide;
+}
+
+FLOAT ResolveWindowsFontSizeDips(double font_size) {
+  if (font_size > 0.0) {
+    return static_cast<FLOAT>(font_size);
+  }
+  if (View::GetDefaultBackend() == ViewBackend::WinUI3) {
+    return 14.0f;
+  }
+  const auto& sys = CachedSystemMessageFont();
+  if (sys.from_metrics && sys.logfont.lfHeight != 0) {
+    const double scale = ScaleFor(nullptr);
+    const double dips = std::abs(static_cast<double>(sys.logfont.lfHeight)) / scale;
+    if (dips > 0.0) {
+      return static_cast<FLOAT>(dips);
+    }
+  }
+  return 12.0f;
+}
+
+// Flipped during atexit (before ExitProcess / LdrShutdownProcess runs main-thread
+// thread_local destructors under the loader lock) so cached IDWriteTextFormat
+// objects are released normally on worker-thread exit and runtime eviction,
+// without calling COM Release() during late process teardown.
+std::atomic<bool> g_dwrite_process_exiting{false};
+
+struct DWriteExitGuard {
+  ~DWriteExitGuard() { g_dwrite_process_exiting.store(true, std::memory_order_release); }
+};
+
+void EnsureDWriteExitGuard() {
+  static DWriteExitGuard guard;
+  (void)guard;
+}
+
+struct DWriteFormatKey {
+  std::wstring family;
+  int64_t size_milli = 0;
+  int weight = 400;
+  bool italic = false;
+  bool wrap = false;
+
+  bool operator==(const DWriteFormatKey& other) const {
+    return size_milli == other.size_milli && weight == other.weight && italic == other.italic &&
+           wrap == other.wrap && family == other.family;
+  }
+};
+
+struct DWriteFormatKeyHash {
+  size_t operator()(const DWriteFormatKey& k) const noexcept {
+    size_t h = std::hash<std::wstring>{}(k.family);
+    auto mix = [&h](size_t v) {
+      h ^= v + static_cast<size_t>(0x9e3779b9u) + (h << 6) + (h >> 2);
+    };
+    mix(std::hash<int64_t>{}(k.size_milli));
+    mix(static_cast<size_t>(k.weight));
+    mix(static_cast<size_t>((k.italic ? 2 : 0) | (k.wrap ? 1 : 0)));
+    return h;
+  }
+};
+
+struct DWriteFormatCache {
+  static constexpr size_t kMaxEntries = 128;
+  std::unordered_map<DWriteFormatKey, IDWriteTextFormat*, DWriteFormatKeyHash> entries;
+
+  ~DWriteFormatCache() {
+    if (!g_dwrite_process_exiting.load(std::memory_order_acquire)) {
+      for (auto& [key, fmt] : entries) {
+        if (fmt) {
+          fmt->Release();
+        }
+      }
+    }
+    entries.clear();
+  }
+
+  IDWriteTextFormat* GetOrCreate(IDWriteFactory* factory,
+                                 const std::wstring& family,
+                                 FLOAT font_size,
+                                 int font_weight,
+                                 bool italic,
+                                 bool wrap) {
+    const double clamped_size = (std::clamp)(static_cast<double>(font_size), 0.0, 1.0e6);
+    DWriteFormatKey key{
+        family,
+        static_cast<int64_t>(std::llround(clamped_size * 1000.0)),
+        font_weight,
+        italic,
+        wrap,
+    };
+    if (auto it = entries.find(key); it != entries.end()) {
+      return it->second;
+    }
+    IDWriteTextFormat* format = nullptr;
+    const auto weight = static_cast<DWRITE_FONT_WEIGHT>(font_weight);
+    const DWRITE_FONT_STYLE style =
+        italic ? DWRITE_FONT_STYLE_ITALIC : DWRITE_FONT_STYLE_NORMAL;
+    const HRESULT hr = factory->CreateTextFormat(family.c_str(), nullptr, weight, style,
+                                                 DWRITE_FONT_STRETCH_NORMAL, font_size,
+                                                 UserDefaultLocaleNameCached().c_str(),
+                                                 &format);
+    if (FAILED(hr) || !format) {
+      return nullptr;
+    }
+    format->SetWordWrapping(wrap ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
+    if (entries.size() >= kMaxEntries) {
+      for (auto& [k, fmt] : entries) {
+        if (fmt) {
+          fmt->Release();
+        }
+      }
+      entries.clear();
+    }
+    entries.emplace(std::move(key), format);
+    return format;
+  }
+};
+
+IDWriteTextFormat* GetCachedDWriteTextFormat(IDWriteFactory* factory,
+                                             const std::wstring& family,
+                                             FLOAT font_size,
+                                             int font_weight,
+                                             bool italic,
+                                             bool wrap) {
+  EnsureDWriteExitGuard();
+  thread_local DWriteFormatCache cache;
+  return cache.GetOrCreate(factory, family, font_size, font_weight, italic, wrap);
+}
+
+bool MeasureTextWithDirectWrite(const std::string& text,
+                                const TextMeasureOptions& options,
+                                Size* out_size) {
+  IDWriteFactory* factory = GetDirectWriteFactory();
+  if (!factory) {
+    return false;
+  }
+  const std::wstring wide = StringToWString(text);
+  if (wide.empty()) {
+    *out_size = Size{0.0, 0.0};
+    return true;
+  }
+  const std::wstring family = ResolveWindowsFontFamily(options.font_family);
+  const FLOAT font_size = ResolveWindowsFontSizeDips(options.font_size);
+  const bool wrap = options.max_width > 0.0;
+
+  IDWriteTextFormat* format =
+      GetCachedDWriteTextFormat(factory, family, font_size, options.font_weight, options.italic,
+                                wrap);
+  if (!format) {
+    return false;
+  }
+
+  const FLOAT max_w = wrap ? static_cast<FLOAT>(options.max_width)
+                           : (std::numeric_limits<float>::max)();
+  const FLOAT max_h = (std::numeric_limits<float>::max)();
+
+  auto create_layout = [&](const wchar_t* str, UINT32 len) -> IDWriteTextLayout* {
+    IDWriteTextLayout* layout = nullptr;
+    if (FAILED(factory->CreateTextLayout(str, len, format, max_w, max_h, &layout)) || !layout) {
+      return nullptr;
+    }
+    if (options.tracking != 0.0 && len > 0) {
+      IDWriteTextLayout1* layout1 = nullptr;
+      if (SUCCEEDED(layout->QueryInterface(__uuidof(IDWriteTextLayout1),
+                                           reinterpret_cast<void**>(&layout1))) &&
+          layout1) {
+        const DWRITE_TEXT_RANGE range{0, len};
+        layout1->SetCharacterSpacing(0.0f, static_cast<FLOAT>(options.tracking), 0.0f, range);
+        layout1->Release();
+      }
+    }
+    return layout;
+  };
+
+  IDWriteTextLayout* layout = create_layout(wide.c_str(), static_cast<UINT32>(wide.size()));
+  if (!layout) {
+    return false;
+  }
+
+  DWRITE_TEXT_METRICS metrics = {};
+  const HRESULT hr = layout->GetMetrics(&metrics);
+  if (FAILED(hr)) {
+    layout->Release();
+    return false;
+  }
+
+  double width = metrics.width > 0.0f ? static_cast<double>(metrics.width)
+                                      : static_cast<double>(metrics.widthIncludingTrailingWhitespace);
+  double height = static_cast<double>(metrics.height);
+  UINT32 effective_lines = metrics.lineCount;
+
+  if (options.line_limit > 0 && metrics.lineCount > static_cast<UINT32>(options.line_limit)) {
+    std::vector<DWRITE_LINE_METRICS> line_metrics(metrics.lineCount);
+    UINT32 actual_count = 0;
+    if (SUCCEEDED(layout->GetLineMetrics(line_metrics.data(), metrics.lineCount, &actual_count)) &&
+        actual_count > 0) {
+      const UINT32 cap = (std::min)(actual_count, static_cast<UINT32>(options.line_limit));
+      effective_lines = cap;
+      double capped_height = 0.0;
+      UINT32 prefix_len = 0;
+      for (UINT32 i = 0; i < cap; ++i) {
+        capped_height += static_cast<double>(line_metrics[i].height);
+        prefix_len += line_metrics[i].length;
+      }
+      if (cap > 0 && prefix_len >= line_metrics[cap - 1].newlineLength) {
+        prefix_len -= line_metrics[cap - 1].newlineLength;
+      }
+      height = capped_height;
+      if (prefix_len > 0 && prefix_len < wide.size()) {
+        if (IDWriteTextLayout* sub_layout = create_layout(wide.c_str(), prefix_len)) {
+          DWRITE_TEXT_METRICS sub_metrics = {};
+          if (SUCCEEDED(sub_layout->GetMetrics(&sub_metrics))) {
+            width = sub_metrics.width > 0.0f
+                        ? static_cast<double>(sub_metrics.width)
+                        : static_cast<double>(sub_metrics.widthIncludingTrailingWhitespace);
+          }
+          sub_layout->Release();
+        }
+      }
+    }
+  }
+
+  if (effective_lines > 1 && options.line_spacing != 0.0) {
+    height += static_cast<double>(effective_lines - 1) * options.line_spacing;
+  }
+
+  layout->Release();
+  // WinUI 3 TextBlock renders through DirectWrite directly, so adding Win32
+  // GDI STATIC padding (+2px) creates visible right-side whitespace in compact
+  // pills and badges; only pad on the legacy Win32 GDI backend.
+  const bool is_winui3 = View::GetDefaultBackend() == ViewBackend::WinUI3;
+  const double pad_w = is_winui3 ? 0.0 : 2.0;
+  const double pad_h = is_winui3 ? 0.0 : 1.0;
+  double final_w = width > 0.0 ? std::ceil(width) + pad_w : 0.0;
+  if (options.max_width > 0.0 && final_w > options.max_width) {
+    final_w = options.max_width;
+  }
+  const double final_h = height > 0.0 ? std::ceil(height) + pad_h : 0.0;
+  *out_size = Size{(std::max)(0.0, final_w), (std::max)(0.0, final_h)};
+  return true;
+}
+
+bool MeasureTextWithGdiPlus(const std::string& text,
+                            const TextMeasureOptions& options,
+                            Size* out_size) {
+  if (!EnsureGdiPlusStarted()) {
+    return false;
+  }
+  const std::wstring wide = StringToWString(text);
+  if (wide.empty()) {
+    *out_size = Size{0.0, 0.0};
+    return true;
+  }
+  HDC hdc = GetDC(nullptr);
+  if (!hdc) {
+    return false;
+  }
+  Gdiplus::Graphics graphics(hdc);
+  const std::wstring family_name = ResolveWindowsFontFamily(options.font_family);
+  const Gdiplus::FontFamily family(family_name.c_str());
+  const FLOAT font_size = ResolveWindowsFontSizeDips(options.font_size);
+  INT style = Gdiplus::FontStyleRegular;
+  if (options.font_weight >= 600) {
+    style |= Gdiplus::FontStyleBold;
+  }
+  if (options.italic) {
+    style |= Gdiplus::FontStyleItalic;
+  }
+  Gdiplus::Font font(family.IsAvailable() ? &family : Gdiplus::FontFamily::GenericSansSerif(),
+                     font_size, style, Gdiplus::UnitPixel);
+  Gdiplus::StringFormat format(Gdiplus::StringFormat::GenericTypographic());
+  if (options.max_width <= 0.0) {
+    format.SetFormatFlags(format.GetFormatFlags() | Gdiplus::StringFormatFlagsNoWrap);
+  }
+  const Gdiplus::RectF layout_rect(
+      0.0f, 0.0f,
+      options.max_width > 0.0 ? static_cast<Gdiplus::REAL>(options.max_width) : 1.0e7f, 1.0e7f);
+  Gdiplus::RectF bounds;
+  INT lines_filled = 0;
+  const Gdiplus::Status status = graphics.MeasureString(
+      wide.c_str(), static_cast<INT>(wide.size()), &font, layout_rect, &format, &bounds, nullptr,
+      &lines_filled);
+  ReleaseDC(nullptr, hdc);
+  if (status != Gdiplus::Ok) {
+    return false;
+  }
+  double height = static_cast<double>(bounds.Height);
+  if (options.line_limit > 0 && lines_filled > options.line_limit && lines_filled > 0) {
+    height = height * static_cast<double>(options.line_limit) / static_cast<double>(lines_filled);
+    lines_filled = options.line_limit;
+  }
+  if (lines_filled > 1 && options.line_spacing != 0.0) {
+    height += static_cast<double>(lines_filled - 1) * options.line_spacing;
+  }
+  *out_size = Size{(std::max)(0.0, static_cast<double>(bounds.Width)), (std::max)(0.0, height)};
+  return true;
+}
+
+bool MeasureTextWithGdi(const std::string& text,
+                        const TextMeasureOptions& options,
+                        Size* out_size) {
+  const std::wstring wide = StringToWString(text);
+  if (wide.empty()) {
+    *out_size = Size{0.0, 0.0};
+    return true;
+  }
+  auto& gdi_cache = ThreadGdiCache();
+  HDC hdc = gdi_cache.GetMemoryDc();
+  if (!hdc) {
+    return false;
+  }
+  // Use the primary monitor's effective DPI scale so GDI hinted glyph widths
+  // match the exact HFONT ApplyFont() installs on Win32 STATIC controls.
+  const HMONITOR primary = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+  const double monitor_scale = primary ? GetScaleFactorForMonitor(primary) : 0.0;
+  const double scale = monitor_scale > 0.0 ? monitor_scale : ScaleFor(nullptr);
+
+  const std::optional<std::string> family_opt =
+      options.font_family.empty() ? std::nullopt : std::optional<std::string>(options.font_family);
+  const LOGFONTW lf =
+      BuildWindowsLogFont(family_opt, options.font_size, options.font_weight, options.italic, scale);
+  HFONT hfont = gdi_cache.GetOrCreateFont(lf);
+  if (!hfont) {
+    return false;
+  }
+  HGDIOBJ prev_font = SelectObject(hdc, hfont);
+  TEXTMETRICW tm = {};
+  const int line_h_px =
+      GetTextMetricsW(hdc, &tm) ? (std::max)(1, static_cast<int>(tm.tmHeight + tm.tmExternalLeading))
+                                : (std::max)(1, ToPixels(options.font_size > 0.0 ? options.font_size : 13.0, scale));
+
+  // Match Win32 STATIC (SS_LEFT | SS_NOPREFIX | SS_EDITCONTROL) layout flags.
+  // DrawTextW uses Uniscribe which ignores SetTextCharacterExtra, so when
+  // tracking != 0 measure with GetTextExtentPoint32W (same source as ExtTextOutW).
+  double width = 0.0;
+  double height = 0.0;
+  if (options.tracking != 0.0) {
+    const int prev_extra = GetTextCharacterExtra(hdc);
+    const int extra_px = ToPixels(options.tracking, scale);
+    SetTextCharacterExtra(hdc, extra_px);
+    SIZE ext = {0, 0};
+    GetTextExtentPoint32W(hdc, wide.c_str(), static_cast<int>(wide.size()), &ext);
+    SetTextCharacterExtra(hdc, prev_extra);
+    width = static_cast<double>(ext.cx) / scale;
+    height = static_cast<double>((std::max)(static_cast<int>(ext.cy), line_h_px)) / scale;
+    if (options.max_width > 0.0 && width > options.max_width) {
+      const int est_lines = (std::max)(1, static_cast<int>(std::ceil(width / options.max_width)));
+      width = options.max_width;
+      height = static_cast<double>(est_lines * line_h_px) / scale;
+    }
+  } else {
+    RECT rc = {0, 0, 0, 0};
+    UINT flags = DT_CALCRECT | DT_NOPREFIX | DT_EXPANDTABS;
+    if (options.max_width > 0.0) {
+      rc.right = (std::max)(1, ToPixels(options.max_width, scale));
+      flags |= DT_WORDBREAK | DT_EDITCONTROL;
+    }
+    DrawTextW(hdc, wide.c_str(), static_cast<int>(wide.size()), &rc, flags);
+    width = static_cast<double>(rc.right - rc.left) / scale;
+    height = static_cast<double>(rc.bottom - rc.top) / scale;
+  }
+
+  if (prev_font) {
+    SelectObject(hdc, prev_font);
+  }
+
+  const double line_h_dips = static_cast<double>(line_h_px) / scale;
+  int line_count = line_h_dips > 0.0 ? (std::max)(1, static_cast<int>(std::round(height / line_h_dips))) : 1;
+  if (options.line_limit > 0 && line_count > options.line_limit) {
+    line_count = options.line_limit;
+    height = static_cast<double>(line_count) * line_h_dips;
+  }
+  if (line_count > 1 && options.line_spacing != 0.0) {
+    height += static_cast<double>(line_count - 1) * options.line_spacing;
+  }
+
+  double final_w = width > 0.0 ? std::ceil(width) + 2.0 : 0.0;
+  if (options.max_width > 0.0 && final_w > options.max_width) {
+    final_w = options.max_width;
+  }
+  const double final_h = height > 0.0 ? std::ceil(height) + 1.0 : 0.0;
+  *out_size = Size{(std::max)(0.0, final_w), (std::max)(0.0, final_h)};
+  return true;
+}
+
+}  // namespace
+
+Size View::Impl::MeasureNativeText(const std::string& text, const TextMeasureOptions& options) {
+  Size size{0.0, 0.0};
+  bool use_gdi = View::GetDefaultBackend() == ViewBackend::Native;
+#ifdef NATIVEAPI_ENABLE_WINUI3
+  // Same-source measurement: WinUI 3 TextBlock uses XamlAutoFontFamily and
+  // synthetic bold advances at intermediate weights (500/600) that can exceed
+  // bare DirectWrite CreateTextFormat widths on CJK text.
+  // The requested backend survives a failed startup, but labels on
+  // this thread are then regular Win32 controls.
+  use_gdi = use_gdi || XamlView::HasStartupFailed();
+  if (!use_gdi && XamlView::MeasureText(text, options, &size)) {
+    return size;
+  }
+#endif
+  // Same-source measurement: Win32 STATIC renders with GDI HFONT (ApplyFont),
+  // whose hinted bold/semibold advances are wider than DirectWrite natural layout.
+  if (use_gdi && MeasureTextWithGdi(text, options, &size)) {
+    return size;
+  }
+  if (MeasureTextWithDirectWrite(text, options, &size)) {
+    return size;
+  }
+  if (MeasureTextWithGdiPlus(text, options, &size)) {
+    return size;
+  }
+  return MeasureTextFallback(text, options);
+}
+
+FontMetrics View::Impl::MeasureNativeFontMetrics(const FontMetricsOptions& options) {
+  FontMetrics metrics{};
+  IDWriteFactory* factory = GetDirectWriteFactory();
+  if (!factory) {
+    return metrics;
+  }
+
+  IDWriteFontCollection* collection = nullptr;
+  if (FAILED(factory->GetSystemFontCollection(&collection, FALSE)) || !collection) {
+    return metrics;
+  }
+
+  const bool is_generic =
+      options.font_family.empty() || options.font_family == "system-ui" ||
+      options.font_family == "sans-serif" || options.font_family == "monospace" ||
+      options.font_family == "ui-monospace" || options.font_family == "serif" ||
+      options.font_family == "ui-serif";
+  const std::wstring target_family = ResolveWindowsFontFamily(options.font_family);
+
+  UINT32 family_index = 0;
+  BOOL exists = FALSE;
+  bool is_fallback = false;
+  if (FAILED(collection->FindFamilyName(target_family.c_str(), &family_index, &exists)) ||
+      !exists) {
+    if (!is_generic) {
+      is_fallback = true;
+    }
+    const std::wstring fallback_family = ResolveWindowsFontFamily("");
+    if (FAILED(collection->FindFamilyName(fallback_family.c_str(), &family_index, &exists)) ||
+        !exists) {
+      if (FAILED(collection->FindFamilyName(L"Segoe UI", &family_index, &exists)) || !exists) {
+        if (collection->GetFontFamilyCount() == 0) {
+          collection->Release();
+          return metrics;
+        }
+        family_index = 0;
+        exists = TRUE;
+      }
+    }
+  }
+
+  IDWriteFontFamily* dwrite_family = nullptr;
+  if (FAILED(collection->GetFontFamily(family_index, &dwrite_family)) || !dwrite_family) {
+    collection->Release();
+    return metrics;
+  }
+
+  IDWriteLocalizedStrings* family_names = nullptr;
+  if (SUCCEEDED(dwrite_family->GetFamilyNames(&family_names)) && family_names) {
+    UINT32 name_index = 0;
+    BOOL has_en = FALSE;
+    if (FAILED(family_names->FindLocaleName(L"en-US", &name_index, &has_en)) || !has_en) {
+      name_index = 0;
+    }
+    UINT32 length = 0;
+    if (SUCCEEDED(family_names->GetStringLength(name_index, &length)) && length > 0) {
+      std::wstring buffer(length + 1, L'\0');
+      if (SUCCEEDED(family_names->GetString(name_index, buffer.data(), length + 1))) {
+        buffer.resize(length);
+        metrics.resolved_family = WStringToString(buffer);
+      }
+    }
+    family_names->Release();
+  }
+
+  const auto dw_weight = static_cast<DWRITE_FONT_WEIGHT>(options.font_weight);
+  const DWRITE_FONT_STYLE dw_style =
+      options.italic ? DWRITE_FONT_STYLE_ITALIC : DWRITE_FONT_STYLE_NORMAL;
+  IDWriteFont* dwrite_font = nullptr;
+  const HRESULT font_hr = dwrite_family->GetFirstMatchingFont(
+      dw_weight, DWRITE_FONT_STRETCH_NORMAL, dw_style, &dwrite_font);
+  dwrite_family->Release();
+  collection->Release();
+  if (FAILED(font_hr) || !dwrite_font) {
+    return metrics;
+  }
+
+  DWRITE_FONT_METRICS dw_metrics = {};
+  dwrite_font->GetMetrics(&dw_metrics);
+  dwrite_font->Release();
+  if (dw_metrics.designUnitsPerEm == 0) {
+    return metrics;
+  }
+
+  const double font_size = static_cast<double>(ResolveWindowsFontSizeDips(options.font_size));
+  const double scale = font_size / static_cast<double>(dw_metrics.designUnitsPerEm);
+
+  metrics.valid = true;
+  metrics.is_fallback = is_fallback;
+  metrics.font_size = font_size;
+  metrics.ascent = (std::max)(0.0, static_cast<double>(dw_metrics.ascent) * scale);
+  metrics.descent = (std::max)(0.0, static_cast<double>(dw_metrics.descent) * scale);
+  metrics.leading = (std::max)(0.0, static_cast<double>(dw_metrics.lineGap) * scale);
+  metrics.line_height = metrics.ascent + metrics.descent + metrics.leading;
+  metrics.cap_height = (std::max)(0.0, static_cast<double>(dw_metrics.capHeight) * scale);
+  metrics.x_height = (std::max)(0.0, static_cast<double>(dw_metrics.xHeight) * scale);
+  return metrics;
 }
 
 void View::Impl::EndNativeUpdates(bool redraw) {
@@ -1040,6 +3069,19 @@ void View::Impl::EndNativeUpdates(bool redraw) {
     if (redraw && IsWindow(hwnd))
       RedrawWindow(hwnd, &rect, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
   }
+#ifndef NATIVEAPI_EXCLUDE_CANVAS_VIEW
+  if (redraw) {
+    detail::FlushPendingWin32Canvases();
+  }
+#endif
+#ifdef NATIVEAPI_ENABLE_WINUI3
+#ifndef NATIVEAPI_EXCLUDE_CANVAS_VIEW
+  FlushPendingWinUI3Canvases();
+#endif
+  if (redraw) {
+    XamlView::FlushRoots();
+  }
+#endif
 }
 
 void View::Impl::SetNativeFrame(Rectangle frame) {
@@ -1078,6 +3120,9 @@ void View::Impl::SetNativeFrame(Rectangle frame) {
       (before.right - before.left != width || before.bottom - before.top != height)) {
     platform->RenderImage();
   }
+  if (resized && corner_radius > 0.0) {
+    platform->UpdateCornerRegion();
+  }
 }
 
 Rectangle View::Impl::GetNativeFrame() const {
@@ -1110,6 +3155,38 @@ Rectangle View::Impl::GetNativeFrame() const {
                    (rect.bottom - rect.top) / scale};
 }
 
+Rectangle View::Impl::GetNativeBoundsInRoot(const Impl& root) const {
+  NATIVEAPI_VIEW_XAML(*this, GetBoundsInRoot(root.platform ? root.platform->xaml.get() : nullptr))
+  HWND hwnd = platform->hwnd;
+  HWND root_hwnd = root.platform ? root.platform->hwnd : nullptr;
+  if (!hwnd || !root_hwnd || !IsWindow(hwnd) || !IsWindow(root_hwnd)) {
+    return Rectangle{0.0, 0.0, 0.0, 0.0};
+  }
+  if (this == &root || hwnd == root_hwnd) {
+    const Rectangle own = GetNativeFrame();
+    return Rectangle{0.0, 0.0, own.width, own.height};
+  }
+  if (native_updates && !native_updates->moves.empty()) {
+    const Impl* current = this;
+    while (current && current != &root) {
+      if (current->platform && current->platform->hwnd &&
+          native_updates->moves.find(current->platform->hwnd) != native_updates->moves.end()) {
+        return AccumulateBoundsInRoot(root);
+      }
+      auto parent_view = current->parent.lock();
+      current = parent_view ? &ViewInternal::Of(*parent_view) : nullptr;
+    }
+  }
+  RECT rect = {};
+  if (!GetWindowRect(hwnd, &rect)) {
+    return AccumulateBoundsInRoot(root);
+  }
+  MapWindowPoints(nullptr, root_hwnd, reinterpret_cast<POINT*>(&rect), 2);
+  const double scale = ScaleFor(root_hwnd);
+  return Rectangle{rect.left / scale, rect.top / scale, (rect.right - rect.left) / scale,
+                   (rect.bottom - rect.top) / scale};
+}
+
 Size View::Impl::GetNativeIntrinsicSize() const {
   NATIVEAPI_VIEW_XAML(*this, GetIntrinsicSize())
   HWND hwnd = platform->hwnd;
@@ -1119,18 +3196,21 @@ Size View::Impl::GetNativeIntrinsicSize() const {
   const double scale = ScaleFor(hwnd);
   switch (platform->kind) {
     case ViewKind::Label: {
-      const SIZE text = MeasureText(hwnd, platform->font, WindowTextWide(hwnd));
+      const SIZE text = MeasureControlText(hwnd, platform->font, WindowTextWide(hwnd));
       // A little room so glyph overhang is not clipped at the edges.
       return Size{(text.cx + 4) / scale, (text.cy + 2) / scale};
     }
     case ViewKind::Button: {
+      if (GetPropW(hwnd, kViewToggleSwitchProperty) != nullptr) {
+        return Size{36.0, 20.0};
+      }
       SIZE ideal = {0, 0};
       if (SendMessageW(hwnd, BCM_GETIDEALSIZE, 0, reinterpret_cast<LPARAM>(&ideal)) &&
           ideal.cx > 0 && ideal.cy > 0) {
         return Size{ideal.cx / scale, ideal.cy / scale};
       }
       // Without comctl32 v6: the text plus the classic push-button margins.
-      const SIZE text = MeasureText(hwnd, platform->font, WindowTextWide(hwnd));
+      const SIZE text = MeasureControlText(hwnd, platform->font, WindowTextWide(hwnd));
       const int width = text.cx + ToPixels(20.0, scale);
       const int height =
           (std::max)(static_cast<int>(text.cy) + ToPixels(12.0, scale), ToPixels(23.0, scale));
@@ -1141,16 +3221,43 @@ Size View::Impl::GetNativeIntrinsicSize() const {
       // the font (one line, or the lines it holds when multi-line) plus the
       // border and the control's inner margin.
       int lines = 1;
-      if (platform->multiline) {
+      if (multiline) {
         const std::wstring text = WindowTextWide(hwnd);
         lines = 1 + static_cast<int>(std::count(text.begin(), text.end(), L'\n'));
       }
-      const int height = lines * FontLineHeight(hwnd, platform->font) +
-                         ToPixels(platform->bordered ? 8.0 : 2.0, scale);
+      const int height =
+          lines * FontLineHeight(hwnd, platform->font) + ToPixels(bordered ? 8.0 : 2.0, scale);
       return Size{0, height / scale};
     }
     case ViewKind::ImageView:
-      return platform->image ? platform->image->GetSize() : Size{0, 0};
+      return image ? image->GetSize() : Size{0, 0};
+    case ViewKind::Slider:
+      return Size{120.0, 24.0};
+    case ViewKind::ProgressBar:
+      return Size{120.0, 14.0};
+    case ViewKind::Separator: {
+      const LONG_PTR static_type = GetWindowLongPtrW(hwnd, GWL_STYLE) & SS_TYPEMASK;
+      return static_type == SS_ETCHEDVERT ? Size{1.0, 0.0} : Size{0.0, 1.0};
+    }
+    case ViewKind::Picker: {
+      const int count = static_cast<int>(SendMessageW(hwnd, CB_GETCOUNT, 0, 0));
+      int max_text_px = ToPixels(48.0, scale);
+      int text_h_px = FontLineHeight(hwnd, platform->font);
+      for (int i = 0; i < count; ++i) {
+        const int len = static_cast<int>(SendMessageW(hwnd, CB_GETLBTEXTLEN, i, 0));
+        if (len > 0) {
+          std::wstring item(static_cast<size_t>(len) + 1, L'\0');
+          SendMessageW(hwnd, CB_GETLBTEXT, i, reinterpret_cast<LPARAM>(&item[0]));
+          item.resize(static_cast<size_t>(len));
+          const SIZE s = MeasureControlText(hwnd, platform->font, item);
+          if (s.cx > max_text_px) max_text_px = s.cx;
+          if (s.cy > text_h_px) text_h_px = s.cy;
+        }
+      }
+      const int w = max_text_px + ToPixels(32.0, scale);
+      const int h = (std::max)(text_h_px + ToPixels(10.0, scale), ToPixels(24.0, scale));
+      return Size{w / scale, h / scale};
+    }
     case ViewKind::Container:
     default:
       return Size{0, 0};
@@ -1165,6 +3272,7 @@ void View::Impl::AddNativeSubview(Impl& child, size_t index) {
   if (!hwnd || !child_hwnd) {
     return;
   }
+  const double old_scale = ScaleFor(child_hwnd);
   CancelMove(child_hwnd);
   SetParent(child_hwnd, hwnd);
   // Index 0 is the bottom. `subviews` already holds the child at `index`, so
@@ -1180,10 +3288,22 @@ void View::Impl::AddNativeSubview(Impl& child, size_t index) {
   }
   SetWindowPos(child_hwnd, insert_after, 0, 0, 0, 0,
                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | (BatchingViews() ? SWP_NOREDRAW : 0));
+  detail::NotifyWin32BackgroundTreeChanged();
   child.SetNativeVisible(child.visible);
-  // The new window may sit on another monitor: fonts and the rendered image
-  // follow its DPI, and the tooltip must be owned by a real top-level window.
-  child.platform->RefreshFontsRecursive();
+  // Re-apply fonts and rendered images only when the monitor DPI actually changed.
+  // For already-sized layered children at the same DPI, refresh only their surface.
+  if (std::fabs(ScaleFor(child_hwnd) - old_scale) > 1e-4) {
+    child.platform->RefreshFontsRecursive();
+  } else if (child.owned) {
+    RECT rc = {};
+    if (GetClientRect(child_hwnd, &rc) && rc.right > rc.left && rc.bottom > rc.top) {
+      if (child.platform->kind == ViewKind::Canvas && IsWindow(child_hwnd)) {
+        SendMessageW(child_hwnd, kMsgRefreshLayered, 0, 0);
+      } else if (child.platform->kind == ViewKind::ImageView && child.image) {
+        child.platform->RenderImage();
+      }
+    }
+  }
   child.platform->HookParent();
   if (child.tooltip) {
     child.platform->DestroyTooltip();
@@ -1200,9 +3320,11 @@ void View::Impl::RemoveNativeSubview(Impl& child) {
   child.platform->UnhookParent();
   child.platform->DestroyTooltip();
   CancelMove(child_hwnd);
+  InvalidateOpaqueAncestor(child_hwnd);
   child.SetNativeVisible(false);
   // Back under the hidden host, where it was created, until it is added again.
   SetParent(child_hwnd, WindowMessageDispatcher::GetInstance().GetHostWindow());
+  detail::NotifyWin32BackgroundTreeChanged();
 }
 
 void View::Impl::SetNativeVisible(bool is_visible) {
@@ -1220,6 +3342,9 @@ void View::Impl::SetNativeVisible(bool is_visible) {
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW |
                      SWP_DEFERERASE | (is_visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
   } else {
+    if (!is_visible) {
+      InvalidateOpaqueAncestor(hwnd);
+    }
     ShowWindow(hwnd, is_visible ? SW_SHOWNA : SW_HIDE);
   }
 }
@@ -1254,19 +3379,145 @@ void View::Impl::SetNativeBackgroundColor(Color color) {
     if (!IsContainerClass(hwnd)) {
       return;
     }
+    const bool opaque_surface = GetPropW(hwnd, kViewOpaqueSurfaceProperty) != nullptr;
+    const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     if (color.a == 0) {
       RemovePropW(hwnd, kViewBackgroundProperty);
+      detail::NotifyWin32BackgroundTreeChanged();
+      if (!opaque_surface && !(ex & WS_EX_TRANSPARENT)) {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT);
+      }
+      InvalidateOpaqueAncestor(hwnd);
     } else {
-      const uintptr_t stored = 0x1000000u | (static_cast<uintptr_t>(color.r) << 16) |
-                               (static_cast<uintptr_t>(color.g) << 8) | color.b;
-      SetPropW(hwnd, kViewBackgroundProperty, reinterpret_cast<HANDLE>(stored));
+      SetPropW(hwnd, kViewBackgroundProperty, reinterpret_cast<HANDLE>(EncodeArgbColor(color)));
+      detail::NotifyWin32BackgroundTreeChanged();
+      if (ex & WS_EX_TRANSPARENT) {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & ~WS_EX_TRANSPARENT);
+      }
     }
   } else if (platform->kind == ViewKind::ImageView) {
     platform->RenderImage();
+    return;
+  } else if (platform->kind == ViewKind::Label) {
+    const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    if (color.a == 0 && !(ex & WS_EX_TRANSPARENT)) {
+      SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT);
+    } else if (color.a != 0 && (ex & WS_EX_TRANSPARENT)) {
+      SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & ~WS_EX_TRANSPARENT);
+    }
+    InvalidateOpaqueAncestor(hwnd);
+    return;
   }
   // The controls read `background_color` on their next WM_CTLCOLOR*; the
   // children of a container show through to it.
   RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+}
+
+void View::Impl::SetNativeBorder(Color color, double width) {
+  NATIVEAPI_VIEW_XAML(*this, SetBorder(color, width))
+  HWND hwnd = platform->hwnd;
+  if (!hwnd || !IsWindow(hwnd) || platform->kind != ViewKind::Container || !IsContainerClass(hwnd)) {
+    return;
+  }
+  if (width <= 0.0 || color.a == 0) {
+    RemovePropW(hwnd, kViewBorderColorProperty);
+    RemovePropW(hwnd, kViewBorderWidthProperty);
+  } else {
+    const int px = (std::max)(1, ToPixels(width, ScaleFor(hwnd)));
+    SetPropW(hwnd, kViewBorderColorProperty, reinterpret_cast<HANDLE>(EncodeArgbColor(color)));
+    SetPropW(hwnd, kViewBorderWidthProperty,
+             reinterpret_cast<HANDLE>(static_cast<uintptr_t>(px)));
+  }
+  InvalidateOpaqueAncestor(hwnd);
+}
+
+void View::Impl::SetNativeCornerRadius(double radius) {
+  NATIVEAPI_VIEW_XAML(*this, SetCornerRadius(radius))
+  platform->UpdateCornerRegion();
+  if (platform->hwnd && IsWindow(platform->hwnd)) {
+    InvalidateOpaqueAncestor(platform->hwnd);
+  }
+}
+
+void View::Impl::SetNativeOpacity(double value) {
+  NATIVEAPI_VIEW_XAML(*this, SetOpacity(value))
+  HWND hwnd = platform->hwnd;
+  if (!hwnd || !IsWindow(hwnd) || is_root) {
+    return;
+  }
+  // Layered surfaces driven by UpdateLayeredWindow must never call
+  // SetLayeredWindowAttributes; instead re-upload with SourceConstantAlpha.
+  if (platform->kind == ViewKind::Canvas) {
+    SendMessageW(hwnd, kMsgRefreshLayered, 0, 0);
+    return;
+  }
+  if (platform->kind == ViewKind::ImageView) {
+    platform->RenderImage();
+    return;
+  }
+  const LONG_PTR ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+  if (value >= 1.0) {
+    if (ex_style & WS_EX_LAYERED) {
+      SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style & ~WS_EX_LAYERED);
+      InvalidateRect(hwnd, nullptr, TRUE);
+    }
+    return;
+  }
+  if (!(ex_style & WS_EX_LAYERED)) {
+    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style | WS_EX_LAYERED);
+  }
+  const auto alpha = static_cast<BYTE>((std::clamp)(std::lround(value * 255.0), 0L, 255L));
+  SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
+}
+
+void View::Impl::SetNativeClipToBounds(bool is_clip_to_bounds) {
+  NATIVEAPI_VIEW_XAML(*this, SetClipToBounds(is_clip_to_bounds))
+  // Win32 child HWNDs are always clipped to their parent's client rectangle;
+  // keep WS_CLIPCHILDREN intact so containers never overpaint their children.
+  (void)is_clip_to_bounds;
+}
+
+void View::Impl::SetNativeHitTestVisible(bool is_hit_test_visible) {
+  NATIVEAPI_VIEW_XAML(*this, SetHitTestVisible(is_hit_test_visible))
+  platform->UpdateInputSubclass();
+}
+
+void View::Impl::SetNativeCursor(ViewCursor cursor) {
+  NATIVEAPI_VIEW_XAML(*this, SetCursor(cursor))
+  platform->UpdateInputSubclass();
+  HWND hwnd = platform->hwnd;
+  if (!hwnd || !IsWindow(hwnd)) {
+    return;
+  }
+  POINT pt{};
+  if (!GetCursorPos(&pt)) {
+    return;
+  }
+  HWND under = WindowFromPoint(pt);
+  if (!under || !IsWindow(under)) {
+    return;
+  }
+  DWORD under_pid = 0;
+  GetWindowThreadProcessId(under, &under_pid);
+  if (under_pid == GetCurrentProcessId() &&
+      GetAncestor(under, GA_ROOT) == GetAncestor(hwnd, GA_ROOT)) {
+    SendMessageW(under, WM_SETCURSOR, reinterpret_cast<WPARAM>(under),
+                 MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+  }
+}
+
+void View::Impl::SetNativeInactiveHoverEnabled(bool) {}
+
+void View::Impl::SetNativeShadow(bool enabled,
+                                 Color color,
+                                 double radius,
+                                 double offset_x,
+                                 double offset_y) {
+  NATIVEAPI_VIEW_XAML(*this, SetShadow(enabled, color, radius, offset_x, offset_y))
+}
+
+void View::Impl::SetNativeTransform(double sx, double sy, double deg) {
+  NATIVEAPI_VIEW_XAML(*this, SetTransform(sx, sy, deg))
 }
 
 void View::Impl::SetNativeTooltip(const std::optional<std::string>& tooltip) {
@@ -1337,11 +3588,13 @@ void View::Impl::StartNativeListening() {
   platform->listening = true;
   platform->HookParent();
   platform->Subclass();
+  platform->UpdateInputSubclass();
 }
 
 void View::Impl::StopNativeListening() {
   NATIVEAPI_VIEW_XAML(*this, StopListening())
   platform->listening = false;
+  platform->UpdateInputSubclass();
   auto& dispatcher = WindowMessageDispatcher::GetInstance();
   if (platform->command_handler_id) {
     dispatcher.UnregisterHandler(platform->command_handler_id);
@@ -1366,10 +3619,12 @@ void View::Impl::ObserveNativeResize(bool observe) {
   if (observe && !platform->resize_handler_id) {
     Impl* self = this;
     platform->resize_handler_id = dispatcher.RegisterHandler(
-        hwnd, [self](HWND, UINT msg, WPARAM, LPARAM) -> std::optional<LRESULT> {
+        hwnd, {WM_SIZE, WM_DPICHANGED},
+        [self](HWND, UINT msg, WPARAM, LPARAM) -> std::optional<LRESULT> {
           if (msg == WM_SIZE) {
             self->OnNativeResized();
           } else if (msg == WM_DPICHANGED) {
+            detail::InvalidateViewTextMetricsCache();
             // Fonts and images are in pixels of the old monitor; a layout
             // pass follows since every frame is in points.
             if (self->platform) {
@@ -1415,7 +3670,9 @@ bool View::SetDefaultBackend(ViewBackend backend) {
   if (!IsBackendSupported(backend)) {
     return false;
   }
-  g_default_backend = backend;
+  if (g_default_backend.exchange(backend) != backend) {
+    detail::InvalidateViewTextMetricsCache();
+  }
   return true;
 }
 
@@ -1430,6 +3687,7 @@ struct XamlView::State {};
 bool XamlView::IsActive() {
   return false;
 }
+void XamlView::FlushRoots() {}
 void* XamlView::CreateControl(ViewKind, const std::string&) {
   return nullptr;
 }

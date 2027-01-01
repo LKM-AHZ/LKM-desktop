@@ -36,6 +36,12 @@ import 'package:uuid/uuid.dart';
 import 'package:island/core/services/analytics_service.dart';
 import 'package:network_sdk/network_sdk.dart';
 
+/// How an article takes part in the publisher's co-created columns.
+///
+/// `joinExisting` reuses the existing `collection_ids` write contract;
+/// `apply` is tracked locally until the backend exposes a submission endpoint.
+enum ColumnParticipationMode { none, joinExisting, apply }
+
 class ComposeState {
   final TextEditingController titleController;
   final TextEditingController descriptionController;
@@ -66,6 +72,12 @@ class ComposeState {
   final ValueNotifier<List<String>> collectionIds;
   // Co-authors credited alongside the signing account
   final ValueNotifier<List<SnAccount>> coauthors;
+  // Optional board linked from the composer (UI state, persisted in drafts).
+  final ValueNotifier<String?> boardId;
+  // Optional co-created column participation for articles.
+  final ValueNotifier<ColumnParticipationMode> columnMode;
+  final ValueNotifier<String?> columnApplyId;
+  final TextEditingController columnApplyNoteController;
   Timer? _autoSaveTimer;
 
   /// LKM block editor (Island Editor-based, Notion-like) over markdown blocks,
@@ -118,9 +130,17 @@ class ComposeState {
     String? thumbnailId,
     List<String>? collectionIds,
     List<SnAccount>? coauthors,
+    String? boardId,
+    ColumnParticipationMode columnMode = ColumnParticipationMode.none,
+    String? columnApplyId,
+    String columnApplyNote = '',
   }) : embeds = ValueNotifier<List<Map<String, dynamic>>>(embeds ?? []),
        thumbnailId = ValueNotifier<String?>(thumbnailId),
        coauthors = ValueNotifier<List<SnAccount>>(coauthors ?? []),
+       boardId = ValueNotifier<String?>(boardId),
+       columnMode = ValueNotifier<ColumnParticipationMode>(columnMode),
+       columnApplyId = ValueNotifier<String?>(columnApplyId),
+       columnApplyNoteController = TextEditingController(text: columnApplyNote),
        collectionIds = ValueNotifier<List<String>>(collectionIds ?? []),
        lastOwnPostPublishedAt = ValueNotifier<DateTime?>(null),
        chainWithPrevious = ValueNotifier<bool>(true),
@@ -301,6 +321,10 @@ class ComposeSubmissionSnapshot {
   final String? thumbnailId;
   final List<String> collectionIds;
   final List<String> coauthorIds;
+  final String? boardId;
+  final ColumnParticipationMode columnMode;
+  final String? columnApplyId;
+  final String columnApplyNote;
   final String? originalPostId;
   final String? repliedPostId;
   final String? forwardedPostId;
@@ -328,6 +352,10 @@ class ComposeSubmissionSnapshot {
     required this.thumbnailId,
     required this.collectionIds,
     required this.coauthorIds,
+    this.boardId,
+    this.columnMode = ColumnParticipationMode.none,
+    this.columnApplyId,
+    this.columnApplyNote = '',
     required this.originalPostId,
     required this.repliedPostId,
     required this.forwardedPostId,
@@ -375,6 +403,22 @@ class ComposeLogic {
     return post.id;
   }
 
+  static ColumnParticipationMode _parseColumnMode(Object? raw) {
+    for (final mode in ColumnParticipationMode.values) {
+      if (mode.name == raw) return mode;
+    }
+    return ColumnParticipationMode.none;
+  }
+
+  /// Posts and articles must carry a category before they can be published.
+  /// Linked blogs keep their own organization/URL rules and stay unchanged.
+  static bool requiresCategory(ComposeState state) =>
+      state.postType == 0 || state.postType == 1;
+
+  static bool canPublish(ComposeState state) =>
+      state.currentPublisher.value != null &&
+      (!requiresCategory(state) || state.categories.value.isNotEmpty);
+
   static ComposeState createState({
     SnPost? originalPost,
     SnPost? forwardedPost,
@@ -414,6 +458,13 @@ class ComposeLogic {
     final collectionIds =
         originalPost?.publisherCollections.map((c) => c.id).toList() ??
         <String>[];
+    final meta = originalPost?.meta;
+    final storedColumnMode = meta?['column_mode'];
+    final columnMode = storedColumnMode == null
+        ? (collectionIds.isNotEmpty
+              ? ColumnParticipationMode.joinExisting
+              : ColumnParticipationMode.none)
+        : _parseColumnMode(storedColumnMode);
 
     return ComposeState(
       attachments: ValueNotifier<List<UniversalFile>>(
@@ -456,6 +507,10 @@ class ComposeLogic {
       thumbnailId: thumbnailId,
       collectionIds: collectionIds,
       coauthors: List<SnAccount>.from(originalPost?.coauthors ?? const []),
+      boardId: meta?['board_id'] as String?,
+      columnMode: columnMode,
+      columnApplyId: meta?['column_apply_id'] as String?,
+      columnApplyNote: '${meta?['column_apply_note'] ?? ''}',
     );
   }
 
@@ -467,6 +522,13 @@ class ComposeLogic {
             ?.map((e) => e.toString())
             .toList() ??
         <String>[];
+    final meta = draft.meta;
+    final storedColumnMode = meta?['column_mode'];
+    final columnMode = storedColumnMode == null
+        ? (collectionIds.isNotEmpty
+              ? ColumnParticipationMode.joinExisting
+              : ColumnParticipationMode.none)
+        : _parseColumnMode(storedColumnMode);
 
     // Extract embeds from draft meta
     final embeds = (draft.meta?['embeds'] is List)
@@ -497,6 +559,10 @@ class ComposeLogic {
       thumbnailId: thumbnailId,
       collectionIds: collectionIds,
       coauthors: List<SnAccount>.from(draft.coauthors),
+      boardId: meta?['board_id'] as String?,
+      columnMode: columnMode,
+      columnApplyId: meta?['column_apply_id'] as String?,
+      columnApplyNote: '${meta?['column_apply_note'] ?? ''}',
     );
   }
 
@@ -521,12 +587,23 @@ class ComposeLogic {
             .toList() ??
         <Map<String, dynamic>>[];
     state.thumbnailId.value = draft.meta?['thumbnail'] as String?;
-    state.collectionIds.value =
+    final draftCollectionIds =
         (draft.meta?['collection_ids'] as List<dynamic>?)
             ?.map((e) => e.toString())
             .toList() ??
         <String>[];
+    state.collectionIds.value = draftCollectionIds;
     state.coauthors.value = List<SnAccount>.from(draft.coauthors);
+    state.boardId.value = draft.meta?['board_id'] as String?;
+    final storedColumnMode = draft.meta?['column_mode'];
+    state.columnMode.value = storedColumnMode == null
+        ? (draftCollectionIds.isNotEmpty
+              ? ColumnParticipationMode.joinExisting
+              : ColumnParticipationMode.none)
+        : _parseColumnMode(storedColumnMode);
+    state.columnApplyId.value = draft.meta?['column_apply_id'] as String?;
+    state.columnApplyNoteController.text =
+        '${draft.meta?['column_apply_note'] ?? ''}';
     state.scheduledAt.value = scheduledTimeOf(draft);
   }
 
@@ -569,6 +646,10 @@ class ComposeLogic {
       thumbnailId: state.thumbnailId.value,
       collectionIds: List<String>.from(state.collectionIds.value),
       coauthorIds: state.coauthors.value.map((e) => e.id).toList(),
+      boardId: state.boardId.value,
+      columnMode: state.columnMode.value,
+      columnApplyId: state.columnApplyId.value,
+      columnApplyNote: state.columnApplyNoteController.text,
       originalPostId: serverBackedPostId(originalPost),
       repliedPostId: repliedPost?.id,
       forwardedPostId: forwardedPost?.id,
@@ -691,6 +772,13 @@ class ComposeLogic {
         'thumbnail': state.thumbnailId.value,
       if (state.collectionIds.value.isNotEmpty)
         'collection_ids': state.collectionIds.value,
+      if (state.boardId.value != null) 'board_id': state.boardId.value,
+      if (state.columnMode.value != ColumnParticipationMode.none)
+        'column_mode': state.columnMode.value.name,
+      if (state.columnApplyId.value != null)
+        'column_apply_id': state.columnApplyId.value,
+      if (state.columnApplyNoteController.text.isNotEmpty)
+        'column_apply_note': state.columnApplyNoteController.text,
       if (state.embeds.value.isNotEmpty) 'embeds': state.embeds.value,
     };
     final draft = SnPost(
@@ -773,6 +861,13 @@ class ComposeLogic {
         'thumbnail': snapshot.thumbnailId,
       if (snapshot.collectionIds.isNotEmpty)
         'collection_ids': snapshot.collectionIds,
+      if (snapshot.boardId != null) 'board_id': snapshot.boardId,
+      if (snapshot.columnMode != ColumnParticipationMode.none)
+        'column_mode': snapshot.columnMode.name,
+      if (snapshot.columnApplyId != null)
+        'column_apply_id': snapshot.columnApplyId,
+      if (snapshot.columnApplyNote.isNotEmpty)
+        'column_apply_note': snapshot.columnApplyNote,
       if (snapshot.embeds.isNotEmpty) 'embeds': snapshot.embeds,
     };
     final draft = SnPost(
@@ -877,7 +972,26 @@ class ComposeLogic {
     final post = SnPost.fromJson(response.data);
     state.cloudDraftId.value = post.id;
     state.draftId = post.id;
-    await ref.read(composeStorageProvider.notifier).saveDraft(post);
+    // The server draft response does not carry the composer-only attributes;
+    // keep them in the local copy so restoring a cloud draft does not lose the
+    // selected column/board.
+    final localMeta = <String, dynamic>{
+      ...?post.meta,
+      if (state.collectionIds.value.isNotEmpty)
+        'collection_ids': state.collectionIds.value,
+      if (state.boardId.value != null) 'board_id': state.boardId.value,
+      if (state.columnMode.value != ColumnParticipationMode.none)
+        'column_mode': state.columnMode.value.name,
+      if (state.columnApplyId.value != null)
+        'column_apply_id': state.columnApplyId.value,
+      if (state.columnApplyNoteController.text.isNotEmpty)
+        'column_apply_note': state.columnApplyNoteController.text,
+    };
+    await ref
+        .read(composeStorageProvider.notifier)
+        .saveDraft(
+          post.copyWith(meta: localMeta.isEmpty ? post.meta : localMeta),
+        );
     if (previousDraftId != post.id) {
       await ref
           .read(composeStorageProvider.notifier)
@@ -1638,6 +1752,10 @@ class ComposeLogic {
       showErrorAlert('postContentEmpty'.tr());
       throw Exception('Post content is empty'); // Don't submit empty posts
     }
+    if (requiresCategory(state) && state.categories.value.isEmpty) {
+      showErrorAlert('composeCategoryRequiredError'.tr());
+      throw Exception('Category is required');
+    }
 
     var published = false;
 
@@ -1894,6 +2012,10 @@ class ComposeLogic {
     if (!hasContent && !hasAttachments) {
       showErrorAlert('postContentEmpty'.tr());
       throw Exception('Post content is empty');
+    }
+    if (requiresCategory(state) && state.categories.value.isEmpty) {
+      showErrorAlert('composeCategoryRequiredError'.tr());
+      throw Exception('Category is required');
     }
 
     final publisherName = state.currentPublisher.value?.name;
@@ -2419,6 +2541,10 @@ class ComposeLogic {
     state.attachmentProgress.dispose();
     state.currentPublisher.dispose();
     state.coauthors.dispose();
+    state.boardId.dispose();
+    state.columnMode.dispose();
+    state.columnApplyId.dispose();
+    state.columnApplyNoteController.dispose();
     state.tags.dispose();
     state.categories.dispose();
     state.embedView.dispose();

@@ -1,52 +1,69 @@
-import 'package:auto_route/auto_route.dart';
-import 'package:easy_localization/easy_localization.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter/gestures.dart';
 import 'package:island/core/api/content_api.dart';
-import 'package:island/discovery/pods/explore_content_pods.dart';
+import 'package:island/discovery/models/explore_taxonomy.dart';
 import 'package:island/discovery/widgets/explore_theme.dart';
-import 'package:island/posts/screens/post_detail.dart'
-    show contentBoardsProvider;
-import 'package:island/route.gr.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Desktop third column of the Explore page.
+/// Desktop fifth column of the Explore page (V9).
 ///
-/// It owns its own vertical scroll controller so the rail and the feed scroll
-/// independently. Every block is flat: transparent, no rounded card, no
-/// shadow; only one faint hairline separates neighboring blocks. Board rows
-/// intentionally have no colored glyph in front of them.
-class ExploreRail extends ConsumerStatefulWidget {
+/// Exactly five flat, independently scrolling blocks:
+/// 热门分类 / 我关注的分类 / 推荐标签 / 本周热议 / 本周活跃成员.
+/// Collapsed blocks show the first four rows; expanded blocks show up to ten
+/// rows inside their own scroll area. When a module reaches its boundary the
+/// wheel continues on the rail, and scrolling over a title or divider moves the
+/// rail directly. There are no card shadows or elevated surfaces.
+class ExploreRail extends StatefulWidget {
   const ExploreRail({
     super.key,
     required this.items,
     required this.boardTitles,
-    required this.selectedBoardIds,
+    required this.selectedCategoryIds,
+    required this.followedCategoryIds,
     required this.selectedTags,
-    required this.onToggleBoard,
+    required this.enabledCommonTags,
+    required this.enabledSecondaryTags,
+    required this.enabledTopicTags,
+    required this.customCommonTags,
+    required this.onToggleCategory,
     required this.onToggleTag,
+    required this.onFollowCategory,
     required this.onClearFilters,
     required this.onOpenItem,
+    required this.onOpenTaxonomy,
   });
 
   final List<LkmContentItem> items;
   final Map<String, String> boardTitles;
-  final Set<String> selectedBoardIds;
+  final Set<String> selectedCategoryIds;
+  final Set<String> followedCategoryIds;
   final Set<String> selectedTags;
-  final ValueChanged<String> onToggleBoard;
+  final Set<String> enabledCommonTags;
+  final Set<String> enabledSecondaryTags;
+  final Set<String> enabledTopicTags;
+  final Set<String> customCommonTags;
+  final ValueChanged<String> onToggleCategory;
   final ValueChanged<String> onToggleTag;
+  final ValueChanged<String> onFollowCategory;
   final VoidCallback onClearFilters;
   final ValueChanged<LkmContentItem> onOpenItem;
+  final ValueChanged<ExploreTaxonomyTab> onOpenTaxonomy;
 
   @override
-  ConsumerState<ExploreRail> createState() => _ExploreRailState();
+  State<ExploreRail> createState() => _ExploreRailState();
 }
 
-class _ExploreRailState extends ConsumerState<ExploreRail> {
+class _ExploreRailState extends State<ExploreRail> {
   final _scroll = ScrollController();
-  bool _hotBoardsExpanded = true;
-  bool _followedExpanded = true;
-  bool _tagsExpanded = true;
+
+  // V9: every module starts collapsed and shows the first four rows.
+  final Map<String, bool> _expanded = {
+    'hot': false,
+    'followed': false,
+    'tags': false,
+    'weekly': false,
+    'members': false,
+  };
 
   @override
   void dispose() {
@@ -54,47 +71,67 @@ class _ExploreRailState extends ConsumerState<ExploreRail> {
     super.dispose();
   }
 
+  void _toggle(String key) {
+    setState(() => _expanded[key] = !(_expanded[key] ?? false));
+  }
+
+  Future<void> _showFollowMenu(
+    BuildContext context,
+    ExploreCategory category,
+    bool followed,
+  ) async {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (overlay == null) return;
+    final position = RelativeRect.fromRect(
+      Rect.fromPoints(
+        box.localToGlobal(Offset.zero, ancestor: overlay),
+        box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
+      ),
+      Offset.zero & overlay.size,
+    );
+    final action = await showMenu<String>(
+      context: context,
+      position: position,
+      elevation: 0,
+      items: [
+        PopupMenuItem<String>(
+          value: followed ? 'unfollow' : 'follow',
+          height: 34,
+          child: Row(
+            children: [
+              Icon(
+                followed ? Symbols.star_outline : Symbols.star,
+                size: 15,
+                color: ExplorePalette.brand600,
+              ),
+              const SizedBox(width: 8),
+              Text(followed ? '取消关注' : '添加到我的关注'),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (action != null) widget.onFollowCategory(category.id);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final boardsAsync = ref.watch(contentBoardsProvider);
-    final followedAsync = ref.watch(exploreFollowedBoardsProvider);
-    final boards = boardsAsync.value ?? const <LkmBoard>[];
-    final boardCount = <String, int>{};
-    for (final item in widget.items) {
-      final id = item.boardId;
-      if (id != null) boardCount[id] = (boardCount[id] ?? 0) + 1;
-    }
-
-    final publicBoards = boards
-        .where((b) => b.isPublic && b.isActive && b.parentId == null)
-        .toList();
-    final rankedBoards = [...publicBoards]
-      ..sort((a, b) {
-        final byCount = (boardCount[b.id] ?? 0).compareTo(
-          boardCount[a.id] ?? 0,
-        );
-        if (byCount != 0) return byCount;
-        return a.title.compareTo(b.title);
-      });
-
-    final tagCounts = <String, int>{};
-    for (final item in widget.items) {
-      for (final tag in item.tags) {
-        final normalized = tag.trim();
-        if (normalized.isEmpty) continue;
-        tagCounts[normalized] = (tagCounts[normalized] ?? 0) + 1;
-      }
-    }
-    final rankedTags = tagCounts.entries.toList()
-      ..sort((a, b) {
-        final byCount = b.value.compareTo(a.value);
-        return byCount != 0 ? byCount : a.key.compareTo(b.key);
-      });
-    final quickTags = <String>[
-      for (final entry in rankedTags.take(10)) entry.key,
-      for (final selected in widget.selectedTags)
-        if (!tagCounts.containsKey(selected)) selected,
+    final taxonomy = exploreTaxonomy;
+    final followed = [
+      for (final id in widget.followedCategoryIds)
+        if (taxonomy.byId[id] != null) taxonomy.byId[id]!,
     ];
+    final hot = taxonomy.railHotCategories;
+    final tagGroups = taxonomy.recommendedTagGroups(
+      selectedCategoryIds: widget.selectedCategoryIds,
+      enabledCommon: widget.enabledCommonTags,
+      enabledSecondary: widget.enabledSecondaryTags,
+      enabledTopics: widget.enabledTopicTags,
+      customCommonTags: widget.customCommonTags,
+    );
 
     final weekAgo = DateTime.now().subtract(const Duration(days: 7));
     final weekly = widget.items
@@ -103,182 +140,172 @@ class _ExploreRailState extends ConsumerState<ExploreRail> {
     final hotItems = [...weekly]..sort((a, b) => _heat(b).compareTo(_heat(a)));
     final activeUsers = _activeUsers(weekly);
 
-    return Scrollbar(
-      controller: _scroll,
-      thumbVisibility: false,
+    Widget limit<T>(String key, List<T> values) {
+      final take = _expanded[key] == true ? 10 : 4;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [for (final value in values.take(take)) value as Widget],
+      );
+    }
+
+    return ScrollConfiguration(
+      // V7: the rail's outer list never paints a second, right-side scrollbar.
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: ListView(
         controller: _scroll,
         primary: false,
-        padding: const EdgeInsets.fromLTRB(2, 24, 6, 40),
+        padding: const EdgeInsets.fromLTRB(2, 18, 2, 40),
         children: [
           _RailBlock(
-            first: true,
-            title: '热门板块',
-            icon: Symbols.category,
-            subtitle: '正在被讨论的学科角落',
-            trailing: TextButton(
-              onPressed: () => context.router.push(HubRoute()),
-              style: _linkStyle,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('全部 ${publicBoards.length}'),
-                  const Icon(Symbols.chevron_right, size: 14),
-                ],
-              ),
+            title: '热门分类',
+            icon: Symbols.grid_view,
+            subtitle: '近 7 天讨论数排序 · 点击直接筛选',
+            expanded: _expanded['hot'] ?? false,
+            onToggle: () => _toggle('hot'),
+            trailing: _AllLink(
+              onTap: () => widget.onOpenTaxonomy(ExploreTaxonomyTab.categories),
             ),
+            child: _RailScroller(
+              outer: _scroll,
+              expanded: _expanded['hot'] ?? false,
+              maxHeight: 224,
+              child: limit<Widget>('hot', [
+                for (final category in hot)
+                  _CategoryRow(
+                    key: ValueKey('rail-hot-${category.id}'),
+                    category: category,
+                    checked: widget.selectedCategoryIds.contains(category.id),
+                    meta: category.hotCount > 0
+                        ? '${category.hotCount} 条讨论'
+                        : '等待讨论',
+                    onTap: () => widget.onToggleCategory(category.id),
+                    onSecondaryTap: (rowContext) => _showFollowMenu(
+                      rowContext,
+                      category,
+                      widget.followedCategoryIds.contains(category.id),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+          const _RailDivider(),
+          _RailBlock(
+            title: '我关注的分类',
+            icon: Symbols.star,
+            subtitle: '勾选后，信息流只展示这些分类',
+            trailing: _CountLabel('已选 ${widget.selectedCategoryIds.length}'),
+            expanded: _expanded['followed'] ?? false,
+            onToggle: () => _toggle('followed'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: _hotBoardsExpanded
-                      ? _HotBoards(
-                          boardsAsync: boardsAsync,
-                          boards: rankedBoards,
-                          counts: boardCount,
-                          onRetry: () => ref.invalidate(contentBoardsProvider),
+                _RailScroller(
+                  outer: _scroll,
+                  expanded: _expanded['followed'] ?? false,
+                  maxHeight: 224,
+                  child: followed.isEmpty
+                      ? const _EmptyHint(
+                          text:
+                              '还没有关注的分类。在「热门分类」里右键任意分类「添加到我的关注」，或点「全部」去全部分类里勾选。',
                         )
-                      : const SizedBox(width: double.infinity),
+                      : limit<Widget>('followed', [
+                          for (final category in followed)
+                            _CategoryRow(
+                              key: ValueKey('rail-followed-${category.id}'),
+                              category: category,
+                              checked: widget.selectedCategoryIds.contains(
+                                category.id,
+                              ),
+                              meta: category.groupKey == 'discipline'
+                                  ? category.parent
+                                  : category.groupName,
+                              onTap: () => widget.onToggleCategory(category.id),
+                              onSecondaryTap: (rowContext) =>
+                                  _showFollowMenu(rowContext, category, true),
+                            ),
+                        ]),
                 ),
-                _CollapseButton(
-                  expanded: _hotBoardsExpanded,
-                  expandedLabel: '收起板块',
-                  collapsedLabel: '展开板块',
-                  onTap: () =>
-                      setState(() => _hotBoardsExpanded = !_hotBoardsExpanded),
-                ),
+                const _HintLine('点击筛选，再点取消 · 右键可取消关注'),
               ],
             ),
           ),
-          _RailDivider(),
+          const _RailDivider(),
           _RailBlock(
-            title: '我关注的板块',
-            icon: Symbols.category,
-            subtitle: '勾选后，信息流只展示这些板块的讨论',
-            trailing: _CountLabel('已选 ${widget.selectedBoardIds.length}'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: _followedExpanded
-                      ? followedAsync.when(
-                          loading: () => const _FollowSkeleton(),
-                          error: (_, _) => _InlineError(
-                            message: '暂时无法读取关注的板块',
-                            onRetry: () =>
-                                ref.invalidate(exploreFollowedBoardsProvider),
-                          ),
-                          data: (followed) => followed.isEmpty
-                              ? const _EmptyHint(
-                                  text: '还没有关注的板块。登录后可以在板块主页关注，并在这里快速勾选。',
-                                )
-                              : Column(
-                                  children: [
-                                    for (final board in followed)
-                                      _FollowedBoardRow(
-                                        board: board,
-                                        count: boardCount[board.boardId] ?? 0,
-                                        checked: widget.selectedBoardIds
-                                            .contains(board.boardId),
-                                        onTap: () =>
-                                            widget.onToggleBoard(board.boardId),
-                                      ),
-                                  ],
-                                ),
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
-                const _HintLine('可多选 · 与标签同时勾选时取交集'),
-                _CollapseButton(
-                  expanded: _followedExpanded,
-                  expandedLabel: '收起板块',
-                  collapsedLabel: '展开板块',
-                  onTap: () =>
-                      setState(() => _followedExpanded = !_followedExpanded),
-                ),
-              ],
-            ),
-          ),
-          _RailDivider(),
-          _RailBlock(
-            title: '快速标签',
-            icon: Symbols.tag,
+            title: '推荐标签',
+            icon: Symbols.sell,
             iconColor: ExplorePalette.violet,
-            subtitle: '勾选后只看带这些标签的帖子',
+            subtitle: '随所选分类变化 · 与分类取交集',
             trailing: _CountLabel('已选 ${widget.selectedTags.length}'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: _tagsExpanded
-                      ? quickTags.isEmpty
-                            ? const _EmptyHint(text: '等到有带标签的讨论出现，这里会列出热门话题。')
-                            : Padding(
-                                padding: const EdgeInsets.only(
-                                  top: 10,
-                                  bottom: 5,
-                                ),
-                                child: Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    for (final tag in quickTags)
-                                      _QuickTagChip(
-                                        label: tag,
-                                        checked: widget.selectedTags.contains(
-                                          tag,
-                                        ),
-                                        onTap: () => widget.onToggleTag(tag),
-                                      ),
-                                  ],
-                                ),
-                              )
-                      : const SizedBox(width: double.infinity),
-                ),
-                _CollapseButton(
-                  expanded: _tagsExpanded,
-                  expandedLabel: '收起标签',
-                  collapsedLabel: '展开标签',
-                  onTap: () => setState(() => _tagsExpanded = !_tagsExpanded),
-                ),
-              ],
+            expanded: _expanded['tags'] ?? false,
+            onToggle: () => _toggle('tags'),
+            child: _RailScroller(
+              outer: _scroll,
+              expanded: _expanded['tags'] ?? false,
+              maxHeight: 258,
+              child: tagGroups.isEmpty
+                  ? const _EmptyHint(
+                      text: '推荐标签为空：到「全部标签」里勾选想在推荐标签中展示的标签，或在常用预设旁点「添加」。',
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final group in tagGroups)
+                          _TagGroupView(
+                            group: group,
+                            limit: _expanded['tags'] == true ? 10 : 4,
+                            selectedTags: widget.selectedTags,
+                            onToggleTag: widget.onToggleTag,
+                          ),
+                      ],
+                    ),
             ),
           ),
-          _RailDivider(),
+          const _RailDivider(),
           _RailBlock(
             title: '本周热议',
             icon: Symbols.trending_up,
             subtitle: '大家这一周都在聊什么',
-            child: _HotTopics(
-              items: hotItems.take(4).toList(growable: false),
-              onOpen: widget.onOpenItem,
-              loading: widget.items.isEmpty,
+            expanded: _expanded['weekly'] ?? false,
+            onToggle: () => _toggle('weekly'),
+            child: _RailScroller(
+              outer: _scroll,
+              expanded: _expanded['weekly'] ?? false,
+              maxHeight: 256,
+              child: hotItems.isEmpty
+                  ? const _EmptyHint(text: '本周还没有讨论，来发起第一个话题吧。')
+                  : limit<Widget>('weekly', [
+                      for (var i = 0; i < hotItems.length; i++)
+                        _HotTopicRow(
+                          item: hotItems[i],
+                          rank: i + 1,
+                          onTap: () => widget.onOpenItem(hotItems[i]),
+                        ),
+                    ]),
             ),
           ),
-          _RailDivider(),
+          const _RailDivider(),
           _RailBlock(
-            title: '本周活跃用户',
+            title: '本周活跃成员',
             icon: Symbols.local_fire_department,
-            iconColor: ExplorePalette.amber,
-            subtitle: '这一周参与讨论最积极的伙伴',
-            child: _ActiveUsers(
-              users: activeUsers,
-              loading: widget.items.isEmpty,
+            subtitle: '综合发帖、回复与获赞',
+            expanded: _expanded['members'] ?? false,
+            onToggle: () => _toggle('members'),
+            child: _RailScroller(
+              outer: _scroll,
+              expanded: _expanded['members'] ?? false,
+              maxHeight: 242,
+              child: activeUsers.isEmpty
+                  ? const _EmptyHint(text: '本周还没有活跃成员数据。')
+                  : limit<Widget>('members', [
+                      for (var i = 0; i < activeUsers.length; i++)
+                        _ActiveMemberRow(user: activeUsers[i], rank: i + 1),
+                    ]),
             ),
           ),
-          if (widget.selectedBoardIds.isNotEmpty ||
+          if (widget.selectedCategoryIds.isNotEmpty ||
               widget.selectedTags.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 14),
+              padding: const EdgeInsets.only(top: 6, bottom: 4),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
@@ -308,9 +335,7 @@ class _ExploreRailState extends ConsumerState<ExploreRail> {
       current.score += _heat(item);
       byAuthor[key] = current;
     }
-    final list = byAuthor.values.toList()
-      ..sort((a, b) => b.score.compareTo(a.score));
-    return list.take(5).toList(growable: false);
+    return byAuthor.values.toList()..sort((a, b) => b.score.compareTo(a.score));
   }
 }
 
@@ -327,66 +352,129 @@ class _RailBlock extends StatelessWidget {
     required this.title,
     required this.icon,
     required this.subtitle,
+    required this.expanded,
+    required this.onToggle,
     required this.child,
     this.trailing,
     this.iconColor = ExplorePalette.brand600,
-    this.first = false,
   });
 
   final String title;
   final IconData icon;
   final Color iconColor;
   final String subtitle;
+  final bool expanded;
+  final VoidCallback onToggle;
   final Widget child;
   final Widget? trailing;
-  final bool first;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(2, first ? 5 : 20, 2, 18),
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(icon, size: 16, color: iconColor),
+              ),
+              const SizedBox(width: 7),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Icon(icon, size: 16, color: iconColor),
-                        const SizedBox(width: 6),
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            color: ExplorePalette.ink,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.15,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: ExplorePalette.ink,
+                        fontSize: 13.6,
+                        fontWeight: FontWeight.w800,
+                        height: 1.25,
+                        letterSpacing: -0.15,
+                      ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: ExplorePalette.muted,
-                        fontSize: 11,
-                        height: 1.4,
+                        fontSize: 10.1,
+                        height: 1.35,
                       ),
                     ),
                   ],
                 ),
               ),
-              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+              const SizedBox(width: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ?trailing,
+                  _RailFoldButton(expanded: expanded, onTap: onToggle),
+                ],
+              ),
             ],
           ),
+          const SizedBox(height: 4),
           child,
         ],
+      ),
+    );
+  }
+}
+
+class _RailFoldButton extends StatelessWidget {
+  const _RailFoldButton({required this.expanded, required this.onTap});
+
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: ExplorePalette.faint,
+        padding: const EdgeInsets.only(left: 5, right: 3),
+        minimumSize: const Size(0, 22),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: const TextStyle(fontSize: 10.3, fontWeight: FontWeight.w700),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(expanded ? '收起' : '展开'),
+          const SizedBox(width: 1),
+          Icon(
+            expanded ? Symbols.keyboard_arrow_up : Symbols.keyboard_arrow_down,
+            size: 14,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AllLink extends StatelessWidget {
+  const _AllLink({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: _linkStyle,
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [Text('全部'), Icon(Symbols.chevron_right, size: 13)],
       ),
     );
   }
@@ -411,212 +499,164 @@ class _CountLabel extends StatelessWidget {
       text,
       style: const TextStyle(
         color: ExplorePalette.faint,
-        fontSize: 10.5,
+        fontSize: 10.3,
         fontWeight: FontWeight.w600,
       ),
     ),
   );
 }
 
-class _CollapseButton extends StatelessWidget {
-  const _CollapseButton({
+/// A module's private scroll view. It is bounded only while expanded; at the
+/// top/bottom boundary the wheel delta is forwarded to the rail's controller,
+/// and because the module lives inside the rail's list, a wheel event over its
+/// header or the divider scrolls the rail normally.
+class _RailScroller extends StatefulWidget {
+  const _RailScroller({
+    required this.outer,
     required this.expanded,
-    required this.expandedLabel,
-    required this.collapsedLabel,
-    required this.onTap,
+    required this.maxHeight,
+    required this.child,
   });
 
+  final ScrollController outer;
   final bool expanded;
-  final String expandedLabel;
-  final String collapsedLabel;
-  final VoidCallback onTap;
+  final double maxHeight;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: TextButton.icon(
-        onPressed: onTap,
-        iconAlignment: IconAlignment.end,
-        icon: Icon(
-          expanded ? Symbols.keyboard_arrow_up : Symbols.expand_more,
-          size: 16,
-        ),
-        label: Text(expanded ? expandedLabel : collapsedLabel),
-        style: _linkStyle,
-      ),
-    );
-  }
+  State<_RailScroller> createState() => _RailScrollerState();
 }
 
-class _HotBoards extends StatelessWidget {
-  const _HotBoards({
-    required this.boardsAsync,
-    required this.boards,
-    required this.counts,
-    required this.onRetry,
-  });
-
-  final AsyncValue<List<LkmBoard>> boardsAsync;
-  final List<LkmBoard> boards;
-  final Map<String, int> counts;
-  final VoidCallback onRetry;
+class _RailScrollerState extends State<_RailScroller> {
+  final _inner = ScrollController();
 
   @override
-  Widget build(BuildContext context) {
-    if (boardsAsync.isLoading && boards.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 11),
-        child: _BoardSkeleton(showCheckbox: false),
+  void dispose() {
+    _inner.dispose();
+    super.dispose();
+  }
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (!widget.expanded || event is! PointerScrollEvent) return;
+    if (!_inner.hasClients || !widget.outer.hasClients) return;
+    final position = _inner.position;
+    final delta = event.scrollDelta.dy;
+    final atTop = position.pixels <= position.minScrollExtent + 0.5;
+    final atBottom = position.pixels >= position.maxScrollExtent - 0.5;
+    if ((delta > 0 && atBottom) || (delta < 0 && atTop)) {
+      final outer = widget.outer.position;
+      widget.outer.jumpTo(
+        (outer.pixels + delta).clamp(
+          outer.minScrollExtent,
+          outer.maxScrollExtent,
+        ),
       );
     }
-    if (boardsAsync.hasError && boards.isEmpty) {
-      return _InlineError(message: '暂时无法读取板块列表', onRetry: onRetry);
-    }
-    if (boards.isEmpty) {
-      return const _EmptyHint(text: '暂时还没有公开板块。');
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        children: [
-          for (final board in boards.take(5))
-            _HotBoardRow(
-              board: board,
-              count: counts[board.id] ?? 0,
-              onTap: () => context.router.push(
-                BoardDetailRoute(id: board.id, title: board.title),
-              ),
-            ),
-        ],
-      ),
-    );
   }
-}
-
-class _HotBoardRow extends StatelessWidget {
-  const _HotBoardRow({
-    required this.board,
-    required this.count,
-    required this.onTap,
-  });
-
-  final LkmBoard board;
-  final int count;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final description = (board.description ?? '').trim();
-    final sub = description.isNotEmpty
-        ? description
-        : (count > 0 ? '本周已有 $count 条讨论' : '等待第一条讨论');
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    if (!widget.expanded) return widget.child;
+    return Listener(
+      onPointerSignal: _onPointerSignal,
+      child: SizedBox(
+        height: widget.maxHeight,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scrollbar(
+            controller: _inner,
+            thumbVisibility: false,
+            thickness: 5,
+            radius: const Radius.circular(99),
+            child: ScrollConfiguration(
+              // Our explicit Scrollbar below lives on the module's left edge;
+              // suppress the platform's automatic right-edge twin.
+              behavior: ScrollConfiguration.of(
+                context,
+              ).copyWith(scrollbars: false),
+              child: ListView(
+                controller: _inner,
+                primary: false,
+                padding: const EdgeInsets.only(left: 7),
+                physics: const ClampingScrollPhysics(),
                 children: [
-                  Text(
-                    board.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: ExplorePalette.ink,
-                      fontSize: 12.8,
-                      fontWeight: FontWeight.w600,
-                      height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: ExplorePalette.muted,
-                      fontSize: 10.8,
-                      height: 1.3,
-                    ),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: widget.child,
                   ),
                 ],
               ),
             ),
-            if (count > 0) ...[
-              const SizedBox(width: 8),
-              Text(
-                '$count 篇',
-                style: const TextStyle(
-                  color: ExplorePalette.brand500,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _FollowedBoardRow extends StatelessWidget {
-  const _FollowedBoardRow({
-    required this.board,
-    required this.count,
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({
+    super.key,
+    required this.category,
     required this.checked,
+    required this.meta,
     required this.onTap,
+    required this.onSecondaryTap,
   });
 
-  final LkmFollowBoard board;
-  final int count;
+  final ExploreCategory category;
   final bool checked;
+  final String meta;
   final VoidCallback onTap;
+  final ValueChanged<BuildContext> onSecondaryTap;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: checked ? const Color(0xFFEFF6EF) : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
-          child: Row(
-            children: [
-              _CheckBox(checked: checked, color: ExplorePalette.brand),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  board.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: checked
-                        ? ExplorePalette.brand
-                        : const Color(0xFF3B4D43),
-                    fontSize: 12.5,
-                    fontWeight: checked ? FontWeight.w700 : FontWeight.w600,
+        onSecondaryTap: () => onSecondaryTap(context),
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          height: 31,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                _CheckBox(
+                  checked: checked,
+                  color: ExplorePalette.brand,
+                  size: 16,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    category.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: checked
+                          ? ExplorePalette.brand
+                          : const Color(0xFF31443A),
+                      fontSize: 12.2,
+                      fontWeight: checked ? FontWeight.w700 : FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-              if (count > 0)
+                const SizedBox(width: 6),
                 Text(
-                  '$count 篇',
-                  style: TextStyle(
-                    color: checked
-                        ? ExplorePalette.brand500
-                        : ExplorePalette.faint,
-                    fontSize: 10.3,
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: ExplorePalette.faint,
+                    fontSize: 9.7,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -639,65 +679,113 @@ class _CheckBox extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: checked ? color : Colors.white,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(5),
         border: Border.all(
           color: checked ? color : const Color(0xFFC8D5CC),
           width: 1.4,
         ),
       ),
       child: checked
-          ? Icon(Symbols.check, size: size - 6, color: Colors.white)
+          ? Icon(Symbols.check, size: size - 5, color: Colors.white)
           : null,
     );
   }
 }
 
-class _QuickTagChip extends StatelessWidget {
-  const _QuickTagChip({
+class _TagGroupView extends StatelessWidget {
+  const _TagGroupView({
+    required this.group,
+    required this.limit,
+    required this.selectedTags,
+    required this.onToggleTag,
+  });
+
+  final ExploreTagGroup group;
+  final int limit;
+  final Set<String> selectedTags;
+  final ValueChanged<String> onToggleTag;
+
+  @override
+  Widget build(BuildContext context) {
+    final warm = group.kind == ExploreTagKind.hot;
+    return Padding(
+      padding: EdgeInsets.only(top: group == group ? 4 : 0, bottom: 3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(5, 2, 5, 2),
+            child: Text(
+              group.label,
+              style: TextStyle(
+                color: warm ? const Color(0xFF93482F) : ExplorePalette.muted,
+                fontSize: 10.3,
+                fontWeight: warm ? FontWeight.w800 : FontWeight.w700,
+              ),
+            ),
+          ),
+          Wrap(
+            spacing: 3,
+            runSpacing: 1,
+            children: [
+              for (final tag in group.tags.take(limit))
+                _FlatTagChip(
+                  label: tag,
+                  warm: warm,
+                  checked: selectedTags.contains(tag),
+                  onTap: () => onToggleTag(tag),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FlatTagChip extends StatelessWidget {
+  const _FlatTagChip({
     required this.label,
+    required this.warm,
     required this.checked,
     required this.onTap,
   });
 
   final String label;
+  final bool warm;
   final bool checked;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final checkColor = warm ? const Color(0xFFC8664B) : const Color(0xFF3F5549);
+    final textColor = warm
+        ? (checked ? const Color(0xFF93452D) : const Color(0xFF985036))
+        : (checked ? const Color(0xFF1D2E25) : const Color(0xFF3A4D42));
     return Material(
-      color: checked ? const Color(0xFFF0EBF9) : const Color(0xFFFAF9FC),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(9),
-        side: BorderSide(
-          color: checked ? const Color(0xFFC9BAE6) : const Color(0xFFE8E3F2),
-        ),
-      ),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(7, 6, 9, 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _CheckBox(
-                checked: checked,
-                color: ExplorePalette.violet,
-                size: 15,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                '#$label',
-                style: TextStyle(
-                  color: checked
-                      ? const Color(0xFF59428F)
-                      : const Color(0xFF615873),
-                  fontSize: 11.2,
-                  fontWeight: checked ? FontWeight.w700 : FontWeight.w500,
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          height: 25,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _CheckBox(checked: checked, color: checkColor, size: 14),
+                const SizedBox(width: 4),
+                Text(
+                  '#$label',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 11,
+                    fontWeight: checked ? FontWeight.w700 : FontWeight.w600,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -705,88 +793,82 @@ class _QuickTagChip extends StatelessWidget {
   }
 }
 
-class _HotTopics extends StatelessWidget {
-  const _HotTopics({
-    required this.items,
-    required this.onOpen,
-    required this.loading,
+class _HotTopicRow extends StatelessWidget {
+  const _HotTopicRow({
+    required this.item,
+    required this.rank,
+    required this.onTap,
   });
 
-  final List<LkmContentItem> items;
-  final ValueChanged<LkmContentItem> onOpen;
-  final bool loading;
+  final LkmContentItem item;
+  final int rank;
+  final VoidCallback onTap;
+
+  static const _ranks = [
+    Color(0xFFD28A2F),
+    Color(0xFF7D9AA8),
+    Color(0xFFB3805A),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 11),
-        child: _TopicSkeleton(),
-      );
-    }
-    if (items.isEmpty) {
-      return const _EmptyHint(text: '本周还没有讨论，来发起第一个话题吧。');
-    }
-    const ranks = [Color(0xFFD28A2F), Color(0xFF7D9AA8), Color(0xFFB3805A)];
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        children: [
-          for (var i = 0; i < items.length; i++)
-            InkWell(
-              onTap: () => onOpen(items[i]),
-              borderRadius: BorderRadius.circular(10),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                child: Row(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 20,
+                child: Text(
+                  '$rank'.padLeft(2, '0'),
+                  style: TextStyle(
+                    color: rank <= _ranks.length
+                        ? _ranks[rank - 1]
+                        : const Color(0xFFA5AFA9),
+                    fontSize: 11.6,
+                    fontWeight: FontWeight.w800,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 22,
-                      child: Text(
-                        '${i + 1}'.padLeft(2, '0'),
-                        style: TextStyle(
-                          color: i < ranks.length
-                              ? ranks[i]
-                              : const Color(0xFFA5AFA9),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          height: 1.45,
-                        ),
+                    Text(
+                      item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF2C3E34),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        height: 1.46,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            items[i].title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF2C3E34),
-                              fontSize: 12.3,
-                              fontWeight: FontWeight.w600,
-                              height: 1.55,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${items[i].likeCount} 赞 · ${items[i].commentCount} 条讨论',
-                            style: const TextStyle(
-                              color: ExplorePalette.faint,
-                              fontSize: 10.3,
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 2),
+                    Text(
+                      '${item.likeCount} 赞 · ${item.commentCount} 条讨论',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: ExplorePalette.faint,
+                        fontSize: 9.7,
+                        height: 1.34,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -800,92 +882,103 @@ class _ActiveUserStat {
   double score = 0;
 }
 
-class _ActiveUsers extends StatelessWidget {
-  const _ActiveUsers({required this.users, required this.loading});
+class _ActiveMemberRow extends StatelessWidget {
+  const _ActiveMemberRow({required this.user, required this.rank});
 
-  final List<_ActiveUserStat> users;
-  final bool loading;
+  final _ActiveUserStat user;
+  final int rank;
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 12),
-        child: _UserSkeleton(),
-      );
-    }
-    if (users.isEmpty) {
-      return const _EmptyHint(text: '本周还没有活跃用户数据。');
-    }
     return Padding(
-      padding: const EdgeInsets.only(top: 9),
-      child: Column(
-        children: [
-          for (var i = 0; i < users.length; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
-              child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: SizedBox(
+        height: 43,
+        child: Row(
+          children: [
+            Container(
+              width: 29,
+              height: 29,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: ExplorePalette.avatarFor(user.name),
+              ),
+              child: Text(
+                user.name.characters.first,
+                style: const TextStyle(
+                  color: Color(0xFFF8FCF8),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 20,
-                    child: Text(
-                      '${i + 1}'.padLeft(2, '0'),
-                      style: const TextStyle(
-                        color: ExplorePalette.faint,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    width: 28,
-                    height: 28,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: ExplorePalette.avatarFor(users[i].name),
-                    ),
-                    child: Text(
-                      users[i].name.characters.first,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          users[i].name,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          user.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: ExplorePalette.ink,
-                            fontSize: 12.4,
+                            color: ExplorePalette.ink2,
+                            fontSize: 12.2,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${users[i].posts} 篇讨论 · ${users[i].interactions} 次互动',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: ExplorePalette.muted,
-                            fontSize: 10.4,
-                          ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        rank.toString().padLeft(2, '0'),
+                        style: const TextStyle(
+                          color: ExplorePalette.faint,
+                          fontSize: 9.2,
+                          fontWeight: FontWeight.w700,
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${user.posts} 篇讨论 · ${user.interactions} 次互动',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: ExplorePalette.muted,
+                      fontSize: 9.9,
+                      height: 1.4,
                     ),
                   ),
                 ],
               ),
             ),
-        ],
+            const SizedBox(width: 6),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '${user.score.round()}',
+                  style: const TextStyle(
+                    color: Color(0xFF3C5146),
+                    fontSize: 11.2,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Text(
+                  '本周热度',
+                  style: TextStyle(color: ExplorePalette.faint, fontSize: 9),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -897,22 +990,16 @@ class _HintLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 6, 4, 2),
-    child: Row(
-      children: [
-        const Icon(Symbols.info, size: 12, color: ExplorePalette.faint),
-        const SizedBox(width: 5),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: ExplorePalette.faint,
-              fontSize: 10,
-              height: 1.5,
-            ),
-          ),
-        ),
-      ],
+    padding: const EdgeInsets.fromLTRB(4, 3, 4, 0),
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        color: ExplorePalette.faint,
+        fontSize: 9.5,
+        height: 1.3,
+      ),
     ),
   );
 }
@@ -923,180 +1010,14 @@ class _EmptyHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+    padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
     child: Text(
       text,
       style: const TextStyle(
-        color: ExplorePalette.muted,
-        fontSize: 11.5,
-        height: 1.65,
+        color: ExplorePalette.faint,
+        fontSize: 10.5,
+        height: 1.6,
       ),
     ),
-  );
-}
-
-class _InlineError extends StatelessWidget {
-  const _InlineError({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            message,
-            style: const TextStyle(color: ExplorePalette.muted, fontSize: 11.5),
-          ),
-        ),
-        TextButton(
-          onPressed: onRetry,
-          style: _linkStyle,
-          child: Text('retry'.tr()),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Bone extends StatelessWidget {
-  const _Bone({required this.width, required this.height, this.radius = 6});
-  final double width;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(
-      color: const Color(0xFFE3EAE1),
-      borderRadius: BorderRadius.circular(radius),
-    ),
-  );
-}
-
-class _BoardSkeleton extends StatelessWidget {
-  const _BoardSkeleton({required this.showCheckbox});
-  final bool showCheckbox;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (var i = 0; i < 5; i++)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
-          child: Row(
-            children: [
-              if (showCheckbox) ...[
-                const _Bone(width: 18, height: 18, radius: 6),
-                const SizedBox(width: 9),
-              ],
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Bone(width: 90, height: 10, radius: 5),
-                    SizedBox(height: 7),
-                    _Bone(width: 150, height: 7, radius: 4),
-                  ],
-                ),
-              ),
-              const _Bone(width: 30, height: 8, radius: 4),
-            ],
-          ),
-        ),
-    ],
-  );
-}
-
-class _FollowSkeleton extends StatelessWidget {
-  const _FollowSkeleton();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 4),
-    child: Column(
-      children: [
-        for (var i = 0; i < 4; i++)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            child: Row(
-              children: [
-                _Bone(width: 18, height: 18, radius: 6),
-                SizedBox(width: 9),
-                _Bone(width: 110, height: 10, radius: 5),
-                Spacer(),
-                _Bone(width: 30, height: 8, radius: 4),
-              ],
-            ),
-          ),
-      ],
-    ),
-  );
-}
-
-class _TopicSkeleton extends StatelessWidget {
-  const _TopicSkeleton();
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (var i = 0; i < 4; i++)
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Bone(width: 18, height: 10, radius: 4),
-              SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Bone(width: 190, height: 10, radius: 5),
-                    SizedBox(height: 8),
-                    _Bone(width: 90, height: 7, radius: 4),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-    ],
-  );
-}
-
-class _UserSkeleton extends StatelessWidget {
-  const _UserSkeleton();
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (var i = 0; i < 4; i++)
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          child: Row(
-            children: [
-              _Bone(width: 18, height: 10, radius: 4),
-              SizedBox(width: 10),
-              _Bone(width: 28, height: 28, radius: 14),
-              SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Bone(width: 72, height: 10, radius: 5),
-                    SizedBox(height: 7),
-                    _Bone(width: 130, height: 7, radius: 4),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-    ],
   );
 }

@@ -18,10 +18,12 @@ constexpr wchar_t kConfig[] = L"NativeAPICustomShadow";
 constexpr wchar_t kState[] = L"NativeAPIShapeShadow";
 constexpr wchar_t kClass[] = L"NativeAPIShapeShadowWindow";
 constexpr UINT_PTR kRasterTimer = 1;
+constexpr UINT kRasterReadyMessage = WM_APP + 1;
 
 // Jobs contain owned snapshots only. Workers never access HWNDs or State; closing
 // a window can discard its job without waiting for the raster or dangling data.
 struct RasterJob {
+  HWND layer = nullptr;
   HRGN region = nullptr;
   int width = 0, height = 0, margin = 0;
   double scale = 1;
@@ -58,38 +60,59 @@ inline void Position(HWND target, State* state) {
                SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
+struct ScopedTopDownDib {
+  HDC dc = nullptr;
+  HBITMAP bitmap = nullptr;
+  HGDIOBJ old = nullptr;
+  DWORD* bits = nullptr;
+
+  ScopedTopDownDib(int width, int height) {
+    dc = CreateCompatibleDC(nullptr);
+    if (!dc) return;
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void* raw = nullptr;
+    bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &raw, nullptr, 0);
+    if (!bitmap) {
+      DeleteDC(dc);
+      dc = nullptr;
+      return;
+    }
+    old = SelectObject(dc, bitmap);
+    bits = static_cast<DWORD*>(raw);
+  }
+  ~ScopedTopDownDib() {
+    if (dc) {
+      if (old) SelectObject(dc, old);
+      if (bitmap) DeleteObject(bitmap);
+      DeleteDC(dc);
+    }
+  }
+  ScopedTopDownDib(const ScopedTopDownDib&) = delete;
+  ScopedTopDownDib& operator=(const ScopedTopDownDib&) = delete;
+  explicit operator bool() const { return dc && bitmap && bits; }
+};
+
 inline void Render(RasterJob& job) {
   const size_t count = static_cast<size_t>(job.width) * job.height;
   std::vector<unsigned char> alpha(count);
-  HDC dc = CreateCompatibleDC(nullptr);
-  if (!dc)
-    return;
-  BITMAPINFO info{};
-  info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  info.bmiHeader.biWidth = job.width;
-  info.bmiHeader.biHeight = -job.height;
-  info.bmiHeader.biPlanes = 1;
-  info.bmiHeader.biBitCount = 32;
-  info.bmiHeader.biCompression = BI_RGB;
-  void* bits = nullptr;
-  HBITMAP bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-  if (!bitmap) {
-    DeleteDC(dc);
-    return;
+  {
+    ScopedTopDownDib dib(job.width, job.height);
+    if (!dib) return;
+    std::fill(dib.bits, dib.bits + count, 0);
+    const auto offset = job.options.GetOffset();
+    OffsetRgn(job.region, job.margin + static_cast<int>(std::lround(offset.x * job.scale)),
+              job.margin + static_cast<int>(std::lround(offset.y * job.scale)));
+    FillRgn(dib.dc, job.region, static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
+    GdiFlush();
+    for (size_t i = 0; i < count; ++i)
+      alpha[i] = dib.bits[i] & 0xff;
   }
-  auto old = SelectObject(dc, bitmap);
-  auto* rgba = static_cast<DWORD*>(bits);
-  std::fill(rgba, rgba + count, 0);
-  const auto offset = job.options.GetOffset();
-  OffsetRgn(job.region, job.margin + static_cast<int>(std::lround(offset.x * job.scale)),
-            job.margin + static_cast<int>(std::lround(offset.y * job.scale)));
-  FillRgn(dc, job.region, static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
-  GdiFlush();
-  for (size_t i = 0; i < count; ++i)
-    alpha[i] = rgba[i] & 0xff;
-  SelectObject(dc, old);
-  DeleteObject(bitmap);
-  DeleteDC(dc);
   window_shadow::Blur(alpha, job.width, job.height, window_shadow::Radius(job.options, job.scale));
   job.pixels.resize(count);
   const auto color = job.options.GetColor();
@@ -106,41 +129,24 @@ inline DWORD WINAPI RasterWorker(void* data) {
     job.pixels.clear();
   }
   job.ready.store(true, std::memory_order_release);
+  if (job.layer)
+    PostMessageW(job.layer, kRasterReadyMessage, 0, 0);
   return 0;
 }
 
 inline bool Publish(State* state, const RasterJob& job) {
-  if (job.pixels.empty())
-    return false;
-  HDC dc = CreateCompatibleDC(nullptr);
-  if (!dc)
-    return false;
-  BITMAPINFO info{};
-  info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  info.bmiHeader.biWidth = job.width;
-  info.bmiHeader.biHeight = -job.height;
-  info.bmiHeader.biPlanes = 1;
-  info.bmiHeader.biBitCount = 32;
-  info.bmiHeader.biCompression = BI_RGB;
-  void* bits = nullptr;
-  HBITMAP bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-  if (!bitmap) {
-    DeleteDC(dc);
-    return false;
-  }
-  auto old = SelectObject(dc, bitmap);
-  std::memcpy(bits, job.pixels.data(), job.pixels.size() * sizeof(DWORD));
+  if (job.pixels.empty()) return false;
+  ScopedTopDownDib dib(job.width, job.height);
+  if (!dib) return false;
+  std::memcpy(dib.bits, job.pixels.data(), job.pixels.size() * sizeof(DWORD));
   RECT bounds{};
   GetWindowRect(state->target, &bounds);
   POINT destination{bounds.left - job.margin, bounds.top - job.margin};
   POINT source{};
   SIZE size{job.width, job.height};
   BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-  const bool ok = UpdateLayeredWindow(state->layer, nullptr, &destination, &size, dc, &source, 0,
-                                      &blend, ULW_ALPHA) != FALSE;
-  SelectObject(dc, old);
-  DeleteObject(bitmap);
-  DeleteDC(dc);
+  const bool ok = UpdateLayeredWindow(state->layer, nullptr, &destination, &size, dib.dc, &source,
+                                      0, &blend, ULW_ALPHA) != FALSE;
   if (ok) {
     state->margin = job.margin;
     Position(state->target, state);
@@ -173,7 +179,7 @@ inline LRESULT CALLBACK LayerProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp)
     return HTTRANSPARENT;
   if (message == WM_MOUSEACTIVATE)
     return MA_NOACTIVATE;
-  if (message == WM_TIMER && wp == kRasterTimer) {
+  if (message == kRasterReadyMessage || (message == WM_TIMER && wp == kRasterTimer)) {
     if (auto* state = reinterpret_cast<State*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
       Pump(state);
     return 0;
@@ -208,8 +214,10 @@ Follow(HWND hwnd, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR dat
     return result;
   if ((message == WM_SIZE || message == WM_DPICHANGED) && !IsIconic(hwnd))
     Refresh(hwnd);
-  else if (message == WM_WINDOWPOSCHANGED || message == WM_SHOWWINDOW)
+  else if (message == WM_WINDOWPOSCHANGED || message == WM_SHOWWINDOW) {
     Position(hwnd, state);
+    Pump(state);
+  }
   return result;
 }
 
@@ -267,6 +275,7 @@ inline void Update(HWND hwnd, HRGN region, double scale) {
     SetWindowLongPtrW(layer, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(state));
   }
   auto job = std::make_shared<RasterJob>();
+  job->layer = state->layer;
   job->region = CreateRectRgn(0, 0, 0, 0);
   if (!job->region || CombineRgn(job->region, region, nullptr, RGN_COPY) == ERROR)
     return;
@@ -277,9 +286,12 @@ inline void Update(HWND hwnd, HRGN region, double scale) {
   job->options = options;
   // WM_SIZE and SetShape can both arrive in the same frame. Only the newest
   // snapshot waits behind the active raster; the UI never performs the blur.
+  // Kick off the worker immediately instead of waiting for WM_TIMER, which is
+  // starved during Win32's modal resize loop (WM_ENTERSIZEMOVE..WM_EXITSIZEMOVE).
   state->pending = std::move(job);
-  if (!state->timer_running) {
-    state->timer_running = SetTimer(state->layer, kRasterTimer, 8, nullptr) != 0;
+  Pump(state);
+  if ((state->running || state->pending) && !state->timer_running) {
+    state->timer_running = SetTimer(state->layer, kRasterTimer, 16, nullptr) != 0;
   }
 }
 }  // namespace nativeapi::shape_shadow

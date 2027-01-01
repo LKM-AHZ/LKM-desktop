@@ -134,13 +134,6 @@ class DiscoveryFeedbackWidget extends HookConsumerWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface.withOpacity(0.9),
         borderRadius: BorderRadius.circular(8),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: actionsWidget,

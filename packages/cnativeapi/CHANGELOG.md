@@ -1,3 +1,15 @@
+## 0.6.4
+
+- Add `include_modules` and `exclude_modules` build hook options and the corresponding `NATIVEAPI_INCLUDE_MODULES` and `NATIVEAPI_EXCLUDE_MODULES` environment variables. The hook resolves source dependencies and platform libraries from the core module manifest.
+- Add FFI bindings for screenshots, screen recording, audio capture, file management and watching, system fonts, accessibility preferences, native controls, canvas drawing and virtual lists.
+- Extend the C ABI for application and window events, drop validation, asynchronous file dialogs, scoped clipboards, menu validation and local notifications with action buttons and delivery events.
+- Windows builds now include GDI+ consistently with and without `NOMINMAX`, including the default Win32 backend ([#105](https://github.com/libnativeapi/nativeapi/issues/105)). Restore tray icons after Explorer restarts and fix frameless shadows during live resize.
+- Fix GTK 3 menu updates and GTK 4 popup positioning and shutdown on Linux. Rebind the remaining Wayland portal shortcuts when unregistering a shortcut.
+
+### Breaking changes
+
+- On macOS, the native shortcut manager no longer registers media keys. Ordinary global hotkeys still use Carbon.
+
 ## 0.6.3
 
 - Add FFI bindings for cross-platform single-instance locking and IPC (`Application`), Windows `WindowTaskbar` (progress, overlay icons, thumbnail toolbar buttons, and custom thumbnails with Aero Peek live preview), and extended desktop `MessageDialog` options.

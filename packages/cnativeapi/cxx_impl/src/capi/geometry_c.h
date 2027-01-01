@@ -44,11 +44,27 @@ typedef struct {
   double left;
 } native_edge_insets_t;
 
+/// Frees everything the struct owns.
+FFI_PLUGIN_EXPORT
+void native_point_free(native_point_t* value);
+
+/// Frees everything the struct owns.
+FFI_PLUGIN_EXPORT
+void native_size_free(native_size_t* value);
+
+/// Frees everything the struct owns.
+FFI_PLUGIN_EXPORT
+void native_rectangle_free(native_rectangle_t* value);
+
 FFI_PLUGIN_EXPORT
 native_edge_insets_t native_edge_insets_all(double value);
 
 FFI_PLUGIN_EXPORT
 native_edge_insets_t native_edge_insets_symmetric(double vertical, double horizontal);
+
+/// Frees everything the struct owns.
+FFI_PLUGIN_EXPORT
+void native_edge_insets_free(native_edge_insets_t* value);
 
 #ifdef __cplusplus
 }
@@ -77,10 +93,16 @@ inline native_point_t to_c_point(const nativeapi::Point& value) {
   return result;
 }
 
-inline nativeapi::Point to_cpp_point(const native_point_t& value) {
-  nativeapi::Point result = {};
+inline bool try_to_cpp_point(const native_point_t& value, nativeapi::Point& result) {
+  result = {};
   result.x = value.x;
   result.y = value.y;
+  return true;
+}
+
+inline nativeapi::Point to_cpp_point(const native_point_t& value) {
+  nativeapi::Point result = {};
+  (void)try_to_cpp_point(value, result);
   return result;
 }
 
@@ -91,10 +113,16 @@ inline native_size_t to_c_size(const nativeapi::Size& value) {
   return result;
 }
 
-inline nativeapi::Size to_cpp_size(const native_size_t& value) {
-  nativeapi::Size result = {};
+inline bool try_to_cpp_size(const native_size_t& value, nativeapi::Size& result) {
+  result = {};
   result.width = value.width;
   result.height = value.height;
+  return true;
+}
+
+inline nativeapi::Size to_cpp_size(const native_size_t& value) {
+  nativeapi::Size result = {};
+  (void)try_to_cpp_size(value, result);
   return result;
 }
 
@@ -107,12 +135,18 @@ inline native_rectangle_t to_c_rectangle(const nativeapi::Rectangle& value) {
   return result;
 }
 
-inline nativeapi::Rectangle to_cpp_rectangle(const native_rectangle_t& value) {
-  nativeapi::Rectangle result = {};
+inline bool try_to_cpp_rectangle(const native_rectangle_t& value, nativeapi::Rectangle& result) {
+  result = {};
   result.x = value.x;
   result.y = value.y;
   result.width = value.width;
   result.height = value.height;
+  return true;
+}
+
+inline nativeapi::Rectangle to_cpp_rectangle(const native_rectangle_t& value) {
+  nativeapi::Rectangle result = {};
+  (void)try_to_cpp_rectangle(value, result);
   return result;
 }
 
@@ -125,12 +159,18 @@ inline native_edge_insets_t to_c_edge_insets(const nativeapi::EdgeInsets& value)
   return result;
 }
 
-inline nativeapi::EdgeInsets to_cpp_edge_insets(const native_edge_insets_t& value) {
-  nativeapi::EdgeInsets result = {};
+inline bool try_to_cpp_edge_insets(const native_edge_insets_t& value, nativeapi::EdgeInsets& result) {
+  result = {};
   result.top = value.top;
   result.right = value.right;
   result.bottom = value.bottom;
   result.left = value.left;
+  return true;
+}
+
+inline nativeapi::EdgeInsets to_cpp_edge_insets(const native_edge_insets_t& value) {
+  nativeapi::EdgeInsets result = {};
+  (void)try_to_cpp_edge_insets(value, result);
   return result;
 }
 

@@ -362,13 +362,6 @@ class _NavItem extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: palette.gold,
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: palette.gold.withValues(alpha: .22),
-                            blurRadius: 0,
-                            spreadRadius: 3,
-                          ),
-                        ],
                       ),
                     ),
                   ],
@@ -631,12 +624,6 @@ class _NetworkMini extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: statusColor,
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: statusColor.withValues(alpha: .2),
-                      spreadRadius: 2.5,
-                    ),
-                  ],
                 ),
               ),
               const SizedBox(width: 6),
@@ -719,7 +706,7 @@ class _ProfileRow extends StatelessWidget {
     final avatar = avatarUrl != null && signedIn
         ? ProfilePictureWidget(
             imageUrl: avatarUrl,
-            fallbackName: displayName ?? 'Phientist',
+            fallbackName: displayName ?? 'LKM',
             radius: 16,
           )
         : Container(
@@ -859,7 +846,7 @@ class _CollapsedFooter extends StatelessWidget {
               child: avatarUrl != null
                   ? ProfilePictureWidget(
                       imageUrl: avatarUrl,
-                      fallbackName: displayName ?? 'Phientist',
+                      fallbackName: displayName ?? 'LKM',
                       radius: 16,
                     )
                   : CircleAvatar(

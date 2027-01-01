@@ -1,18 +1,24 @@
 #include <windows.h>
 #include <commctrl.h>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 #include "../../foundation/id_allocator.h"
+#include "../../foundation/log.h"
 #include "../../image.h"
 #include "../../menu.h"
+#include "../../menu_validation.h"
 #include "../../window.h"
 #include "application_theme_windows.h"
 #include "dpi_utils_windows.h"
+#include "image_windows.h"
 #include "string_utils_windows.h"
 #include "window_message_dispatcher.h"
 #ifdef NATIVEAPI_ENABLE_WINUI3
@@ -147,82 +153,199 @@ class MenuThemeScope {
   bool previous_window_dark_ = false;
 };
 
-}  // namespace
+// Shared O(1) host-window message router backing MenuCommandRouter and MenuLifecycleRouter.
+template <typename Key, typename Callback>
+class HostKeyedRouter {
+ public:
+  struct Entry {
+    HWND host_hwnd = nullptr;
+    std::shared_ptr<std::atomic<bool>> alive;
+    Callback callback;
+  };
 
-HICON ImageToHICON(const Image* image, int width, int height);
-
-// Helper function to convert KeyboardAccelerator to Windows accelerator
-std::pair<UINT, UINT> ConvertAccelerator(const KeyboardAccelerator& accelerator) {
-  UINT key = 0;
-  UINT modifiers = 0;
-
-  // Convert key
-  if (!accelerator.key.empty()) {
-    if (accelerator.key.length() == 1) {
-      // Single character key
-      char c = std::toupper(accelerator.key[0]);
-      key = static_cast<UINT>(c);
-    } else {
-      // Special keys
-      std::string key_str = accelerator.key;
-      if (key_str == "F1")
-        key = VK_F1;
-      else if (key_str == "F2")
-        key = VK_F2;
-      else if (key_str == "F3")
-        key = VK_F3;
-      else if (key_str == "F4")
-        key = VK_F4;
-      else if (key_str == "F5")
-        key = VK_F5;
-      else if (key_str == "F6")
-        key = VK_F6;
-      else if (key_str == "F7")
-        key = VK_F7;
-      else if (key_str == "F8")
-        key = VK_F8;
-      else if (key_str == "F9")
-        key = VK_F9;
-      else if (key_str == "F10")
-        key = VK_F10;
-      else if (key_str == "F11")
-        key = VK_F11;
-      else if (key_str == "F12")
-        key = VK_F12;
-      else if (key_str == "Enter" || key_str == "Return")
-        key = VK_RETURN;
-      else if (key_str == "Tab")
-        key = VK_TAB;
-      else if (key_str == "Space")
-        key = VK_SPACE;
-      else if (key_str == "Escape")
-        key = VK_ESCAPE;
-      else if (key_str == "Delete" || key_str == "Backspace")
-        key = VK_BACK;
-      else if (key_str == "ArrowUp")
-        key = VK_UP;
-      else if (key_str == "ArrowDown")
-        key = VK_DOWN;
-      else if (key_str == "ArrowLeft")
-        key = VK_LEFT;
-      else if (key_str == "ArrowRight")
-        key = VK_RIGHT;
+  template <typename DispatcherHandler>
+  void Register(HWND host_hwnd,
+                Key key,
+                std::shared_ptr<std::atomic<bool>> alive,
+                Callback callback,
+                std::initializer_list<UINT> messages,
+                DispatcherHandler&& dispatcher_handler) {
+    if (!host_hwnd) {
+      return;
+    }
+    bool needs_hook = false;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      entries_[key] = {host_hwnd, std::move(alive), std::move(callback)};
+      needs_hook = (++host_refcounts_[host_hwnd] == 1);
+    }
+    if (!needs_hook) {
+      return;
+    }
+    const int handler_id = WindowMessageDispatcher::GetInstance().RegisterHandler(
+        host_hwnd, messages, std::forward<DispatcherHandler>(dispatcher_handler));
+    int stale = -1;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (host_refcounts_.count(host_hwnd)) {
+        host_handlers_[host_hwnd] = handler_id;
+      } else {
+        stale = handler_id;
+      }
+    }
+    if (stale != -1) {
+      WindowMessageDispatcher::GetInstance().UnregisterHandler(stale);
     }
   }
 
-  // Convert modifiers
-  if ((accelerator.modifiers & ModifierKey::Ctrl) != ModifierKey::None) {
-    modifiers |= FCONTROL;
+  void Unregister(Key key) {
+    int handler_to_unregister = -1;
+    Callback doomed;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      auto it = entries_.find(key);
+      if (it == entries_.end()) {
+        return;
+      }
+      HWND host_hwnd = it->second.host_hwnd;
+      doomed = std::move(it->second.callback);
+      entries_.erase(it);
+      auto rit = host_refcounts_.find(host_hwnd);
+      if (rit != host_refcounts_.end() && --rit->second == 0) {
+        host_refcounts_.erase(rit);
+        if (auto hit = host_handlers_.find(host_hwnd); hit != host_handlers_.end()) {
+          handler_to_unregister = hit->second;
+          host_handlers_.erase(hit);
+        }
+      }
+    }
+    doomed = {};
+    if (handler_to_unregister != -1) {
+      WindowMessageDispatcher::GetInstance().UnregisterHandler(handler_to_unregister);
+    }
   }
-  if ((accelerator.modifiers & ModifierKey::Alt) != ModifierKey::None) {
-    modifiers |= FALT;
-  }
-  if ((accelerator.modifiers & ModifierKey::Shift) != ModifierKey::None) {
-    modifiers |= FSHIFT;
-  }
-  // Note: Windows doesn't have a direct equivalent for Meta key in accelerators
 
-  return std::make_pair(key, modifiers);
+  template <typename... Args>
+  bool Dispatch(Key key, Args&&... args) {
+    std::shared_ptr<std::atomic<bool>> alive;
+    Callback callback;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      auto it = entries_.find(key);
+      if (it == entries_.end()) {
+        return false;
+      }
+      alive = it->second.alive;
+      callback = it->second.callback;
+    }
+    if (alive && alive->load(std::memory_order_acquire) && callback) {
+      callback(std::forward<Args>(args)...);
+    }
+    return true;
+  }
+
+ private:
+  std::mutex mutex_;
+  std::unordered_map<Key, Entry> entries_;
+  std::unordered_map<HWND, size_t> host_refcounts_;
+  std::unordered_map<HWND, int> host_handlers_;
+};
+
+// Single O(1) WM_COMMAND router for all live non-separator MenuItems.
+class MenuCommandRouter {
+ public:
+  static MenuCommandRouter& GetInstance() {
+    static auto* instance = new MenuCommandRouter();
+    return *instance;
+  }
+
+  void Register(HWND host_hwnd,
+                MenuItemId id,
+                std::shared_ptr<std::atomic<bool>> alive,
+                std::function<void(MenuItemId)> callback) {
+    router_.Register(host_hwnd, id, std::move(alive), std::move(callback), {WM_COMMAND},
+                     [this](HWND, UINT message, WPARAM wp, LPARAM lp) -> std::optional<LRESULT> {
+                       if (message != WM_COMMAND || lp != 0) {
+                         return std::nullopt;
+                       }
+                       const auto item_id = static_cast<MenuItemId>(wp);
+                       return router_.Dispatch(item_id, item_id) ? std::make_optional<LRESULT>(0)
+                                                                 : std::nullopt;
+                     });
+  }
+
+  void Unregister(MenuItemId id) { router_.Unregister(id); }
+
+ private:
+  HostKeyedRouter<MenuItemId, std::function<void(MenuItemId)>> router_;
+};
+
+// Single O(1) WM_INITMENUPOPUP / WM_UNINITMENUPOPUP router for all live Menus.
+class MenuLifecycleRouter {
+ public:
+  static MenuLifecycleRouter& GetInstance() {
+    static auto* instance = new MenuLifecycleRouter();
+    return *instance;
+  }
+
+  void Register(HWND host_hwnd,
+                HMENU hmenu,
+                std::shared_ptr<std::atomic<bool>> alive,
+                std::function<void(UINT)> handler) {
+    if (!hmenu) {
+      return;
+    }
+    router_.Register(host_hwnd, hmenu, std::move(alive), std::move(handler),
+                     {WM_INITMENUPOPUP, WM_UNINITMENUPOPUP},
+                     [this](HWND, UINT message, WPARAM wp, LPARAM) -> std::optional<LRESULT> {
+                       if (message == WM_INITMENUPOPUP || message == WM_UNINITMENUPOPUP) {
+                         router_.Dispatch(reinterpret_cast<HMENU>(wp), message);
+                       }
+                       return std::nullopt;
+                     });
+  }
+
+  void Unregister(HMENU hmenu) {
+    if (hmenu) {
+      router_.Unregister(hmenu);
+    }
+  }
+
+ private:
+  HostKeyedRouter<HMENU, std::function<void(UINT)>> router_;
+};
+
+}  // namespace
+
+// Helper function to convert KeyboardAccelerator to Windows accelerator
+std::pair<UINT, UINT> ConvertAccelerator(const KeyboardAccelerator& accelerator) {
+  static constexpr std::pair<const char*, UINT> kSpecialKeys[] = {
+      {"F1", VK_F1},           {"F2", VK_F2},         {"F3", VK_F3},
+      {"F4", VK_F4},           {"F5", VK_F5},         {"F6", VK_F6},
+      {"F7", VK_F7},           {"F8", VK_F8},         {"F9", VK_F9},
+      {"F10", VK_F10},         {"F11", VK_F11},       {"F12", VK_F12},
+      {"Enter", VK_RETURN},    {"Return", VK_RETURN}, {"Tab", VK_TAB},
+      {"Space", VK_SPACE},     {"Escape", VK_ESCAPE}, {"Delete", VK_BACK},
+      {"Backspace", VK_BACK},  {"ArrowUp", VK_UP},    {"ArrowDown", VK_DOWN},
+      {"ArrowLeft", VK_LEFT},  {"ArrowRight", VK_RIGHT},
+  };
+  UINT key = 0;
+  if (accelerator.key.length() == 1) {
+    key = static_cast<UINT>(std::toupper(static_cast<unsigned char>(accelerator.key[0])));
+  } else if (!accelerator.key.empty()) {
+    for (const auto& [name, vk] : kSpecialKeys) {
+      if (accelerator.key == name) {
+        key = vk;
+        break;
+      }
+    }
+  }
+
+  UINT modifiers = 0;
+  if ((accelerator.modifiers & ModifierKey::Ctrl) != ModifierKey::None) modifiers |= FCONTROL;
+  if ((accelerator.modifiers & ModifierKey::Alt) != ModifierKey::None) modifiers |= FALT;
+  if ((accelerator.modifiers & ModifierKey::Shift) != ModifierKey::None) modifiers |= FSHIFT;
+  return {key, modifiers};
 }
 
 // MenuItem::Impl implementation
@@ -242,7 +365,8 @@ class MenuItem::Impl {
   bool enabled_;
   int radio_group_;
   std::shared_ptr<Menu> submenu_;
-  int window_proc_handle_id_;
+  bool command_registered_ = false;
+  std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
   std::function<void(MenuItemId)> clicked_callback_;
   size_t submenu_opened_listener_id_;
   size_t submenu_closed_listener_id_;
@@ -258,14 +382,14 @@ class MenuItem::Impl {
         state_(MenuItemState::Unchecked),
         enabled_(true),
         radio_group_(-1),
-        window_proc_handle_id_(-1),
         submenu_opened_listener_id_(0),
         submenu_closed_listener_id_(0) {}
 
   ~Impl() {
-    // Unregister window procedure handler
-    if (window_proc_handle_id_ != -1) {
-      WindowMessageDispatcher::GetInstance().UnregisterHandler(window_proc_handle_id_);
+    alive_->store(false, std::memory_order_release);
+    if (command_registered_) {
+      MenuCommandRouter::GetInstance().Unregister(id_);
+      command_registered_ = false;
     }
 
     // Remove submenu listeners before cleaning up submenu reference
@@ -294,63 +418,110 @@ class MenuItem::Impl {
     // destroyed
   }
 
-  // Handle window procedure delegate for menu item clicks
-  std::optional<LRESULT> HandleWindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (message == WM_COMMAND) {
-      // For WM_COMMAND from menus, wparam contains the menu item ID
-      // When using popup menus (TrackPopupMenu), the full 32-bit ID is
-      // preserved in wparam, unlike menu bars which only use 16-bit IDs
-      if (lparam == 0) {
-        // Reconstruct the full 32-bit menu item ID from wparam
-        MenuItemId menu_item_id = static_cast<MenuItemId>(wparam);
+  void ApplyIconToMenu() {
+    HICON new_icon = nullptr;
+    HBITMAP new_bitmap = nullptr;
 
-        // Check if this is our menu item
-        if (menu_item_id == id_) {
-          std::cout << "MenuItem: Item clicked, ID = " << menu_item_id << std::endl;
-          // Call the clicked callback to emit the event
-          if (clicked_callback_) {
-            clicked_callback_(id_);
+    if (image_ && parent_menu_) {
+      // Use 32x32 for menu icons
+      const int iconSize = 32;
+
+      // Convert image to HICON first for proper transparency support
+      HICON hIcon = ImageToHICON(image_.get(), iconSize, iconSize);
+      if (hIcon) {
+        HDC hdc = GetDC(nullptr);
+
+        // Create BITMAPINFO for 32-bit ARGB
+        BITMAPINFO bmi = {};
+        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = iconSize;
+        bmi.bmiHeader.biHeight = -iconSize;  // Negative for top-down DIB
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+
+        void* pBits = nullptr;
+        HBITMAP hBmp = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &pBits, nullptr, 0);
+        if (hBmp && pBits) {
+          // Fill with fully transparent pixels (all-zero ARGB).
+          // On Windows Vista+, MIIM_BITMAP with a 32-bit ARGB DIB section
+          // respects the alpha channel for proper transparency.
+          memset(pBits, 0, iconSize * iconSize * sizeof(DWORD));
+
+          HDC hdcMem = CreateCompatibleDC(hdc);
+          HBITMAP hOldBmp = (HBITMAP)SelectObject(hdcMem, hBmp);
+          DrawIconEx(hdcMem, 0, 0, hIcon, iconSize, iconSize, 0, nullptr, DI_NORMAL);
+          SelectObject(hdcMem, hOldBmp);
+          DeleteDC(hdcMem);
+
+          new_icon = hIcon;
+          new_bitmap = hBmp;
+        } else {
+          if (hBmp) {
+            DeleteObject(hBmp);
           }
-          return 0;
+          DestroyIcon(hIcon);
+        }
+
+        ReleaseDC(nullptr, hdc);
+      }
+    }
+
+    if (parent_menu_) {
+      // Update the menu item before destroying the previous bitmap so HMENU
+      // never holds a deleted HBITMAP handle.
+      MENUITEMINFOW mii = {};
+      mii.cbSize = sizeof(MENUITEMINFOW);
+      mii.fMask = MIIM_BITMAP;
+      mii.hbmpItem = new_bitmap;
+      if (!SetMenuItemInfoW(parent_menu_, static_cast<UINT>(id_), FALSE, &mii) && submenu_) {
+        HMENU sub_hmenu = static_cast<HMENU>(submenu_->GetNativeObject());
+        int count = GetMenuItemCount(parent_menu_);
+        for (int i = 0; i < count; ++i) {
+          MENUITEMINFOW probe = {};
+          probe.cbSize = sizeof(MENUITEMINFOW);
+          probe.fMask = MIIM_SUBMENU;
+          if (GetMenuItemInfoW(parent_menu_, i, TRUE, &probe) && probe.hSubMenu == sub_hmenu) {
+            SetMenuItemInfoW(parent_menu_, i, TRUE, &mii);
+            break;
+          }
         }
       }
     }
-    return std::nullopt;  // Let other handlers process
+
+    if (menu_icon_) {
+      DestroyIcon(menu_icon_);
+    }
+    if (menu_bitmap_) {
+      DeleteObject(menu_bitmap_);
+    }
+    menu_icon_ = new_icon;
+    menu_bitmap_ = new_bitmap;
+  }
+
+  void RegisterCommand(MenuItem* owner) {
+    clicked_callback_ = [owner](MenuItemId id) { owner->Emit<MenuItemClickedEvent>(id); };
+    if (type_ == MenuItemType::Separator) {
+      return;
+    }
+    if (HWND host = WindowMessageDispatcher::GetInstance().GetHostWindow()) {
+      MenuCommandRouter::GetInstance().Register(host, id_, alive_, clicked_callback_);
+      command_registered_ = true;
+    }
   }
 };
 
-MenuItem::MenuItem(void* native_item)
+MenuItem::MenuItem(void* /*native_item*/)
     : pimpl_(std::make_unique<Impl>(IdAllocator::Allocate<MenuItem>(),
                                     nullptr,
                                     MenuItemType::Normal)) {
-  // Set clicked callback to emit event
-  pimpl_->clicked_callback_ = [this](MenuItemId id) { Emit<MenuItemClickedEvent>(id); };
-
-  // Register window procedure handler for menu item clicks
-  HWND host_window = WindowMessageDispatcher::GetInstance().GetHostWindow();
-  if (host_window) {
-    pimpl_->window_proc_handle_id_ = WindowMessageDispatcher::GetInstance().RegisterHandler(
-        host_window, [this](HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-          return pimpl_->HandleWindowProc(hwnd, message, wparam, lparam);
-        });
-  }
+  pimpl_->RegisterCommand(this);
 }
 
 MenuItem::MenuItem(const std::string& label, MenuItemType type)
     : pimpl_(std::make_unique<Impl>(IdAllocator::Allocate<MenuItem>(), nullptr, type)) {
   pimpl_->label_ = label;
-
-  // Set clicked callback to emit event
-  pimpl_->clicked_callback_ = [this](MenuItemId id) { Emit<MenuItemClickedEvent>(id); };
-
-  // Register window procedure handler for menu item clicks
-  HWND host_window = WindowMessageDispatcher::GetInstance().GetHostWindow();
-  if (host_window) {
-    pimpl_->window_proc_handle_id_ = WindowMessageDispatcher::GetInstance().RegisterHandler(
-        host_window, [this](HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-          return pimpl_->HandleWindowProc(hwnd, message, wparam, lparam);
-        });
-  }
+  pimpl_->RegisterCommand(this);
 }
 
 MenuItem::~MenuItem() {}
@@ -384,75 +555,8 @@ std::optional<std::string> MenuItem::GetLabel() const {
 }
 
 void MenuItem::SetIcon(std::shared_ptr<Image> image) {
-  // Clean up previous resources
-  if (pimpl_->menu_icon_) {
-    DestroyIcon(pimpl_->menu_icon_);
-    pimpl_->menu_icon_ = nullptr;
-  }
-  if (pimpl_->menu_bitmap_) {
-    DeleteObject(pimpl_->menu_bitmap_);
-    pimpl_->menu_bitmap_ = nullptr;
-  }
-
-  pimpl_->image_ = image;
-
-  if (image && pimpl_->parent_menu_) {
-    // Use 32x32 for menu icons
-    const int iconSize = 32;
-
-    // Convert image to HICON first for proper transparency support
-    HICON hIcon = ImageToHICON(image.get(), iconSize, iconSize);
-
-    if (hIcon) {
-      pimpl_->menu_icon_ = hIcon;
-
-      // Create a 32-bit ARGB bitmap
-      HDC hdc = GetDC(nullptr);
-
-      // Create BITMAPINFO for 32-bit ARGB
-      BITMAPINFO bmi = {};
-      bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-      bmi.bmiHeader.biWidth = iconSize;
-      bmi.bmiHeader.biHeight = -iconSize;  // Negative for top-down DIB
-      bmi.bmiHeader.biPlanes = 1;
-      bmi.bmiHeader.biBitCount = 32;
-      bmi.bmiHeader.biCompression = BI_RGB;
-
-      void* pBits = nullptr;
-      HBITMAP hBmp = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &pBits, nullptr, 0);
-
-      if (hBmp && pBits) {
-        // Fill with fully transparent pixels (all-zero ARGB)
-        // This ensures the icon blends seamlessly with the menu background.
-        // On Windows Vista+, MIIM_BITMAP with a 32-bit ARGB DIB section
-        // respects the alpha channel for proper transparency.
-        DWORD* pixels = static_cast<DWORD*>(pBits);
-        memset(pixels, 0, iconSize * iconSize * sizeof(DWORD));
-
-        // Draw the icon on the bitmap
-        HDC hdcMem = CreateCompatibleDC(hdc);
-        HBITMAP hOldBmp = (HBITMAP)SelectObject(hdcMem, hBmp);
-
-        // Draw icon with proper blending
-        DrawIconEx(hdcMem, 0, 0, hIcon, iconSize, iconSize, 0, nullptr, DI_NORMAL);
-
-        SelectObject(hdcMem, hOldBmp);
-        DeleteDC(hdcMem);
-
-        // Store the bitmap for cleanup
-        pimpl_->menu_bitmap_ = hBmp;
-
-        // Set the bitmap on the menu item
-        MENUITEMINFOW mii = {};
-        mii.cbSize = sizeof(MENUITEMINFOW);
-        mii.fMask = MIIM_BITMAP;
-        mii.hbmpItem = hBmp;
-        SetMenuItemInfoW(pimpl_->parent_menu_, pimpl_->id_, FALSE, &mii);
-      }
-
-      ReleaseDC(nullptr, hdc);
-    }
-  }
+  pimpl_->image_ = std::move(image);
+  pimpl_->ApplyIconToMenu();
 #ifdef NATIVEAPI_ENABLE_WINUI3
   WinUI3MenuSession::Refresh(*this);
 #endif
@@ -496,6 +600,9 @@ KeyboardAccelerator MenuItem::GetAccelerator() const {
   }
   return KeyboardAccelerator("", ModifierKey::None);
 }
+
+bool MenuItem::SetRole(MenuItemRole role) { return role == MenuItemRole::None; }
+MenuItemRole MenuItem::GetRole() const { return MenuItemRole::None; }
 
 void MenuItem::SetEnabled(bool enabled) {
   pimpl_->enabled_ = enabled;
@@ -634,7 +741,7 @@ class Menu::Impl {
   bool opening_ = false;
   bool defer_close_ = false;
   bool pending_closed_ = false;
-  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+  std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
   HWND popup_owner_ = nullptr;
   // Set from WM_INITMENUPOPUP: the popup really appeared on screen.
   bool shown_ = false;
@@ -644,17 +751,17 @@ class Menu::Impl {
   MenuId id_;
   HMENU hmenu_;
   std::vector<std::shared_ptr<MenuItem>> items_;
-  int window_proc_handle_id_;
+  bool lifecycle_registered_ = false;
   std::function<void(MenuId)> opened_callback_;
   std::function<void(MenuId)> closed_callback_;
 
-  Impl(MenuId id, HMENU menu) : id_(id), hmenu_(menu), window_proc_handle_id_(-1) {}
+  Impl(MenuId id, HMENU menu) : id_(id), hmenu_(menu) {}
 
   ~Impl() {
-    *alive_ = false;
-    // Unregister window procedure handler
-    if (window_proc_handle_id_ != -1) {
-      WindowMessageDispatcher::GetInstance().UnregisterHandler(window_proc_handle_id_);
+    alive_->store(false, std::memory_order_release);
+    if (lifecycle_registered_) {
+      MenuLifecycleRouter::GetInstance().Unregister(hmenu_);
+      lifecycle_registered_ = false;
     }
 
     if (hmenu_) {
@@ -662,59 +769,38 @@ class Menu::Impl {
     }
   }
 
-  // Handle window procedure delegate for menu lifecycle events
-  std::optional<LRESULT> HandleWindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-    // Handle menu lifecycle events only
-    // Menu item clicks are now handled by individual MenuItem instances
+  // Handle routed menu lifecycle events for this menu's HMENU.
+  void HandleLifecycleMessage(UINT message) {
     if (message == WM_INITMENUPOPUP) {
-      // wParam contains the HMENU handle of the popup menu being opened
-      HMENU popup_menu = reinterpret_cast<HMENU>(wparam);
-
-      if (popup_menu == hmenu_) {
-        // This is our menu being opened
-        shown_ = true;
-        // Emit menu opened event via callback
-        if (opened_callback_) {
-          opened_callback_(id_);
-        }
-      } else {
-        // Check if this is a submenu of one of our items
-        for (const auto& item : items_) {
-          auto submenu = item->GetSubmenu();
-          if (submenu && submenu->GetNativeObject() == popup_menu) {
-            // This is a submenu of one of our items being opened
-            // The MenuItem will handle emitting MenuItemSubmenuOpenedEvent
-            // through its event listeners
-            break;
-          }
-        }
+      shown_ = true;
+      auto cb = opened_callback_;
+      if (cb) {
+        cb(id_);
       }
     } else if (message == WM_UNINITMENUPOPUP) {
-      // wParam contains the HMENU handle of the popup menu being closed
-      HMENU popup_menu = reinterpret_cast<HMENU>(wparam);
-
-      if (popup_menu == hmenu_) {
-        // Defer MenuClosedEvent while TrackPopupMenu is still unwinding so
-        // MenuItemClickedEvent always precedes MenuClosedEvent.
-        if (defer_close_) {
-          pending_closed_ = true;
-        } else if (closed_callback_) {
-          closed_callback_(id_);
-        }
+      // Defer MenuClosedEvent while TrackPopupMenu is still unwinding so
+      // MenuItemClickedEvent always precedes MenuClosedEvent.
+      if (defer_close_) {
+        pending_closed_ = true;
       } else {
-        // Check if this is a submenu of one of our items
-        for (const auto& item : items_) {
-          auto submenu = item->GetSubmenu();
-          if (submenu && submenu->GetNativeObject() == popup_menu) {
-            // This is a submenu of one of our items being closed
-            // The MenuItem will handle emitting MenuItemSubmenuClosedEvent
-            // through its event listeners
-            break;
-          }
+        auto cb = closed_callback_;
+        if (cb) {
+          cb(id_);
         }
       }
     }
-    return std::nullopt;  // Let other handlers (including MenuItem handlers) process it
+  }
+  void InitCallbacksAndRouter(Menu* owner) {
+    opened_callback_ = [owner](MenuId id) {
+      detail::ValidateMenuItems(*owner);
+      owner->Emit<MenuOpenedEvent>(id);
+    };
+    closed_callback_ = [owner](MenuId id) { owner->Emit<MenuClosedEvent>(id); };
+    if (HWND host = WindowMessageDispatcher::GetInstance().GetHostWindow(); host && hmenu_) {
+      MenuLifecycleRouter::GetInstance().Register(
+          host, hmenu_, alive_, [this](UINT message) { HandleLifecycleMessage(message); });
+      lifecycle_registered_ = true;
+    }
   }
 };
 
@@ -723,33 +809,14 @@ Menu::Menu(void* native_menu)
           std::make_unique<Impl>(IdAllocator::Allocate<Menu>(), static_cast<HMENU>(native_menu))) {
   pimpl_->wraps_native_ = true;
   pimpl_->backend_ = MenuBackend::Native;
-  // Set callbacks to emit events
-  pimpl_->opened_callback_ = [this](MenuId id) { Emit<MenuOpenedEvent>(id); };
-  pimpl_->closed_callback_ = [this](MenuId id) { Emit<MenuClosedEvent>(id); };
-
-  // Register window procedure handler for menu commands and events
-  HWND host_window = WindowMessageDispatcher::GetInstance().GetHostWindow();
-  if (host_window) {
-    pimpl_->window_proc_handle_id_ = WindowMessageDispatcher::GetInstance().RegisterHandler(
-        host_window, [this](HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-          return pimpl_->HandleWindowProc(hwnd, message, wparam, lparam);
-        });
-  }
+  pimpl_->InitCallbacksAndRouter(this);
 }
 
 Menu::Menu() : pimpl_(std::make_unique<Impl>(IdAllocator::Allocate<Menu>(), CreatePopupMenu())) {
-  // Set callbacks to emit events
-  pimpl_->opened_callback_ = [this](MenuId id) { Emit<MenuOpenedEvent>(id); };
-  pimpl_->closed_callback_ = [this](MenuId id) { Emit<MenuClosedEvent>(id); };
-
-  // Register window procedure handler for menu commands and events
-  HWND host_window = WindowMessageDispatcher::GetInstance().GetHostWindow();
-  if (host_window) {
-    pimpl_->window_proc_handle_id_ = WindowMessageDispatcher::GetInstance().RegisterHandler(
-        host_window, [this](HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-          return pimpl_->HandleWindowProc(hwnd, message, wparam, lparam);
-        });
+  if (!pimpl_->hmenu_) {
+    NATIVEAPI_LOG_ERROR("Menu", "CreatePopupMenu failed, error=" << GetLastError());
   }
+  pimpl_->InitCallbacksAndRouter(this);
 }
 
 Menu::~Menu() {}
@@ -758,104 +825,63 @@ MenuId Menu::GetId() const {
   return pimpl_->id_;
 }
 
-void Menu::AddItem(std::shared_ptr<MenuItem> item) {
-  if (!item)
-    return;
+namespace {
 
-  pimpl_->items_.push_back(item);
+void InsertNativeMenuItem(HMENU hmenu, UINT position, const std::shared_ptr<MenuItem>& item) {
+  MENUITEMINFOW mii = {};
+  mii.cbSize = sizeof(MENUITEMINFOW);
+  mii.wID = static_cast<UINT>(item->GetId());
 
-  UINT flags = MF_STRING;
+  std::wstring w_label_str;
   if (item->GetType() == MenuItemType::Separator) {
-    flags = MF_SEPARATOR;
-  } else if (item->GetType() == MenuItemType::Checkbox) {
-    flags |= (item->GetState() == MenuItemState::Checked) ? MF_CHECKED
-                                                           : MF_UNCHECKED;
-  } else if (item->GetType() == MenuItemType::Radio) {
-    flags |= (item->GetState() == MenuItemState::Checked) ? MF_CHECKED
-                                                           : MF_UNCHECKED;
+    mii.fMask = MIIM_ID | MIIM_FTYPE;
+    mii.fType = MFT_SEPARATOR;
+  } else {
+    mii.fMask = MIIM_ID | MIIM_FTYPE | MIIM_STATE | MIIM_STRING;
+    mii.fType = MFT_STRING;
+    mii.fState = item->IsEnabled() ? MFS_ENABLED : MFS_GRAYED;
+    if (item->GetType() == MenuItemType::Checkbox || item->GetType() == MenuItemType::Radio) {
+      mii.fState |= (item->GetState() == MenuItemState::Checked) ? MFS_CHECKED : MFS_UNCHECKED;
+    }
+    if (item->GetSubmenu()) {
+      mii.fMask |= MIIM_SUBMENU;
+      mii.hSubMenu = static_cast<HMENU>(item->GetSubmenu()->GetNativeObject());
+    }
+    auto label_opt = item->GetLabel();
+    std::string label_str = label_opt.has_value() ? *label_opt : "";
+    w_label_str = StringToWString(label_str);
+    mii.dwTypeData = const_cast<LPWSTR>(w_label_str.c_str());
   }
 
-  if (!item->IsEnabled()) {
-    flags |= MF_GRAYED;
-  }
+  InsertMenuItemW(hmenu, position, TRUE, &mii);
+}
 
-  UINT_PTR menu_id = item->GetId();
-  HMENU sub_menu = nullptr;
-  if (item->GetSubmenu()) {
-    sub_menu = static_cast<HMENU>(item->GetSubmenu()->GetNativeObject());
-    flags |= MF_POPUP;
-    menu_id = reinterpret_cast<UINT_PTR>(sub_menu);
-  }
+}  // namespace
 
-  auto label_opt = item->GetLabel();
-  std::string label_str = label_opt.has_value() ? *label_opt : "";
-  std::wstring w_label_str = StringToWString(label_str);
-  AppendMenuW(pimpl_->hmenu_, flags, menu_id, w_label_str.c_str());
-
-  // Update the item's impl with menu info
-  item->pimpl_->parent_menu_ = pimpl_->hmenu_;
+void Menu::AddItem(std::shared_ptr<MenuItem> item) {
+  InsertItem(pimpl_->items_.size(), std::move(item));
 }
 
 void Menu::InsertItem(size_t index, std::shared_ptr<MenuItem> item) {
-  if (!item)
-    return;
-
-  if (index >= pimpl_->items_.size()) {
-    AddItem(item);
-    return;
-  }
-
-  pimpl_->items_.insert(pimpl_->items_.begin() + index, item);
-
-  UINT flags = MF_STRING | MF_BYPOSITION;
-  if (item->GetType() == MenuItemType::Separator) {
-    flags = MF_SEPARATOR | MF_BYPOSITION;
-  } else if (item->GetType() == MenuItemType::Checkbox) {
-    flags |= (item->GetState() == MenuItemState::Checked) ? MF_CHECKED
-                                                           : MF_UNCHECKED;
-  } else if (item->GetType() == MenuItemType::Radio) {
-    flags |= (item->GetState() == MenuItemState::Checked) ? MF_CHECKED
-                                                           : MF_UNCHECKED;
-  }
-
-  if (!item->IsEnabled()) {
-    flags |= MF_GRAYED;
-  }
-
-  UINT_PTR menu_id = item->GetId();
-  if (item->GetSubmenu()) {
-    auto sub_menu =
-        static_cast<HMENU>(item->GetSubmenu()->GetNativeObject());
-    flags |= MF_POPUP;
-    menu_id = reinterpret_cast<UINT_PTR>(sub_menu);
-  }
-
-  auto label_opt = item->GetLabel();
-  std::string label_str = label_opt.has_value() ? *label_opt : "";
-  std::wstring w_label_str = StringToWString(label_str);
-  InsertMenuW(pimpl_->hmenu_, static_cast<UINT>(index), flags, menu_id,
-              w_label_str.c_str());
-
+  if (!item) return;
+  if (index > pimpl_->items_.size()) index = pimpl_->items_.size();
+  pimpl_->items_.insert(pimpl_->items_.begin() + static_cast<ptrdiff_t>(index), item);
+  InsertNativeMenuItem(pimpl_->hmenu_, static_cast<UINT>(index), item);
   item->pimpl_->parent_menu_ = pimpl_->hmenu_;
+  if (item->pimpl_->image_) {
+    item->pimpl_->ApplyIconToMenu();
+  }
 }
 
 bool Menu::RemoveItem(std::shared_ptr<MenuItem> item) {
-  if (!item)
-    return false;
-
-  auto it = std::find(pimpl_->items_.begin(), pimpl_->items_.end(), item);
-  if (it != pimpl_->items_.end()) {
-    RemoveMenu(pimpl_->hmenu_, item->GetId(), MF_BYCOMMAND);
-    pimpl_->items_.erase(it);
-    return true;
-  }
-  return false;
+  return item && RemoveItemById(item->GetId());
 }
 
 bool Menu::RemoveItemById(MenuItemId item_id) {
   for (auto it = pimpl_->items_.begin(); it != pimpl_->items_.end(); ++it) {
     if ((*it)->GetId() == item_id) {
       RemoveMenu(pimpl_->hmenu_, item_id, MF_BYCOMMAND);
+      (*it)->pimpl_->parent_menu_ = nullptr;
       pimpl_->items_.erase(it);
       return true;
     }
@@ -868,6 +894,7 @@ bool Menu::RemoveItemAt(size_t index) {
     return false;
 
   RemoveMenu(pimpl_->hmenu_, static_cast<UINT>(index), MF_BYPOSITION);
+  pimpl_->items_[index]->pimpl_->parent_menu_ = nullptr;
   pimpl_->items_.erase(pimpl_->items_.begin() + index);
   return true;
 }
@@ -875,6 +902,11 @@ bool Menu::RemoveItemAt(size_t index) {
 void Menu::Clear() {
   while (GetMenuItemCount(pimpl_->hmenu_) > 0) {
     RemoveMenu(pimpl_->hmenu_, 0, MF_BYPOSITION);
+  }
+  for (auto& item : pimpl_->items_) {
+    if (item) {
+      item->pimpl_->parent_menu_ = nullptr;
+    }
   }
   pimpl_->items_.clear();
 }
@@ -941,7 +973,17 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
   // Get the host window for menus
   HWND host_window = WindowMessageDispatcher::GetInstance().GetHostWindow();
   if (!host_window) {
+    NATIVEAPI_LOG_ERROR("Menu", "Open failed: host window unavailable");
     return false;
+  }
+
+  // A window-relative popup belongs to that window. Making the message-only
+  // dispatcher foreground would deactivate the app throughout menu tracking.
+  HWND owner = host_window;
+  const bool has_relative_window = static_cast<bool>(strategy.GetRelativeWindow());
+  if (const auto& window = strategy.GetRelativeWindow()) {
+    owner = GetAncestor(static_cast<HWND>(window->GetNativeObject()), GA_ROOT);
+    if (!owner || !IsWindowVisible(owner)) return false;
   }
 
 #ifdef NATIVEAPI_ENABLE_WINUI3
@@ -949,62 +991,29 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
     auto session = std::make_shared<WinUI3MenuSession>();
     pimpl_->modern_session_ = session;
     pimpl_->opening_ = true;
-    const bool result = session->Open(*this, host_window, pt, placement);
+    const bool result = session->Open(*this, owner, pt, placement);
     pimpl_->opening_ = false;
     pimpl_->modern_session_.reset();
     return result;
   }
 #endif
 
-  // A window-relative popup belongs to that window. Making the message-only
-  // dispatcher foreground would deactivate the app throughout menu tracking.
-  HWND owner = host_window;
-  if (const auto& window = strategy.GetRelativeWindow()) {
-    owner = GetAncestor(static_cast<HWND>(window->GetNativeObject()), GA_ROOT);
-    if (!owner || GetForegroundWindow() != owner) return false;
-  }
+  if (has_relative_window && GetForegroundWindow() != owner) return false;
 
-  // Determine alignment flags based on placement (both axes)
-  // Horizontal:  TPM_LEFTALIGN | TPM_CENTERALIGN | TPM_RIGHTALIGN
-  // Vertical:    TPM_TOPALIGN  | TPM_VCENTERALIGN | TPM_BOTTOMALIGN
   UINT uFlags = 0;
   switch (placement) {
-    case Placement::Top:
-      uFlags = TPM_BOTTOMALIGN | TPM_CENTERALIGN;  // above anchor, horizontally centered
-      break;
-    case Placement::TopStart:
-      uFlags = TPM_BOTTOMALIGN | TPM_LEFTALIGN;  // above anchor, align left
-      break;
-    case Placement::TopEnd:
-      uFlags = TPM_BOTTOMALIGN | TPM_RIGHTALIGN;  // above anchor, align right
-      break;
-    case Placement::Right:
-      uFlags = TPM_LEFTALIGN | TPM_VCENTERALIGN;  // right of anchor, vertically centered
-      break;
-    case Placement::RightStart:
-      uFlags = TPM_LEFTALIGN | TPM_TOPALIGN;  // right of anchor, align top
-      break;
-    case Placement::RightEnd:
-      uFlags = TPM_LEFTALIGN | TPM_BOTTOMALIGN;  // right of anchor, align bottom
-      break;
-    case Placement::Bottom:
-      uFlags = TPM_TOPALIGN | TPM_CENTERALIGN;  // below anchor, horizontally centered
-      break;
-    case Placement::BottomStart:
-      uFlags = TPM_TOPALIGN | TPM_LEFTALIGN;  // below anchor, align left
-      break;
-    case Placement::BottomEnd:
-      uFlags = TPM_TOPALIGN | TPM_RIGHTALIGN;  // below anchor, align right
-      break;
-    case Placement::Left:
-      uFlags = TPM_RIGHTALIGN | TPM_VCENTERALIGN;  // left of anchor, vertically centered
-      break;
-    case Placement::LeftStart:
-      uFlags = TPM_RIGHTALIGN | TPM_TOPALIGN;  // left of anchor, align top
-      break;
-    case Placement::LeftEnd:
-      uFlags = TPM_RIGHTALIGN | TPM_BOTTOMALIGN;  // left of anchor, align bottom
-      break;
+    case Placement::Top:         uFlags = TPM_BOTTOMALIGN | TPM_CENTERALIGN; break;
+    case Placement::TopStart:    uFlags = TPM_BOTTOMALIGN | TPM_LEFTALIGN;   break;
+    case Placement::TopEnd:      uFlags = TPM_BOTTOMALIGN | TPM_RIGHTALIGN;  break;
+    case Placement::Right:       uFlags = TPM_LEFTALIGN   | TPM_VCENTERALIGN; break;
+    case Placement::RightStart:  uFlags = TPM_LEFTALIGN   | TPM_TOPALIGN;    break;
+    case Placement::RightEnd:    uFlags = TPM_LEFTALIGN   | TPM_BOTTOMALIGN; break;
+    case Placement::Bottom:      uFlags = TPM_TOPALIGN    | TPM_CENTERALIGN; break;
+    case Placement::BottomStart: uFlags = TPM_TOPALIGN    | TPM_LEFTALIGN;   break;
+    case Placement::BottomEnd:   uFlags = TPM_TOPALIGN    | TPM_RIGHTALIGN;  break;
+    case Placement::Left:        uFlags = TPM_RIGHTALIGN  | TPM_VCENTERALIGN; break;
+    case Placement::LeftStart:   uFlags = TPM_RIGHTALIGN  | TPM_TOPALIGN;    break;
+    case Placement::LeftEnd:     uFlags = TPM_RIGHTALIGN  | TPM_BOTTOMALIGN; break;
   }
 
   // Show the context menu using its owner.
@@ -1045,7 +1054,7 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
         pimpl_->hmenu_, uFlags | TPM_RETURNCMD, pt.x, pt.y, 0, owner, nullptr));
   }
   if (owner != host_window && IsWindow(owner)) RemoveWindowSubclass(owner, ForwardPopupLifecycle, 0);
-  if (!*alive) {
+  if (!alive->load(std::memory_order_acquire)) {
     return cmd != 0;
   }
   pimpl_->popup_owner_ = nullptr;
@@ -1056,6 +1065,7 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
   // (The last error code cannot: TrackPopupMenu runs a whole modal loop, whose
   // internal calls leave one set on success too.)
   if (cmd == 0 && !pimpl_->shown_) {
+    NATIVEAPI_LOG_WARN("Menu", "TrackPopupMenu failed: menu did not appear");
     pimpl_->pending_closed_ = false;
     return false;
   }
@@ -1079,7 +1089,7 @@ bool Menu::Open(const PositioningStrategy& strategy, Placement placement) {
     dispatch(*this);
   }
 
-  if (*alive && pimpl_->pending_closed_) {
+  if (alive->load(std::memory_order_acquire) && pimpl_->pending_closed_) {
     pimpl_->pending_closed_ = false;
     if (pimpl_->closed_callback_) {
       pimpl_->closed_callback_(pimpl_->id_);

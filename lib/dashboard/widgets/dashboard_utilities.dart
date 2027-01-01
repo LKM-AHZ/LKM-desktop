@@ -39,14 +39,6 @@ class DashboardMiniAppsPanel extends ConsumerWidget {
         color: palette.panel,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: palette.line),
-        boxShadow: [
-          if (!palette.isDark)
-            BoxShadow(
-              color: WorkbenchPalette.hero.withValues(alpha: .035),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -196,14 +188,6 @@ class _CompactMiniAppsPanel extends ConsumerWidget {
         color: palette.panel,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: palette.line),
-        boxShadow: [
-          if (!palette.isDark)
-            BoxShadow(
-              color: WorkbenchPalette.hero.withValues(alpha: .035),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1098,7 +1082,7 @@ class _MemberOverviewCard extends ConsumerWidget {
                     avatarUrl != null
                         ? ProfilePictureWidget(
                             imageUrl: avatarUrl,
-                            fallbackName: name.isEmpty ? 'Phientist' : name,
+                            fallbackName: name.isEmpty ? 'LKM' : name,
                             radius: 18,
                           )
                         : Container(
@@ -1220,7 +1204,7 @@ class _CompactMemberOverview extends StatelessWidget {
     final palette = WorkbenchPalette.of(context);
     final dark = palette.isDark;
     final primary = dark ? palette.accent : const Color(0xFF0A756D);
-    final safeName = name.trim().isEmpty ? 'Phientist' : name.trim();
+    final safeName = name.trim().isEmpty ? 'LKM' : name.trim();
 
     return Container(
       key: const ValueKey('dashboard-personal-overview'),

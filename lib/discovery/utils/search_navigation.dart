@@ -1,29 +1,44 @@
 import 'package:auto_route/auto_route.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:island/discovery/models/search_scope.dart';
 import 'package:island/route.gr.dart';
 
-/// Sections of the universal search page.
-enum SearchTab { posts, accounts, messages }
+export 'package:island/discovery/models/search_scope.dart';
 
-/// Section the universal search page focuses.
+/// Section the universal search page currently searches.
 ///
-/// Set before requesting the search tab (see [openUniversalSearch]) and kept
-/// in sync while the user switches sections.
-final searchTabProvider = NotifierProvider<SearchTabNotifier, SearchTab>(
-  SearchTabNotifier.new,
+/// The same value drives the scope menu in the search field, the result tab
+/// strip and the default chosen by contextual entries (for example chat opens
+/// the search page with [SearchScope.info]).
+final searchScopeProvider = NotifierProvider<SearchScopeNotifier, SearchScope>(
+  SearchScopeNotifier.new,
 );
 
-class SearchTabNotifier extends Notifier<SearchTab> {
+class SearchScopeNotifier extends Notifier<SearchScope> {
   @override
-  SearchTab build() => SearchTab.posts;
+  SearchScope build() => SearchScope.all;
 
-  void select(SearchTab tab) => state = tab;
+  void select(SearchScope scope) => state = scope;
+}
+
+/// Root-tab index the search page should return to, when it was opened from a
+/// contextual search box rather than from the search tab itself.
+final searchReturnTabProvider = NotifierProvider<SearchReturnTabNotifier, int?>(
+  SearchReturnTabNotifier.new,
+);
+
+class SearchReturnTabNotifier extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void set(int? index) => state = index;
+
+  void clear() => state = null;
 }
 
 /// One-shot query handed to the universal search page by an outside entry
-/// point (the command palette) so the search runs on arrival. The page applies
-/// it to its field and clears it.
+/// point (the command palette or a contextual search box).
 final searchQuerySeedProvider =
     NotifierProvider<SearchQuerySeedNotifier, String?>(
       SearchQuerySeedNotifier.new,
@@ -39,8 +54,7 @@ class SearchQuerySeedNotifier extends Notifier<String?> {
 }
 
 /// Focus request for the universal search field, bumped by entry points outside
-/// the page (the workbench header's search box) so clicking it lands the caret
-/// in the field. The value is a counter: every bump is a new request.
+/// the page.
 final searchFocusRequestProvider =
     NotifierProvider<SearchFocusRequestNotifier, int>(
       SearchFocusRequestNotifier.new,
@@ -54,23 +68,42 @@ class SearchFocusRequestNotifier extends Notifier<int> {
 }
 
 /// Switches the tab shell to the universal search tab, optionally focusing
-/// [tab].
-void openUniversalSearch(BuildContext context, {SearchTab? tab}) {
-  if (tab != null) {
-    ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(searchTabProvider.notifier).select(tab);
+/// [scope] and remembering the tab it came from for the back action.
+///
+/// [tab] is the old three-section vocabulary kept for callers that already
+/// pointed at the search page (explore's mobile app bar and the chat search
+/// header). It is translated into the nine-scope vocabulary without touching
+/// those pages.
+enum SearchTab { posts, accounts, messages }
+
+void openUniversalSearch(
+  BuildContext context, {
+  SearchScope? scope,
+  SearchTab? tab,
+}) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final resolvedScope =
+      scope ??
+      switch (tab) {
+        SearchTab.posts => SearchScope.all,
+        SearchTab.accounts => SearchScope.account,
+        SearchTab.messages => SearchScope.info,
+        null => null,
+      };
+  if (resolvedScope != null) {
+    container.read(searchScopeProvider.notifier).select(resolvedScope);
   }
 
   final tabsRouter = AutoTabsRouter.of(context);
-  // Index into the tab shell's own page stack: [TabsRouter.stackData] follows
-  // the declaration order in `TabsScreen`, which is what `setActiveIndex`
-  // expects, unlike the route-collection order in `route.dart`.
   final index = tabsRouter.stackData.indexWhere(
     (data) => data.name == UniversalSearchRoute.name,
   );
-  if (index >= 0 && tabsRouter.activeIndex != index) {
-    tabsRouter.setActiveIndex(index);
+  if (index >= 0) {
+    if (tabsRouter.activeIndex != index) {
+      container
+          .read(searchReturnTabProvider.notifier)
+          .set(tabsRouter.activeIndex);
+      tabsRouter.setActiveIndex(index);
+    }
   }
 }

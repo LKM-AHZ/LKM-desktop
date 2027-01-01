@@ -14,6 +14,7 @@
 namespace nativeapi {
 
 class Image;
+class EventRequest;
 class Window;
 
 /**
@@ -89,6 +90,35 @@ enum class TextAlignment {
 };
 
 /**
+ * @brief Mouse cursor shape associated with a View.
+ *
+ * Inherit defers to the enclosing parent view's cursor (or the platform
+ * default arrow when no ancestor specifies a cursor).
+ */
+enum class ViewCursor {
+  /** Inherit the parent view's cursor, or use the platform default. The default. */
+  Inherit,
+  /** Standard pointing arrow cursor. */
+  Default,
+  /** Interactive pointing hand (link / clickable control). */
+  Pointer,
+  /** Text I-beam insertion cursor. */
+  Text,
+  /** Crosshair selection cursor. */
+  Crosshair,
+  /** Open hand (grabbable). */
+  Grab,
+  /** Closed hand (actively dragging). */
+  Grabbing,
+  /** Horizontal resize cursor (left-right, e.g. vertical split divider). */
+  ResizeHorizontal,
+  /** Vertical resize cursor (up-down, e.g. horizontal split divider). */
+  ResizeVertical,
+  /** Action not allowed / forbidden cursor. */
+  NotAllowed
+};
+
+/**
  * @brief A UTF-16 code-unit selection or caret range inside a TextField.
  *
  * `start` is the zero-based offset from the beginning of the text and `length`
@@ -99,6 +129,135 @@ struct TextRange {
   size_t start = 0;
   /** Number of selected UTF-16 code units; 0 represents a caret. */
   size_t length = 0;
+};
+
+/**
+ * @brief Options for measuring formatted text with View::MeasureText().
+ *
+ * All dimensions are in logical points. Non-positive values for `font_size`,
+ * `font_weight`, `max_width`, or `line_limit` select platform defaults or
+ * unconstrained layout.
+ */
+struct TextMeasureOptions {
+  /** Font family name; empty string selects the platform default system font. */
+  std::string font_family;
+  /** Font size in logical points; values <= 0 use the platform default size. */
+  double font_size = 0.0;
+  /** Numeric font weight (100-900); values <= 0 use normal weight (400). */
+  int font_weight = 400;
+  /** Whether italic or oblique slant is applied. */
+  bool italic = false;
+  /** Maximum line width in logical points; values <= 0 disable wrapping. */
+  double max_width = 0.0;
+  /** Maximum number of lines; values <= 0 allow unlimited lines. */
+  int line_limit = 0;
+  /** Additional vertical spacing between lines in logical points. */
+  double line_spacing = 0.0;
+  /** Additional horizontal character spacing (tracking) in logical points. */
+  double tracking = 0.0;
+};
+
+/**
+ * @brief Options for querying font typography metrics with View::MeasureFontMetrics().
+ *
+ * All dimensions are in logical points, matching TextMeasureOptions and
+ * View::MeasureText(). Non-positive `font_size` selects the platform default
+ * system font size; non-positive `font_weight` selects normal weight (400).
+ */
+struct FontMetricsOptions {
+  /**
+   * Font family name; empty string, "system-ui", or "sans-serif" selects the
+   * platform default system font; "monospace" or "ui-monospace" selects the
+   * system monospace font; "serif" or "ui-serif" selects the serif font.
+   */
+  std::string font_family;
+  /** Font size in logical points; values <= 0 use the platform default size. */
+  double font_size = 0.0;
+  /** Numeric font weight (100-900); values <= 0 use normal weight (400). */
+  int font_weight = 400;
+  /** Whether italic or oblique slant is applied. */
+  bool italic = false;
+};
+
+/**
+ * @brief Vertical typography metrics for a resolved font, returned by View::MeasureFontMetrics().
+ *
+ * Units, sign, rounding, and natural line height:
+ * - All metric values are in unrounded logical points (pt / DIPs), matching
+ *   View::MeasureText(). Callers aligning to an integer pixel grid should apply
+ *   rounding (such as `std::ceil(line_height)`) explicitly.
+ * - `ascent`, `descent`, `leading`, `line_height`, `cap_height`, and `x_height`
+ *   are all non-negative magnitudes (`>= 0.0`). In a top-down coordinate space
+ *   (y down), the text baseline sits at `y = ascent` from the top of the line
+ *   box and the bottom of descenders sits at `y = ascent + descent`.
+ * - Natural single-line height is `line_height = ascent + descent + leading`.
+ * - When an explicit (non-empty, non-generic) `font_family` is not installed
+ *   and the platform substitutes another font, `valid` is `true`, `is_fallback`
+ *   is `true`, and `resolved_family` holds the actually resolved family name.
+ *   When the backend cannot resolve metrics at all, `valid` is `false`.
+ */
+struct FontMetrics {
+  /** Whether native font metrics were successfully resolved. */
+  bool valid = false;
+  /**
+   * True when an explicit requested `font_family` was not found and the
+   * platform substituted a fallback font.
+   */
+  bool is_fallback = false;
+  /** Actual font family name resolved by the platform (empty if invalid). */
+  std::string resolved_family;
+  /** Effective font size in logical points. */
+  double font_size = 0.0;
+  /** Distance from baseline to top of ascenders in logical points (>= 0). */
+  double ascent = 0.0;
+  /** Distance from baseline to bottom of descenders in logical points (>= 0). */
+  double descent = 0.0;
+  /** Recommended inter-line gap (leading) in logical points (>= 0). */
+  double leading = 0.0;
+  /** Natural single-line height (`ascent + descent + leading`) in logical points. */
+  double line_height = 0.0;
+  /** Height of uppercase letters above the baseline in logical points (>= 0, 0 if unavailable). */
+  double cap_height = 0.0;
+  /** Height of lowercase 'x' above the baseline in logical points (>= 0, 0 if unavailable). */
+  double x_height = 0.0;
+};
+
+/**
+ * @brief A single view frame update entry for View::SetFrames().
+ */
+struct ViewFrameUpdate {
+  /** Identifier of the target view (from View::GetId()). */
+  ViewId view_id = IdAllocator::kInvalidId;
+  /** Target frame in logical points relative to the view's parent top-left. */
+  Rectangle frame = {0.0, 0.0, 0.0, 0.0};
+};
+
+/**
+ * @brief A styled segment of rich text for Label::SetTextRuns().
+ */
+struct TextRun {
+  /** UTF-8 text content of this segment. */
+  std::string text;
+  /** Font family name; empty string inherits the label's font family. */
+  std::string font_family;
+  /** Font size in logical points; values <= 0 inherit the label's font size. */
+  double font_size = 0.0;
+  /** Numeric font weight (100-900); values <= 0 use normal weight (400). */
+  int font_weight = 400;
+  /** Whether italic or oblique slant is applied. */
+  bool italic = false;
+  /** Whether a single underline is drawn under this segment. */
+  bool underline = false;
+  /** Whether a strikethrough line is drawn through this segment. */
+  bool strikethrough = false;
+  /** Whether `foreground` overrides the label's text colour. */
+  bool has_foreground = false;
+  /** Segment text colour, applied only when `has_foreground` is true. */
+  Color foreground = {0, 0, 0, 255};
+  /** Additional character spacing (tracking) in logical points. */
+  double tracking = 0.0;
+  /** Optional caller-defined link identifier; < 0 means not a link. */
+  int link_index = -1;
 };
 
 /**
@@ -121,6 +280,26 @@ enum class ViewBackend {
    * GetNativeObject() of a control returns its XAML element as an IInspectable*.
    */
   WinUI3
+};
+
+/**
+ * @brief Kind of pointer interaction reported by ViewPointerEvent.
+ */
+enum class ViewPointerEventKind {
+  /** Primary button pressed down. */
+  Down,
+  /** Pointer moved while hovering or dragging. */
+  Move,
+  /** Primary button released. */
+  Up,
+  /** Pointer interaction was cancelled by the system. */
+  Cancel,
+  /** Pointer entered the view's hit-test area. */
+  Enter,
+  /** Pointer left the view's hit-test area. */
+  Leave,
+  /** Secondary (right) button pressed down. */
+  SecondaryDown
 };
 
 // ---------------------------------------------------------------------------
@@ -232,6 +411,174 @@ class ViewResizedEvent : public ViewEvent {
 
  private:
   Size new_size_;
+};
+
+/**
+ * @brief A raw pointer event reported in owning root-view coordinates.
+ *
+ * Coordinates (`root_x`, `root_y`) are always in logical points relative to
+ * the owning window's content view top-left corner (never local to a moving
+ * child view). `modifiers` is a bitmask matching ModifierKey values.
+ * `click_count` is 1 for a single click, 2 for a double click, etc. on Down,
+ * SecondaryDown, and Up events, and 0 on Move, Enter, Leave, and Cancel.
+ */
+class ViewPointerEvent : public ViewEvent {
+ public:
+  ViewPointerEvent(ViewId view_id,
+                   ViewPointerEventKind kind,
+                   double root_x,
+                   double root_y,
+                   int modifiers = 0,
+                   int click_count = 0)
+      : ViewEvent(view_id),
+        kind_(kind),
+        root_x_(root_x),
+        root_y_(root_y),
+        modifiers_(modifiers),
+        click_count_(click_count) {}
+
+  ViewPointerEventKind GetKind() const { return kind_; }
+  double GetRootX() const { return root_x_; }
+  double GetRootY() const { return root_y_; }
+  int GetModifiers() const { return modifiers_; }
+  int GetClickCount() const { return click_count_; }
+
+  std::string GetTypeName() const override { return "ViewPointerEvent"; }
+
+ private:
+  ViewPointerEventKind kind_;
+  double root_x_;
+  double root_y_;
+  int modifiers_;
+  int click_count_;
+};
+
+/**
+ * @brief A pointer scroll / wheel event reported in root-view coordinates.
+ *
+ * Coordinates (`root_x`, `root_y`) are in logical points relative to the
+ * owning window's content view top-left corner. `modifiers` is a bitmask
+ * matching ModifierKey values.
+ */
+class ViewScrollEvent : public ViewEvent {
+ public:
+  ViewScrollEvent(ViewId view_id,
+                  double root_x,
+                  double root_y,
+                  double delta_x,
+                  double delta_y,
+                  int modifiers = 0)
+      : ViewEvent(view_id),
+        root_x_(root_x),
+        root_y_(root_y),
+        delta_x_(delta_x),
+        delta_y_(delta_y),
+        modifiers_(modifiers) {}
+
+  double GetRootX() const { return root_x_; }
+  double GetRootY() const { return root_y_; }
+  double GetDeltaX() const { return delta_x_; }
+  double GetDeltaY() const { return delta_y_; }
+  int GetModifiers() const { return modifiers_; }
+
+  std::string GetTypeName() const override { return "ViewScrollEvent"; }
+
+ private:
+  double root_x_;
+  double root_y_;
+  double delta_x_;
+  double delta_y_;
+  int modifiers_;
+};
+
+/**
+ * @brief A keyboard key-down or key-up event delivered to a listening view.
+ *
+ * On a window's root view (Window::GetContentView()), key events are delivered
+ * in capture phase before focused child controls process them. Synchronous
+ * listeners may call GetRequest()->Cancel() when IsCancelable() is true to
+ * intercept and consume the key event.
+ *
+ * `modifiers` is a bitmask matching ModifierKey values.
+ */
+class ViewKeyEvent : public ViewEvent {
+ public:
+  ViewKeyEvent(ViewId view_id,
+               int key_code,
+               bool is_key_down,
+               int modifiers = 0,
+               std::string characters = "",
+               std::shared_ptr<EventRequest> request = nullptr)
+      : ViewEvent(view_id),
+        key_code_(key_code),
+        is_key_down_(is_key_down),
+        modifiers_(modifiers),
+        characters_(std::move(characters)),
+        request_(std::move(request)) {}
+
+  int GetKeyCode() const { return key_code_; }
+  bool GetKeyDown() const { return is_key_down_; }
+  bool IsKeyDown() const { return is_key_down_; }
+  int GetModifiers() const { return modifiers_; }
+  std::string GetCharacters() const { return characters_; }
+  std::shared_ptr<EventRequest> GetRequest() const { return request_; }
+
+  std::string GetTypeName() const override { return "ViewKeyEvent"; }
+
+ private:
+  int key_code_;
+  bool is_key_down_;
+  int modifiers_;
+  std::string characters_;
+  std::shared_ptr<EventRequest> request_;
+};
+
+/** @brief Return key handling outside marked text. */
+enum class TextViewSubmitMode {
+  Newline,       ///< Always insert a newline.
+  Return,        ///< Plain Return submits. Shift+Return inserts a newline.
+  CommandReturn, ///< Command+Return on macOS, Ctrl+Return elsewhere.
+};
+
+/** @brief User edits in a multiline editor. Programmatic SetText is silent. */
+class TextViewChangedEvent : public ViewEvent {
+ public:
+  TextViewChangedEvent(ViewId id, std::string text) : ViewEvent(id), text_(std::move(text)) {}
+  /** @brief Returns the new UTF-8 text. */
+  std::string GetText() const { return text_; }
+  std::string GetTypeName() const override { return "TextViewChangedEvent"; }
+ private:
+  std::string text_;
+};
+
+/** @brief The configured submit shortcut was pressed outside IME composition. */
+class TextViewSubmittedEvent : public ViewEvent {
+ public:
+  using ViewEvent::ViewEvent;
+  std::string GetTypeName() const override { return "TextViewSubmittedEvent"; }
+};
+
+/** @brief The measured document height changed after editing or wrapping. */
+class TextViewContentHeightChangedEvent : public ViewEvent {
+ public:
+  TextViewContentHeightChangedEvent(ViewId id, double height) : ViewEvent(id), height_(height) {}
+  /** @brief Returns the new content height in logical pixels. */
+  double GetContentHeight() const { return height_; }
+  std::string GetTypeName() const override { return "TextViewContentHeightChangedEvent"; }
+ private:
+  double height_;
+};
+
+/** @brief Cancel the request to replace the native paste with custom clipboard handling. */
+class TextViewPasteRequestedEvent : public ViewEvent {
+ public:
+  TextViewPasteRequestedEvent(ViewId id, std::shared_ptr<EventRequest> request)
+      : ViewEvent(id), request_(std::move(request)) {}
+  /** @brief Returns the shared decision for this paste. */
+  std::shared_ptr<EventRequest> GetRequest() const { return request_; }
+  std::string GetTypeName() const override { return "TextViewPasteRequestedEvent"; }
+ private:
+  std::shared_ptr<EventRequest> request_;
 };
 
 // ---------------------------------------------------------------------------
@@ -372,6 +719,65 @@ class View : public EventEmitter<ViewEvent>,
    * @return true between BeginUpdates() and its matching EndUpdates().
    */
   static bool IsUpdating();
+
+  /**
+   * @brief Applies multiple view frames inside a single update transaction.
+   *
+   * Resolves each entry's `view_id` against currently live views and applies
+   * SetFrame() inside a BeginUpdates() / EndUpdates() batch. Unknown or
+   * already-destroyed view IDs are safely ignored.
+   *
+   * @param updates Frame updates to apply in order.
+   */
+  static void SetFrames(const std::vector<ViewFrameUpdate>& updates);
+
+  /**
+   * @brief Measures formatted text using the platform's native text engine.
+   *
+   * Uses the same text layout engine as native controls so width-driven
+   * wrapping, line limits, spacing, and tracking match on-screen rendering.
+   *
+   * @param text UTF-8 text to measure.
+   * @param options Font, wrapping, line limit, spacing, and tracking options.
+   * @return Measured bounding size in logical points; {0, 0} when @p text is
+   *         empty.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - AppKit NSLayoutManager / CoreText
+   * - Windows: ✅ Fully supported - DirectWrite (with GDI+ fallback)
+   * - Linux: ✅ Fully supported - Pango layout
+   * - Android: ⚠️ Deterministic fallback estimation
+   * - iOS: ⚠️ Deterministic fallback estimation
+   * - OpenHarmony: ⚠️ ArkUI measureTextSize when UI host is active,
+   *   deterministic fallback estimation otherwise
+   */
+  static Size MeasureText(const std::string& text, const TextMeasureOptions& options);
+
+  /**
+   * @brief Queries baseline, ascent, descent, and leading metrics for a font.
+   *
+   * Resolves the font using the same rules as View::MeasureText() so baseline
+   * alignment across controls matches on-screen rendering. All metric values
+   * are returned as unrounded, non-negative logical points; natural line height
+   * is `ascent + descent + leading`.
+   *
+   * If an explicit `font_family` does not exist on the system, the platform
+   * falls back to the default system font, sets `is_fallback = true`, and
+   * populates `resolved_family` with the substituted family name. On
+   * unsupported platforms or when native resolution fails, `valid` is `false`.
+   *
+   * @param options Font family, size, weight, and italic slant options.
+   * @return Resolved font metrics in logical points.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - CoreText / AppKit NSFont metrics
+   * - Windows: ✅ Fully supported - DirectWrite IDWriteFont metrics
+   * - Linux: ✅ Fully supported - Pango font metrics
+   * - Android: ❌ Not implemented - Returns invalid FontMetrics (`valid == false`)
+   * - iOS: ❌ Not implemented - Returns invalid FontMetrics (`valid == false`)
+   * - OpenHarmony: ❌ Not implemented - Returns invalid FontMetrics (`valid == false`)
+   */
+  static FontMetrics MeasureFontMetrics(const FontMetricsOptions& options);
 
   /**
    * @brief Requests a coalesced asynchronous ViewUpdatingEvent.
@@ -538,6 +944,30 @@ class View : public EventEmitter<ViewEvent>,
   Rectangle GetFrame() const;
 
   /**
+   * @brief Gets the actual measured bounds relative to the root view's
+   * top-left corner.
+   *
+   * Converts this view's native bounds into the coordinate space of its root
+   * view (typically the owning window's content view) in logical points, with
+   * the origin at the root's top-left corner and y growing downwards.
+   *
+   * @return The bounds in root coordinates, or {0, 0, 0, 0} when views are
+   *         unsupported or the native handle is unavailable. For a root view
+   *         itself, returns {0, 0, width, height}.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - AppKit convertRect:toView: with top-left y flip
+   * - Windows: ✅ Fully supported - Win32 MapWindowPoints scaled by window DPI,
+   *   and WinUI 3 TransformToVisual relative to the root Canvas
+   * - Linux: ✅ Fully supported - GTK 4 gtk_widget_compute_bounds / GTK 3
+   *   gtk_widget_translate_coordinates relative to the root GtkFixed
+   * - Android: ❌ Not applicable - Returns {0, 0, 0, 0}
+   * - iOS: ❌ Not applicable - Returns {0, 0, 0, 0}
+   * - OpenHarmony: ⚠️ Accumulates native layout offsets along the parent chain
+   */
+  Rectangle GetBoundsInRoot() const;
+
+  /**
    * @brief Sets the size a Row or Column parent should give this view.
    *
    * A zero width or height means "use the intrinsic size" on that axis.
@@ -693,6 +1123,200 @@ class View : public EventEmitter<ViewEvent>,
   Color GetBackgroundColor() const;
 
   /**
+   * @brief Sets the border colour and stroke width.
+   *
+   * @param color Border colour; a zero alpha hides the border.
+   * @param width Border thickness in logical points; values <= 0 hide the border.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - CALayer borderColor / borderWidth
+   * - Windows: ⚠️ WinUI 3 controls & borders fully supported; Win32 containers draw custom border
+   * - Linux: ✅ Fully supported - CSS border via GtkCssProvider
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ✅ Native ArkUI NODE_BORDER_WIDTH / NODE_BORDER_COLOR
+   */
+  void SetBorder(const Color& color, double width);
+
+  /**
+   * @brief Gets the border colour.
+   * @see SetBorder() for platform availability.
+   */
+  Color GetBorderColor() const;
+
+  /**
+   * @brief Gets the border width in logical points.
+   * @see SetBorder() for platform availability.
+   */
+  double GetBorderWidth() const;
+
+  /**
+   * @brief Sets the corner radius in logical points.
+   *
+   * @param radius Corner radius; values <= 0 restore square corners.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - CALayer cornerRadius
+   * - Windows: ⚠️ WinUI 3 CornerRadius; Win32 containers use SetWindowRgn
+   * - Linux: ✅ Fully supported - CSS border-radius via GtkCssProvider
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ✅ Native ArkUI NODE_BORDER_RADIUS
+   */
+  void SetCornerRadius(double radius);
+
+  /**
+   * @brief Gets the corner radius in logical points.
+   * @see SetCornerRadius() for platform availability.
+   */
+  double GetCornerRadius() const;
+
+  /**
+   * @brief Sets the view opacity, clamped to [0.0, 1.0].
+   *
+   * @param opacity 0.0 is fully transparent; 1.0 is fully opaque (default).
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - NSView alphaValue
+   * - Windows: ✅ Fully supported - WinUI 3 UIElement.Opacity and Win32 WS_EX_LAYERED alpha
+   * - Linux: ✅ Fully supported - gtk_widget_set_opacity
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ✅ Native ArkUI NODE_OPACITY
+   */
+  void SetOpacity(double opacity);
+
+  /**
+   * @brief Gets the view opacity in [0.0, 1.0].
+   * @see SetOpacity() for platform availability.
+   */
+  double GetOpacity() const;
+
+  /**
+   * @brief Sets whether subviews and content are clipped to this view's bounds.
+   *
+   * @param is_clip_to_bounds true to clip to bounds; false by default.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - CALayer masksToBounds
+   * - Windows: ✅ Fully supported - WinUI 3 UIElement.Clip RectangleGeometry and Win32 WS_CLIPCHILDREN
+   * - Linux: ⚠️ GTK 4 gtk_widget_set_overflow; stored only on GTK 3
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ✅ Native ArkUI NODE_CLIP
+   */
+  void SetClipToBounds(bool is_clip_to_bounds);
+
+  /**
+   * @brief Checks if subviews and content are clipped to bounds.
+   * @see SetClipToBounds() for platform availability.
+   */
+  bool IsClipToBounds() const;
+
+  /**
+   * @brief Sets whether this view participates in pointer hit testing.
+   *
+   * When false, pointer events pass through to underlying views.
+   *
+   * @param is_hit_test_visible true by default.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - NSView hitTest: pass-through and event monitor filtering
+   * - Windows: ✅ Fully supported - WinUI 3 UIElement.IsHitTestVisible and Win32 WM_NCHITTEST HTTRANSPARENT
+   * - Linux: ⚠️ GTK 4 gtk_widget_set_can_target; event filtering on GTK 3
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ✅ Native ArkUI NODE_HIT_TEST_BEHAVIOR
+   */
+  void SetHitTestVisible(bool is_hit_test_visible);
+
+  /**
+   * @brief Checks if this view participates in pointer hit testing.
+   * @see SetHitTestVisible() for platform availability.
+   */
+  bool IsHitTestVisible() const;
+
+  /**
+   * @brief Sets whether this view receives hover events while its owning
+   * application or window is inactive.
+   *
+   * Useful for non-activating floating windows (Window::SetNonActivating(true))
+   * that need ViewPointerEventKind::Enter, Leave, and Move while the app is
+   * in the background.
+   *
+   * @param is_inactive_hover_enabled true to track hover even when inactive;
+   *        false by default.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - NSTrackingArea with NSTrackingActiveAlways
+   * - Windows: ✅ Fully supported - Win32/WinUI 3 deliver hover to inactive windows natively
+   * - Linux: ✅ Fully supported - GTK motion controllers deliver hover to inactive windows natively
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ⚠️ Stored only
+   */
+  void SetInactiveHoverEnabled(bool is_inactive_hover_enabled);
+
+  /**
+   * @brief Checks if this view tracks hover events while inactive.
+   * @see SetInactiveHoverEnabled() for platform availability.
+   */
+  bool IsInactiveHoverEnabled() const;
+
+  /**
+   * @brief Applies a drop shadow to this view.
+   *
+   * @param color Shadow colour (alpha controls shadow opacity).
+   * @param radius Blur radius in logical points (>= 0).
+   * @param offset_x Horizontal shadow offset in logical points.
+   * @param offset_y Vertical shadow offset in logical points (positive downwards).
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - CALayer shadowColor / shadowOpacity / shadowRadius / shadowOffset
+   * - Windows: ⚠️ WinUI 3 ThemeShadow elevation; stored only on Win32 child HWNDs
+   * - Linux: ✅ Fully supported - CSS box-shadow via GtkCssProvider
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ⚠️ Stored only
+   */
+  void SetShadow(const Color& color, double radius, double offset_x, double offset_y);
+
+  /**
+   * @brief Removes any drop shadow applied by SetShadow().
+   * @see SetShadow() for platform availability.
+   */
+  void ClearShadow();
+
+  /**
+   * @brief Checks if this view currently has a shadow configured.
+   * @see SetShadow() for platform availability.
+   */
+  bool HasShadow() const;
+
+  /**
+   * @brief Applies a 2D scale and rotation transform centred on the view.
+   *
+   * @param scale_x Horizontal scale factor (1.0 = unscaled).
+   * @param scale_y Vertical scale factor (1.0 = unscaled).
+   * @param rotation_degrees Clockwise rotation in degrees.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - CALayer CATransform3D around view centre
+   * - Windows: ⚠️ WinUI 3 CompositeTransform; stored only on Win32 child HWNDs
+   * - Linux: ⚠️ GTK 4 CSS transform; stored only on GTK 3
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ✅ Native ArkUI NODE_SCALE / NODE_ROTATE
+   */
+  void SetTransform(double scale_x, double scale_y, double rotation_degrees);
+
+  /**
+   * @brief Resets the view transform to identity (scale 1, 1; rotation 0).
+   * @see SetTransform() for platform availability.
+   */
+  void ResetTransform();
+
+  /**
    * @brief Sets the tooltip shown when the pointer rests on the view.
    *
    * @param tooltip The text, or std::nullopt for none.
@@ -715,6 +1339,35 @@ class View : public EventEmitter<ViewEvent>,
    * @return The text set by SetTooltip(), or std::nullopt.
    */
   std::optional<std::string> GetTooltip() const;
+
+  /**
+   * @brief Sets the mouse cursor shown while the pointer is over this view.
+   *
+   * Pass ViewCursor::Inherit to clear this view's cursor override and fall back
+   * to the nearest ancestor view's cursor (or the platform default). Moving
+   * between nested views activates the innermost non-Inherit cursor; hiding,
+   * detaching, or destroying a view or closing its window invalidates cursor
+   * regions so no stale cursor override remains.
+   *
+   * @param cursor The cursor shape to display over this view.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - AppKit cursor rects and cursorUpdate tracking
+   * - Windows: ✅ Fully supported - Win32 WM_SETCURSOR and WinUI 3 ProtectedCursor
+   * - Linux: ✅ Fully supported - GTK 4 widget cursor and GTK 3 GdkWindow cursor
+   * - Android: ❌ Not applicable - Views are unsupported
+   * - iOS: ❌ Not applicable - Views are unsupported
+   * - OpenHarmony: ❌ Not applicable - Stored only without changing the pointer cursor
+   */
+  void SetCursor(ViewCursor cursor);
+
+  /**
+   * @brief Gets the mouse cursor configured on this view.
+   *
+   * @return The cursor set by SetCursor(), or ViewCursor::Inherit by default.
+   * @see SetCursor() for platform availability.
+   */
+  ViewCursor GetCursor() const;
 
   /**
    * @brief Sets the accessible name announced by assistive technologies.
@@ -883,6 +1536,121 @@ class Label : public View {
    * @return The alignment set by SetTextAlignment().
    */
   TextAlignment GetTextAlignment() const;
+
+  /**
+   * @brief Sets the maximum number of lines displayed.
+   *
+   * @param limit Maximum line count; values <= 0 allow unlimited lines (default).
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - NSTextField maximumNumberOfLines
+   * - Windows: ⚠️ WinUI 3 TextBlock.MaxLines; stored only on Win32 STATIC
+   * - Linux: ✅ Fully supported - gtk_label_set_lines
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ✅ Native ArkUI NODE_TEXT_MAX_LINES
+   */
+  void SetLineLimit(int limit);
+
+  /**
+   * @brief Gets the maximum line count (0 means unlimited).
+   * @see SetLineLimit() for platform availability.
+   */
+  int GetLineLimit() const;
+
+  /**
+   * @brief Sets a fixed line height before additional line spacing.
+   *
+   * @param height Height in logical points. Zero restores natural line height.
+   * Negative or non-finite values are ignored. The default is zero.
+   *
+   * A small height may cause glyphs to overlap or be clipped. This setting
+   * affects the label, not independent calls to View::MeasureText.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fixed minimum and maximum paragraph line heights
+   * - Windows: ⚠️ WinUI 3 baseline distance after the first line. Stored only on Win32
+   * - Linux: ⚠️ Requires Pango 1.50 or newer. Stored only on older versions
+   * - Android: ⚠️ No-op - Views are unsupported
+   * - iOS: ⚠️ No-op - Views are unsupported
+   * - OpenHarmony: ⚠️ Stored only
+   */
+  void SetLineHeight(double height);
+
+  /**
+   * @brief Gets the requested line height, or zero for automatic sizing.
+   * @see SetLineHeight() for platform availability.
+   */
+  double GetLineHeight() const;
+
+  /**
+   * @brief Sets additional vertical spacing between lines in logical points.
+   *
+   * @param spacing Extra line spacing in logical points (0.0 by default).
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - NSParagraphStyle lineSpacing
+   * - Windows: ⚠️ WinUI 3 TextBlock.LineHeight; stored only on Win32 STATIC
+   * - Linux: ⚠️ Stored and applied when supported by Pango/GTK
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ⚠️ Stored only
+   */
+  void SetLineSpacing(double spacing);
+
+  /**
+   * @brief Gets the additional line spacing in logical points.
+   * @see SetLineSpacing() for platform availability.
+   */
+  double GetLineSpacing() const;
+
+  /**
+   * @brief Sets additional horizontal character spacing (tracking) in logical points.
+   *
+   * @param tracking Character spacing in logical points (0.0 by default).
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - NSKernAttributeName
+   * - Windows: ⚠️ WinUI 3 TextBlock.CharacterSpacing; stored only on Win32 STATIC
+   * - Linux: ✅ Fully supported - Pango letter-spacing attribute
+   * - Android: ⚠️ Stored only - Views are unsupported
+   * - iOS: ⚠️ Stored only - Views are unsupported
+   * - OpenHarmony: ✅ Native ArkUI NODE_TEXT_LETTER_SPACING
+   */
+  void SetTracking(double tracking);
+
+  /**
+   * @brief Gets the character spacing (tracking) in logical points.
+   * @see SetTracking() for platform availability.
+   */
+  double GetTracking() const;
+
+  /**
+   * @brief Displays rich multi-styled text composed from sequential runs.
+   *
+   * Replaces the label's content with the concatenation of @p runs, applying
+   * each run's font, colour, decoration, and tracking attributes. Passing an
+   * empty list clears the rich runs and sets empty text.
+   *
+   * @param runs Styled text segments in display order.
+   *
+   * @note Platform availability:
+   * - macOS: ✅ Fully supported - NSAttributedString on NSTextField
+   * - Windows: ⚠️ WinUI 3 TextBlock.Inlines() fully supported; Win32 STATIC
+   *   displays concatenated plain text
+   * - Linux: ✅ Fully supported - PangoAttrList on GtkLabel
+   * - Android: ❌ Not applicable - Views are unsupported
+   * - iOS: ❌ Not applicable - Views are unsupported
+   * - OpenHarmony: ⚠️ Concatenated plain text via NODE_TEXT_CONTENT
+   */
+  void SetTextRuns(const std::vector<TextRun>& runs);
+
+  /**
+   * @brief Clears any rich text runs applied by SetTextRuns(), restoring plain
+   * label text rendering.
+   * @see SetTextRuns() for platform availability.
+   */
+  void ClearTextRuns();
 };
 
 /**
@@ -1177,6 +1945,90 @@ class TextField : public View {
    * - OpenHarmony: ❌ Always false.
    */
   bool IsComposing() const;
+};
+
+/**
+ * @brief A wrapping, scrolling plain-text editor. Tab and Shift+Tab navigate
+ * focus and Escape stays available to the host. Use SetAccessibilityLabel
+ * for the spoken name and SetAccessibilityIdentifier for automation.
+ *
+ * @code
+ * auto editor = std::make_shared<TextView>("Notes");
+ * editor->SetSubmitMode(TextViewSubmitMode::CommandReturn);
+ * editor->Focus();
+ * editor->SelectAll();
+ * @endcode
+ *
+ * @note Platform availability:
+ * - macOS: ✅ NSTextView in a scrolling document.
+ * - Windows: ⚠️ WinUI 3 TextBox or multiline EDIT with native line spacing.
+ *   Classic EDIT uses system selection colors and lacks automation identifiers.
+ * - Linux: ✅ GtkTextView with GTK 4. GTK 3 uses native line spacing.
+ * - Android: ❌ No editor.
+ * - iOS: ❌ No editor.
+ * - OpenHarmony: ❌ No editor.
+ */
+class TextView : public View {
+ public:
+  /** @brief Creates a multiline editor with initial UTF-8 text. */
+  explicit TextView(const std::string& text = "");
+  ~TextView() override;
+  TextView(const TextView&) = delete;
+  TextView& operator=(const TextView&) = delete;
+  TextView(TextView&&) = delete;
+  TextView& operator=(TextView&&) = delete;
+
+  /** @brief Replaces the document without emitting a user edit. */
+  void SetText(const std::string& text);
+  /** @brief Returns the UTF-8 document. */
+  std::string GetText() const;
+  /** @brief Sets whether typing and pasting are allowed. */
+  void SetEditable(bool is_editable);
+  /** @brief Returns whether typing and pasting are allowed. */
+  bool IsEditable() const;
+  /** @brief Sets whether read-only text can be focused and selected. */
+  void SetSelectable(bool is_selectable);
+  /** @brief Returns whether read-only text can be focused and selected. */
+  bool IsSelectable() const;
+  /** @brief Sets the font size in logical pixels, greater than zero. */
+  void SetFontSize(double font_size);
+  /** @brief Returns the font size in logical pixels, greater than zero. */
+  double GetFontSize() const;
+  /** @brief Sets the line height in logical pixels, zero for natural spacing. */
+  void SetLineHeight(double line_height);
+  /** @brief Returns the line height in logical pixels, zero for natural spacing. */
+  double GetLineHeight() const;
+  /** @brief Sets the selection background color. */
+  void SetSelectionColor(Color selection_color);
+  /** @brief Returns the selection background color. */
+  Color GetSelectionColor() const;
+  /** @brief Sets the hint, hidden during composition. */
+  void SetPlaceholder(const std::optional<std::string>& placeholder);
+  /** @brief Returns the hint, hidden during composition. */
+  std::optional<std::string> GetPlaceholder() const;
+  /** @brief Sets the hint text color. */
+  void SetPlaceholderColor(Color placeholder_color);
+  /** @brief Returns the hint text color. */
+  Color GetPlaceholderColor() const;
+  /** @brief Sets whether the hint wraps or truncates to one line. */
+  void SetPlaceholderWrapped(bool is_placeholder_wrapped);
+  /** @brief Returns whether the hint wraps or truncates to one line. */
+  bool IsPlaceholderWrapped() const;
+  /** @brief Sets which Return shortcut submits outside IME composition. */
+  void SetSubmitMode(TextViewSubmitMode submit_mode);
+  /** @brief Returns which Return shortcut submits outside IME composition. */
+  TextViewSubmitMode GetSubmitMode() const;
+  /** @brief Sets the automation identifier, independent of the accessibility label. */
+  void SetAccessibilityIdentifier(const std::optional<std::string>& accessibility_identifier);
+  /** @brief Returns the automation identifier, independent of the accessibility label. */
+  std::optional<std::string> GetAccessibilityIdentifier() const;
+
+  /** @brief Returns false when the input method has no marked text. */
+  bool IsComposing() const;
+  /** @brief Selects all text when selectable, including in read-only mode. */
+  void SelectAll();
+  /** @brief Returns the laid-out content height in logical pixels. */
+  double GetContentHeight() const;
 };
 
 /**

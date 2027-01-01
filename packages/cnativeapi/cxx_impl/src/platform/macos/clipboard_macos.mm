@@ -1,7 +1,11 @@
 #import <Cocoa/Cocoa.h>
 
+#include <atomic>
+
 #include "../../clipboard_impl.h"
+#include "../../foundation/log.h"
 #include "drag_drop_utils_macos.h"
+#include "image_macos.h"
 #include "string_utils_macos.h"
 
 namespace nativeapi {
@@ -15,90 +19,70 @@ bool Has(NSPasteboard* board, NSPasteboardType type) {
   return [board availableTypeFromArray:@[ type ]] != nil;
 }
 
-}  // namespace
-
-struct Clipboard::Impl::Platform {
-  explicit Platform(Impl* impl) : impl(impl) {}
-  Impl* impl;
-  NSTimer* timer = nil;
-  NSInteger revision = 0;
-};
-
-Clipboard::Impl::Impl(Clipboard* owner)
-    : owner(owner), platform(std::make_unique<Platform>(this)) {}
-Clipboard::Impl::~Impl() {
-  Stop();
-}
-bool Clipboard::IsSupported() {
-  return true;
-}
-bool Clipboard::IsChangeMonitoringSupported() {
-  return true;
+bool ReadStringType(NSPasteboard* board, NSPasteboardType type, std::optional<std::string>& out) {
+  if (!Has(board, type)) {
+    return true;
+  }
+  NSString* value = [board stringForType:type];
+  if (value && value.UTF8String) {
+    out = std::string(value.UTF8String, [value lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
+    return true;
+  }
+  return false;
 }
 
-void Clipboard::Impl::Read(unsigned mask, std::function<void(bool, ClipboardData)> callback) {
-  const NSInteger revision = [NSPasteboard generalPasteboard].changeCount;
-  RunOnMainThread([mask, revision, callback = std::move(callback)] {
-    @autoreleasepool {
-      ClipboardData data;
-      bool ok = true;
-      @try {
-        NSPasteboard* board = [NSPasteboard generalPasteboard];
-
-        if ((mask & Bit(ClipboardReadFormat::Text)) && Has(board, NSPasteboardTypeString)) {
-          NSString* text = [board stringForType:NSPasteboardTypeString];
-          if (text && text.UTF8String)
-            data.text = std::string(text.UTF8String,
-                                    [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
-          else
-            ok = false;
-        }
-        if ((mask & Bit(ClipboardReadFormat::Html)) && Has(board, NSPasteboardTypeHTML)) {
-          NSString* html = [board stringForType:NSPasteboardTypeHTML];
-          if (html && html.UTF8String)
-            data.html = std::string(html.UTF8String,
-                                    [html lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
-          else
-            ok = false;
-        }
-        if ((mask & Bit(ClipboardReadFormat::Rtf)) && Has(board, NSPasteboardTypeRTF)) {
-          NSString* rtf = [board stringForType:NSPasteboardTypeRTF];
-          if (rtf && rtf.UTF8String)
-            data.rtf = std::string(rtf.UTF8String,
-                                   [rtf lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
-          else
-            ok = false;
-        }
-        if ((mask & Bit(ClipboardReadFormat::Image)) && BoardHasImage(board)) {
-          NSImage* image = [[NSImage alloc] initWithPasteboard:board];
-          NSBitmapImageRep* rep = [NSBitmapImageRep imageRepWithData:[image TIFFRepresentation]];
-          NSData* png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
-          if (png)
-            data.image = Image::FromBase64(ToStdString([png base64EncodedStringWithOptions:0]));
-          if (!data.image)
-            ok = false;
-          ReleaseIfManual(image);
-        }
-        if (mask & Bit(ClipboardReadFormat::FilePaths)) {
-          NSArray* urls = [board readObjectsForClasses:@[ [NSURL class] ]
-                                               options:@{
-                                                 NSPasteboardURLReadingFileURLsOnlyKey : @YES
-                                               }];
-          for (NSURL* url in urls)
-            if (url.isFileURL && (!url.host.length ||
-                                  [url.host caseInsensitiveCompare:@"localhost"] == NSOrderedSame))
-              data.file_paths.push_back(ToStdString(url.path));
-        }
-        ok = ok && revision == board.changeCount && clipboard_internal::ValidData(data);
-      } @catch (NSException*) {
-        ok = false;
-      }
-      callback(ok, ok ? std::move(data) : ClipboardData{});
+bool ReadBoardData(NSPasteboard* board, unsigned mask, ClipboardData& data) {
+  bool ok = true;
+  if (mask & clipboard_internal::FormatBit(ClipboardReadFormat::Text)) {
+    ok = ReadStringType(board, NSPasteboardTypeString, data.text) && ok;
+  }
+  if (mask & clipboard_internal::FormatBit(ClipboardReadFormat::Html)) {
+    ok = ReadStringType(board, NSPasteboardTypeHTML, data.html) && ok;
+  }
+  if (mask & clipboard_internal::FormatBit(ClipboardReadFormat::Rtf)) {
+    ok = ReadStringType(board, NSPasteboardTypeRTF, data.rtf) && ok;
+  }
+  if ((mask & clipboard_internal::FormatBit(ClipboardReadFormat::Image)) && BoardHasImage(board)) {
+    NSImage* image = [[NSImage alloc] initWithPasteboard:board];
+    if (image) {
+      data.image = CreateImageFromNSImage(image, "PNG");
     }
-  });
+    if (!data.image) {
+      ok = false;
+    }
+    ReleaseIfManual(image);
+  }
+  if (mask & clipboard_internal::FormatBit(ClipboardReadFormat::FilePaths)) {
+    NSArray* urls = [board readObjectsForClasses:@[ [NSURL class] ]
+                                         options:@{
+                                           NSPasteboardURLReadingFileURLsOnlyKey : @YES
+                                         }];
+    for (NSURL* url in urls) {
+      if (url.isFileURL &&
+          (!url.host.length || [url.host caseInsensitiveCompare:@"localhost"] == NSOrderedSame)) {
+        data.file_paths.push_back(ToStdString(url.path));
+      }
+    }
+  }
+  return ok;
 }
 
-bool Clipboard::Impl::Write(const ClipboardData& data) {
+bool ReadBoardCustomFormatBase64(NSPasteboard* board,
+                                 const std::string& format,
+                                 std::optional<std::string>& result) {
+  NSPasteboardType type = ToNSString(format);
+  if (!Has(board, type)) {
+    return true;
+  }
+  NSData* data = [board dataForType:type];
+  if (!data) {
+    return false;
+  }
+  result = clipboard_internal::Base64(static_cast<const unsigned char*>(data.bytes), data.length);
+  return true;
+}
+
+bool WriteBoardData(NSPasteboard* board, const ClipboardData& data) {
   @autoreleasepool {
     @try {
       // Prepare all native objects before clearing the old clipboard.
@@ -113,90 +97,67 @@ bool Clipboard::Impl::Write(const ClipboardData& data) {
         if (data.rtf)
           ok = [item setString:ToNSString(*data.rtf) forType:NSPasteboardTypeRTF] && ok;
         if (data.image) {
-          auto bytes = clipboard_internal::DecodeBase64(data.image->ToBase64());
-          if (bytes.empty())
+          NSData* png = EncodeImageToPngData(*data.image);
+          if (!png || png.length == 0)
             ok = false;
           else
-            ok = [item setData:[NSData dataWithBytes:bytes.data() length:bytes.size()]
-                       forType:NSPasteboardTypePNG] &&
-                 ok;
+            ok = [item setData:png forType:NSPasteboardTypePNG] && ok;
         }
-        if (ok)
-          [items addObject:item];
+        if (ok) [items addObject:item];
         ReleaseIfManual(item);
-        if (!ok)
-          return false;
+        if (!ok) return false;
       }
       for (const auto& path : data.file_paths) {
         NSURL* url = [NSURL fileURLWithPath:ToNSString(path)];
-        if (!url)
-          return false;
+        if (!url) return false;
         // NSURL writes a separate native item for each file.
         [items addObject:url];
       }
-      NSPasteboard* board = [NSPasteboard generalPasteboard];
       [board clearContents];
-      return items.count == 0 || [board writeObjects:items];
-    } @catch (NSException*) {
+      if (items.count == 0) {
+        return true;
+      }
+      if (![board writeObjects:items]) {
+        NATIVEAPI_LOG_WARN("Clipboard", "NSPasteboard writeObjects failed");
+        return false;
+      }
+      return true;
+    } @catch (NSException* exception) {
+      NATIVEAPI_LOG_ERROR("Clipboard", "Exception writing pasteboard: "
+                                           << (exception.reason ? [exception.reason UTF8String]
+                                                                : "unknown"));
       return false;
     }
   }
 }
 
-void Clipboard::Impl::ReadCustomFormatBase64(
-    const std::string& format,
-    std::function<void(bool, std::optional<std::string>)> callback) {
-  const NSInteger revision = [NSPasteboard generalPasteboard].changeCount;
-  RunOnMainThread([format, revision, callback = std::move(callback)] {
-    @autoreleasepool {
-      std::optional<std::string> result;
-      bool ok = true;
-      @try {
-        NSPasteboard* board = [NSPasteboard generalPasteboard];
-        NSPasteboardType type = ToNSString(format);
-        if (Has(board, type)) {
-          NSData* data = [board dataForType:type];
-          if (data) {
-            result = clipboard_internal::Base64(static_cast<const unsigned char*>(data.bytes),
-                                                data.length);
-          } else {
-            ok = false;
-          }
-        }
-        ok = ok && revision == board.changeCount;
-      } @catch (NSException*) {
-        ok = false;
-      }
-      callback(ok, ok ? std::move(result) : std::nullopt);
-    }
-  });
-}
-
-bool Clipboard::Impl::WriteCustomFormatBase64(const std::string& format,
-                                              const std::string& base64_data) {
+bool WriteBoardCustomFormatBase64(NSPasteboard* board,
+                                  const std::string& format,
+                                  const std::string& base64_data) {
   @autoreleasepool {
     @try {
       auto bytes = clipboard_internal::DecodeBase64(base64_data);
-      if (bytes.empty() && !base64_data.empty())
-        return false;
-      NSPasteboard* board = [NSPasteboard generalPasteboard];
+      if (bytes.empty() && !base64_data.empty()) return false;
       NSPasteboardType type = ToNSString(format);
       NSData* data = [NSData dataWithBytes:bytes.data() length:bytes.size()];
       [board clearContents];
-      return [board setData:data forType:type] == YES;
-    } @catch (NSException*) {
+      if ([board setData:data forType:type] != YES) {
+        NATIVEAPI_LOG_WARN("Clipboard", "NSPasteboard setData failed for format '" << format << "'");
+        return false;
+      }
+      return true;
+    } @catch (NSException* exception) {
+      NATIVEAPI_LOG_ERROR("Clipboard",
+                          "Exception writing custom pasteboard format '"
+                              << format << "': "
+                              << (exception.reason ? [exception.reason UTF8String] : "unknown"));
       return false;
     }
   }
 }
 
-int64_t Clipboard::Impl::GetChangeCount() const {
-  return static_cast<int64_t>([NSPasteboard generalPasteboard].changeCount);
-}
-
-bool Clipboard::Impl::IsConcealed() const {
+bool IsBoardConcealed(NSPasteboard* board) {
   @autoreleasepool {
-    NSPasteboard* board = [NSPasteboard generalPasteboard];
     NSArray<NSPasteboardType>* markers = @[
       @"org.nspasteboard.ConcealedType",
       @"org.nspasteboard.AutoGeneratedType",
@@ -206,9 +167,8 @@ bool Clipboard::Impl::IsConcealed() const {
   }
 }
 
-bool Clipboard::Impl::HasFormat(ClipboardReadFormat format) const {
+bool BoardHasFormat(NSPasteboard* board, ClipboardReadFormat format) {
   @autoreleasepool {
-    NSPasteboard* board = [NSPasteboard generalPasteboard];
     switch (format) {
       case ClipboardReadFormat::Text:
         return Has(board, NSPasteboardTypeString);
@@ -226,16 +186,109 @@ bool Clipboard::Impl::HasFormat(ClipboardReadFormat format) const {
   }
 }
 
-bool Clipboard::Impl::HasCustomFormat(const std::string& format) const {
+bool BoardHasCustomFormat(NSPasteboard* board, const std::string& format) {
   @autoreleasepool {
-    NSPasteboard* board = [NSPasteboard generalPasteboard];
     return Has(board, ToNSString(format));
   }
 }
 
+#if __has_feature(objc_arc)
+void StopPollTimer(NSTimer* __strong& timer) {
+#else
+void StopPollTimer(NSTimer*& timer) {
+#endif
+  if (timer) {
+    [timer invalidate];
+    ReleaseIfManual(timer);
+    timer = nil;
+  }
+}
+
+}  // namespace
+
+struct Clipboard::Impl::Platform {
+  explicit Platform(Impl* impl) : impl(impl) {}
+  Impl* impl;
+  NSTimer* timer = nil;
+  NSInteger revision = 0;
+};
+
+Clipboard::Impl::Impl(Clipboard* owner)
+    : owner(owner), platform(std::make_unique<Platform>(this)) {}
+Clipboard::Impl::~Impl() { Stop(); }
+bool Clipboard::IsSupported() { return true; }
+bool Clipboard::IsChangeMonitoringSupported() { return true; }
+
+void Clipboard::Impl::Read(unsigned mask, std::function<void(bool, ClipboardData)> callback) {
+  const NSInteger revision = [NSPasteboard generalPasteboard].changeCount;
+  RunOnMainThread([mask, revision, callback = std::move(callback)] {
+    @autoreleasepool {
+      ClipboardData data;
+      bool ok = false;
+      @try {
+        NSPasteboard* board = [NSPasteboard generalPasteboard];
+        ok = ReadBoardData(board, mask, data) && revision == board.changeCount &&
+             clipboard_internal::ValidData(data);
+      } @catch (NSException* exception) {
+        NATIVEAPI_LOG_ERROR("Clipboard", "Exception reading pasteboard: "
+                                             << (exception.reason ? [exception.reason UTF8String]
+                                                                  : "unknown"));
+        ok = false;
+      }
+      callback(ok, ok ? std::move(data) : ClipboardData{});
+    }
+  });
+}
+
+bool Clipboard::Impl::Write(const ClipboardData& data) {
+  return WriteBoardData([NSPasteboard generalPasteboard], data);
+}
+
+void Clipboard::Impl::ReadCustomFormatBase64(
+    const std::string& format,
+    std::function<void(bool, std::optional<std::string>)> callback) {
+  const NSInteger revision = [NSPasteboard generalPasteboard].changeCount;
+  RunOnMainThread([format, revision, callback = std::move(callback)] {
+    @autoreleasepool {
+      std::optional<std::string> result;
+      bool ok = false;
+      @try {
+        NSPasteboard* board = [NSPasteboard generalPasteboard];
+        ok = ReadBoardCustomFormatBase64(board, format, result) && revision == board.changeCount;
+      } @catch (NSException* exception) {
+        NATIVEAPI_LOG_ERROR("Clipboard", "Exception reading pasteboard: "
+                                             << (exception.reason ? [exception.reason UTF8String]
+                                                                  : "unknown"));
+        ok = false;
+      }
+      callback(ok, ok ? std::move(result) : std::nullopt);
+    }
+  });
+}
+
+bool Clipboard::Impl::WriteCustomFormatBase64(const std::string& format,
+                                              const std::string& base64_data) {
+  return WriteBoardCustomFormatBase64([NSPasteboard generalPasteboard], format, base64_data);
+}
+
+int64_t Clipboard::Impl::GetChangeCount() const {
+  return static_cast<int64_t>([NSPasteboard generalPasteboard].changeCount);
+}
+
+bool Clipboard::Impl::IsConcealed() const {
+  return IsBoardConcealed([NSPasteboard generalPasteboard]);
+}
+
+bool Clipboard::Impl::HasFormat(ClipboardReadFormat format) const {
+  return BoardHasFormat([NSPasteboard generalPasteboard], format);
+}
+
+bool Clipboard::Impl::HasCustomFormat(const std::string& format) const {
+  return BoardHasCustomFormat([NSPasteboard generalPasteboard], format);
+}
+
 bool Clipboard::Impl::Start() {
-  if (platform->timer)
-    return true;
+  if (platform->timer) return true;
   platform->revision = [NSPasteboard generalPasteboard].changeCount;
   auto* state = platform.get();
   platform->timer = RetainIfManual([NSTimer
@@ -253,11 +306,200 @@ bool Clipboard::Impl::Start() {
 }
 
 void Clipboard::Impl::Stop() {
-  if (platform->timer) {
-    [platform->timer invalidate];
-    ReleaseIfManual(platform->timer);
-    platform->timer = nil;
+  StopPollTimer(platform->timer);
+  monitoring = false;
+}
+
+// ---------------------------------------------------------------------------
+// ClipboardScope (macOS NSPasteboard)
+// ---------------------------------------------------------------------------
+
+struct ClipboardScope::Impl::Platform {
+  Impl* impl = nullptr;
+  NSPasteboard* board = nil;
+  std::string name;
+  bool is_unique = false;
+  bool released = false;
+  std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
+  NSTimer* timer = nil;
+  NSInteger revision = 0;
+};
+
+ClipboardScope::Impl::Impl() : platform(std::make_unique<Platform>()) { platform->impl = this; }
+ClipboardScope::Impl::~Impl() { Release(); }
+bool ClipboardScope::IsSupported() { return true; }
+
+std::unique_ptr<ClipboardScope::Impl> ClipboardScope::Impl::CreateUnique() {
+  @autoreleasepool {
+    @try {
+      NSPasteboard* board = [NSPasteboard pasteboardWithUniqueName];
+      if (!board) return nullptr;
+      auto impl = std::make_unique<ClipboardScope::Impl>();
+      impl->platform->board = RetainIfManual(board);
+      impl->platform->name = ToStdString(board.name);
+      impl->platform->is_unique = true;
+      return impl;
+    } @catch (NSException* exception) {
+      NATIVEAPI_LOG_ERROR("Clipboard", "Exception creating unique pasteboard: "
+                                           << (exception.reason ? [exception.reason UTF8String]
+                                                                : "unknown"));
+      return nullptr;
+    }
   }
+}
+
+std::unique_ptr<ClipboardScope::Impl> ClipboardScope::Impl::FromName(const std::string& name) {
+  @autoreleasepool {
+    @try {
+      NSString* ns_name = ToNSString(name);
+      if (!ns_name || [ns_name isEqualToString:NSPasteboardNameGeneral]) return nullptr;
+      NSPasteboard* board = [NSPasteboard pasteboardWithName:ns_name];
+      if (!board || board == [NSPasteboard generalPasteboard]) return nullptr;
+      auto impl = std::make_unique<ClipboardScope::Impl>();
+      impl->platform->board = RetainIfManual(board);
+      impl->platform->name = name;
+      impl->platform->is_unique = false;
+      return impl;
+    } @catch (NSException* exception) {
+      NATIVEAPI_LOG_ERROR("Clipboard", "Exception opening named pasteboard '"
+                                           << name << "': "
+                                           << (exception.reason ? [exception.reason UTF8String]
+                                                                : "unknown"));
+      return nullptr;
+    }
+  }
+}
+
+std::string ClipboardScope::Impl::GetName() const {
+  return platform->released ? std::string{} : platform->name;
+}
+
+bool ClipboardScope::Impl::IsUnique() const { return platform->is_unique; }
+bool ClipboardScope::Impl::IsReleased() const { return platform->released || !platform->board; }
+
+void ClipboardScope::Impl::Release() {
+  if (platform->released) return;
+  Stop();
+  platform->alive->store(false);
+  platform->released = true;
+  platform->name.clear();
+  if (platform->board) {
+    @autoreleasepool {
+      if (platform->is_unique) [platform->board releaseGlobally];
+      ReleaseIfManual(platform->board);
+    }
+    platform->board = nil;
+  }
+}
+
+void ClipboardScope::Impl::Read(unsigned mask, std::function<void(bool, ClipboardData)> callback) {
+  if (IsReleased()) {
+    RunOnMainThread([callback = std::move(callback)] { callback(false, ClipboardData{}); });
+    return;
+  }
+  NSPasteboard* board = RetainIfManual(platform->board);
+  const NSInteger revision = board.changeCount;
+  auto alive = platform->alive;
+  RunOnMainThread([board, mask, revision, alive = std::move(alive),
+                   callback = std::move(callback)] {
+    @autoreleasepool {
+      ClipboardData data;
+      bool ok = alive->load();
+      if (ok) {
+        @try {
+          ok = ReadBoardData(board, mask, data) && revision == board.changeCount &&
+               clipboard_internal::ValidData(data);
+        } @catch (NSException* exception) {
+          NATIVEAPI_LOG_ERROR("Clipboard", "Exception reading isolated pasteboard: "
+                                               << (exception.reason ? [exception.reason UTF8String]
+                                                                    : "unknown"));
+          ok = false;
+        }
+      }
+      ReleaseIfManual(board);
+      callback(ok, ok ? std::move(data) : ClipboardData{});
+    }
+  });
+}
+
+void ClipboardScope::Impl::ReadCustomFormatBase64(
+    const std::string& format,
+    std::function<void(bool, std::optional<std::string>)> callback) {
+  if (IsReleased()) {
+    RunOnMainThread([callback = std::move(callback)] { callback(false, std::nullopt); });
+    return;
+  }
+  NSPasteboard* board = RetainIfManual(platform->board);
+  const NSInteger revision = board.changeCount;
+  auto alive = platform->alive;
+  RunOnMainThread([board, format, revision, alive = std::move(alive),
+                   callback = std::move(callback)] {
+    @autoreleasepool {
+      std::optional<std::string> result;
+      bool ok = alive->load();
+      if (ok) {
+        @try {
+          ok = ReadBoardCustomFormatBase64(board, format, result) && revision == board.changeCount;
+        } @catch (NSException* exception) {
+          NATIVEAPI_LOG_ERROR("Clipboard", "Exception reading isolated pasteboard: "
+                                               << (exception.reason ? [exception.reason UTF8String]
+                                                                    : "unknown"));
+          ok = false;
+        }
+      }
+      ReleaseIfManual(board);
+      callback(ok, ok ? std::move(result) : std::nullopt);
+    }
+  });
+}
+
+bool ClipboardScope::Impl::Write(const ClipboardData& data) {
+  return !IsReleased() && WriteBoardData(platform->board, data);
+}
+
+bool ClipboardScope::Impl::WriteCustomFormatBase64(const std::string& format,
+                                                   const std::string& base64_data) {
+  return !IsReleased() && WriteBoardCustomFormatBase64(platform->board, format, base64_data);
+}
+
+int64_t ClipboardScope::Impl::GetChangeCount() const {
+  return IsReleased() ? 0 : static_cast<int64_t>(platform->board.changeCount);
+}
+
+bool ClipboardScope::Impl::IsConcealed() const {
+  return !IsReleased() && IsBoardConcealed(platform->board);
+}
+
+bool ClipboardScope::Impl::HasFormat(ClipboardReadFormat format) const {
+  return !IsReleased() && BoardHasFormat(platform->board, format);
+}
+
+bool ClipboardScope::Impl::HasCustomFormat(const std::string& format) const {
+  return !IsReleased() && BoardHasCustomFormat(platform->board, format);
+}
+
+bool ClipboardScope::Impl::Start() {
+  if (IsReleased()) return false;
+  if (platform->timer) return true;
+  platform->revision = platform->board.changeCount;
+  auto* state = platform.get();
+  platform->timer = RetainIfManual([NSTimer
+      timerWithTimeInterval:0.1
+                    repeats:YES
+                      block:^(NSTimer*) {
+                        if (state->released || !state->board) return;
+                        const NSInteger revision = state->board.changeCount;
+                        if (state->revision != revision) {
+                          state->revision = revision;
+                          state->impl->Changed();
+                        }
+                      }]);
+  [[NSRunLoop mainRunLoop] addTimer:platform->timer forMode:NSRunLoopCommonModes];
+  return platform->timer != nil;
+}
+
+void ClipboardScope::Impl::Stop() {
+  StopPollTimer(platform->timer);
   monitoring = false;
 }
 

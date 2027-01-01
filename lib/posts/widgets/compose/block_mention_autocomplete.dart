@@ -238,7 +238,9 @@ class BlockMentionAutocomplete {
           ),
         ),
         child: Material(
-          elevation: 6,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           clipBehavior: Clip.antiAlias,
           color: theme.colorScheme.surfaceContainerHigh,

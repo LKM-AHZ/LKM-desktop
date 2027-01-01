@@ -29,10 +29,38 @@ extern "C" {
 #endif
 
 typedef enum {
-  NATIVE_BRIGHTNESS_SYSTEM = 0,
-  NATIVE_BRIGHTNESS_LIGHT = 1,
-  NATIVE_BRIGHTNESS_DARK = 2,
-} native_brightness_t;
+  NATIVE_LOG_LEVEL_OFF = 0,
+  NATIVE_LOG_LEVEL_ERROR = 1,
+  NATIVE_LOG_LEVEL_WARNING = 2,
+  NATIVE_LOG_LEVEL_INFO = 3,
+  NATIVE_LOG_LEVEL_DEBUG = 4,
+  NATIVE_LOG_LEVEL_TRACE = 5,
+} native_log_level_t;
+
+typedef enum {
+  NATIVE_SYSTEM_SHUTDOWN_REASON_UNKNOWN = 0,
+  NATIVE_SYSTEM_SHUTDOWN_REASON_SHUTDOWN = 1,
+  NATIVE_SYSTEM_SHUTDOWN_REASON_LOGOFF = 2,
+} native_system_shutdown_reason_t;
+
+typedef enum {
+  NATIVE_SYSTEM_SESSION_CHANGE_REASON_UNKNOWN = 0,
+  NATIVE_SYSTEM_SESSION_CHANGE_REASON_CONSOLE_CONNECT = 1,
+  NATIVE_SYSTEM_SESSION_CHANGE_REASON_CONSOLE_DISCONNECT = 2,
+  NATIVE_SYSTEM_SESSION_CHANGE_REASON_REMOTE_CONNECT = 3,
+  NATIVE_SYSTEM_SESSION_CHANGE_REASON_REMOTE_DISCONNECT = 4,
+  NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_LOGON = 5,
+  NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_LOGOFF = 6,
+  NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_LOCK = 7,
+  NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_UNLOCK = 8,
+  NATIVE_SYSTEM_SESSION_CHANGE_REASON_REMOTE_CONTROL = 9,
+} native_system_session_change_reason_t;
+
+typedef struct {
+  unsigned long process_id;
+  char* identifier;
+  char* name;
+} native_frontmost_application_t;
 
 /// Which concrete ApplicationEvent arrived.
 typedef enum {
@@ -43,6 +71,9 @@ typedef enum {
   NATIVE_APPLICATION_EVENT_TYPE_QUIT_REQUESTED = 4,
   NATIVE_APPLICATION_EVENT_TYPE_SYSTEM_BRIGHTNESS_CHANGED = 5,
   NATIVE_APPLICATION_EVENT_TYPE_SECOND_INSTANCE = 6,
+  NATIVE_APPLICATION_EVENT_TYPE_REOPENED = 7,
+  NATIVE_APPLICATION_EVENT_TYPE_SYSTEM_SHUTDOWN = 8,
+  NATIVE_APPLICATION_EVENT_TYPE_SYSTEM_SESSION_CHANGED = 9,
 } native_application_event_type_t;
 
 /// One ApplicationEvent, tagged by its concrete type.
@@ -65,11 +96,25 @@ typedef struct {
       native_string_list_t arguments;
       char* working_directory;
     } second_instance;
+    struct {
+      bool has_visible_windows;
+    } reopened;
+    struct {
+      native_system_shutdown_reason_t shutdown_reason;
+    } system_shutdown;
+    struct {
+      native_system_session_change_reason_t session_change_reason;
+      int session_id;
+    } system_session_changed;
   } data;
 } native_application_event_t;
 
 typedef void (*native_application_event_callback_t)(const native_application_event_t* event, void* user_data);
 typedef void (*native_application_event_callback_t_async)(const native_application_event_t* event, native_event_delivery_t delivery, void* user_data);
+
+/// Frees everything the struct owns.
+FFI_PLUGIN_EXPORT
+void native_frontmost_application_free(native_frontmost_application_t* value);
 
 FFI_PLUGIN_EXPORT
 int native_application_run(void);
@@ -108,6 +153,18 @@ FFI_PLUGIN_EXPORT
 bool native_application_set_icon(const char* icon_path);
 
 FFI_PLUGIN_EXPORT
+bool native_application_set_terminate_after_last_window_closed(bool is_enabled);
+
+FFI_PLUGIN_EXPORT
+bool native_application_should_terminate_after_last_window_closed(void);
+
+FFI_PLUGIN_EXPORT
+bool native_application_is_active(void);
+
+FFI_PLUGIN_EXPORT
+bool native_application_deactivate(void);
+
+FFI_PLUGIN_EXPORT
 bool native_application_set_dock_icon_visible(bool visible);
 
 FFI_PLUGIN_EXPORT
@@ -134,6 +191,22 @@ void native_application_set_primary_window(native_window_t window);
 
 FFI_PLUGIN_EXPORT
 native_window_list_t native_application_get_all_windows(void);
+
+FFI_PLUGIN_EXPORT
+native_frontmost_application_t native_application_get_frontmost_application(void);
+
+FFI_PLUGIN_EXPORT
+void native_application_set_log_level(native_log_level_t level);
+
+FFI_PLUGIN_EXPORT
+native_log_level_t native_application_get_log_level(void);
+
+FFI_PLUGIN_EXPORT
+bool native_application_set_log_file(const char* path);
+
+/// Caller owns the returned string; free it with free_c_str().
+FFI_PLUGIN_EXPORT
+char* native_application_get_log_file(void);
 
 /// Registers @p callback for every ApplicationEvent this Application emits.
 /// @return the listener id, or NATIVE_INVALID_LISTENER_ID on failure.
@@ -174,33 +247,153 @@ void free_c_application_event(native_application_event_t* value);
 
 // Conversion helpers between these C types and their C++ originals.
 
-inline native_brightness_t to_c_brightness(nativeapi::Brightness value);
-inline nativeapi::Brightness to_cpp_brightness(native_brightness_t value);
+inline native_log_level_t to_c_log_level(nativeapi::LogLevel value);
+inline nativeapi::LogLevel to_cpp_log_level(native_log_level_t value);
+inline native_system_shutdown_reason_t to_c_system_shutdown_reason(nativeapi::SystemShutdownReason value);
+inline nativeapi::SystemShutdownReason to_cpp_system_shutdown_reason(native_system_shutdown_reason_t value);
+inline native_system_session_change_reason_t to_c_system_session_change_reason(nativeapi::SystemSessionChangeReason value);
+inline nativeapi::SystemSessionChangeReason to_cpp_system_session_change_reason(native_system_session_change_reason_t value);
+inline native_frontmost_application_t to_c_frontmost_application(const nativeapi::FrontmostApplication& value);
+inline nativeapi::FrontmostApplication to_cpp_frontmost_application(const native_frontmost_application_t& value);
 
-inline native_brightness_t to_c_brightness(nativeapi::Brightness value) {
+inline native_log_level_t to_c_log_level(nativeapi::LogLevel value) {
   switch (value) {
-    case nativeapi::Brightness::System:
-      return NATIVE_BRIGHTNESS_SYSTEM;
-    case nativeapi::Brightness::Light:
-      return NATIVE_BRIGHTNESS_LIGHT;
-    case nativeapi::Brightness::Dark:
-      return NATIVE_BRIGHTNESS_DARK;
+    case nativeapi::LogLevel::Off:
+      return NATIVE_LOG_LEVEL_OFF;
+    case nativeapi::LogLevel::Error:
+      return NATIVE_LOG_LEVEL_ERROR;
+    case nativeapi::LogLevel::Warning:
+      return NATIVE_LOG_LEVEL_WARNING;
+    case nativeapi::LogLevel::Info:
+      return NATIVE_LOG_LEVEL_INFO;
+    case nativeapi::LogLevel::Debug:
+      return NATIVE_LOG_LEVEL_DEBUG;
+    case nativeapi::LogLevel::Trace:
+      return NATIVE_LOG_LEVEL_TRACE;
     default:
-      return NATIVE_BRIGHTNESS_SYSTEM;
+      return NATIVE_LOG_LEVEL_OFF;
   }
 }
 
-inline nativeapi::Brightness to_cpp_brightness(native_brightness_t value) {
+inline nativeapi::LogLevel to_cpp_log_level(native_log_level_t value) {
   switch (value) {
-    case NATIVE_BRIGHTNESS_SYSTEM:
-      return nativeapi::Brightness::System;
-    case NATIVE_BRIGHTNESS_LIGHT:
-      return nativeapi::Brightness::Light;
-    case NATIVE_BRIGHTNESS_DARK:
-      return nativeapi::Brightness::Dark;
+    case NATIVE_LOG_LEVEL_OFF:
+      return nativeapi::LogLevel::Off;
+    case NATIVE_LOG_LEVEL_ERROR:
+      return nativeapi::LogLevel::Error;
+    case NATIVE_LOG_LEVEL_WARNING:
+      return nativeapi::LogLevel::Warning;
+    case NATIVE_LOG_LEVEL_INFO:
+      return nativeapi::LogLevel::Info;
+    case NATIVE_LOG_LEVEL_DEBUG:
+      return nativeapi::LogLevel::Debug;
+    case NATIVE_LOG_LEVEL_TRACE:
+      return nativeapi::LogLevel::Trace;
     default:
-      return static_cast<nativeapi::Brightness>(value);
+      return static_cast<nativeapi::LogLevel>(value);
   }
+}
+
+inline native_system_shutdown_reason_t to_c_system_shutdown_reason(nativeapi::SystemShutdownReason value) {
+  switch (value) {
+    case nativeapi::SystemShutdownReason::Unknown:
+      return NATIVE_SYSTEM_SHUTDOWN_REASON_UNKNOWN;
+    case nativeapi::SystemShutdownReason::Shutdown:
+      return NATIVE_SYSTEM_SHUTDOWN_REASON_SHUTDOWN;
+    case nativeapi::SystemShutdownReason::Logoff:
+      return NATIVE_SYSTEM_SHUTDOWN_REASON_LOGOFF;
+    default:
+      return NATIVE_SYSTEM_SHUTDOWN_REASON_UNKNOWN;
+  }
+}
+
+inline nativeapi::SystemShutdownReason to_cpp_system_shutdown_reason(native_system_shutdown_reason_t value) {
+  switch (value) {
+    case NATIVE_SYSTEM_SHUTDOWN_REASON_UNKNOWN:
+      return nativeapi::SystemShutdownReason::Unknown;
+    case NATIVE_SYSTEM_SHUTDOWN_REASON_SHUTDOWN:
+      return nativeapi::SystemShutdownReason::Shutdown;
+    case NATIVE_SYSTEM_SHUTDOWN_REASON_LOGOFF:
+      return nativeapi::SystemShutdownReason::Logoff;
+    default:
+      return static_cast<nativeapi::SystemShutdownReason>(value);
+  }
+}
+
+inline native_system_session_change_reason_t to_c_system_session_change_reason(nativeapi::SystemSessionChangeReason value) {
+  switch (value) {
+    case nativeapi::SystemSessionChangeReason::Unknown:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_UNKNOWN;
+    case nativeapi::SystemSessionChangeReason::ConsoleConnect:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_CONSOLE_CONNECT;
+    case nativeapi::SystemSessionChangeReason::ConsoleDisconnect:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_CONSOLE_DISCONNECT;
+    case nativeapi::SystemSessionChangeReason::RemoteConnect:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_REMOTE_CONNECT;
+    case nativeapi::SystemSessionChangeReason::RemoteDisconnect:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_REMOTE_DISCONNECT;
+    case nativeapi::SystemSessionChangeReason::SessionLogon:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_LOGON;
+    case nativeapi::SystemSessionChangeReason::SessionLogoff:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_LOGOFF;
+    case nativeapi::SystemSessionChangeReason::SessionLock:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_LOCK;
+    case nativeapi::SystemSessionChangeReason::SessionUnlock:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_UNLOCK;
+    case nativeapi::SystemSessionChangeReason::RemoteControl:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_REMOTE_CONTROL;
+    default:
+      return NATIVE_SYSTEM_SESSION_CHANGE_REASON_UNKNOWN;
+  }
+}
+
+inline nativeapi::SystemSessionChangeReason to_cpp_system_session_change_reason(native_system_session_change_reason_t value) {
+  switch (value) {
+    case NATIVE_SYSTEM_SESSION_CHANGE_REASON_UNKNOWN:
+      return nativeapi::SystemSessionChangeReason::Unknown;
+    case NATIVE_SYSTEM_SESSION_CHANGE_REASON_CONSOLE_CONNECT:
+      return nativeapi::SystemSessionChangeReason::ConsoleConnect;
+    case NATIVE_SYSTEM_SESSION_CHANGE_REASON_CONSOLE_DISCONNECT:
+      return nativeapi::SystemSessionChangeReason::ConsoleDisconnect;
+    case NATIVE_SYSTEM_SESSION_CHANGE_REASON_REMOTE_CONNECT:
+      return nativeapi::SystemSessionChangeReason::RemoteConnect;
+    case NATIVE_SYSTEM_SESSION_CHANGE_REASON_REMOTE_DISCONNECT:
+      return nativeapi::SystemSessionChangeReason::RemoteDisconnect;
+    case NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_LOGON:
+      return nativeapi::SystemSessionChangeReason::SessionLogon;
+    case NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_LOGOFF:
+      return nativeapi::SystemSessionChangeReason::SessionLogoff;
+    case NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_LOCK:
+      return nativeapi::SystemSessionChangeReason::SessionLock;
+    case NATIVE_SYSTEM_SESSION_CHANGE_REASON_SESSION_UNLOCK:
+      return nativeapi::SystemSessionChangeReason::SessionUnlock;
+    case NATIVE_SYSTEM_SESSION_CHANGE_REASON_REMOTE_CONTROL:
+      return nativeapi::SystemSessionChangeReason::RemoteControl;
+    default:
+      return static_cast<nativeapi::SystemSessionChangeReason>(value);
+  }
+}
+
+inline native_frontmost_application_t to_c_frontmost_application(const nativeapi::FrontmostApplication& value) {
+  native_frontmost_application_t result = {};
+  result.process_id = value.process_id;
+  result.identifier = to_c_str(value.identifier);
+  result.name = to_c_str(value.name);
+  return result;
+}
+
+inline bool try_to_cpp_frontmost_application(const native_frontmost_application_t& value, nativeapi::FrontmostApplication& result) {
+  result = {};
+  result.process_id = value.process_id;
+  result.identifier = value.identifier ? value.identifier : "";
+  result.name = value.name ? value.name : "";
+  return true;
+}
+
+inline nativeapi::FrontmostApplication to_cpp_frontmost_application(const native_frontmost_application_t& value) {
+  nativeapi::FrontmostApplication result = {};
+  (void)try_to_cpp_frontmost_application(value, result);
+  return result;
 }
 
 #endif  // __cplusplus

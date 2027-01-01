@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../../image.h"
 #include "../../view_impl.h"
@@ -23,6 +24,24 @@ namespace nativeapi {
 
 /// Window class of a plain container View. Registered once, on first use.
 extern const wchar_t* const kViewContainerClass;
+/// Window class of a layered ImageView. Registered once, on first use.
+extern const wchar_t* const kViewImageClass;
+/// Window property marking a container HWND (e.g. ScrollView viewport) as an
+/// opaque erase surface even when its own background color is transparent.
+extern const wchar_t* const kViewOpaqueSurfaceProperty;
+/// Window property marking a scrollable HWND (ScrollView / VirtualList) so
+/// ancestor/child wheel routing can target it under the cursor.
+extern const wchar_t* const kViewWheelScrollableProperty;
+/// Window property storing an opaque/translucent background colour as 0xAARRGGBB
+/// on containers and solid-fill background CanvasViews.
+extern const wchar_t* const kViewBackgroundProperty;
+/// Window property pointing to the owning View::Impl.
+extern const wchar_t* const kViewImplProperty;
+/// Window property marking a BUTTON HWND that renders as a pill Toggle switch.
+extern const wchar_t* const kViewToggleSwitchProperty;
+/// Custom message asking a layered child (CanvasView / ImageView) to refresh
+/// its DWM surface after reparenting, DPI change, or opacity change.
+constexpr UINT kMsgRefreshLayered = WM_APP + 0x41;
 
 /// What the wrapped HWND is. Decided once from its window class and style;
 /// a control that rebuilds its HWND (TextField) keeps its kind.
@@ -34,6 +53,15 @@ enum class ViewKind {
   Button,
   TextField,
   ImageView,
+  Canvas,
+  Toggle,
+  Checkbox,
+  Picker,
+  Slider,
+  ProgressBar,
+  Separator,
+  ScrollView,
+  VirtualList,
 };
 
 struct View::Impl::Platform {
@@ -69,6 +97,18 @@ struct View::Impl::Platform {
   int resize_handler_id = 0;
   /// Whether the Enter-key subclass is installed on an EDIT control.
   bool subclassed = false;
+  /// Whether the custom GDI paint subclass is installed on a STATIC Label.
+  bool label_paint_subclassed = false;
+  /// Whether the input / hit-test subclass is installed on this HWND.
+  bool input_subclassed = false;
+  bool pointer_inside = false;
+  bool pointer_captured = false;
+  bool suppress_next_char = false;
+  ULONGLONG last_click_time = 0;
+  double last_click_x = 0.0;
+  double last_click_y = 0.0;
+  bool last_click_secondary = false;
+  int last_click_count = 0;
 
   /// The control's font: the system message font at the control's DPI, or one
   /// of `font_size` points. Always owned here.
@@ -79,18 +119,6 @@ struct View::Impl::Platform {
   /// Tooltip control for this view, created on the first SetTooltip.
   HWND tooltip_hwnd = nullptr;
 
-  // Text controls remember what "default" was so a zero-alpha colour or a
-  // zero size can restore it.
-  Color text_color{0, 0, 0, 0};
-  double font_size = 0.0;
-  std::optional<std::string> font_family;
-  int font_weight = 0;
-  TextAlignment text_alignment = TextAlignment::Start;
-  std::optional<std::string> placeholder;
-  bool editable = true;
-  bool secure = false;
-  bool multiline = false;
-  bool bordered = true;
   bool has_acc_name = false;
   /// Set around a programmatic WM_SETTEXT so EN_CHANGE does not become a
   /// TextFieldChangedEvent.
@@ -100,8 +128,7 @@ struct View::Impl::Platform {
   bool ime_composing = false;
   bool multiline_cue_drawn = false;
 
-  // ImageView: the image and the bitmap rendered from it at the frame size.
-  std::shared_ptr<Image> image;
+  // ImageView: the bitmap rendered from `impl->image` at the frame size.
   HBITMAP bitmap = nullptr;
 
   /// Registers the colour handler, and the command handler while listening,
@@ -112,6 +139,15 @@ struct View::Impl::Platform {
   /// Installs / removes the Enter-key subclass on an EDIT control.
   void Subclass();
   void Unsubclass();
+  /// Installs / removes the custom GDI paint subclass on a Label that uses
+  /// rich runs, tracking, line spacing, or line-limit ellipsis.
+  void UpdateLabelPaintSubclass();
+  void RemoveLabelPaintSubclass();
+  /// Installs / removes the raw input and hit-test subclass on `hwnd`.
+  void UpdateInputSubclass();
+  void RemoveInputSubclass();
+  /// Updates the rounded-corner window region on a NativeApiView container.
+  void UpdateCornerRegion();
   /// (Re)creates `font` for the control's current DPI and sends WM_SETFONT.
   void ApplyFont();
   /// Swaps the native control for `replacement`, keeping frame, parent,
@@ -152,9 +188,38 @@ inline COLORREF ToColorRef(Color color) {
   return RGB(color.r, color.g, color.b);
 }
 
+inline COLORREF BlendColorOver(Color fg, COLORREF bg) {
+  if (fg.a == 255) {
+    return RGB(fg.r, fg.g, fg.b);
+  }
+  if (fg.a == 0) {
+    return bg;
+  }
+  const int a = fg.a;
+  const int inv = 255 - a;
+  return RGB((fg.r * a + GetRValue(bg) * inv + 127) / 255,
+             (fg.g * a + GetGValue(bg) * inv + 127) / 255,
+             (fg.b * a + GetBValue(bg) * inv + 127) / 255);
+}
+
+/// Encodes a non-zero-alpha Color as 0xAARRGGBB for `kViewBackgroundProperty`.
+uintptr_t EncodeArgbColor(Color color);
+/// Ensures GDI+ is initialized once for custom Win32 drawing.
+bool EnsureGdiPlusStarted();
+
 /// The colour a control with no background of its own shows through to: the
-/// nearest ancestor container's colour, else the window's, else COLOR_WINDOW.
+/// alpha-composited ancestor and underlying ZStack sibling colours over the
+/// window's background (including `hwnd`'s own background if it is a container).
 COLORREF EffectiveBackgroundColor(HWND hwnd);
+/// The composited background strictly behind `hwnd` (excluding `hwnd`'s own
+/// background property, including visible siblings behind `hwnd` and behind
+/// each ancestor that contain `hwnd`'s centre).
+COLORREF EffectiveBackgroundBehind(HWND hwnd);
+/// Invalidates `hwnd`'s rectangle on the nearest opaque ancestor so transparent
+/// containers and labels redraw without ghosting or trails.
+void InvalidateOpaqueAncestor(HWND hwnd);
+/// Creates a layered HWND for ImageView (true per-pixel alpha over ZStack siblings).
+HWND CreateLayeredImageViewHwnd();
 
 /// Reads the control's text as UTF-8 with LF line endings.
 std::string WindowTextUtf8(HWND hwnd);

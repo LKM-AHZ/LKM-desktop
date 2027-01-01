@@ -27,6 +27,40 @@ struct ViewInternal {
   static Impl& Of(View& view) { return *view.pimpl_; }
 };
 
+// Editor callbacks are installed by the native TextView constructor. Only
+// multiline editors allocate this state. Platform objects own no strong back
+// references and deferred paste decisions use a weak token.
+struct TextEditor : std::enable_shared_from_this<TextEditor> {
+  explicit TextEditor(ViewInternal::Impl* impl) : impl(impl) {}
+  ViewInternal::Impl* impl;
+  bool editable = true;
+  bool selectable = true;
+  double font_size = 14;
+  double line_height = 0;
+  Color selection_color = {70, 130, 240, 100};
+  std::optional<std::string> placeholder = {};
+  Color placeholder_color = {128, 128, 128, 255};
+  bool placeholder_wrapped = true;
+  TextViewSubmitMode submit_mode = TextViewSubmitMode::Newline;
+  std::optional<std::string> accessibility_identifier = {};
+  bool composing = false;
+  bool pasting = false;
+  bool suppress_return = false;
+  double last_height = -1;
+  std::function<void()> apply, select_all, paste, detach;
+  std::function<void(const std::string&)> write;
+  std::function<std::string()> read;
+  std::function<double()> measure;
+  std::function<bool()> marked;
+
+  void Refresh();
+  void ReportHeight();
+  void Changed();
+  bool Submit(bool command, bool shift);
+  bool InterceptPaste();
+  bool IsComposing() const { return marked ? marked() : composing; }
+};
+
 /**
  * Shared state of every View (view.cpp). The platform file defines Platform,
  * the constructor / destructor pair and the `Native*` seam below; everything
@@ -76,6 +110,14 @@ class View::Impl {
   Size IntrinsicSize() const;
   /// What a Row or Column parent needs to know about this view.
   LayoutChild AsLayoutChild() const;
+  /// Deterministic cross-platform text measurement fallback when no native
+  /// text engine is available (Android, iOS, WASI, or uninitialized OHOS).
+  static Size MeasureTextFallback(const std::string& text, const TextMeasureOptions& options);
+  /// Accumulates native frames along the parent chain up to `root`. Used as a
+  /// fallback when a native widget is not yet realized or has pending moves.
+  Rectangle AccumulateBoundsInRoot(const Impl& root) const;
+  /// Walks from this view up through ancestors to find the first non-Inherit cursor.
+  ViewCursor EffectiveCursor() const;
   /// Called by a platform that replaced the native view: keeps `native` and
   /// the tree's z-order bookkeeping consistent.
   void NativeReplaced(void* replacement) { native = replacement; }
@@ -84,7 +126,20 @@ class View::Impl {
   void Emit(const E& event) {
     owner->EventEmitter<ViewEvent>::Emit(event);
   }
+  /// Emits a ViewKeyEvent with an EventRequest and returns true when a
+  /// synchronous listener cancelled (consumed) it.
+  bool EmitKeyEvent(int key_code,
+                    bool is_key_down,
+                    int modifiers,
+                    std::string characters,
+                    bool cancelable);
+  void SetControlTextColor(Color color);
+  void SetControlFontSize(double size);
+  void SetControlFontFamily(const std::optional<std::string>& family);
+  void SetControlFontWeight(int weight);
+  void SetControlTextAlignment(TextAlignment alignment);
 
+  std::shared_ptr<TextEditor> editor;
   View* owner;
   /// The native view. A platform that swaps the control for another one
   /// (a text field turning secure) must point this at the replacement.
@@ -121,16 +176,53 @@ class View::Impl {
   mutable Size measured{0.0, 0.0};
   mutable uint64_t measured_pass = 0;
   Color background_color{0, 0, 0, 0};
+  Color border_color{0, 0, 0, 0};
+  double border_width = 0.0;
+  double corner_radius = 0.0;
+  double opacity = 1.0;
+  bool clip_to_bounds = false;
+  bool hit_test_visible = true;
+  bool inactive_hover_enabled = false;
+  bool has_shadow = false;
+  Color shadow_color{0, 0, 0, 0};
+  double shadow_radius = 0.0;
+  double shadow_offset_x = 0.0;
+  double shadow_offset_y = 0.0;
+  double scale_x = 1.0;
+  double scale_y = 1.0;
+  double rotation_degrees = 0.0;
   std::optional<std::string> tooltip;
+  ViewCursor cursor = ViewCursor::Inherit;
   std::optional<std::string> accessibility_label;
   bool listening_events = false;
   Size last_emitted_size{-1.0, -1.0};
+
+  // Shared control state (Label / Button / TextField / ImageView).
+  Color text_color{0, 0, 0, 0};
+  double font_size = 0.0;
+  std::optional<std::string> font_family;
+  int font_weight = 0;
+  int line_limit = 0;
+  double line_height = 0.0;
+  double line_spacing = 0.0;
+  double tracking = 0.0;
+  std::vector<TextRun> text_runs;
+  TextAlignment text_alignment = TextAlignment::Start;
+  std::optional<std::string> placeholder;
+  bool editable = true;
+  bool secure = false;
+  bool multiline = false;
+  bool bordered = true;
+  std::shared_ptr<Image> image;
 
   // ---- platform seam ----
 
   static void BeginNativeUpdates();
   static void EndNativeUpdates(bool redraw);
   bool RequestNativeUpdate();
+  /// Measures formatted UTF-8 text with the platform's native text engine.
+  static Size MeasureNativeText(const std::string& text, const TextMeasureOptions& options);
+  static FontMetrics MeasureNativeFontMetrics(const FontMetricsOptions& options);
 
   /// Creates the native container for a plain View.
   static void* CreateNativeContainer();
@@ -139,6 +231,9 @@ class View::Impl {
   /// its parent pointer; the platform detaches or parks the native child).
   void SetNativeFrame(Rectangle frame);
   Rectangle GetNativeFrame() const;
+  /// Measures this view's actual bounds relative to `root`'s top-left corner
+  /// in logical points.
+  Rectangle GetNativeBoundsInRoot(const Impl& root) const;
   /// The size the native control wants; zero for a container, whose size
   /// comes from its content instead (IntrinsicSize()).
   Size GetNativeIntrinsicSize() const;
@@ -152,7 +247,17 @@ class View::Impl {
   void SetNativeEnabled(bool is_enabled);
   bool IsNativeEnabled() const;
   void SetNativeBackgroundColor(Color color);
+  void SetNativeBorder(Color color, double width);
+  void SetNativeCornerRadius(double radius);
+  void SetNativeOpacity(double opacity);
+  void SetNativeClipToBounds(bool is_clip_to_bounds);
+  void SetNativeHitTestVisible(bool is_hit_test_visible);
+  void SetNativeInactiveHoverEnabled(bool is_inactive_hover_enabled);
+  void SetNativeShadow(bool has_shadow, Color color, double radius, double offset_x,
+                       double offset_y);
+  void SetNativeTransform(double scale_x, double scale_y, double rotation_degrees);
   void SetNativeTooltip(const std::optional<std::string>& tooltip);
+  void SetNativeCursor(ViewCursor cursor);
   void SetNativeAccessibilityLabel(const std::optional<std::string>& label);
   void NativeFocus();
   void NativeBlur();
@@ -162,6 +267,11 @@ class View::Impl {
   void StopNativeListening();
   /// Root views only: start / stop watching the native frame for changes.
   void ObserveNativeResize(bool observe);
+  /// Shared control typography/alignment sync hooks.
+  void ApplyNativeTextColor();
+  void ApplyNativeFont();
+  void ApplyNativeTextAlignment();
+  void ApplyNativeLabelTypography(double prev_line_spacing);
 
   struct Platform;
   std::unique_ptr<Platform> platform;
