@@ -54,6 +54,9 @@ SnPublisher _publisher() => SnPublisher.fromJson({
   'updated_at': '2026-01-01T00:00:00Z',
 });
 
+SnPostCategory _category() =>
+    const SnPostCategory(id: 'cat-general', slug: 'general', name: 'General');
+
 Map<String, dynamic> _postJson({
   required String id,
   required String content,
@@ -147,6 +150,7 @@ void main() {
 
     final state = ComposeLogic.createState();
     state.currentPublisher.value = _publisher();
+    state.categories.value = [_category()];
     state.contentController.text = 'Draft survives failures';
 
     await tester.runAsync(
@@ -197,6 +201,7 @@ void main() {
 
       final state = ComposeLogic.createState(cloudDraftId: 'cloud-draft');
       state.currentPublisher.value = _publisher();
+      state.categories.value = [_category()];
       state.contentController.text = 'new content';
 
       await tester.runAsync(
@@ -234,6 +239,7 @@ void main() {
 
     final state = ComposeLogic.createState();
     state.currentPublisher.value = _publisher();
+    state.categories.value = [_category()];
     state.contentController.text = 'shipped';
 
     await tester.runAsync(
@@ -283,6 +289,7 @@ void main() {
     expect(state.draftId, 'local-1');
     expect(state.cloudDraftId.value, isNull);
     state.currentPublisher.value = _publisher();
+    state.categories.value = [_category()];
 
     await tester.runAsync(
       () => ComposeLogic.performSubmit(

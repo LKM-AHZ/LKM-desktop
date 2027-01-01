@@ -1041,11 +1041,14 @@ class _PublisherCollectionsTab extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final collections = ref.watch(publisherCollectionsProvider((name: pubName, personal: false)));
+    final collections = ref.watch(
+      publisherCollectionsProvider((name: pubName, personal: false)),
+    );
 
     return RefreshIndicator(
-      onRefresh: () =>
-          ref.refresh(publisherCollectionsProvider((name: pubName, personal: false)).future),
+      onRefresh: () => ref.refresh(
+        publisherCollectionsProvider((name: pubName, personal: false)).future,
+      ),
       child: collections.when(
         data: (items) {
           if (items.isEmpty) {
@@ -1084,7 +1087,9 @@ class _PublisherCollectionsTab extends HookConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => ResponseErrorWidget(
           error: error,
-          onRetry: () => ref.invalidate(publisherCollectionsProvider((name: pubName, personal: false))),
+          onRetry: () => ref.invalidate(
+            publisherCollectionsProvider((name: pubName, personal: false)),
+          ),
         ),
       ),
     );

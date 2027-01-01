@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:island/core/services/responsive.dart';
 
+/// Whether the shell's bottom icon row is currently collapsed for reading.
+/// Pages can listen to this to park their own floating controls in the same row.
+final ValueNotifier<bool> bottomNavCollapsed = ValueNotifier<bool>(false);
+
 // Tab routes that should show the bottom navigation
 const kTabRoutes = [
   '/',
@@ -55,6 +59,10 @@ bool shouldShowBottomNavForCurrentPath(
 /// [ScrollHideBottomNav]). Use it as a `Scaffold.bottomNavigationBar`.
 class ConditionalBottomNav extends StatefulWidget {
   final Widget child;
+
+  /// Shown at the bottom-left while [ScrollHideBottomNav] has collapsed the
+  /// bar after a downward scroll. Tapping it reveals the bar again.
+  final Widget? collapsedChild;
   final List<String>? routes;
 
   /// Scroll distance before the bar leaves or returns; see
@@ -72,6 +80,7 @@ class ConditionalBottomNav extends StatefulWidget {
   const ConditionalBottomNav({
     super.key,
     required this.child,
+    this.collapsedChild,
     this.routes,
     this.hideThreshold = kBottomNavHideScrollThreshold,
     this.hideDuration = kBottomNavHideDuration,
@@ -151,6 +160,7 @@ class _ConditionalBottomNavState extends State<ConditionalBottomNav>
           resetToken: _normalizeRoutePath(context.router.root.currentPath),
           hideThreshold: widget.hideThreshold,
           hideDuration: widget.hideDuration,
+          collapsedChild: widget.collapsedChild,
           child: widget.child,
         ),
       ),
@@ -207,9 +217,13 @@ class ScrollHideBottomNav extends StatefulWidget {
   /// The bar itself.
   final Widget child;
 
+  /// A small affordance shown at the bottom-left while the bar is collapsed.
+  final Widget? collapsedChild;
+
   const ScrollHideBottomNav({
     super.key,
     required this.child,
+    this.collapsedChild,
     this.enabled = true,
     this.resetToken,
     this.hideThreshold = kBottomNavHideScrollThreshold,
@@ -223,7 +237,6 @@ class ScrollHideBottomNav extends StatefulWidget {
 class _ScrollHideBottomNavState extends State<ScrollHideBottomNav>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<Offset> _slideAnimation;
   ScrollNotificationObserverState? _observer;
   double _scrollDistance = 0;
 
@@ -234,16 +247,6 @@ class _ScrollHideBottomNavState extends State<ScrollHideBottomNav>
       vsync: this,
       duration: widget.hideDuration,
     );
-    final curve = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    );
-    // Scroll hiding shares the route-change slide: the bar drops out of its
-    // clipped slot instead of fading or blurring in place.
-    _slideAnimation = Tween<Offset>(
-      begin: Offset.zero,
-      end: const Offset(0, 1),
-    ).animate(curve);
   }
 
   @override
@@ -276,6 +279,7 @@ class _ScrollHideBottomNavState extends State<ScrollHideBottomNav>
 
   void _setHidden(bool hidden) {
     _scrollDistance = 0;
+    bottomNavCollapsed.value = hidden;
     if (_controller.value == (hidden ? 1.0 : 0.0)) return;
     if (hidden) {
       _controller.forward();
@@ -327,11 +331,55 @@ class _ScrollHideBottomNavState extends State<ScrollHideBottomNav>
     // Clipped to the slot: the slid-out bar paints nothing outside its own
     // band, and the body it uncovers takes the pointers.
     return ClipRect(
-      child: SlideTransition(
-        position: _slideAnimation,
-        child: widget.child,
+      child: Stack(
+        children: [
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              final t = Curves.easeOutCubic.transform(_controller.value);
+              return IgnorePointer(
+                ignoring: t > .5,
+                child: Transform.scale(
+                  key: const ValueKey('scroll-hide-bottom-nav-bar'),
+                  scaleX: 1 - t,
+                  scaleY: 1,
+                  alignment: Alignment.bottomLeft,
+                  child: child,
+                ),
+              );
+            },
+            child: widget.child,
+          ),
+          if (widget.collapsedChild != null)
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) {
+                  final t = Curves.easeOutCubic.transform(_controller.value);
+                  return IgnorePointer(
+                    ignoring: t < .5,
+                    child: Opacity(
+                      opacity: t,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: Transform.scale(
+                          scale: .86 + .14 * t,
+                          alignment: Alignment.bottomLeft,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _setHidden(false),
+                            child: child,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: widget.collapsedChild,
+              ),
+            ),
+        ],
       ),
     );
   }
 }
-

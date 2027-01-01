@@ -64,22 +64,21 @@ class PostPinSheet extends HookConsumerWidget {
               groupValue: mode.value,
               onChanged:
                   post.repliedPostId != null && post.repliedPostId!.isNotEmpty
-                      ? (value) {
-                        mode.value = value!;
-                      }
-                      : null,
+                  ? (value) {
+                      mode.value = value!;
+                    }
+                  : null,
             ),
             title: Text('replyPage'.tr()),
             subtitle:
                 post.repliedPostId != null && post.repliedPostId!.isNotEmpty
-                    ? Text('pinPostReplyHint'.tr())
-                    : Text('pinPostReplyDisabledHint'.tr()),
-            onTap:
-                post.repliedPostId != null && post.repliedPostId!.isNotEmpty
-                    ? () {
-                      mode.value = 2;
-                    }
-                    : null,
+                ? Text('pinPostReplyHint'.tr())
+                : Text('pinPostReplyDisabledHint'.tr()),
+            onTap: post.repliedPostId != null && post.repliedPostId!.isNotEmpty
+                ? () {
+                    mode.value = 2;
+                  }
+                : null,
             enabled:
                 post.repliedPostId != null && post.repliedPostId!.isNotEmpty,
           ),

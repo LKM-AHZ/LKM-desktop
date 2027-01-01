@@ -171,12 +171,15 @@ class PostComposeForm extends HookConsumerWidget {
         // column. Measured from the rendered form (audience 30 + 16/8
         // padding, tags 32 + 8/12 padding, toolbar 72, writing padding
         // 12 + 16, notice 12 + 12 + 16).
-        const audienceChrome = 54.0;
+        // Audience pills now include optional column/category/board controls
+        // plus the optional-attributes hint strip. Narrow layouts wrap the
+        // pills over more rows, so reserve more vertical room there.
+        final audienceChrome = constraints.maxWidth < 520 ? 205.0 : 138.0;
         const tagsChrome = 52.0;
         const toolbarChrome = 72.0;
         const writingAreaChrome = 28.0;
         const publisherNoticeChrome = 28.0;
-        const baseChromeReserve =
+        final baseChromeReserve =
             audienceChrome +
             tagsChrome +
             toolbarChrome +
@@ -273,7 +276,8 @@ class PostComposeForm extends HookConsumerWidget {
 
                   if (isSubmit &&
                       isModifierPressed &&
-                      !composeState.submitting.value) {
+                      !composeState.submitting.value &&
+                      ComposeLogic.canPublish(composeState)) {
                     onSubmitRequest?.call();
                     return;
                   }
@@ -300,142 +304,169 @@ class PostComposeForm extends HookConsumerWidget {
                       constraints: BoxConstraints(
                         maxWidth: isDock ? double.infinity : 680,
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (!hasPublisher)
-                            Container(
-                              padding: const EdgeInsets.all(SolSpace.md),
-                              margin: const EdgeInsets.only(
-                                bottom: SolSpace.sm,
-                              ),
-                              decoration: BoxDecoration(
-                                color: colorScheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(
-                                  SolRadius.sm,
-                                ),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    Symbols.info,
-                                    size: 16,
-                                    color: colorScheme.primary,
+                      child: LayoutBuilder(
+                        builder: (context, writingConstraints) {
+                          // The dock can legally shrink the writing area in a
+                          // very short window. Below this threshold the fixed
+                          // title row would itself overflow, so let the editor
+                          // use the remaining height until the user grows the
+                          // window (or collapses the dock) again.
+                          final compactWritingArea =
+                              writingConstraints.hasBoundedHeight &&
+                              writingConstraints.maxHeight < 56;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (!compactWritingArea && !hasPublisher)
+                                Container(
+                                  padding: const EdgeInsets.all(SolSpace.md),
+                                  margin: const EdgeInsets.only(
+                                    bottom: SolSpace.sm,
                                   ),
-                                  const Gap(SolSpace.sm),
-                                  Expanded(
-                                    child: Text(
-                                      'Tap the publisher pill above to create a publisher and start composing.',
-                                      style: theme.textTheme.bodySmall
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.surfaceContainerHigh,
+                                    borderRadius: BorderRadius.circular(
+                                      SolRadius.sm,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        Symbols.info,
+                                        size: 16,
+                                        color: colorScheme.primary,
+                                      ),
+                                      const Gap(SolSpace.sm),
+                                      Expanded(
+                                        child: Text(
+                                          'Tap the publisher pill above to create a publisher and start composing.',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                              // Title row + optional description toggle
+                              if (!compactWritingArea) ...[
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller:
+                                            composeState.titleController,
+                                        enabled: hasPublisher,
+                                        decoration: InputDecoration(
+                                          hintText: 'postTitle'.tr(),
+                                          hintStyle: theme.textTheme.titleMedium
+                                              ?.copyWith(
+                                                color: colorScheme
+                                                    .onSurfaceVariant
+                                                    .withValues(alpha: 0.6),
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                          border: InputBorder.none,
+                                          filled: false,
+                                          isCollapsed: true,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                vertical: 6,
+                                              ),
+                                        ),
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                        onTapOutside: (_) => FocusManager
+                                            .instance
+                                            .primaryFocus
+                                            ?.unfocus(),
+                                      ),
+                                    ),
+                                    if (!showDescription.value)
+                                      Tooltip(
+                                        message: 'postDescription'.tr(),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            SolRadius.chip,
+                                          ),
+                                          onTap: () =>
+                                              showDescription.value = true,
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 4,
+                                            ),
+                                            child: Icon(
+                                              Symbols.subject,
+                                              size: 17,
+                                              color: colorScheme
+                                                  .onSurfaceVariant
+                                                  .withValues(alpha: 0.7),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+
+                                // Collapsible Description field
+                                if (showDescription.value)
+                                  TextField(
+                                    controller:
+                                        composeState.descriptionController,
+                                    enabled: hasPublisher,
+                                    decoration: InputDecoration(
+                                      hintText: 'postDescription'.tr(),
+                                      hintStyle: theme.textTheme.bodySmall
                                           ?.copyWith(
-                                            color: colorScheme.onSurfaceVariant,
+                                            color: colorScheme.onSurfaceVariant
+                                                .withValues(alpha: 0.6),
+                                          ),
+                                      border: InputBorder.none,
+                                      filled: false,
+                                      isCollapsed: true,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            vertical: 4,
                                           ),
                                     ),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                    minLines: 1,
+                                    maxLines: 3,
+                                    onTapOutside: (_) => FocusManager
+                                        .instance
+                                        .primaryFocus
+                                        ?.unfocus(),
                                   ),
-                                ],
-                              ),
-                            ),
 
-                          // Title row + optional description toggle
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
+                                const Gap(SolSpace.xs),
+                              ],
+
+                              // Main block content editor — expands to fill remaining height
                               Expanded(
-                                child: TextField(
-                                  controller: composeState.titleController,
+                                child: BlockContentEditor(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                    horizontal: 5,
+                                  ),
+                                  state: composeState,
                                   enabled: hasPublisher,
-                                  decoration: InputDecoration(
-                                    hintText: 'postTitle'.tr(),
-                                    hintStyle: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant
-                                              .withValues(alpha: 0.6),
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                    border: InputBorder.none,
-                                    filled: false,
-                                    isCollapsed: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      vertical: 6,
-                                    ),
-                                  ),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  onTapOutside: (_) => FocusManager
-                                      .instance
-                                      .primaryFocus
-                                      ?.unfocus(),
+                                  shrinkWrap: false,
                                 ),
                               ),
-                              if (!showDescription.value)
-                                Tooltip(
-                                  message: 'postDescription'.tr(),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(
-                                      SolRadius.chip,
-                                    ),
-                                    onTap: () => showDescription.value = true,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 4,
-                                      ),
-                                      child: Icon(
-                                        Symbols.subject,
-                                        size: 17,
-                                        color: colorScheme.onSurfaceVariant
-                                            .withValues(alpha: 0.7),
-                                      ),
-                                    ),
-                                  ),
-                                ),
                             ],
-                          ),
-
-                          // Collapsible Description field
-                          if (showDescription.value)
-                            TextField(
-                              controller: composeState.descriptionController,
-                              enabled: hasPublisher,
-                              decoration: InputDecoration(
-                                hintText: 'postDescription'.tr(),
-                                hintStyle: theme.textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.6),
-                                ),
-                                border: InputBorder.none,
-                                filled: false,
-                                isCollapsed: true,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  vertical: 4,
-                                ),
-                              ),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                              minLines: 1,
-                              maxLines: 3,
-                              onTapOutside: (_) =>
-                                  FocusManager.instance.primaryFocus?.unfocus(),
-                            ),
-
-                          const Gap(SolSpace.xs),
-
-                          // Main block content editor — expands to fill remaining height
-                          Expanded(
-                            child: BlockContentEditor(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 4,
-                                horizontal: 5,
-                              ),
-                              state: composeState,
-                              enabled: hasPublisher,
-                              shrinkWrap: false,
-                            ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
                     ),
                   ),

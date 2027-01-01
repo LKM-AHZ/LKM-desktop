@@ -69,8 +69,7 @@ Widget _buildWithFade({
     return ValueListenableBuilder<double>(
       valueListenable: progress,
       child: builtChild,
-      builder: (context, p, innerChild) =>
-          builder(context, t, p, innerChild!),
+      builder: (context, p, innerChild) => builder(context, t, p, innerChild!),
     );
   }
 

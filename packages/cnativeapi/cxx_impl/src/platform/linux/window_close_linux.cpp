@@ -1,5 +1,6 @@
 #include "gtk_compat_linux.h"
 #include <new>
+#include "../../foundation/log.h"
 #include "../../window_close_dispatch.h"
 
 namespace nativeapi::detail {
@@ -222,8 +223,10 @@ std::shared_ptr<Policy> GetPolicy(void* native, WindowId id) {
   static gulong hook = g_signal_add_emission_hook(g_signal_lookup("delete-event", GTK_TYPE_WIDGET),
                                                   0, BeforeDelete, nullptr, nullptr);
 #endif
-  if (!hook)
+  if (!hook) {
+    NATIVEAPI_LOG_ERROR("Window", "g_signal_add_emission_hook failed for close gate");
     return nullptr;
+  }
   auto policy = std::make_shared<Policy>();
   policy->widget = widget;
   policy->id = id;
@@ -259,7 +262,24 @@ bool RequestNativeWindowClose(void* window, WindowId id) {
   auto policy = GetPolicy(window, id);
   if (!policy || !policy->Valid())
     return false;
+#if NATIVEAPI_GTK4
+  if (gtk_widget_get_mapped(policy->widget)) {
+    gtk_window_close(GTK_WINDOW(policy->widget));
+  } else {
+    // gtk_window_close() is a no-op on already-hidden/unmapped GTK 4 windows;
+    // emit close-request so close observers and host handlers still run, then
+    // destroy directly when nothing vetoes or defers the close.
+    auto keep = std::shared_ptr<GtkWidget>(GTK_WIDGET(g_object_ref(policy->widget)),
+                                           [](GtkWidget* target) { g_object_unref(target); });
+    gboolean handled = FALSE;
+    g_signal_emit_by_name(keep.get(), "close-request", &handled);
+    if (!handled && policy->Valid()) {
+      gtk_window_destroy(GTK_WINDOW(keep.get()));
+    }
+  }
+#else
   gtk_window_close(GTK_WINDOW(policy->widget));
+#endif
   return true;
 }
 bool IsNativeWindowCloseSupported() {
@@ -269,8 +289,17 @@ bool IsNativeWindowCloseSupported() {
 
 namespace nativeapi {
 bool Window::DispatchWindowTask(std::function<void()> task) {
-  // The default GTK context owns every native widget. Do not infer its owner
-  // from whichever FFI thread first initialized the common dispatcher.
+  // The default GTK context owns every native widget. Execute inline when
+  // already on the default GLib main loop thread (matching macOS/Windows) so
+  // Close() takes effect before the caller drops the Window handle.
+  if (g_main_context_is_owner(g_main_context_default())) {
+    try {
+      task();
+      return true;
+    } catch (...) {
+      return false;
+    }
+  }
   auto* work = new std::function<void()>(std::move(task));
   return g_idle_add_full(
              G_PRIORITY_DEFAULT,

@@ -1,7 +1,9 @@
 #include <condition_variable>
+#include <exception>
 #include <mutex>
 #include "../../file_dialog_impl.h"
 #include "../../foundation/dispatcher.h"
+#include "../../foundation/log.h"
 #include "../../window_manager.h"
 #include "ohos_arkui.h"
 #include "ohos_napi.h"
@@ -108,6 +110,8 @@ struct PickSession : std::enable_shared_from_this<PickSession> {
         else if (ohos::js::Property(env, args[0], "code", code_value))
           napi_get_value_int32(env, code_value, &code);
         auto message = ohos::js::StringProperty(env, args[0], "message");
+        NATIVEAPI_LOG_WARN("FileDialog",
+                           "System document picker failed (" << code << "): " << message);
         self->Finish(FileDialogResult::Failed, {},
                      "System document picker failed (" + std::to_string(code) + "): " + message);
       } else {
@@ -142,7 +146,11 @@ struct PickSession : std::enable_shared_from_this<PickSession> {
           }
         }
       }
+    } catch (const std::exception& e) {
+      NATIVEAPI_LOG_ERROR("FileDialog", "Picker completion callback threw: " << e.what());
+      self->Finish(FileDialogResult::Failed, {}, "Could not process the system picker result");
     } catch (...) {
+      NATIVEAPI_LOG_ERROR("FileDialog", "Picker completion callback threw an unknown exception");
       self->Finish(FileDialogResult::Failed, {}, "Could not process the system picker result");
     }
     napi_get_undefined(env, &ignored);
@@ -155,7 +163,9 @@ struct PickSession : std::enable_shared_from_this<PickSession> {
              const std::vector<std::string>& extensions,
              std::string name) {
     env = environment;
-    multiple = mode == FileDialogMode::OpenFiles;
+    const bool is_folder_mode =
+        mode == FileDialogMode::SelectFolder || mode == FileDialogMode::SelectFolders;
+    multiple = mode == FileDialogMode::OpenFiles || mode == FileDialogMode::SelectFolders;
     napi_value module = nullptr, constructor = nullptr, instance = nullptr, options = nullptr;
     napi_value callback = nullptr, returned = nullptr;
     if (!ohos::js::Module(env, "@ohos.file.picker", module) ||
@@ -182,8 +192,8 @@ struct PickSession : std::enable_shared_from_this<PickSession> {
       if (!multiple)
         configured &= Set(env, options, "maxSelectNumber", ohos::js::Number(env, 1));
       configured &= Set(env, options, "selectMode",
-                        ohos::js::Number(env, mode == FileDialogMode::SelectFolder ? 1 : 0));
-      if (!extensions.empty() && mode != FileDialogMode::SelectFolder) {
+                        ohos::js::Number(env, is_folder_mode ? 1 : 0));
+      if (!extensions.empty() && !is_folder_mode) {
         std::string filter;
         for (const auto& ext : extensions) {
           if (ext == "*") {
@@ -217,8 +227,12 @@ struct PickSession : std::enable_shared_from_this<PickSession> {
       delete holder;
       return false;
     }
-    return ohos::js::Call(env, instance, mode == FileDialogMode::SaveFile ? "save" : "select",
-                          {options, callback}, returned);
+    const char* method = mode == FileDialogMode::SaveFile ? "save" : "select";
+    if (!ohos::js::Call(env, instance, method, {options, callback}, returned)) {
+      NATIVEAPI_LOG_ERROR("FileDialog", "DocumentViewPicker." << method << " failed");
+      return false;
+    }
+    return true;
   }
 };
 }  // namespace
@@ -232,6 +246,10 @@ bool FileDialog::IsSupported() {
                 napi_typeof(env, constructor, &type) == napi_ok && type == napi_function;
   });
   return supported;
+}
+bool FileDialog::IsModeSupported(FileDialogMode mode) {
+  return mode >= FileDialogMode::OpenFile && mode <= FileDialogMode::SelectFolders &&
+         IsSupported();
 }
 FileDialog::Impl::~Impl() = default;
 bool FileDialog::Impl::Open() {

@@ -182,7 +182,7 @@ class _DraftItem extends StatelessWidget {
     final isCloudDraft = draft.draftedAt != null;
     final attachmentCount = (draft.attachments as List?)?.length ?? 0;
     final slug = (draft.slug as String?)?.trim() ?? '';
-    final tagSlugs =(draft.tags as List? ?? [])
+    final tagSlugs = (draft.tags as List? ?? [])
         .map((e) => e.slug?.toString() ?? '')
         .where((e) => e.isNotEmpty)
         .cast<String>()

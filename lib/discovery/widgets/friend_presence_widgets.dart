@@ -154,12 +154,7 @@ class _PresenceAvatar extends StatelessWidget {
               color: color.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              fallbackIcon,
-              size: 18,
-              color: color,
-              fill: pointFill,
-            ),
+            child: Icon(fallbackIcon, size: 18, color: color, fill: pointFill),
           );
 
     return Stack(
@@ -494,10 +489,7 @@ class FriendPresenceItem extends ConsumerWidget {
               ],
             ),
           ),
-          _PresenceArtworkThumb(
-            activity: activity,
-            accentColor: activityColor,
-          ),
+          _PresenceArtworkThumb(activity: activity, accentColor: activityColor),
         ],
       ),
     );

@@ -2,17 +2,6 @@
 // Any manual changes WILL BE LOST when this file is regenerated.
 
 #include "dialog_c.h"
-
-#include <cstdio>
-#include <memory>
-#include <new>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
-
-#include "string_utils_c.h"
-#include "user_data.h"
-#include "../foundation/handle_table.h"
+#include "capi_helpers.h"
 #include "../dialog.h"
 

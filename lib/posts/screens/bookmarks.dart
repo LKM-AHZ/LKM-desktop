@@ -32,9 +32,7 @@ final readingHistoryProvider = FutureProvider.autoDispose
 final likedContentProvider = FutureProvider.autoDispose
     .family<ApiPage<LkmSavedItem>, int>((ref, page) {
       final session = ref.watch(lkmApiSessionProvider);
-      return session.run(
-        () => ref.watch(contentApiProvider).likes(page: page),
-      );
+      return session.run(() => ref.watch(contentApiProvider).likes(page: page));
     });
 
 @RoutePage()
@@ -93,11 +91,7 @@ class _SavedTab extends StatelessWidget {
       provider: provider,
       itemBuilder: (context, item) => ListTile(
         leading: const Icon(Symbols.article),
-        title: Text(
-          item.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
         subtitle: Text(
           [
             item.contentType,

@@ -453,7 +453,6 @@ class _AttachmentWaterfallHoverFrameState
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
-        decoration: const BoxDecoration(),
         child: Stack(
           fit: StackFit.passthrough,
           children: [

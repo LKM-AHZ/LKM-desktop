@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../../image.h"
 #include "../../view_impl.h"
@@ -40,6 +41,25 @@ class XamlView {
   /// remembered for the thread, which then creates Native views.
   static bool IsActive();
 
+  /// True only after this thread has fallen back to Win32 controls.
+  /// Querying text metrics alone must not initialize the XAML runtime.
+  static bool HasStartupFailed();
+
+  /// Coalesced visual/layout flush for every loaded root XAML Island on this
+  /// thread. Called at the end of a view update transaction so mutations made
+  /// outside WinUI 3's DispatcherQueue (e.g. Win32 WM_TIMER / libdispatch
+  /// callbacks) commit a DComp frame immediately without waiting for input.
+  static void FlushRoots();
+
+  /// Same-source text measurement using a reusable WinUI 3 TextBlock on the
+  /// active XAML UI thread so composite font fallback (XamlAutoFontFamily) and
+  /// synthetic weight advances match live TextBlock layout exactly. Returns
+  /// false if WinUI 3 is not active on this thread so the caller falls back to
+  /// DirectWrite.
+  static bool MeasureText(const std::string& text,
+                          const TextMeasureOptions& options,
+                          Size* out_size);
+
   /// A new XAML control of `kind` showing `text` (ignored for ImageView), as an
   /// IInspectable* carrying one reference for View(NativeControl) to take over.
   /// nullptr if it could not be created.
@@ -57,6 +77,7 @@ class XamlView {
   // The View::Impl platform seam.
   void SetFrame(Rectangle frame);
   Rectangle GetFrame() const;
+  Rectangle GetBoundsInRoot(const XamlView* root) const;
   Size GetIntrinsicSize() const;
   void AddSubview(XamlView* child, size_t index);
   void RemoveSubview(XamlView* child);
@@ -64,6 +85,14 @@ class XamlView {
   void SetEnabled(bool is_enabled);
   bool IsEnabled() const;
   void SetBackgroundColor(Color color);
+  void SetBorder(Color color, double width);
+  void SetCornerRadius(double radius);
+  void SetOpacity(double opacity);
+  void SetClipToBounds(bool is_clip_to_bounds);
+  void SetHitTestVisible(bool is_hit_test_visible);
+  void SetCursor(ViewCursor cursor);
+  void SetShadow(bool has_shadow, Color color, double radius, double offset_x, double offset_y);
+  void SetTransform(double scale_x, double scale_y, double rotation_degrees);
   void SetTooltip(const std::optional<std::string>& tooltip);
   void SetAccessibilityLabel(const std::optional<std::string>& label);
   void Focus();
@@ -82,10 +111,17 @@ class XamlView {
   void SetFontFamily(const std::optional<std::string>& family);
   void SetFontWeight(int weight);
   void SetTextAlignment(TextAlignment alignment);
+  void SetLineLimit(int limit);
+  void SetLineHeight(double height);
+  void SetLineSpacing(double spacing);
+  void SetTracking(double tracking);
+  void SetTextRuns(const std::vector<TextRun>& runs);
+  void ClearTextRuns();
   void SetPlaceholder(const std::optional<std::string>& placeholder);
   void SetEditable(bool is_editable);
   void SetSecure(bool is_secure);
   void SetMultiline(bool is_multiline);
+  void InstallEditor(TextEditor& editor);
   void SetBordered(bool is_bordered);
   void SetSelection(TextRange range);
   TextRange GetSelection() const;
@@ -97,6 +133,15 @@ class XamlView {
  private:
   std::unique_ptr<State> state_;
 };
+
+#ifdef NATIVEAPI_ENABLE_WINUI3
+/// Flushes any WinUI 3 CanvasView repaints coalesced during a View::BeginUpdates()
+/// transaction. Called from View::Impl::EndNativeUpdates() before FlushRoots().
+void FlushPendingWinUI3Canvases();
+/// Releases cached WinUI 3 CanvasView brushes when the last root XAML Island
+/// closes, before COM/XAML runtime teardown.
+void ClearWinUI3CanvasBrushCache();
+#endif
 
 }  // namespace nativeapi
 

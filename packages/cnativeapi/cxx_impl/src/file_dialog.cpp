@@ -1,4 +1,5 @@
 #include <exception>
+#include <filesystem>
 #include "file_dialog_impl.h"
 namespace nativeapi {
 FileDialog::FileDialog(FileDialogMode mode) : pimpl_(std::make_unique<Impl>(mode)) {}
@@ -33,6 +34,40 @@ bool FileDialog::SetSuggestedFileName(const std::string& name) {
   pimpl_->suggested_name = name;
   return true;
 }
+bool FileDialog::SetPrompt(const std::string& prompt) {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  if (pimpl_->opening || prompt.find_first_of("\r\n") != std::string::npos ||
+      prompt.find('\0') != std::string::npos)
+    return false;
+  pimpl_->prompt = prompt;
+  return true;
+}
+std::string FileDialog::GetPrompt() const {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  return pimpl_->prompt;
+}
+bool FileDialog::SetMessage(const std::string& message) {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  if (pimpl_->opening || message.find('\0') != std::string::npos)
+    return false;
+  pimpl_->message = message;
+  return true;
+}
+std::string FileDialog::GetMessage() const {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  return pimpl_->message;
+}
+bool FileDialog::SetCanCreateDirectories(bool can_create_directories) {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  if (pimpl_->opening)
+    return false;
+  pimpl_->can_create_directories = can_create_directories;
+  return true;
+}
+bool FileDialog::GetCanCreateDirectories() const {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  return pimpl_->can_create_directories;
+}
 DialogModality FileDialog::GetModality() const {
   std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
   return pimpl_->modality;
@@ -49,11 +84,19 @@ bool FileDialog::Open() {
       return false;
     pimpl_->result = FileDialogResult::None;
     pimpl_->paths.clear();
+    pimpl_->selected_files.clear();
     pimpl_->error.clear();
     if (pimpl_->modality != DialogModality::Window || pimpl_->mode < FileDialogMode::OpenFile ||
-        pimpl_->mode > FileDialogMode::SelectFolder) {
+        pimpl_->mode > FileDialogMode::SelectFolders) {
       pimpl_->result = FileDialogResult::Failed;
       pimpl_->error = "Invalid picker mode or modality";
+      return false;
+    }
+    if (!FileDialog::IsModeSupported(pimpl_->mode)) {
+      pimpl_->result = FileDialogResult::Failed;
+      pimpl_->error = FileDialog::IsSupported()
+                          ? "The requested file dialog mode is not supported on this platform"
+                          : "File dialogs are not implemented on this platform";
       return false;
     }
     pimpl_->opening = true;
@@ -79,6 +122,57 @@ bool FileDialog::Open() {
   }
   return opened;
 }
+void FileDialog::OpenAsync(std::function<void(bool)> callback) {
+#if defined(__wasi__)
+  {
+    std::unique_lock<std::mutex> lock(pimpl_->state_mutex);
+    if (pimpl_->opening) {
+      lock.unlock();
+      if (callback)
+        callback(false);
+      return;
+    }
+    pimpl_->result = FileDialogResult::None;
+    pimpl_->paths.clear();
+    pimpl_->selected_files.clear();
+    pimpl_->error.clear();
+    if (pimpl_->modality != DialogModality::Window || pimpl_->mode < FileDialogMode::OpenFile ||
+        pimpl_->mode > FileDialogMode::SelectFolder) {
+      pimpl_->result = FileDialogResult::Failed;
+      pimpl_->error = "Invalid picker mode or modality";
+      lock.unlock();
+      if (callback)
+        callback(false);
+      return;
+    }
+    pimpl_->opening = true;
+  }
+  pimpl_->OpenAsync(std::move(callback));
+#else
+  if (!IsSupported()) {
+    {
+      std::unique_lock<std::mutex> lock(pimpl_->state_mutex);
+      if (pimpl_->opening) {
+        lock.unlock();
+        if (callback)
+          callback(false);
+        return;
+      }
+      pimpl_->paths.clear();
+      pimpl_->selected_files.clear();
+      pimpl_->result = FileDialogResult::Unsupported;
+      pimpl_->error = "File dialogs are not supported on this platform";
+    }
+    if (callback)
+      callback(false);
+    return;
+  }
+  (void)Open();
+  const bool accepted = (GetResult() == FileDialogResult::Accepted);
+  if (callback)
+    callback(accepted);
+#endif
+}
 bool FileDialog::Close() {
   return pimpl_->Close();
 }
@@ -89,6 +183,42 @@ FileDialogResult FileDialog::GetResult() const {
 std::vector<std::string> FileDialog::GetPaths() const {
   std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
   return pimpl_->opening ? std::vector<std::string>{} : pimpl_->paths;
+}
+size_t FileDialog::GetSelectedFileCount() const {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  if (pimpl_->opening)
+    return 0;
+  return !pimpl_->selected_files.empty() ? pimpl_->selected_files.size() : pimpl_->paths.size();
+}
+std::string FileDialog::GetSelectedFileName(size_t index) const {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  if (pimpl_->opening)
+    return {};
+  if (!pimpl_->selected_files.empty())
+    return index < pimpl_->selected_files.size() ? pimpl_->selected_files[index].name : std::string{};
+  if (index >= pimpl_->paths.size())
+    return {};
+  const auto utf8 = std::filesystem::u8path(pimpl_->paths[index]).filename().u8string();
+  return std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+}
+std::string FileDialog::GetSelectedFileMimeType(size_t index) const {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  if (pimpl_->opening || index >= pimpl_->selected_files.size())
+    return {};
+  return pimpl_->selected_files[index].mime_type;
+}
+std::string FileDialog::GetSelectedFileDataBase64(size_t index) const {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  if (pimpl_->opening || index >= pimpl_->selected_files.size())
+    return {};
+  return pimpl_->selected_files[index].data_base64;
+}
+void FileDialog::ClearSelectedFiles() {
+  std::lock_guard<std::mutex> lock(pimpl_->state_mutex);
+  if (pimpl_->opening)
+    return;
+  pimpl_->selected_files.clear();
+  pimpl_->paths.clear();
 }
 std::string FileDialog::GetLastError() const {
   std::lock_guard<std::mutex> lock(pimpl_->state_mutex);

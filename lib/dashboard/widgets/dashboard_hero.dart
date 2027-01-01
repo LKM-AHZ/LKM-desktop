@@ -120,14 +120,6 @@ class DashboardHeroCard extends ConsumerWidget {
                               decoration: BoxDecoration(
                                 color: const Color(0xFFE7AF61),
                                 shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(
-                                      0xFFE7AF61,
-                                    ).withValues(alpha: .22),
-                                    spreadRadius: 3,
-                                  ),
-                                ],
                               ),
                             ),
                             const SizedBox(width: 7),
@@ -328,14 +320,6 @@ class _MobileDashboardHero extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: const Color(0xFFE7AF61),
                             shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(
-                                  0xFFE7AF61,
-                                ).withValues(alpha: .22),
-                                spreadRadius: 3,
-                              ),
-                            ],
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -436,13 +420,6 @@ class _MobileDashboardHero extends StatelessWidget {
                                 colors: [Color(0xFF8CE9D8), Color(0xFF6ED8C6)],
                               ),
                               borderRadius: BorderRadius.circular(10),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: .24),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
                             ),
                             child: InkWell(
                               key: const ValueKey('dashboard-hero-cta'),
@@ -509,13 +486,6 @@ class _HeroButton extends StatelessWidget {
             colors: [Color(0xFF8CE9D8), Color(0xFF6ED8C6)],
           ),
           borderRadius: BorderRadius.circular(11),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: .24),
-              blurRadius: 16,
-              offset: const Offset(0, 8),
-            ),
-          ],
         ),
         child: InkWell(
           key: const ValueKey('dashboard-hero-cta'),
@@ -769,17 +739,7 @@ class DashboardNextUpCard extends ConsumerWidget {
     }
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          if (!palette.isDark)
-            BoxShadow(
-              color: WorkbenchPalette.hero.withValues(alpha: .035),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-        ],
-      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(18)),
       child: Material(
         color: palette.panel,
         shape: RoundedRectangleBorder(
@@ -1025,17 +985,7 @@ class DashboardNextUpCard extends ConsumerWidget {
       ),
     );
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          if (!palette.isDark)
-            BoxShadow(
-              color: WorkbenchPalette.hero.withValues(alpha: .035),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-        ],
-      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(18)),
       child: surface,
     );
   }

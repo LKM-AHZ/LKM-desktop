@@ -12,6 +12,7 @@
 #include <dwmapi.h>
 #include <psapi.h>
 #include <cmath>
+#include "../../foundation/log.h"
 #include "../../window.h"
 #include "../../window_manager.h"
 #include "../../window_property_dispatch.h"
@@ -69,17 +70,30 @@ namespace {
 // this process's windows (see ui_thread_windows.h). WindowManager itself is a
 // singleton destroyed at exit on whichever thread gets there first, and the
 // teardown is marshaled to that thread, so every callback goes through this guard:
-// it keeps a callback from reaching an Impl that is already gone, and makes the
-// destroyer wait for a callback that is already inside.
-static std::recursive_mutex g_observer_mutex;
+// it keeps a callback from reaching an Impl that is already gone, and ensures
+// observer state is never mutated concurrently.
+//
+// Lock ordering: lifecycle_mutex_ -> g_observer_mutex.
+// NEVER invoke user callbacks, DispatchWindowEvent(), or RefreshOcclusion()
+// while holding either lifecycle_mutex_ or g_observer_mutex.
+static std::mutex g_observer_mutex;
 static std::shared_ptr<std::atomic<bool>> g_observer_lifetime;
 
-// Runs |fn| while the observer is alive. Callbacks from several sources (WinEvents,
-// the geometry subclass, a full-screen change reported by a setter) are serialized
-// by the lock, and the Win32 work below them is not re-entered.
+using PendingWindowEvents = std::vector<std::unique_ptr<WindowEvent>>;
+
+using DispatchEventFn = void (*)(WindowManager* manager, const WindowEvent& event);
+
+struct PendingDispatch {
+  WindowManager* manager = nullptr;
+  DispatchEventFn dispatch_fn = nullptr;
+  std::shared_ptr<std::atomic<bool>> lifetime;
+  PendingWindowEvents events;
+};
+
+// Runs |fn| while the observer is alive and holds g_observer_mutex.
 template <typename Fn>
 static void WithObserver(Fn fn) {
-  std::lock_guard<std::recursive_mutex> lock(g_observer_mutex);
+  std::lock_guard<std::mutex> lock(g_observer_mutex);
   if (!g_observer_lifetime || !g_observer_lifetime->load()) {
     return;
   }
@@ -96,8 +110,9 @@ static HWND g_focused_hwnd = nullptr;
 
 // The WinEvent callback is a free function and cannot name the private
 // WindowManager::Impl, so it dispatches through this trampoline, installed by
-// Impl::InstallObservation().
-using ForegroundChangedFn = void (*)(void* impl, HWND hwnd);
+// Impl::InstallObservation(). Trampolines populate `out` under g_observer_mutex
+// and NEVER emit synchronously under the lock.
+using ForegroundChangedFn = void (*)(void* impl, HWND hwnd, PendingDispatch& out);
 static ForegroundChangedFn g_foreground_changed_fn = nullptr;
 static void* g_foreground_changed_context = nullptr;
 
@@ -108,6 +123,18 @@ static bool IsOwnProcessWindow(HWND hwnd) {
   DWORD process_id = 0;
   GetWindowThreadProcessId(hwnd, &process_id);
   return process_id == GetCurrentProcessId();
+}
+
+static void DispatchPending(const PendingDispatch& dispatch) {
+  if (!dispatch.manager || !dispatch.dispatch_fn || dispatch.events.empty()) {
+    return;
+  }
+  for (const auto& event : dispatch.events) {
+    if (dispatch.lifetime && !dispatch.lifetime->load()) {
+      break;
+    }
+    dispatch.dispatch_fn(dispatch.manager, *event);
+  }
 }
 
 static void CALLBACK ForegroundEventProc(HWINEVENTHOOK hook,
@@ -125,11 +152,14 @@ static void CALLBACK ForegroundEventProc(HWINEVENTHOOK hook,
       !hwnd) {
     return;
   }
+  PendingDispatch dispatch;
   WithObserver([&] {
     if (g_foreground_changed_fn && g_foreground_changed_context) {
-      g_foreground_changed_fn(g_foreground_changed_context, hwnd);
+      dispatch.lifetime = g_observer_lifetime;
+      g_foreground_changed_fn(g_foreground_changed_context, hwnd, dispatch);
     }
   });
+  DispatchPending(dispatch);
 }
 
 // Geometry and show-state tracking for WindowMinimizedEvent, WindowMaximizedEvent,
@@ -189,13 +219,14 @@ static std::unordered_map<HWND, PendingGeometry> g_pending_geometry;
 // HWND, and the property holding its ID, are gone.
 static std::unordered_map<HWND, WindowId> g_shown_windows;
 
-using WindowChangedFn = void (*)(void* impl, DWORD event, HWND hwnd);
+using WindowChangedFn = void (*)(void* impl, DWORD event, HWND hwnd, PendingDispatch& out);
 static WindowChangedFn g_window_changed_fn = nullptr;
 static void* g_window_changed_context = nullptr;
 
 // Window::SetFullScreen() reports its changes here: Windows has no full-screen
 // window state of its own, so there is nothing to be notified about.
-using FullScreenChangedFn = void (*)(void* impl, HWND hwnd, bool is_full_screen);
+using FullScreenChangedFn =
+    void (*)(void* impl, HWND hwnd, bool is_full_screen, PendingDispatch& out);
 static FullScreenChangedFn g_full_screen_changed_fn = nullptr;
 static void* g_full_screen_changed_context = nullptr;
 
@@ -203,11 +234,14 @@ static void* g_full_screen_changed_context = nullptr;
 
 // Declared in window_windows.cpp, hence outside the anonymous namespace.
 void NotifyWindowFullScreenChanged(HWND hwnd, bool is_full_screen) {
+  PendingDispatch dispatch;
   WithObserver([&] {
     if (g_full_screen_changed_fn && g_full_screen_changed_context) {
-      g_full_screen_changed_fn(g_full_screen_changed_context, hwnd, is_full_screen);
+      dispatch.lifetime = g_observer_lifetime;
+      g_full_screen_changed_fn(g_full_screen_changed_context, hwnd, is_full_screen, dispatch);
     }
   });
+  DispatchPending(dispatch);
 }
 
 namespace {
@@ -231,6 +265,17 @@ static bool IsReportableWindow(HWND hwnd) {
   return !(GetWindowLongPtr(hwnd, GWL_EXSTYLE) & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE));
 }
 
+static void DispatchWindowChange(DWORD event, HWND hwnd) {
+  PendingDispatch dispatch;
+  WithObserver([&] {
+    if (g_window_changed_fn && g_window_changed_context) {
+      dispatch.lifetime = g_observer_lifetime;
+      g_window_changed_fn(g_window_changed_context, event, hwnd, dispatch);
+    }
+  });
+  DispatchPending(dispatch);
+}
+
 static LRESULT CALLBACK
 WindowGeometryProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp, UINT_PTR subclass_id, DWORD_PTR) {
   if (message == WM_NCDESTROY) {
@@ -242,41 +287,25 @@ WindowGeometryProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp, UINT_PTR subcl
   if (message == WM_TIMER && wp == GeometryTimerId()) {
     KillTimer(hwnd, GeometryTimerId());
     if (g_has_window_listeners.load(std::memory_order_relaxed)) {
-      WithObserver([&] {
-        if (g_window_changed_fn && g_window_changed_context) {
-          g_window_changed_fn(g_window_changed_context, kEventGeometryFlushTimer, hwnd);
-        }
-      });
+      DispatchWindowChange(kEventGeometryFlushTimer, hwnd);
     }
     return 0;
+  }
+  if (message == WM_DPICHANGED || message == WM_DISPLAYCHANGE) {
+    InvalidateScreenLayoutCache();
   }
   if (!g_has_window_listeners.load(std::memory_order_relaxed)) {
     return DefSubclassProc(hwnd, message, wp, lp);
   }
   if (message == WM_ENTERSIZEMOVE) {
-    WithObserver([&] {
-      if (g_window_changed_fn && g_window_changed_context) {
-        g_window_changed_fn(g_window_changed_context, kEventGeometryEnterSizeMove, hwnd);
-      }
-    });
+    DispatchWindowChange(kEventGeometryEnterSizeMove, hwnd);
     return DefSubclassProc(hwnd, message, wp, lp);
   }
-  if (message == WM_EXITSIZEMOVE) {
+  if (message == WM_EXITSIZEMOVE || message == WM_WINDOWPOSCHANGED || message == WM_DPICHANGED) {
     const LRESULT result = DefSubclassProc(hwnd, message, wp, lp);
-    WithObserver([&] {
-      if (g_window_changed_fn && g_window_changed_context) {
-        g_window_changed_fn(g_window_changed_context, kEventGeometryExitSizeMove, hwnd);
-      }
-    });
-    return result;
-  }
-  if (message == WM_WINDOWPOSCHANGED || message == WM_DPICHANGED) {
-    const LRESULT result = DefSubclassProc(hwnd, message, wp, lp);
-    WithObserver([&] {
-      if (g_window_changed_fn && g_window_changed_context) {
-        g_window_changed_fn(g_window_changed_context, EVENT_OBJECT_LOCATIONCHANGE, hwnd);
-      }
-    });
+    DispatchWindowChange(message == WM_EXITSIZEMOVE ? kEventGeometryExitSizeMove
+                                                    : EVENT_OBJECT_LOCATIONCHANGE,
+                         hwnd);
     return result;
   }
   return DefSubclassProc(hwnd, message, wp, lp);
@@ -309,11 +338,7 @@ static void CALLBACK WindowChangedEventProc(HWINEVENTHOOK hook,
   if (id_object != OBJID_WINDOW || id_child != CHILDID_SELF || !hwnd) {
     return;
   }
-  WithObserver([&] {
-    if (g_window_changed_fn && g_window_changed_context) {
-      g_window_changed_fn(g_window_changed_context, event, hwnd);
-    }
-  });
+  DispatchWindowChange(event, hwnd);
 }
 
 using PFN_ShowWindow = BOOL(WINAPI*)(HWND, int);
@@ -402,11 +427,8 @@ static bool CaseInsensitiveEquals(const char* a, const char* b) {
   return *a == *b;
 }
 
-static void PatchIATInModule(HMODULE module,
-                             FARPROC target,
-                             FARPROC replacement,
-                             const char* func_name) {
-  if (!module)
+static void RewriteIATInModule(HMODULE module, FARPROC replacement, const char* func_name) {
+  if (!module || !replacement)
     return;
 
   auto base = reinterpret_cast<BYTE*>(module);
@@ -426,9 +448,7 @@ static void PatchIATInModule(HMODULE module,
   for (; import_desc->Name != 0; ++import_desc) {
     auto dll_name = reinterpret_cast<const char*>(base + import_desc->Name);
     // Only hook USER32.dll to reduce risk
-    if (!dll_name)
-      continue;
-    if (!(CaseInsensitiveEquals(dll_name, "user32.dll")))
+    if (!dll_name || !CaseInsensitiveEquals(dll_name, "user32.dll"))
       continue;
 
     auto orig_thunk = reinterpret_cast<PIMAGE_THUNK_DATA>(base + import_desc->OriginalFirstThunk);
@@ -437,73 +457,17 @@ static void PatchIATInModule(HMODULE module,
       continue;
 
     for (; orig_thunk->u1.AddressOfData != 0; ++orig_thunk, ++thunk) {
-      if (IMAGE_SNAP_BY_ORDINAL(orig_thunk->u1.Ordinal)) {
-        continue;  // Skip ordinals
-      }
+      if (IMAGE_SNAP_BY_ORDINAL(orig_thunk->u1.Ordinal))
+        continue;
       auto import = reinterpret_cast<PIMAGE_IMPORT_BY_NAME>(base + orig_thunk->u1.AddressOfData);
       if (!import || !import->Name)
         continue;
-      const char* name = reinterpret_cast<const char*>(import->Name);
-      if (!CaseInsensitiveEquals(name, func_name))
+      if (!CaseInsensitiveEquals(reinterpret_cast<const char*>(import->Name), func_name))
         continue;
 
-      // Change protection and write new function pointer
       DWORD old_protect;
       if (VirtualProtect(&thunk->u1.Function, sizeof(void*), PAGE_READWRITE, &old_protect)) {
-        // Store original (first time only)
-        (void)target;  // target kept for symmetry; not used here
         thunk->u1.Function = reinterpret_cast<ULONG_PTR>(replacement);
-        VirtualProtect(&thunk->u1.Function, sizeof(void*), old_protect, &old_protect);
-        FlushInstructionCache(GetCurrentProcess(), &thunk->u1.Function, sizeof(void*));
-      }
-    }
-  }
-}
-
-static void RestoreIATInModule(HMODULE module, FARPROC original, const char* func_name) {
-  if (!module || !original)
-    return;
-
-  auto base = reinterpret_cast<BYTE*>(module);
-  auto dos = reinterpret_cast<PIMAGE_DOS_HEADER>(base);
-  if (!dos || dos->e_magic != IMAGE_DOS_SIGNATURE)
-    return;
-
-  auto nt = reinterpret_cast<PIMAGE_NT_HEADERS>(base + dos->e_lfanew);
-  if (!nt || nt->Signature != IMAGE_NT_SIGNATURE)
-    return;
-
-  auto& import_dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-  if (import_dir.VirtualAddress == 0)
-    return;
-
-  auto import_desc = reinterpret_cast<PIMAGE_IMPORT_DESCRIPTOR>(base + import_dir.VirtualAddress);
-  for (; import_desc->Name != 0; ++import_desc) {
-    auto dll_name = reinterpret_cast<const char*>(base + import_desc->Name);
-    if (!dll_name)
-      continue;
-    if (!(CaseInsensitiveEquals(dll_name, "user32.dll")))
-      continue;
-
-    auto orig_thunk = reinterpret_cast<PIMAGE_THUNK_DATA>(base + import_desc->OriginalFirstThunk);
-    auto thunk = reinterpret_cast<PIMAGE_THUNK_DATA>(base + import_desc->FirstThunk);
-    if (!orig_thunk || !thunk)
-      continue;
-
-    for (; orig_thunk->u1.AddressOfData != 0; ++orig_thunk, ++thunk) {
-      if (IMAGE_SNAP_BY_ORDINAL(orig_thunk->u1.Ordinal)) {
-        continue;
-      }
-      auto import = reinterpret_cast<PIMAGE_IMPORT_BY_NAME>(base + orig_thunk->u1.AddressOfData);
-      if (!import || !import->Name)
-        continue;
-      const char* name = reinterpret_cast<const char*>(import->Name);
-      if (!CaseInsensitiveEquals(name, func_name))
-        continue;
-
-      DWORD old_protect;
-      if (VirtualProtect(&thunk->u1.Function, sizeof(void*), PAGE_READWRITE, &old_protect)) {
-        thunk->u1.Function = reinterpret_cast<ULONG_PTR>(original);
         VirtualProtect(&thunk->u1.Function, sizeof(void*), old_protect, &old_protect);
         FlushInstructionCache(GetCurrentProcess(), &thunk->u1.Function, sizeof(void*));
       }
@@ -542,11 +506,9 @@ static void InstallHooks() {
     return;
 
   ForEachProcessModule([](HMODULE m) {
-    PatchIATInModule(m, reinterpret_cast<FARPROC>(g_original_show_window),
-                     reinterpret_cast<FARPROC>(HookedShowWindow), "ShowWindow");
+    RewriteIATInModule(m, reinterpret_cast<FARPROC>(HookedShowWindow), "ShowWindow");
     if (g_original_show_window_async) {
-      PatchIATInModule(m, reinterpret_cast<FARPROC>(g_original_show_window_async),
-                       reinterpret_cast<FARPROC>(HookedShowWindowAsync), "ShowWindowAsync");
+      RewriteIATInModule(m, reinterpret_cast<FARPROC>(HookedShowWindowAsync), "ShowWindowAsync");
     }
   });
 
@@ -558,13 +520,9 @@ static void UninstallHooks() {
     return;
 
   ForEachProcessModule([](HMODULE m) {
-    if (g_original_show_window) {
-      RestoreIATInModule(m, reinterpret_cast<FARPROC>(g_original_show_window), "ShowWindow");
-    }
-    if (g_original_show_window_async) {
-      RestoreIATInModule(m, reinterpret_cast<FARPROC>(g_original_show_window_async),
-                         "ShowWindowAsync");
-    }
+    RewriteIATInModule(m, reinterpret_cast<FARPROC>(g_original_show_window), "ShowWindow");
+    RewriteIATInModule(m, reinterpret_cast<FARPROC>(g_original_show_window_async),
+                       "ShowWindowAsync");
   });
   g_hooks_installed = false;
 }
@@ -594,7 +552,17 @@ static bool AnyWindowInSizeMoveLocked() {
   return false;
 }
 
+static void RefreshOcclusionForWindows(const std::vector<HWND>& windows) {
+  for (HWND hwnd : windows) {
+    if (!IsWindow(hwnd))
+      continue;
+    Window window(hwnd);
+    detail::WindowPropertyDispatch::RefreshOcclusion(window);
+  }
+}
+
 static void CALLBACK OcclusionTimerProc(HWND, UINT, UINT_PTR timer, DWORD) {
+  std::vector<HWND> windows;
   WithObserver([&] {
     KillTimer(nullptr, timer);
     g_occlusion_timer = 0;
@@ -602,25 +570,21 @@ static void CALLBACK OcclusionTimerProc(HWND, UINT, UINT_PTR timer, DWORD) {
     // WM_EXITSIZEMOVE schedules a fresh check once the interaction settles.
     if (AnyWindowInSizeMoveLocked())
       return;
-    std::vector<HWND> windows;
     windows.reserve(g_window_snapshots.size());
     for (const auto& entry : g_window_snapshots)
       windows.push_back(entry.first);
-    for (HWND hwnd : windows) {
-      if (!IsWindow(hwnd))
-        continue;
-      Window window(hwnd);
-      detail::WindowPropertyDispatch::RefreshOcclusion(window);
-    }
   });
+  RefreshOcclusionForWindows(windows);
+}
+
+static void ScheduleOcclusionRefreshLocked() {
+  if (g_occlusion_hooks[0] && !g_occlusion_timer && !AnyWindowInSizeMoveLocked()) {
+    g_occlusion_timer = SetTimer(nullptr, 0, kOcclusionDelayMs, OcclusionTimerProc);
+  }
 }
 
 static void ScheduleOcclusionRefresh() {
-  WithObserver([] {
-    if (g_occlusion_hooks[0] && !g_occlusion_timer && !AnyWindowInSizeMoveLocked()) {
-      g_occlusion_timer = SetTimer(nullptr, 0, kOcclusionDelayMs, OcclusionTimerProc);
-    }
-  });
+  WithObserver([] { ScheduleOcclusionRefreshLocked(); });
 }
 
 static void CALLBACK
@@ -631,37 +595,34 @@ OcclusionEventProc(HWINEVENTHOOK, DWORD, HWND hwnd, LONG id_object, LONG id_chil
   ScheduleOcclusionRefresh();
 }
 
-static void InstallOcclusionHooks() {
+// Installs occlusion WinEvent hooks and returns the snapshot of tracked HWNDs
+// whose initial occlusion state should be refreshed AFTER releasing all locks.
+static std::vector<HWND> InstallOcclusionHooks() {
   if (g_occlusion_hooks[0])
-    return;
+    return {};
   // Never hook EVENT_OBJECT_LOCATIONCHANGE system-wide: Windows fires it on
   // every cursor move (OBJID_CURSOR) and every desktop window move, flooding
   // the UI thread during interactive drag-resizing. EVENT_SYSTEM_MOVESIZEEND
   // covers interactive moves/resizes of other processes' windows once they
   // finish, and our own windows' programmatic moves/resizes call
-  // ScheduleOcclusionRefresh() from OnWindowChanged.
+  // ScheduleOcclusionRefreshLocked() from OnWindowChanged.
   const DWORD ranges[5][2] = {
       {EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND},
       {EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND},
       {EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND},
-      {EVENT_OBJECT_SHOW, EVENT_OBJECT_REORDER},  // Show, hide, reorder.
+      {EVENT_OBJECT_SHOW, EVENT_OBJECT_REORDER},       // Show, hide, reorder.
       {EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED},  // Virtual desktop switches.
   };
   for (int i = 0; i < 5; ++i)
     g_occlusion_hooks[i] = SetWinEventHook(ranges[i][0], ranges[i][1], nullptr, OcclusionEventProc,
                                            0, 0, WINEVENT_OUTOFCONTEXT);
-  WithObserver([] {
-    std::vector<HWND> windows;
+  std::vector<HWND> windows;
+  WithObserver([&] {
     windows.reserve(g_window_snapshots.size());
     for (const auto& entry : g_window_snapshots)
       windows.push_back(entry.first);
-    for (HWND hwnd : windows) {
-      if (!IsWindow(hwnd))
-        continue;
-      Window window(hwnd);
-      detail::WindowPropertyDispatch::RefreshOcclusion(window);
-    }
   });
+  return windows;
 }
 
 static void RemoveOcclusionHooks() {
@@ -709,11 +670,15 @@ class WindowManager::Impl {
         if (!lifetime->load()) {
           return;
         }
-        std::lock_guard<std::mutex> lock(lifecycle_mutex_);
-        if (generation != generation_ || !started_) {
-          return;
+        std::vector<HWND> occlusion_windows;
+        {
+          std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+          if (generation != generation_ || !started_) {
+            return;
+          }
+          occlusion_windows = InstallObservation(lifetime);
         }
-        InstallObservation(lifetime);
+        RefreshOcclusionForWindows(occlusion_windows);
       };
       const DWORD ui_thread = detail::FindUiThreadId();
       observation_thread_ = ui_thread;
@@ -793,7 +758,7 @@ class WindowManager::Impl {
         }
       }
       if (enabled) {
-        InstallOcclusionHooks();
+        RefreshOcclusionForWindows(InstallOcclusionHooks());
       } else {
         RemoveOcclusionHooks();
       }
@@ -806,39 +771,45 @@ class WindowManager::Impl {
   }
 
  private:
-  // Runs on the UI thread.
-  void InstallObservation(const std::shared_ptr<std::atomic<bool>>& lifetime) {
+  // Runs on the UI thread with lifecycle_mutex_ held. Returns any tracked
+  // windows whose occlusion should be refreshed once all locks are released.
+  std::vector<HWND> InstallObservation(const std::shared_ptr<std::atomic<bool>>& lifetime) {
     // The callbacks are read under the observer lock, so claim the observation and
     // install them there: NotifyWindowFullScreenChanged() may arrive from any thread.
     {
-      std::lock_guard<std::recursive_mutex> lock(g_observer_mutex);
+      std::lock_guard<std::mutex> lock(g_observer_mutex);
       if (g_observer_lifetime && g_observer_lifetime->load()) {
-        return;  // Already installed (a start queued twice, or after a failed stop).
+        return {};  // Already installed (a start queued twice, or after a failed stop).
       }
       g_observer_lifetime = lifetime;
       g_foreground_changed_context = this;
-      g_foreground_changed_fn = [](void* impl, HWND hwnd) {
-        static_cast<Impl*>(impl)->OnForegroundChanged(hwnd);
+      g_foreground_changed_fn = [](void* impl, HWND hwnd, PendingDispatch& out) {
+        static_cast<Impl*>(impl)->OnForegroundChangedLocked(hwnd, out);
       };
       g_window_changed_context = this;
-      g_window_changed_fn = [](void* impl, DWORD event, HWND hwnd) {
-        static_cast<Impl*>(impl)->OnWindowChanged(event, hwnd);
+      g_window_changed_fn = [](void* impl, DWORD event, HWND hwnd, PendingDispatch& out) {
+        static_cast<Impl*>(impl)->OnWindowChangedLocked(event, hwnd, out);
       };
       g_full_screen_changed_context = this;
-      g_full_screen_changed_fn = [](void* impl, HWND hwnd, bool is_full_screen) {
-        static_cast<Impl*>(impl)->OnWindowEvent(
-            hwnd, is_full_screen ? "entered_full_screen" : "exited_full_screen");
+      g_full_screen_changed_fn = [](void* impl, HWND hwnd, bool is_full_screen,
+                                    PendingDispatch& out) {
+        auto* self = static_cast<Impl*>(impl);
+        if (is_full_screen) {
+          self->QueueEventLocked<WindowEnteredFullScreenEvent>(hwnd, out);
+        } else {
+          self->QueueEventLocked<WindowExitedFullScreenEvent>(hwnd, out);
+        }
       };
     }
 
     if (!g_foreground_hook) {
       g_foreground_hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
                                           ForegroundEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+      if (!g_foreground_hook) {
+        NATIVEAPI_LOG_WARN("WindowManager",
+                           "SetWinEventHook(foreground) failed, error=" << GetLastError());
+      }
     }
-
-    // Seed the tracked window so the first blur names the right window.
-    HWND foreground = GetForegroundWindow();
-    g_focused_hwnd = IsOwnProcessWindow(foreground) ? foreground : nullptr;
 
     // Unlike the foreground hook this only concerns our own windows, so it is
     // scoped to this process and costs nothing while other applications work.
@@ -848,43 +819,63 @@ class WindowManager::Impl {
       g_lifetime_hook =
           SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_SHOW, nullptr, WindowChangedEventProc,
                           GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+      if (!g_lifetime_hook) {
+        NATIVEAPI_LOG_WARN("WindowManager",
+                           "SetWinEventHook(lifetime) failed, error=" << GetLastError());
+      }
     }
 
     // lifecycle_mutex_ is already held by StartEventListening's install closure.
     const bool enable_occlusion = occlusion_enabled_;
 
-    // Windows that exist already have a state to compare the first change with.
-    // Only this thread can subclass them, which is why this runs here.
+    // Seed the tracked window and existing reportable windows.
+    HWND foreground = GetForegroundWindow();
+    HWND focused = IsOwnProcessWindow(foreground) ? foreground : nullptr;
+
+    struct ExistingWindow {
+      HWND hwnd;
+      WindowSnapshot snapshot;
+      bool visible;
+      WindowId window_id;
+    };
+    std::vector<ExistingWindow> existing;
     EnumWindows(
-        [](HWND hwnd, LPARAM) -> BOOL {
+        [](HWND hwnd, LPARAM data) -> BOOL {
           if (IsOwnProcessWindow(hwnd) && IsReportableWindow(hwnd)) {
-            g_window_snapshots[hwnd] = TakeSnapshot(hwnd);
-            WatchWindowGeometry(hwnd);
-            // Already on screen, so not created under our eyes: no
-            // WindowCreatedEvent for it, only the WindowClosedEvent.
-            if (IsWindowVisible(hwnd)) {
-              WindowId window_id = GetWindowIdFromHwnd(hwnd);
-              if (window_id != IdAllocator::kInvalidId) {
-                g_shown_windows[hwnd] = window_id;
-              }
-            }
+            auto* list = reinterpret_cast<std::vector<ExistingWindow>*>(data);
+            const bool visible = IsWindowVisible(hwnd) != FALSE;
+            WindowId id = visible ? GetWindowIdFromHwnd(hwnd) : IdAllocator::kInvalidId;
+            list->push_back({hwnd, TakeSnapshot(hwnd), visible, id});
           }
           return TRUE;
         },
-        0);
+        reinterpret_cast<LPARAM>(&existing));
+
+    {
+      std::lock_guard<std::mutex> lock(g_observer_mutex);
+      g_focused_hwnd = focused;
+      for (const auto& entry : existing) {
+        g_window_snapshots[entry.hwnd] = entry.snapshot;
+        WatchWindowGeometry(entry.hwnd);
+        if (entry.visible && entry.window_id != IdAllocator::kInvalidId) {
+          g_shown_windows[entry.hwnd] = entry.window_id;
+        }
+      }
+    }
 
     if (enable_occlusion) {
-      InstallOcclusionHooks();
+      return InstallOcclusionHooks();
     }
+    return {};
   }
 
   // Runs on the thread that installed the hooks; only touches this file's state,
   // so a teardown queued before the destructor can still finish the job.
   static void RemoveObservation() {
+    std::vector<HWND> tracked;
     {
-      // Detach the callbacks first: nothing may reach the Impl from here on, and a
-      // callback already inside finishes before this returns.
-      std::lock_guard<std::recursive_mutex> lock(g_observer_mutex);
+      // Detach the callbacks and clear tracked maps first under g_observer_mutex.
+      std::lock_guard<std::mutex> lock(g_observer_mutex);
       g_observer_lifetime.reset();
       g_foreground_changed_fn = nullptr;
       g_foreground_changed_context = nullptr;
@@ -893,6 +884,13 @@ class WindowManager::Impl {
       g_full_screen_changed_fn = nullptr;
       g_full_screen_changed_context = nullptr;
       g_focused_hwnd = nullptr;
+      tracked.reserve(g_window_snapshots.size());
+      for (const auto& [hwnd, snapshot] : g_window_snapshots) {
+        tracked.push_back(hwnd);
+      }
+      g_window_snapshots.clear();
+      g_pending_geometry.clear();
+      g_shown_windows.clear();
     }
     RemoveOcclusionHooks();
     if (g_foreground_hook) {
@@ -903,13 +901,12 @@ class WindowManager::Impl {
       UnhookWinEvent(g_lifetime_hook);
       g_lifetime_hook = nullptr;
     }
-    for (const auto& [hwnd, snapshot] : g_window_snapshots) {
-      KillTimer(hwnd, GeometryTimerId());
-      UnwatchWindowGeometry(hwnd);
+    for (HWND hwnd : tracked) {
+      if (IsWindow(hwnd)) {
+        KillTimer(hwnd, GeometryTimerId());
+        UnwatchWindowGeometry(hwnd);
+      }
     }
-    g_window_snapshots.clear();
-    g_pending_geometry.clear();
-    g_shown_windows.clear();
   }
 
   static void RefreshTrackedSnapshots() {
@@ -955,10 +952,11 @@ class WindowManager::Impl {
     return PhysicalToLogicalPoint({snapshot.rect.left, snapshot.rect.top});
   }
 
-  void EmitGeometryFromSnapshot(HWND hwnd,
-                                const WindowSnapshot& snapshot,
-                                bool moved,
-                                bool resized) {
+  void QueueGeometryFromSnapshotLocked(HWND hwnd,
+                                       const WindowSnapshot& snapshot,
+                                       bool moved,
+                                       bool resized,
+                                       PendingDispatch& out) {
     if (!moved && !resized) {
       return;
     }
@@ -966,17 +964,19 @@ class WindowManager::Impl {
     if (window_id == IdAllocator::kInvalidId) {
       return;
     }
+    out.manager = manager_;
+    out.dispatch_fn = &DispatchOneEvent;
     if (moved) {
-      WindowMovedEvent event(window_id, LogicalPositionFromSnapshot(snapshot));
-      manager_->DispatchWindowEvent(event);
+      out.events.push_back(
+          std::make_unique<WindowMovedEvent>(window_id, LogicalPositionFromSnapshot(snapshot)));
     }
     if (resized) {
-      WindowResizedEvent event(window_id, LogicalSizeFromSnapshot(snapshot));
-      manager_->DispatchWindowEvent(event);
+      out.events.push_back(
+          std::make_unique<WindowResizedEvent>(window_id, LogicalSizeFromSnapshot(snapshot)));
     }
   }
 
-  void FlushPendingGeometry(HWND hwnd) {
+  void FlushPendingGeometryLocked(HWND hwnd, PendingDispatch& out) {
     auto pit = g_pending_geometry.find(hwnd);
     if (pit == g_pending_geometry.end()) {
       return;
@@ -993,12 +993,13 @@ class WindowManager::Impl {
     pending.resized = false;
     if (moved || resized) {
       pending.last_emit_tick = GetTickCount64();
-      EmitGeometryFromSnapshot(hwnd, snapshot, moved, resized);
+      QueueGeometryFromSnapshotLocked(hwnd, snapshot, moved, resized, out);
     }
   }
 
-  // Compare a window with its last snapshot and emit what changed.
-  void OnWindowChanged(DWORD event, HWND hwnd) {
+  // Compare a window with its last snapshot and queue what changed.
+  // Called with g_observer_mutex held; never emits synchronously.
+  void OnWindowChangedLocked(DWORD event, HWND hwnd, PendingDispatch& out) {
     if (event == kEventGeometryEnterSizeMove) {
       g_pending_geometry[hwnd].in_size_move = true;
       return;
@@ -1008,8 +1009,8 @@ class WindowManager::Impl {
       if (pit != g_pending_geometry.end()) {
         pit->second.in_size_move = false;
       }
-      FlushPendingGeometry(hwnd);
-      ScheduleOcclusionRefresh();
+      FlushPendingGeometryLocked(hwnd, out);
+      ScheduleOcclusionRefreshLocked();
       return;
     }
     if (event == kEventGeometryFlushTimer) {
@@ -1017,7 +1018,7 @@ class WindowManager::Impl {
       if (pit != g_pending_geometry.end()) {
         pit->second.timer_armed = false;
       }
-      FlushPendingGeometry(hwnd);
+      FlushPendingGeometryLocked(hwnd, out);
       return;
     }
     if (event == EVENT_OBJECT_DESTROY) {
@@ -1033,8 +1034,9 @@ class WindowManager::Impl {
       if (shown != g_shown_windows.end()) {
         const WindowId window_id = shown->second;
         g_shown_windows.erase(shown);
-        WindowClosedEvent closed_event(window_id);
-        manager_->DispatchWindowEvent(closed_event);
+        out.manager = manager_;
+        out.dispatch_fn = &DispatchOneEvent;
+        out.events.push_back(std::make_unique<WindowClosedEvent>(window_id));
       }
       return;
     }
@@ -1046,15 +1048,17 @@ class WindowManager::Impl {
       WindowId window_id = GetWindowIdFromHwnd(hwnd);
       if (window_id != IdAllocator::kInvalidId) {
         g_shown_windows[hwnd] = window_id;
-        WindowCreatedEvent created_event(window_id);
-        manager_->DispatchWindowEvent(created_event);
+        out.manager = manager_;
+        out.dispatch_fn = &DispatchOneEvent;
+        out.events.push_back(std::make_unique<WindowCreatedEvent>(window_id));
       }
     }
 
     const WindowSnapshot current = TakeSnapshot(hwnd);
     auto it = g_window_snapshots.find(hwnd);
     if (it == g_window_snapshots.end()) {
-      // First sight (a window being shown): nothing to compare with yet
+      // First sight (a window being shown): record snapshot and install geometry
+      // subclass BEFORE releasing g_observer_mutex and emitting WindowCreatedEvent.
       g_window_snapshots[hwnd] = current;
       WatchWindowGeometry(hwnd);
       return;
@@ -1079,20 +1083,24 @@ class WindowManager::Impl {
       }
       it->second.minimized = true;
       if (!previous.minimized) {
-        OnWindowEvent(hwnd, "minimized");
+        QueueEventLocked<WindowMinimizedEvent>(hwnd, out);
       }
       return;
     }
     it->second = current;
 
     if (previous.minimized) {
-      OnWindowEvent(hwnd, "restored");
+      QueueEventLocked<WindowRestoredEvent>(hwnd, out);
     }
     if (std::abs(current.scale_factor - previous.scale_factor) > 1e-6) {
-      OnWindowEvent(hwnd, "scale_factor_changed");
+      QueueEventLocked<WindowScaleFactorChangedEvent>(hwnd, out, GetScaleFactorForWindow(hwnd));
     }
     if (current.maximized != previous.maximized) {
-      OnWindowEvent(hwnd, current.maximized ? "maximized" : "restored");
+      if (current.maximized) {
+        QueueEventLocked<WindowMaximizedEvent>(hwnd, out);
+      } else {
+        QueueEventLocked<WindowRestoredEvent>(hwnd, out);
+      }
     }
     const bool moved =
         current.rect.left != previous.rect.left || current.rect.top != previous.rect.top;
@@ -1105,13 +1113,13 @@ class WindowManager::Impl {
 
     PendingGeometry& pending = g_pending_geometry[hwnd];
     if (!pending.in_size_move) {
-      ScheduleOcclusionRefresh();
+      ScheduleOcclusionRefreshLocked();
     }
     const ULONGLONG now = GetTickCount64();
     const ULONGLONG elapsed = now - pending.last_emit_tick;
     if (!pending.in_size_move && !pending.timer_armed && elapsed >= kGeometryCoalesceMs) {
       pending.last_emit_tick = now;
-      EmitGeometryFromSnapshot(hwnd, current, moved, resized);
+      QueueGeometryFromSnapshotLocked(hwnd, current, moved, resized, out);
       return;
     }
 
@@ -1127,7 +1135,7 @@ class WindowManager::Impl {
       if (SetTimer(hwnd, GeometryTimerId(), delay > 0 ? delay : 1, nullptr) != 0) {
         pending.timer_armed = true;
       } else {
-        FlushPendingGeometry(hwnd);
+        FlushPendingGeometryLocked(hwnd, out);
       }
     }
   }
@@ -1135,7 +1143,7 @@ class WindowManager::Impl {
   // Translate a foreground change into blurred/focused events. Only windows of
   // this process are reported: focus moving to another application blurs the
   // window we were tracking and focuses nothing.
-  void OnForegroundChanged(HWND hwnd) {
+  void OnForegroundChangedLocked(HWND hwnd, PendingDispatch& out) {
     if (hwnd == g_focused_hwnd) {
       return;
     }
@@ -1144,60 +1152,22 @@ class WindowManager::Impl {
     g_focused_hwnd = IsOwnProcessWindow(hwnd) ? hwnd : nullptr;
 
     if (previous && IsWindow(previous)) {
-      OnWindowEvent(previous, "blurred");
+      QueueEventLocked<WindowBlurredEvent>(previous, out);
     }
     if (g_focused_hwnd) {
-      OnWindowEvent(g_focused_hwnd, "focused");
+      QueueEventLocked<WindowFocusedEvent>(g_focused_hwnd, out);
     }
   }
 
-  void OnWindowEvent(HWND hwnd, const std::string& event_type) {
-    // Get window ID, first trying custom property, then creating Window if needed
-    WindowId window_id = GetWindowIdFromHwnd(hwnd);
+  template <typename EventT, typename... Args>
+  void QueueEventLocked(HWND hwnd, PendingDispatch& out, Args&&... args) {
+    const WindowId window_id = GetWindowIdFromHwnd(hwnd);
     if (window_id == IdAllocator::kInvalidId) {
       return;
     }
-
-    if (event_type == "focused") {
-      WindowFocusedEvent event(window_id);
-      manager_->DispatchWindowEvent(event);
-    } else if (event_type == "blurred") {
-      WindowBlurredEvent event(window_id);
-      manager_->DispatchWindowEvent(event);
-    } else if (event_type == "minimized") {
-      WindowMinimizedEvent event(window_id);
-      manager_->DispatchWindowEvent(event);
-    } else if (event_type == "restored") {
-      WindowRestoredEvent event(window_id);
-      manager_->DispatchWindowEvent(event);
-    } else if (event_type == "maximized") {
-      WindowMaximizedEvent event(window_id);
-      manager_->DispatchWindowEvent(event);
-    } else if (event_type == "entered_full_screen") {
-      WindowEnteredFullScreenEvent event(window_id);
-      manager_->DispatchWindowEvent(event);
-    } else if (event_type == "exited_full_screen") {
-      WindowExitedFullScreenEvent event(window_id);
-      manager_->DispatchWindowEvent(event);
-    } else if (event_type == "resized" || event_type == "moved") {
-      // Report what the getters return (logical pixels), not the raw rectangle
-      auto window = WindowRegistry::GetInstance().Get(window_id);
-      if (!window) {
-        return;
-      }
-      if (event_type == "resized") {
-        WindowResizedEvent event(window_id, window->GetSize());
-        manager_->DispatchWindowEvent(event);
-      } else {
-        WindowMovedEvent event(window_id, window->GetPosition());
-        manager_->DispatchWindowEvent(event);
-      }
-    } else if (event_type == "scale_factor_changed") {
-      WindowScaleFactorChangedEvent event(window_id, GetScaleFactorForWindow(hwnd));
-      manager_->DispatchWindowEvent(event);
-    } else if (event_type == "closing") {
-      // Window closing event - no longer emitted
-    }
+    out.manager = manager_;
+    out.dispatch_fn = &DispatchOneEvent;
+    out.events.push_back(std::make_unique<EventT>(window_id, std::forward<Args>(args)...));
   }
 
  private:
@@ -1219,12 +1189,14 @@ class WindowManager::Impl {
   std::shared_ptr<WindowManager::WindowWillShowHook> will_show_hook_;
   std::shared_ptr<WindowManager::WindowWillHideHook> will_hide_hook_;
 
+  static void DispatchOneEvent(WindowManager* manager, const WindowEvent& event) {
+    manager->DispatchWindowEvent(event);
+  }
+
   friend class WindowManager;
 };
 
-WindowManager::WindowManager() : pimpl_(std::make_unique<Impl>(this)) {
-  pimpl_->StartEventListening();
-}
+WindowManager::WindowManager() : pimpl_(std::make_unique<Impl>(this)) {}
 
 WindowManager::~WindowManager() {
   ShutdownEmitter();
@@ -1272,6 +1244,26 @@ std::shared_ptr<Window> WindowManager::Get(WindowId id) {
   return WindowRegistry::GetInstance().Get(id);
 }
 
+// Queries a same-process window's title length without blocking indefinitely
+// when the window belongs to another thread that is not pumping messages
+// (e.g. a WinRT MediaPlayer SMTC helper window owned by a blocked worker
+// thread). Calling GetWindowTextLengthW across threads in the same process
+// dispatches WM_GETTEXTLENGTH via synchronous SendMessageW and can deadlock.
+static int TryGetWindowTextLength(HWND hwnd) {
+  if (!hwnd || !IsWindow(hwnd)) {
+    return 0;
+  }
+  if (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId()) {
+    return GetWindowTextLengthW(hwnd);
+  }
+  DWORD_PTR length = 0;
+  if (!SendMessageTimeoutW(hwnd, WM_GETTEXTLENGTH, 0, 0,
+                           SMTO_ABORTIFHUNG | SMTO_NORMAL, 50, &length)) {
+    return 0;
+  }
+  return static_cast<int>(length);
+}
+
 // Callback for EnumWindows to collect all top-level windows
 static BOOL CALLBACK EnumWindowsCallback(HWND hwnd, LPARAM lParam) {
   auto* windows = reinterpret_cast<std::vector<HWND>*>(lParam);
@@ -1279,7 +1271,7 @@ static BOOL CALLBACK EnumWindowsCallback(HWND hwnd, LPARAM lParam) {
   // Only include this process's visible windows that have a title (filters out
   // helper/background windows and every other application's windows).
   if (IsOwnProcessWindow(hwnd) && IsWindowVisible(hwnd)) {
-    int length = GetWindowTextLengthW(hwnd);
+    int length = TryGetWindowTextLength(hwnd);
     if (length > 0) {
       // Check if it's a normal window (not tool window, etc.)
       LONG exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
@@ -1339,11 +1331,15 @@ BOOL CALLBACK FindCurrentWindowCandidates(HWND hwnd, LPARAM data) {
   if (ex_style & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) {
     return TRUE;
   }
-  if (!GetPropW(hwnd, kWindowIdProperty) && GetWindowTextLengthW(hwnd) <= 0) {
+  auto* candidates = reinterpret_cast<CurrentWindowCandidates*>(data);
+  const bool visible = IsWindowVisible(hwnd) != FALSE;
+  if (!visible && (candidates->first_visible || candidates->first_hidden)) {
     return TRUE;
   }
-  auto* candidates = reinterpret_cast<CurrentWindowCandidates*>(data);
-  if (IsWindowVisible(hwnd)) {
+  if (!GetPropW(hwnd, kWindowIdProperty) && TryGetWindowTextLength(hwnd) <= 0) {
+    return TRUE;
+  }
+  if (visible) {
     if (!candidates->first_visible) {
       candidates->first_visible = hwnd;
     }
@@ -1364,8 +1360,15 @@ std::shared_ptr<Window> WindowManager::GetCurrent() {
     }
     hwnd = IsOwnProcessWindow(foreground) ? foreground : nullptr;
   }
-  if (!hwnd && g_focused_hwnd && IsWindow(g_focused_hwnd) && IsOwnProcessWindow(g_focused_hwnd)) {
-    hwnd = g_focused_hwnd;
+  if (!hwnd) {
+    HWND tracked_focused = nullptr;
+    {
+      std::lock_guard<std::mutex> lock(g_observer_mutex);
+      tracked_focused = g_focused_hwnd;
+    }
+    if (tracked_focused && IsWindow(tracked_focused) && IsOwnProcessWindow(tracked_focused)) {
+      hwnd = tracked_focused;
+    }
   }
   if (!hwnd) {
     CurrentWindowCandidates candidates;
@@ -1395,6 +1398,13 @@ bool CoversPoint(HWND hwnd, POINT point) {
   if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) {
     return false;
   }
+  // Cheap local-kernel bounding check before layered-window queries or
+  // cross-process DwmGetWindowAttribute IPC calls. On Windows 10+,
+  // DWMWA_EXTENDED_FRAME_BOUNDS is always contained within GetWindowRect().
+  RECT window_rect;
+  if (!GetWindowRect(hwnd, &window_rect) || !PtInRect(&window_rect, point)) {
+    return false;
+  }
   LONG ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE);
   if (ex_style & WS_EX_LAYERED) {
     if (ex_style & WS_EX_TRANSPARENT) {
@@ -1415,12 +1425,10 @@ bool CoversPoint(HWND hwnd, POINT point) {
   // The extended frame excludes the invisible resize borders that
   // GetWindowRect() includes on Windows 10 and later.
   RECT rect;
-  if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &rect, sizeof(rect)))) {
-    if (!GetWindowRect(hwnd, &rect)) {
-      return false;
-    }
+  if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &rect, sizeof(rect)))) {
+    return PtInRect(&rect, point) != FALSE;
   }
-  return PtInRect(&rect, point) != FALSE;
+  return true;
 }
 
 }  // namespace
@@ -1504,51 +1512,32 @@ void WindowManager::HandleWillHide(WindowId id) {
   }
 }
 
+static bool CallOriginalShowCommand(WindowManager& manager, WindowId id, int cmd) {
+  auto window = manager.Get(id);
+  HWND hwnd = window ? static_cast<HWND>(window->GetNativeObject()) : nullptr;
+  return hwnd && g_original_show_window && g_original_show_window(hwnd, cmd) != FALSE;
+}
+
 bool WindowManager::CallOriginalShow(WindowId id) {
-  auto window = Get(id);
-  if (!window) {
-    return false;
-  }
-  void* native = window->GetNativeObject();
-  if (!native) {
-    return false;
-  }
-  HWND hwnd = static_cast<HWND>(native);
-  // On Windows, call the original ShowWindow through the function pointer
-  if (g_original_show_window) {
-    return g_original_show_window(hwnd, SW_SHOW) != FALSE;
-  }
-  return false;
+  return CallOriginalShowCommand(*this, id, SW_SHOW);
 }
 
 bool WindowManager::CallOriginalHide(WindowId id) {
-  auto window = Get(id);
-  if (!window) {
-    return false;
-  }
-  void* native = window->GetNativeObject();
-  if (!native) {
-    return false;
-  }
-  HWND hwnd = static_cast<HWND>(native);
-  // On Windows, call the original ShowWindow through the function pointer
-  if (g_original_show_window) {
-    return g_original_show_window(hwnd, SW_HIDE) != FALSE;
-  }
-  return false;
+  return CallOriginalShowCommand(*this, id, SW_HIDE);
 }
 
 void WindowManager::StartEventListening() {
-  pimpl_->StartEventListening();
-  pimpl_->SetOcclusionTrackingEnabled(true);
-  Impl::RefreshTrackedSnapshots();
   g_has_window_listeners.store(true, std::memory_order_relaxed);
+  pimpl_->SetOcclusionTrackingEnabled(true);
+  pimpl_->StartEventListening();
+  Impl::RefreshTrackedSnapshots();
 }
 
 void WindowManager::StopEventListening() {
   g_has_window_listeners.store(false, std::memory_order_relaxed);
   Impl::ClearPendingGeometryTimers();
   pimpl_->SetOcclusionTrackingEnabled(false);
+  pimpl_->StopEventListening();
 }
 
 void WindowManager::DispatchWindowEvent(const WindowEvent& event) {

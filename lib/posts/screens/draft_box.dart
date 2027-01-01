@@ -58,7 +58,9 @@ class DraftBoxScreen extends HookConsumerWidget {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  totalCount > 0 ? '${'draftBox'.tr()} ($totalCount)' : 'draftBox'.tr(),
+                  totalCount > 0
+                      ? '${'draftBox'.tr()} ($totalCount)'
+                      : 'draftBox'.tr(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).appBarTheme.titleTextStyle,
@@ -116,7 +118,8 @@ class DraftBoxScreen extends HookConsumerWidget {
                 24,
               ),
               itemCount: filtered.length + 2,
-              separatorBuilder: (_, index) => Gap(index == 0 ? SolSpace.sm : 10),
+              separatorBuilder: (_, index) =>
+                  Gap(index == 0 ? SolSpace.sm : 10),
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return Center(
@@ -590,11 +593,7 @@ class _DraftMenuRow extends StatelessWidget {
   final String label;
   final Color? color;
 
-  const _DraftMenuRow({
-    required this.icon,
-    required this.label,
-    this.color,
-  });
+  const _DraftMenuRow({required this.icon, required this.label, this.color});
 
   @override
   Widget build(BuildContext context) {

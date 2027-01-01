@@ -21,8 +21,8 @@ import 'package:island/posts/widgets/compose/compose_settings_sheet.dart';
 import 'package:island/editor/content/content_editor.dart';
 import 'package:island/posts/widgets/compose/compose_shared.dart';
 import 'package:island/posts/widgets/compose/compose_state_utils.dart';
-import 'package:island/posts/widgets/compose/compose_toolbar.dart';
-import 'package:island/posts/widgets/compose/publishers_modal.dart';
+import 'package:island/posts/widgets/compose/compose_embed_sheet.dart';
+import 'package:island/posts/widgets/compose/editor_v9_palette.dart';
 import 'package:island/shared/widgets/app_scaffold.dart' hide PageBackButton;
 import 'package:island/shared/widgets/content/markdown.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -150,7 +150,7 @@ class ArticleComposeScreen extends HookConsumerWidget {
   const ArticleComposeScreen({super.key, this.originalPost, this.initialState});
 
   static const int _articlePostType = 1;
-  static const double _articleMaxWidth = 840;
+  static const double _articleMaxWidth = 860;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -190,10 +190,6 @@ class ArticleComposeScreen extends HookConsumerWidget {
 
     final showPreview = useState(false);
     final zenMode = useState(false);
-    // Owned here so the expanded picker can live in the unified bottom dock,
-    // beside the embeds and attachments.
-    final stickersExpanded = useState(false);
-
     // Initialize publisher once when data is available; never overrides an
     // existing publisher (e.g. the one loaded from the original post).
     ComposeStateUtils.usePublisherInitialization(ref, state);
@@ -300,99 +296,119 @@ class ArticleComposeScreen extends HookConsumerWidget {
       final hasPublisher = state.currentPublisher.value != null;
       final isZen = zenMode.value;
       final isWide = isWideScreen(context);
-      final editorContent = Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _articleMaxWidth),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Lifted audience controls: Publisher, Visibility, Realm, Schedule
-              AnimatedSize(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                child: isZen
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          SolSpace.xxl,
-                          SolSpace.lg,
-                          SolSpace.xxl,
-                          SolSpace.sm,
-                        ),
-                        child: ComposeAudienceBar(state: state),
-                      ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    SolSpace.lg,
-                    isZen ? SolSpace.xxl : SolSpace.md,
-                    SolSpace.lg,
-                    SolSpace.md,
-                  ),
-                  child: ComposeFormFields(
-                    key: const ValueKey('article-compose-fields'),
-                    state: state,
-                    showPublisherAvatar: false,
-                    expandContent: true,
-                    onPublisherTap: () {
-                      showModalBottomSheet(
-                        isScrollControlled: true,
-                        context: context,
-                        builder: (context) => const PublisherModal(),
-                      ).then((value) {
-                        if (value != null) {
-                          state.currentPublisher.value = value;
-                        }
-                      });
-                    },
-                  ),
-                ),
-              ),
-              // Lifted inline Tags & Categories (tags take main space,
-              // categories pinned right)
-              AnimatedSize(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                child: isZen
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          SolSpace.xxl,
-                          SolSpace.sm,
-                          SolSpace.xxl,
-                          SolSpace.md,
-                        ),
-                        child: ComposeInlineMetadataFields(
-                          state: state,
-                          enabled: hasPublisher,
-                        ),
-                      ),
-              ),
-            ],
-          ),
-        ),
-      );
-
-      // Keep a stable widget hierarchy across Zen Mode toggles so the block
-      // editor never loses focus or cursor position.
-      final useMobileCard = !isWide && !isZen;
+      final horizontalPad = isWide ? 0.0 : 16.0;
       return SafeArea(
         top: isZen,
         bottom: isZen,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          decoration: useMobileCard
-              ? BoxDecoration(
-                  color: colorScheme.surfaceContainerLow,
-                  borderRadius: SolRadius.cardRadius,
-                )
-              : null,
-          margin: useMobileCard
-              ? const EdgeInsets.symmetric(vertical: SolSpace.sm)
-              : EdgeInsets.zero,
-          child: editorContent,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _articleMaxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // V9 property pills + optional-attribute hint strip.
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: isZen
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPad,
+                            isWide ? 24 : 16,
+                            horizontalPad,
+                            12,
+                          ),
+                          child: ComposeAudienceBar(state: state),
+                        ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalPad,
+                      isZen ? 40 : 4,
+                      horizontalPad,
+                      0,
+                    ),
+                    child: ComposeFormFields(
+                      key: const ValueKey('article-compose-fields'),
+                      state: state,
+                      expandContent: true,
+                    ),
+                  ),
+                ),
+                // V9 footer: flat tags + plain character count + slash tip.
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: isZen
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPad,
+                            10,
+                            horizontalPad,
+                            8,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    child: ComposeInlineMetadataFields(
+                                      state: state,
+                                      enabled: hasPublisher,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  _ArticleCharacterCounter(state: state),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 19,
+                                    height: 19,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0x80FFFEFA),
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(
+                                        color: EditorV9Palette.line,
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      '/',
+                                      style: TextStyle(
+                                        color: Color(0xFF6E8276),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'articleBodyTip'.tr(),
+                                      style: const TextStyle(
+                                        color: EditorV9Palette.faint,
+                                        fontSize: 10.8,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }
@@ -417,39 +433,59 @@ class ArticleComposeScreen extends HookConsumerWidget {
         child: Stack(
           children: [
             AppScaffold(
-              isNoBackground: false,
+              isNoBackground: true,
               appBar: isZen
                   ? null
                   : AppBar(
+                      backgroundColor: EditorV9Palette.bg,
+                      surfaceTintColor: Colors.transparent,
+                      elevation: 0,
+                      scrolledUnderElevation: 0,
+                      toolbarHeight: 68,
                       leading: const AutoLeadingButton(),
-                      title: ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: state.titleController,
-                        builder: (context, titleValue, _) {
-                          return AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 150),
-                            switchInCurve: Curves.fastEaseInToSlowEaseOut,
-                            switchOutCurve: Curves.fastEaseInToSlowEaseOut,
-                            child: Text(
-                              titleValue.text.isEmpty
-                                  ? 'postTitle'.tr()
-                                  : titleValue.text,
-                              key: ValueKey(titleValue.text),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          );
-                        },
+                      titleSpacing: 4,
+                      shape: const Border(
+                        bottom: BorderSide(color: EditorV9Palette.lineSoft),
+                      ),
+                      title: Text(
+                        originalPost != null
+                            ? 'postEditing'.tr()
+                            : 'articleCompose'.tr(),
+                        style: const TextStyle(
+                          color: EditorV9Palette.ink,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.15,
+                        ),
                       ),
                       actions: [
+                        if (isWideScreen(context))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Symbols.cloud_done,
+                                  size: 15,
+                                  color: EditorV9Palette.faint,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'draftSaved'.tr(),
+                                  style: const TextStyle(
+                                    color: EditorV9Palette.muted,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         IconButton(
                           icon: const Icon(Symbols.fullscreen),
                           onPressed: () => zenMode.value = true,
                           tooltip: 'zenMode'.tr(),
-                        ),
-                        IconButton(
-                          icon: const Icon(Symbols.tune),
-                          onPressed: () =>
-                              showComposeSettingsSheet(context, state),
-                          tooltip: 'postSettings'.tr(),
                         ),
                         Tooltip(
                           message: 'togglePreview'.tr(),
@@ -463,17 +499,19 @@ class ArticleComposeScreen extends HookConsumerWidget {
                                 showPreview.value = !showPreview.value,
                           ),
                         ),
+                        IconButton(
+                          icon: const Icon(Symbols.tune),
+                          onPressed: () =>
+                              showComposeSettingsSheet(context, state),
+                          tooltip: 'postSettings'.tr(),
+                        ),
                         Padding(
-                          padding: const EdgeInsets.only(
-                            left: SolSpace.xs,
-                            right: SolSpace.md,
-                          ),
+                          padding: const EdgeInsets.only(left: 4, right: 18),
                           child: ValueListenableBuilder<bool>(
                             valueListenable: state.submitting,
                             builder: (context, submitting, _) {
                               final disabled =
-                                  submitting ||
-                                  state.currentPublisher.value == null;
+                                  submitting || !ComposeLogic.canPublish(state);
                               return FilledButton.icon(
                                 onPressed: disabled
                                     ? null
@@ -486,10 +524,25 @@ class ArticleComposeScreen extends HookConsumerWidget {
                                 style: FilledButton.styleFrom(
                                   visualDensity: VisualDensity.compact,
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
+                                    horizontal: 15,
                                     vertical: 8,
                                   ),
                                   minimumSize: const Size(0, 40),
+                                  backgroundColor: EditorV9Palette.brand,
+                                  foregroundColor: const Color(0xFFF7FAF5),
+                                  disabledBackgroundColor:
+                                      EditorV9Palette.disabledBg,
+                                  disabledForegroundColor:
+                                      EditorV9Palette.disabledFg,
+                                  elevation: 0,
+                                  shadowColor: Colors.transparent,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                                 icon: submitting
                                     ? SizedBox(
@@ -497,19 +550,19 @@ class ArticleComposeScreen extends HookConsumerWidget {
                                         height: 14,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          color: colorScheme.onPrimary,
+                                          color: Colors.white,
                                         ),
                                       )
                                     : Icon(
                                         originalPost != null
                                             ? Symbols.check
                                             : Symbols.send,
-                                        size: 16,
+                                        size: 15,
                                       ),
                                 label: Text(
                                   originalPost != null
                                       ? 'postUpdate'.tr()
-                                      : 'postPublish'.tr(),
+                                      : 'postPublishArticle'.tr(),
                                 ),
                               );
                             },
@@ -517,148 +570,133 @@ class ArticleComposeScreen extends HookConsumerWidget {
                         ),
                       ],
                     ),
-              body: LayoutBuilder(
-                builder: (context, constraints) {
-                  const chromeReserve = 360.0;
-                  final maxBottomHeight = constraints.hasBoundedHeight
-                      ? (constraints.maxHeight - chromeReserve).clamp(
-                          0.0,
-                          double.infinity,
-                        )
-                      : double.infinity;
-                  // Keep the picker aligned with the editor column on wide
-                  // windows instead of spreading across the whole dock.
-                  final dockInset = math.max(
-                    0.0,
-                    (constraints.maxWidth - _articleMaxWidth) / 2,
-                  );
+              body: ColoredBox(
+                color: EditorV9Palette.bg,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const chromeReserve = 360.0;
+                    final maxBottomHeight = constraints.hasBoundedHeight
+                        ? (constraints.maxHeight - chromeReserve).clamp(
+                            0.0,
+                            double.infinity,
+                          )
+                        : double.infinity;
+                    // Keep the picker aligned with the editor column on wide
+                    // windows instead of spreading across the whole dock.
+                    final dockInset = math.max(
+                      0.0,
+                      (constraints.maxWidth - _articleMaxWidth) / 2,
+                    );
 
-                  return Column(
-                    children: [
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 16,
-                                right: 16,
-                              ),
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 250),
-                                switchInCurve: Curves.easeOutCubic,
-                                switchOutCurve: Curves.easeOutCubic,
-                                transitionBuilder:
-                                    (
-                                      Widget child,
-                                      Animation<double> animation,
-                                    ) {
-                                      final isWide = isWideScreen(context);
-                                      if (isWide) {
-                                        // Desktop: scale animation
-                                        return ScaleTransition(
-                                          scale:
-                                              Tween<double>(
-                                                begin: 0.95,
-                                                end: 1.0,
-                                              ).animate(
-                                                CurvedAnimation(
-                                                  parent: animation,
-                                                  curve: Curves.easeOutCubic,
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 16,
+                                  right: 16,
+                                ),
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 250),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeOutCubic,
+                                  transitionBuilder:
+                                      (
+                                        Widget child,
+                                        Animation<double> animation,
+                                      ) {
+                                        final isWide = isWideScreen(context);
+                                        if (isWide) {
+                                          // Desktop: scale animation
+                                          return ScaleTransition(
+                                            scale:
+                                                Tween<double>(
+                                                  begin: 0.95,
+                                                  end: 1.0,
+                                                ).animate(
+                                                  CurvedAnimation(
+                                                    parent: animation,
+                                                    curve: Curves.easeOutCubic,
+                                                  ),
+                                                ),
+                                            child: child,
+                                          );
+                                        } else {
+                                          // Mobile: horizontal slide animation
+                                          return SlideTransition(
+                                            position:
+                                                Tween<Offset>(
+                                                  begin: const Offset(0.05, 0),
+                                                  end: Offset.zero,
+                                                ).animate(
+                                                  CurvedAnimation(
+                                                    parent: animation,
+                                                    curve: Curves.easeOutCubic,
+                                                  ),
+                                                ),
+                                            child: child,
+                                          );
+                                        }
+                                      },
+                                  child: isWideScreen(context)
+                                      ? Row(
+                                          key: const ValueKey(
+                                            'wide-editor-row',
+                                          ),
+                                          spacing: 16,
+                                          children: [
+                                            Expanded(child: buildEditorPane()),
+                                            if (showEffectivePreview)
+                                              Expanded(
+                                                child: SafeArea(
+                                                  top: isZen,
+                                                  bottom: isZen,
+                                                  child: _ArticlePreviewPane(
+                                                    state: state,
+                                                    theme: theme,
+                                                    colorScheme: colorScheme,
+                                                  ),
                                                 ),
                                               ),
-                                          child: child,
-                                        );
-                                      } else {
-                                        // Mobile: horizontal slide animation
-                                        return SlideTransition(
-                                          position:
-                                              Tween<Offset>(
-                                                begin: const Offset(0.05, 0),
-                                                end: Offset.zero,
-                                              ).animate(
-                                                CurvedAnimation(
-                                                  parent: animation,
-                                                  curve: Curves.easeOutCubic,
-                                                ),
-                                              ),
-                                          child: child,
-                                        );
-                                      }
-                                    },
-                                child: isWideScreen(context)
-                                    ? Row(
-                                        key: const ValueKey('wide-editor-row'),
-                                        spacing: 16,
-                                        children: [
-                                          Expanded(child: buildEditorPane()),
-                                          if (showEffectivePreview)
-                                            Expanded(
-                                              child: SafeArea(
-                                                top: isZen,
-                                                bottom: isZen,
-                                                child: _ArticlePreviewPane(
+                                          ],
+                                        )
+                                      : Container(
+                                          key: ValueKey(
+                                            'narrow-$showEffectivePreview',
+                                          ),
+                                          child: showEffectivePreview
+                                              ? _ArticlePreviewPane(
                                                   state: state,
                                                   theme: theme,
                                                   colorScheme: colorScheme,
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      )
-                                    : Container(
-                                        key: ValueKey(
-                                          'narrow-$showEffectivePreview',
+                                                )
+                                              : buildEditorPane(),
                                         ),
-                                        child: showEffectivePreview
-                                            ? _ArticlePreviewPane(
-                                                state: state,
-                                                theme: theme,
-                                                colorScheme: colorScheme,
-                                              )
-                                            : buildEditorPane(),
-                                      ),
-                              ),
-                            ),
-                            Positioned(
-                              right: SolSpace.md,
-                              bottom: SolSpace.sm,
-                              child: IgnorePointer(
-                                child: SafeArea(
-                                  top: false,
-                                  left: false,
-                                  bottom: isZen,
-                                  child: _ArticleCharacterCounter(state: state),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Collapsible bottom dock (embeds + attachments + stickers)
-                      if (!isZen)
-                        ComposeBottomDock(
-                          state: state,
-                          stickersExpanded: stickersExpanded.value,
-                          maxHeight: maxBottomHeight,
-                          horizontalPadding: SolSpace.xxl,
-                          maxContentWidth: _articleMaxWidth,
-                          stickerHorizontalInset: dockInset,
+                            ],
+                          ),
                         ),
 
-                      // Bottom toolbar
-                      if (!isZen)
-                        ComposeToolbar(
-                          state: state,
-                          originalPost: originalPost,
-                          maxContentWidth: _articleMaxWidth,
-                          stickersExpanded: stickersExpanded.value,
-                          onToggleStickers: () =>
-                              stickersExpanded.value = !stickersExpanded.value,
-                        ),
-                    ],
-                  );
-                },
+                        // Collapsible bottom dock (embeds + attachments + stickers)
+                        if (!isZen)
+                          ComposeBottomDock(
+                            state: state,
+                            stickersExpanded: false,
+                            maxHeight: maxBottomHeight,
+                            horizontalPadding: SolSpace.xxl,
+                            maxContentWidth: _articleMaxWidth,
+                            stickerHorizontalInset: dockInset,
+                          ),
+
+                        // V9 floating insert toolbar.
+                        if (!isZen) _ArticleFloatingToolbar(state: state),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
             if (isZen)
@@ -781,6 +819,145 @@ class ArticleComposeScreen extends HookConsumerWidget {
   }
 }
 
+class _ArticleFloatingToolbar extends ConsumerWidget {
+  final ComposeState state;
+
+  const _ArticleFloatingToolbar({required this.state});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    void pickImage() => ComposeLogic.pickPhotoMedia(ref, state);
+    void pickFile() => ComposeLogic.pickGeneralFile(ref, state);
+
+    Future<void> pickMarkdown() async {
+      await ComposeLogic.importMarkdownFile(ref, state);
+    }
+
+    Future<void> showEmbedSheet() async {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useRootNavigator: true,
+        builder: (context) => ComposeEmbedSheet(state: state),
+      );
+    }
+
+    PopupMenuItem<String> insertItem(
+      String value,
+      IconData icon,
+      String label,
+    ) {
+      return PopupMenuItem<String>(
+        value: value,
+        child: Row(
+          children: [
+            Icon(icon, size: 19, color: EditorV9Palette.muted),
+            const SizedBox(width: 10),
+            Text(label),
+          ],
+        ),
+      );
+    }
+
+    Widget toolbarButton(
+      IconData icon,
+      String tooltip,
+      VoidCallback onPressed,
+    ) {
+      return IconButton(
+        onPressed: onPressed,
+        tooltip: tooltip,
+        icon: Icon(icon, size: 19),
+        color: const Color(0xFF536A5E),
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+        style: IconButton.styleFrom(
+          shape: const CircleBorder(),
+          hoverColor: EditorV9Palette.brand50,
+        ),
+      );
+    }
+
+    final insertMenu = SizedBox(
+      width: 38,
+      height: 38,
+      child: PopupMenuButton<String>(
+        tooltip: 'insert'.tr(),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+        iconColor: const Color(0xFF536A5E),
+        elevation: 0,
+        onSelected: (value) {
+          switch (value) {
+            case 'survey':
+              ComposeLogic.pickSurvey(ref, state, context);
+            case 'location':
+              ComposeLogic.pickLocation(ref, state, context);
+            case 'calendar':
+              ComposeLogic.pickCalendarEvent(ref, state, context);
+            case 'work_status':
+              ComposeLogic.pickWorkStatus(ref, state, context);
+            case 'embed':
+              unawaited(showEmbedSheet());
+          }
+        },
+        itemBuilder: (context) => [
+          insertItem('survey', Symbols.how_to_vote, 'survey'.tr()),
+          insertItem('location', Symbols.location_on, 'location'.tr()),
+          insertItem('calendar', Symbols.calendar_month, 'calendarEvent'.tr()),
+          insertItem(
+            'work_status',
+            Symbols.checklist,
+            'pulsarWorkStatuses'.tr(),
+          ),
+          insertItem('embed', Symbols.iframe, 'embedView'.tr()),
+        ],
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 16),
+      child: Center(
+        child: Material(
+          color: const Color(0xF2FBFCF7),
+          elevation: 0,
+          shape: const StadiumBorder(
+            side: BorderSide(color: EditorV9Palette.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                toolbarButton(Symbols.image, 'addPhoto'.tr(), pickImage),
+                toolbarButton(
+                  Symbols.attach_file,
+                  'linkAttachment'.tr(),
+                  pickFile,
+                ),
+                insertMenu,
+                const SizedBox(width: 4),
+                const SizedBox(
+                  width: 1,
+                  height: 22,
+                  child: ColoredBox(color: EditorV9Palette.line),
+                ),
+                const SizedBox(width: 4),
+                toolbarButton(
+                  Symbols.markdown,
+                  'importMarkdown'.tr(),
+                  () => unawaited(pickMarkdown()),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ArticleCharacterCounter extends HookWidget {
   final ComposeState state;
 
@@ -789,7 +966,6 @@ class _ArticleCharacterCounter extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     useValueListenable(state.editorLoaded);
     final controller = state.editorController;
@@ -806,24 +982,15 @@ class _ArticleCharacterCounter extends HookWidget {
         ? controller.characterCount
         : state.contentController.text.characters.length;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: SolSpace.sm,
-        vertical: SolSpace.xs,
+    return Text(
+      'characterCount'.plural(
+        count,
+        args: [NumberFormat.decimalPattern().format(count)],
       ),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(SolRadius.pill),
-      ),
-      child: Text(
-        'characterCount'.plural(
-          count,
-          args: [NumberFormat.decimalPattern().format(count)],
-        ),
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: colorScheme.onSurfaceVariant,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+      style: theme.textTheme.labelSmall?.copyWith(
+        color: const Color(0xFF788C81),
+        fontSize: 11,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
   }

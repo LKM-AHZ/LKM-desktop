@@ -1,20 +1,22 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+// clang-format off
 // Windows headers must precede GDI+ and shell declarations.
 #include <windows.h>
-
-#include <gdiplus.h>
+#include "gdiplus_compat.h"
 #include <shellapi.h>
 #include <shlobj.h>
+// clang-format on
 
-#include <algorithm>
 #include <climits>
 #include <cstdio>
 #include <cstring>
 #include <limits>
 
 #include "../../clipboard_impl.h"
+#include "../../foundation/log.h"
+#include "image_windows.h"
 #include "string_utils_windows.h"
 
 namespace nativeapi {
@@ -126,7 +128,7 @@ std::shared_ptr<Image> DecodeClipboardImage() {
   if (IsClipboardFormatAvailable(PngFormat())) {
     auto png = Bytes(PngFormat());
     if (!png.empty()) {
-      if (auto image = Image::FromBase64(clipboard_internal::Base64(png.data(), png.size())))
+      if (auto image = detail::CreateImageFromEncodedBytes(png.data(), png.size(), "PNG"))
         return image;
     }
   }
@@ -156,7 +158,7 @@ std::shared_ptr<Image> DecodeClipboardImage() {
   std::vector<unsigned char> bmp(sizeof(header) + dib.size());
   std::memcpy(bmp.data(), &header, sizeof(header));
   std::memcpy(bmp.data() + sizeof(header), dib.data(), dib.size());
-  return Image::FromBase64(clipboard_internal::Base64(bmp.data(), bmp.size()));
+  return detail::CreateImageFromEncodedBytes(bmp.data(), bmp.size(), "PNG");
 }
 }  // namespace
 
@@ -189,10 +191,18 @@ struct Clipboard::Impl::Platform {
     klass.lpfnWndProc = Proc;
     klass.hInstance = GetModuleHandleW(nullptr);
     klass.lpszClassName = name;
-    if (!RegisterClassW(&klass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
-      return false;
+    if (!RegisterClassW(&klass)) {
+      const DWORD err = GetLastError();
+      if (err != ERROR_CLASS_ALREADY_EXISTS) {
+        NATIVEAPI_LOG_ERROR("Clipboard", "RegisterClassW failed, error=" << err);
+        return false;
+      }
+    }
     window =
         CreateWindowExW(0, name, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, klass.hInstance, this);
+    if (!window) {
+      NATIVEAPI_LOG_ERROR("Clipboard", "CreateWindowExW failed, error=" << GetLastError());
+    }
     return window != nullptr;
   }
 };
@@ -214,6 +224,7 @@ void Clipboard::Impl::Read(unsigned mask, std::function<void(bool, ClipboardData
   const DWORD revision = GetClipboardSequenceNumber();
   RunOnMainThread([mask, revision, callback = std::move(callback)] {
     if (!OpenClipboard(nullptr)) {
+      NATIVEAPI_LOG_WARN("Clipboard", "OpenClipboard failed, error=" << GetLastError());
       callback(false, {});
       return;
     }
@@ -282,7 +293,11 @@ void Clipboard::Impl::Read(unsigned mask, std::function<void(bool, ClipboardData
           }
       }
       ok = ok && revision == GetClipboardSequenceNumber() && clipboard_internal::ValidData(data);
+    } catch (const std::exception& e) {
+      NATIVEAPI_LOG_ERROR("Clipboard", "Read threw exception: " << e.what());
+      ok = false;
     } catch (...) {
+      NATIVEAPI_LOG_ERROR("Clipboard", "Read threw unknown exception");
       ok = false;
     }
     CloseClipboard();
@@ -305,8 +320,8 @@ bool Clipboard::Impl::Write(const ClipboardData& data) {
                           data.rtf->size() + 1);
   }
   if (data.image) {
-    auto png = clipboard_internal::DecodeBase64(data.image->ToBase64());
-    if (png.empty())
+    std::vector<uint8_t> png;
+    if (!detail::EncodeImageToPngBytes(*data.image, png) || png.empty())
       return false;
     prepared.emplace_back(PngFormat(), png.data(), png.size());
     auto* bitmap = static_cast<Gdiplus::Bitmap*>(data.image->GetNativeObject());
@@ -363,18 +378,28 @@ bool Clipboard::Impl::Write(const ClipboardData& data) {
   for (const auto& item : prepared)
     if (!item.format || !item.handle)
       return false;
-  if (!platform->EnsureWindow() || !OpenClipboard(platform->window))
+  if (!platform->EnsureWindow())
     return false;
+  if (!OpenClipboard(platform->window)) {
+    NATIVEAPI_LOG_WARN("Clipboard", "OpenClipboard failed, error=" << GetLastError());
+    return false;
+  }
   bool ok = EmptyClipboard() != FALSE;
-  if (ok)
+  if (!ok) {
+    NATIVEAPI_LOG_WARN("Clipboard", "EmptyClipboard failed, error=" << GetLastError());
+  }
+  if (ok) {
     for (auto& item : prepared) {
-      if (SetClipboardData(item.format, item.handle))
+      if (SetClipboardData(item.format, item.handle)) {
         item.handle = nullptr;
-      else {
+      } else {
+        NATIVEAPI_LOG_WARN("Clipboard", "SetClipboardData failed, format="
+                                            << item.format << ", error=" << GetLastError());
         ok = false;
         break;
       }
     }
+  }
   CloseClipboard();
   return ok;
 }
@@ -384,7 +409,13 @@ void Clipboard::Impl::ReadCustomFormatBase64(
   const DWORD revision = GetClipboardSequenceNumber();
   RunOnMainThread([format, revision, callback = std::move(callback)] {
     const UINT fmt = RegisterClipboardFormatW(StringToWString(format).c_str());
-    if (!fmt || !OpenClipboard(nullptr)) {
+    if (!fmt) {
+      NATIVEAPI_LOG_WARN("Clipboard", "RegisterClipboardFormatW failed, error=" << GetLastError());
+      callback(false, std::nullopt);
+      return;
+    }
+    if (!OpenClipboard(nullptr)) {
+      NATIVEAPI_LOG_WARN("Clipboard", "OpenClipboard failed, error=" << GetLastError());
       callback(false, std::nullopt);
       return;
     }
@@ -396,7 +427,11 @@ void Clipboard::Impl::ReadCustomFormatBase64(
         result = clipboard_internal::Base64(bytes.data(), bytes.size());
       }
       ok = ok && revision == GetClipboardSequenceNumber();
+    } catch (const std::exception& e) {
+      NATIVEAPI_LOG_ERROR("Clipboard", "ReadCustomFormatBase64 threw exception: " << e.what());
+      ok = false;
     } catch (...) {
+      NATIVEAPI_LOG_ERROR("Clipboard", "ReadCustomFormatBase64 threw unknown exception");
       ok = false;
     }
     CloseClipboard();
@@ -415,14 +450,24 @@ bool Clipboard::Impl::WriteCustomFormatBase64(const std::string& format,
   NativeData item(fmt, bytes.data(), bytes.size());
   if (!item.handle)
     return false;
-  if (!platform->EnsureWindow() || !OpenClipboard(platform->window))
+  if (!platform->EnsureWindow())
     return false;
+  if (!OpenClipboard(platform->window)) {
+    NATIVEAPI_LOG_WARN("Clipboard", "OpenClipboard failed, error=" << GetLastError());
+    return false;
+  }
   bool ok = EmptyClipboard() != FALSE;
+  if (!ok) {
+    NATIVEAPI_LOG_WARN("Clipboard", "EmptyClipboard failed, error=" << GetLastError());
+  }
   if (ok) {
-    if (SetClipboardData(item.format, item.handle))
+    if (SetClipboardData(item.format, item.handle)) {
       item.handle = nullptr;
-    else
+    } else {
+      NATIVEAPI_LOG_WARN("Clipboard", "SetClipboardData failed, format="
+                                          << item.format << ", error=" << GetLastError());
       ok = false;
+    }
   }
   CloseClipboard();
   return ok;
@@ -483,11 +528,92 @@ bool Clipboard::Impl::Start() {
   if (!platform->EnsureWindow())
     return false;
   platform->revision = GetClipboardSequenceNumber();
-  return AddClipboardFormatListener(platform->window) != FALSE;
+  if (!AddClipboardFormatListener(platform->window)) {
+    NATIVEAPI_LOG_WARN("Clipboard",
+                       "AddClipboardFormatListener failed, error=" << GetLastError());
+    return false;
+  }
+  return true;
 }
 void Clipboard::Impl::Stop() {
   if (monitoring && platform->window)
     RemoveClipboardFormatListener(platform->window);
+  monitoring = false;
+}
+
+// ---------------------------------------------------------------------------
+// ClipboardScope (Windows in-process isolated store)
+// ---------------------------------------------------------------------------
+
+struct ClipboardScope::Impl::Platform {
+  std::unique_ptr<clipboard_internal::MemoryScopeState> state;
+};
+
+ClipboardScope::Impl::Impl() : platform(std::make_unique<Platform>()) {}
+ClipboardScope::Impl::~Impl() {
+  Release();
+}
+bool ClipboardScope::IsSupported() {
+  return true;
+}
+std::unique_ptr<ClipboardScope::Impl> ClipboardScope::Impl::CreateUnique() {
+  auto impl = std::make_unique<ClipboardScope::Impl>();
+  impl->platform->state = clipboard_internal::CreateUniqueMemoryScope();
+  return impl;
+}
+std::unique_ptr<ClipboardScope::Impl> ClipboardScope::Impl::FromName(const std::string& name) {
+  auto impl = std::make_unique<ClipboardScope::Impl>();
+  impl->platform->state = clipboard_internal::OpenNamedMemoryScope(name);
+  return impl;
+}
+std::string ClipboardScope::Impl::GetName() const {
+  return (platform->state && !platform->state->released) ? platform->state->name : std::string{};
+}
+bool ClipboardScope::Impl::IsUnique() const {
+  return platform->state && platform->state->is_unique;
+}
+bool ClipboardScope::Impl::IsReleased() const {
+  return !platform->state || platform->state->released;
+}
+void ClipboardScope::Impl::Release() {
+  clipboard_internal::ReleaseMemoryScope(platform->state.get(), this);
+  monitoring = false;
+}
+void ClipboardScope::Impl::Read(unsigned mask, std::function<void(bool, ClipboardData)> callback) {
+  clipboard_internal::ReadMemoryScope(platform->state.get(), mask, std::move(callback));
+}
+void ClipboardScope::Impl::ReadCustomFormatBase64(
+    const std::string& format,
+    std::function<void(bool, std::optional<std::string>)> callback) {
+  clipboard_internal::ReadMemoryScopeCustomFormatBase64(platform->state.get(), format,
+                                                        std::move(callback));
+}
+bool ClipboardScope::Impl::Write(const ClipboardData& data) {
+  return clipboard_internal::WriteMemoryScope(platform->state.get(), data);
+}
+bool ClipboardScope::Impl::WriteCustomFormatBase64(const std::string& format,
+                                                   const std::string& base64_data) {
+  return clipboard_internal::WriteMemoryScopeCustomFormatBase64(platform->state.get(), format,
+                                                                base64_data);
+}
+int64_t ClipboardScope::Impl::GetChangeCount() const {
+  return clipboard_internal::GetMemoryScopeChangeCount(platform->state.get());
+}
+bool ClipboardScope::Impl::IsConcealed() const {
+  return false;
+}
+bool ClipboardScope::Impl::HasFormat(ClipboardReadFormat format) const {
+  return clipboard_internal::HasMemoryScopeFormat(platform->state.get(), format);
+}
+bool ClipboardScope::Impl::HasCustomFormat(const std::string& format) const {
+  return clipboard_internal::HasMemoryScopeCustomFormat(platform->state.get(), format);
+}
+bool ClipboardScope::Impl::Start() {
+  return clipboard_internal::StartMemoryScopeMonitoring(platform->state.get(), this,
+                                                        [this] { Changed(); });
+}
+void ClipboardScope::Impl::Stop() {
+  clipboard_internal::StopMemoryScopeMonitoring(platform->state.get(), this);
   monitoring = false;
 }
 }  // namespace nativeapi

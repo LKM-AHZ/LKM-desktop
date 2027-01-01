@@ -1792,7 +1792,10 @@ class PostHeader extends HookConsumerWidget {
                         children: [
                           const Icon(Symbols.repeat, size: 14),
                           const Gap(4),
-                          PublisherAvatarWidget(publisher: item.boostedBy!, radius: 8),
+                          PublisherAvatarWidget(
+                            publisher: item.boostedBy!,
+                            radius: 8,
+                          ),
                           const Gap(4),
                           Text(
                             'boostedBy'.tr(

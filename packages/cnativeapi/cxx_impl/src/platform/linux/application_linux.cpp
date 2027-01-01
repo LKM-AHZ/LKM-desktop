@@ -11,36 +11,61 @@
 #include <vector>
 
 #include "../../application.h"
+#include "../../foundation/log.h"
 #include "../../foundation/dispatcher.h"
 #include "../../menu.h"
 #include "../../window_manager.h"
 #include "../single_instance_posix.h"
+#include "application_system_events_linux.h"
+#include "gtk_x11_compat_linux.h"
+#include <fstream>
 
 namespace nativeapi {
 
 class Application::Impl {
  public:
-  Impl(Application* app) : app_(app), gtk_app_(nullptr) {}
+  Impl(Application* app)
+      : app_(app),
+        gtk_app_(nullptr),
+        system_event_monitor_(
+            [this](SystemShutdownReason reason) {
+              app_->Emit<ApplicationSystemShutdownEvent>(reason);
+            },
+            [this](SystemSessionChangeReason reason, int session_id) {
+              app_->Emit<ApplicationSystemSessionChangedEvent>(reason, session_id);
+            }) {}
   ~Impl() = default;
 
   bool Initialize() {
     // Initialize GTK
+    if (linux_gtk::InitCheck()) {
 #if NATIVEAPI_GTK4
-    linux_gtk::InitCheck();
-#else
-    gtk_init(nullptr, nullptr);
+      linux_gtk::TryInitLibadwaita();
 #endif
+    }
 
-    // Create GTK application with default ID. G_APPLICATION_DEFAULT_FLAGS is
-    // GLib 2.74+; older distributions (and manylinux wheels) spell it _NONE.
+    // Create GTK application. Honor NATIVEAPI_APPLICATION_ID when set by a host
+    // (e.g. CrossSwiftUI reading Bundle.main.bundleIdentifier) and mirror it to
+    // g_set_prgname() so Wayland xdg_toplevel.app_id matches the installed
+    // .desktop file for Dock/taskbar icon binding. Mark NON_UNIQUE when using a
+    // custom ID so side-by-side or helper launches do not collide on D-Bus.
 #if GLIB_CHECK_VERSION(2, 74, 0)
-    constexpr GApplicationFlags kFlags = G_APPLICATION_DEFAULT_FLAGS;
+    GApplicationFlags flags = G_APPLICATION_DEFAULT_FLAGS;
 #else
-    constexpr GApplicationFlags kFlags = G_APPLICATION_FLAGS_NONE;
+    GApplicationFlags flags = G_APPLICATION_FLAGS_NONE;
 #endif
-    gtk_app_ = gtk_application_new("com.nativeapi.application", kFlags);
+    std::string app_id = "com.nativeapi.application";
+    if (const char* env_id = std::getenv("NATIVEAPI_APPLICATION_ID")) {
+      if (env_id[0] != '\0' && g_application_id_is_valid(env_id)) {
+        app_id = env_id;
+        g_set_prgname(app_id.c_str());
+        flags = static_cast<GApplicationFlags>(flags | G_APPLICATION_NON_UNIQUE);
+      }
+    }
+    gtk_app_ = gtk_application_new(app_id.c_str(), flags);
 
     if (!gtk_app_) {
+      NATIVEAPI_LOG_ERROR("Application", "gtk_application_new failed");
       return false;
     }
 
@@ -66,6 +91,19 @@ class Application::Impl {
     return status != 0 ? status : app_->exit_code_;
   }
 
+  bool window_loop = false;
+  bool resident = false;
+  bool resident_hold = false;
+
+  void UpdateResidentHold(bool hold) {
+    if (hold == resident_hold) return;
+    if (hold)
+      g_application_hold(G_APPLICATION(gtk_app_));
+    else
+      g_application_release(G_APPLICATION(gtk_app_));
+    resident_hold = hold;
+  }
+
   int Run(std::shared_ptr<Window> window) {
     if (!window) {
       return -1;
@@ -74,26 +112,37 @@ class Application::Impl {
     // Set the window as primary window
     app_->SetPrimaryWindow(window);
 
-    // Windows are created as plain GtkWindows, so the GApplication does not know
-    // about them and would return from its main loop immediately. Hand it the
-    // window — only possible once the application is registered.
+    // Register the GApplication before attaching windows so GApplication::startup
+    // has already been emitted (required by gtk_application_add_window).
     if (!Register()) {
       return -1;
     }
     GtkWidget* widget = static_cast<GtkWidget*>(window->GetNativeObject());
-    if (widget && GTK_IS_WINDOW(widget)) {
-      gtk_application_add_window(GTK_APPLICATION(gtk_app_), GTK_WINDOW(widget));
+    if (widget && GTK_IS_WINDOW(widget) &&
+        !g_application_get_is_remote(G_APPLICATION(gtk_app_))) {
+      if (gtk_window_get_application(GTK_WINDOW(widget)) != gtk_app_) {
+        gtk_application_add_window(GTK_APPLICATION(gtk_app_), GTK_WINDOW(widget));
+      }
+#if NATIVEAPI_GTK4
+      if (menubar_ && GTK_IS_APPLICATION_WINDOW(widget)) {
+        gtk_application_window_set_show_menubar(GTK_APPLICATION_WINDOW(widget), TRUE);
+      }
+#endif
     } else {
-      // No window to keep it alive: fall back to an explicit hold.
+      // No window to keep it alive (or remote instance): fall back to an explicit hold.
       g_application_hold(G_APPLICATION(gtk_app_));
     }
 
+    window_loop = true;
+    UpdateResidentHold(resident);
     // Show the window
     window->Show();
     window->Focus();
 
     // Run the GTK main loop
     int status = g_application_run(G_APPLICATION(gtk_app_), 0, nullptr);
+    window_loop = false;
+    UpdateResidentHold(false);
 
     // g_application_quit() carries no status; Quit() recorded it.
     return status != 0 ? status : app_->exit_code_;
@@ -117,12 +166,19 @@ class Application::Impl {
   // gtk_application_add_window() and g_application_hold() only take effect on a
   // registered application, and g_application_run() registers too late for that.
   bool Register() {
+    if (!gtk_app_) {
+      return false;
+    }
+    if (g_application_get_is_registered(G_APPLICATION(gtk_app_))) {
+      return true;
+    }
     GError* error = nullptr;
     if (g_application_register(G_APPLICATION(gtk_app_), nullptr, &error)) {
       return true;
     }
-    std::cerr << "Failed to register application: " << (error ? error->message : "unknown error")
-              << std::endl;
+    NATIVEAPI_LOG_WARN("Application",
+                       "Failed to register application: "
+                           << (error ? error->message : "unknown error"));
     g_clear_error(&error);
     return false;
   }
@@ -133,8 +189,13 @@ class Application::Impl {
     }
 
     // Load icon from file
-    GdkPixbuf* pixbuf = gdk_pixbuf_new_from_file(icon_path.c_str(), nullptr);
+    GError* error = nullptr;
+    GdkPixbuf* pixbuf = gdk_pixbuf_new_from_file(icon_path.c_str(), &error);
     if (!pixbuf) {
+      NATIVEAPI_LOG_WARN("Application",
+                         "gdk_pixbuf_new_from_file failed for '"
+                             << icon_path << "': " << (error ? error->message : "unknown"));
+      g_clear_error(&error);
       return false;
     }
 
@@ -177,6 +238,77 @@ class Application::Impl {
   }
 
   bool SetBrightness(Brightness brightness) {
+    brightness_override_ = brightness;
+#if NATIVEAPI_GTK4
+    linux_gtk::TryInitLibadwaita();
+    if (linux_gtk::HasLibadwaita()) {
+      // AdwColorScheme: 0 = DEFAULT, 1 = FORCE_LIGHT, 4 = FORCE_DARK
+      int adw_scheme = 0;
+      if (brightness == Brightness::Light) {
+        adw_scheme = 1;
+      } else if (brightness == Brightness::Dark) {
+        adw_scheme = 4;
+      }
+      if (linux_gtk::SetLibadwaitaColorScheme(adw_scheme)) {
+        // Libadwaita owns theme color-scheme; also setting
+        // gtk-application-prefer-dark-theme triggers Adwaita-WARNING.
+        return true;
+      }
+    }
+
+    GtkSettings* settings = gtk_settings_get_default();
+    if (!settings) {
+      return false;
+    }
+
+    if (brightness == Brightness::System) {
+#if GTK_CHECK_VERSION(4, 20, 0)
+      gtk_settings_reset_property(settings, "gtk-interface-color-scheme");
+#else
+      gtk_settings_reset_property(settings, "gtk-application-prefer-dark-theme");
+#endif
+      if (!original_theme_name_.empty()) {
+        g_object_set(settings, "gtk-theme-name", original_theme_name_.c_str(), nullptr);
+        original_theme_name_.clear();
+      }
+      return true;
+    }
+
+    const bool want_dark = brightness == Brightness::Dark;
+    if (!want_dark) {
+      // Setting color-scheme=LIGHT / prefer-dark-theme=FALSE is ignored when
+      // gtk-theme-name itself is explicitly a dark variant (e.g. "Adwaita-dark"
+      // or "Yaru-dark"). Switch to the base light theme and remember the
+      // original so Brightness::Dark / Brightness::System can restore it.
+      gchar* theme_name = nullptr;
+      g_object_get(settings, "gtk-theme-name", &theme_name, nullptr);
+      if (theme_name) {
+        const size_t len = std::strlen(theme_name);
+        if (len > 5 && g_ascii_strcasecmp(theme_name + len - 5, "-dark") == 0) {
+          if (original_theme_name_.empty()) {
+            original_theme_name_ = theme_name;
+          }
+          gchar* light_theme_name = g_strndup(theme_name, len - 5);
+          g_object_set(settings, "gtk-theme-name", light_theme_name, nullptr);
+          g_free(light_theme_name);
+        }
+      }
+      g_free(theme_name);
+    } else if (!original_theme_name_.empty()) {
+      g_object_set(settings, "gtk-theme-name", original_theme_name_.c_str(), nullptr);
+      original_theme_name_.clear();
+    }
+
+#if GTK_CHECK_VERSION(4, 20, 0)
+    GtkInterfaceColorScheme scheme =
+        want_dark ? GTK_INTERFACE_COLOR_SCHEME_DARK : GTK_INTERFACE_COLOR_SCHEME_LIGHT;
+    g_object_set(settings, "gtk-interface-color-scheme", scheme, nullptr);
+#else
+    g_object_set(settings, "gtk-application-prefer-dark-theme",
+                 static_cast<gboolean>(want_dark ? TRUE : FALSE), nullptr);
+#endif
+    return true;
+#else
     GtkSettings* settings = gtk_settings_get_default();
     if (!settings) {
       return false;
@@ -211,9 +343,11 @@ class Application::Impl {
       g_free(theme_name);
     }
     return true;
+#endif
   }
 
   Brightness GetSystemBrightness() const {
+    bool portal_answered_no_preference = false;
     if (GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr)) {
       GVariant* reply = g_dbus_connection_call_sync(
           bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
@@ -239,6 +373,10 @@ class Application::Impl {
             if (scheme == 2) {
               return Brightness::Light;
             }
+            // GNOME/Ubuntu reports 0 ("no preference") for its standard light
+            // mode; only fall back to the desktop GTK theme name below and
+            // never to app-applied gtk-application-prefer-dark-theme.
+            portal_answered_no_preference = true;
           } else {
             if (inner) {
               g_variant_unref(inner);
@@ -254,12 +392,14 @@ class Application::Impl {
 
     GtkSettings* settings = gtk_settings_get_default();
     if (!settings) {
-      return Brightness::System;
+      return portal_answered_no_preference ? Brightness::Light : Brightness::System;
     }
-    gboolean prefer_dark = FALSE;
-    g_object_get(settings, "gtk-application-prefer-dark-theme", &prefer_dark, nullptr);
-    if (prefer_dark) {
-      return Brightness::Dark;
+    if (!portal_answered_no_preference && brightness_override_ == Brightness::System) {
+      gboolean prefer_dark = FALSE;
+      g_object_get(settings, "gtk-application-prefer-dark-theme", &prefer_dark, nullptr);
+      if (prefer_dark) {
+        return Brightness::Dark;
+      }
     }
     const std::string& effective_theme = original_theme_name_;
     if (!effective_theme.empty()) {
@@ -278,21 +418,40 @@ class Application::Impl {
   }
 
   void StartEventMonitoring() {
-    if (portal_bus_) {
+    if (event_monitoring_) {
       return;
     }
+    event_monitoring_ = true;
     last_system_brightness_ = GetSystemBrightness();
-    portal_bus_ = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+    GError* error = nullptr;
+    portal_bus_ = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
     if (!portal_bus_) {
-      return;
+      NATIVEAPI_LOG_WARN("Application",
+                         "g_bus_get_sync failed for session bus monitoring: "
+                             << (error ? error->message : "unknown"));
+      g_clear_error(&error);
+    } else {
+      portal_signal_id_ = g_dbus_connection_signal_subscribe(
+          portal_bus_, "org.freedesktop.portal.Desktop", "org.freedesktop.portal.Settings",
+          "SettingChanged", "/org/freedesktop/portal/desktop", "org.freedesktop.appearance",
+          G_DBUS_SIGNAL_FLAGS_NONE, OnPortalSettingChanged, this, nullptr);
     }
-    portal_signal_id_ = g_dbus_connection_signal_subscribe(
-        portal_bus_, "org.freedesktop.portal.Desktop", "org.freedesktop.portal.Settings",
-        "SettingChanged", "/org/freedesktop/portal/desktop", "org.freedesktop.appearance",
-        G_DBUS_SIGNAL_FLAGS_NONE, OnPortalSettingChanged, this, nullptr);
+    GDBusConnection* system_bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, &error);
+    if (!system_bus) {
+      NATIVEAPI_LOG_WARN("Application",
+                         "g_bus_get_sync failed for system bus monitoring: "
+                             << (error ? error->message : "unknown"));
+      g_clear_error(&error);
+    }
+    system_event_monitor_.Start(system_bus, portal_bus_);
+    if (system_bus) {
+      g_object_unref(system_bus);
+    }
   }
 
   void StopEventMonitoring() {
+    event_monitoring_ = false;
+    system_event_monitor_.Stop();
     if (portal_bus_) {
       if (portal_signal_id_ != 0) {
         g_dbus_connection_signal_unsubscribe(portal_bus_, portal_signal_id_);
@@ -308,6 +467,38 @@ class Application::Impl {
       return false;
     }
 
+#if NATIVEAPI_GTK4
+    if (!gtk_app_) {
+      return false;
+    }
+    if (!g_application_get_is_registered(G_APPLICATION(gtk_app_)) && !Register()) {
+      return false;
+    }
+    if (g_application_get_is_remote(G_APPLICATION(gtk_app_))) {
+      return false;
+    }
+
+    linux_gtk::UnbindMenuBarFromApplication(gtk_app_, menubar_actions_);
+    if (!linux_gtk::BindMenuBarToApplication(gtk_app_, menu, menubar_actions_)) {
+      return false;
+    }
+
+    void* native = menu->GetNativeObject();
+    if (!native || !G_IS_MENU_MODEL(native)) {
+      linux_gtk::UnbindMenuBarFromApplication(gtk_app_, menubar_actions_);
+      return false;
+    }
+
+    gtk_application_set_menubar(gtk_app_, G_MENU_MODEL(native));
+    menubar_ = std::move(menu);
+
+    for (GList* l = gtk_application_get_windows(gtk_app_); l != nullptr; l = l->next) {
+      if (GTK_IS_APPLICATION_WINDOW(l->data)) {
+        gtk_application_window_set_show_menubar(GTK_APPLICATION_WINDOW(l->data), TRUE);
+      }
+    }
+    return true;
+#else
     // Get the native menu handle
     GtkWidget* gtk_menu = static_cast<GtkWidget*>(menu->GetNativeObject());
     if (!gtk_menu) {
@@ -321,6 +512,7 @@ class Application::Impl {
     // TODO: Consider implementing GMenuModel-based menus in the future.
 
     return false;  // Not supported with legacy GtkMenu
+#endif
   }
 
   void CleanupEventMonitoring() {
@@ -329,6 +521,14 @@ class Application::Impl {
     single_instance_.ReleaseLock();
 
     if (gtk_app_) {
+#if NATIVEAPI_GTK4
+      linux_gtk::UnbindMenuBarFromApplication(gtk_app_, menubar_actions_);
+      if (menubar_ && g_application_get_is_registered(G_APPLICATION(gtk_app_)) &&
+          !g_application_get_is_remote(G_APPLICATION(gtk_app_))) {
+        gtk_application_set_menubar(gtk_app_, nullptr);
+      }
+      menubar_.reset();
+#endif
       g_object_unref(gtk_app_);
       gtk_app_ = nullptr;
     }
@@ -356,9 +556,16 @@ class Application::Impl {
   long long launcher_count_ = 0;
   bool launcher_count_visible_ = false;
   std::string original_theme_name_;
+  Brightness brightness_override_ = Brightness::System;
+  bool event_monitoring_ = false;
   GDBusConnection* portal_bus_ = nullptr;
   guint portal_signal_id_ = 0;
   Brightness last_system_brightness_ = Brightness::System;
+  detail::LinuxSystemEventMonitor system_event_monitor_;
+#if NATIVEAPI_GTK4
+  std::shared_ptr<Menu> menubar_;
+  std::vector<std::string> menubar_actions_;
+#endif
 
   static void OnPortalSettingChanged(GDBusConnection*,
                                      const gchar*,
@@ -396,8 +603,13 @@ class Application::Impl {
     if (!program_name) {
       return false;
     }
-    GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+    GError* error = nullptr;
+    GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
     if (!bus) {
+      NATIVEAPI_LOG_WARN("Application",
+                         "g_bus_get_sync failed for launcher entry update: "
+                             << (error ? error->message : "unknown"));
+      g_clear_error(&error);
       return false;
     }
 
@@ -413,7 +625,13 @@ class Application::Impl {
     GVariant* parameters = g_variant_new("(sa{sv})", app_uri, &builder);
 
     gboolean ok = g_dbus_connection_emit_signal(bus, nullptr, "/", "com.canonical.Unity.LauncherEntry",
-                                                "Update", parameters, nullptr);
+                                                "Update", parameters, &error);
+    if (!ok) {
+      NATIVEAPI_LOG_WARN("Application",
+                         "Failed to emit LauncherEntry Update signal: "
+                             << (error ? error->message : "unknown"));
+      g_clear_error(&error);
+    }
     g_free(app_uri);
     g_object_unref(bus);
     return ok;
@@ -533,6 +751,30 @@ bool Application::SetIcon(const std::string& icon_path) {
   return pimpl_->SetIcon(icon_path);
 }
 
+bool Application::SetTerminateAfterLastWindowClosed(bool is_enabled) {
+  pimpl_->resident = !is_enabled;
+  if (pimpl_->window_loop) pimpl_->UpdateResidentHold(pimpl_->resident);
+  return true;
+}
+
+bool Application::ShouldTerminateAfterLastWindowClosed() const { return !pimpl_->resident; }
+
+bool Application::IsActive() const {
+  if (!gdk_display_get_default()) return false;
+  GList* windows = gtk_window_list_toplevels();
+  bool active = false;
+  for (GList* item = windows; item; item = item->next) {
+    if (gtk_window_is_active(GTK_WINDOW(item->data))) {
+      active = true;
+      break;
+    }
+  }
+  g_list_free(windows);
+  return active;
+}
+
+bool Application::Deactivate() { return false; }
+
 bool Application::SetDockIconVisible(bool visible) {
   return pimpl_->SetDockIconVisible(visible);
 }
@@ -568,6 +810,83 @@ void Application::SetPrimaryWindow(std::shared_ptr<Window> window) {
 std::vector<std::shared_ptr<Window>> Application::GetAllWindows() const {
   auto& window_manager = WindowManager::GetInstance();
   return window_manager.GetAll();
+}
+
+FrontmostApplication Application::GetFrontmostApplication() const {
+  FrontmostApplication info;
+#ifdef GDK_WINDOWING_X11
+  GdkDisplay* display = gdk_display_get_default();
+  if (!display || !GDK_IS_X11_DISPLAY(display)) {
+    return info;
+  }
+  ::Display* xdisplay = gdk_x11_display_get_xdisplay(display);
+  if (!xdisplay) {
+    return info;
+  }
+  Atom active_atom = XInternAtom(xdisplay, "_NET_ACTIVE_WINDOW", True);
+  if (active_atom == 0) {
+    return info;
+  }
+  Atom actual_type = 0;
+  int actual_format = 0;
+  unsigned long item_count = 0;
+  unsigned long bytes_after = 0;
+  unsigned char* prop_data = nullptr;
+  ::Window active_window = 0;
+  if (XGetWindowProperty(xdisplay, DefaultRootWindow(xdisplay), active_atom, 0, 1, False,
+                         XA_WINDOW, &actual_type, &actual_format, &item_count, &bytes_after,
+                         &prop_data) == Success &&
+      prop_data != nullptr) {
+    if (actual_format == 32 && item_count >= 1) {
+      active_window = *reinterpret_cast<::Window*>(prop_data);
+    }
+    XFree(prop_data);
+  }
+  if (active_window == 0) {
+    return info;
+  }
+
+  Atom pid_atom = XInternAtom(xdisplay, "_NET_WM_PID", True);
+  if (pid_atom != 0) {
+    prop_data = nullptr;
+    if (XGetWindowProperty(xdisplay, active_window, pid_atom, 0, 1, False, XA_CARDINAL,
+                           &actual_type, &actual_format, &item_count, &bytes_after,
+                           &prop_data) == Success &&
+        prop_data != nullptr) {
+      if (actual_format == 32 && item_count >= 1) {
+        const unsigned long pid = *reinterpret_cast<unsigned long*>(prop_data);
+        info.process_id = static_cast<size_t>(pid);
+      }
+      XFree(prop_data);
+    }
+  }
+
+  XClassHint class_hint{};
+  if (XGetClassHint(xdisplay, active_window, &class_hint) != 0) {
+    std::string res_name = class_hint.res_name ? class_hint.res_name : "";
+    std::string res_class = class_hint.res_class ? class_hint.res_class : "";
+    if (class_hint.res_name) {
+      XFree(class_hint.res_name);
+    }
+    if (class_hint.res_class) {
+      XFree(class_hint.res_class);
+    }
+    info.identifier = !res_name.empty() ? res_name : res_class;
+    info.name = !res_class.empty() ? res_class : res_name;
+  }
+
+  if (info.identifier.empty() && info.process_id > 0) {
+    std::ifstream comm("/proc/" + std::to_string(info.process_id) + "/comm");
+    std::string proc_name;
+    if (std::getline(comm, proc_name) && !proc_name.empty()) {
+      info.identifier = proc_name;
+      if (info.name.empty()) {
+        info.name = proc_name;
+      }
+    }
+  }
+#endif
+  return info;
 }
 
 void Application::StartEventListening() {

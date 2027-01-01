@@ -1,323 +1,451 @@
 import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
-import 'package:easy_localization/easy_localization.dart';
-import 'package:island/shared/widgets/api_page_list.dart';
-import 'package:island/shared/widgets/app_scaffold.dart';
-import 'package:island/shared/widgets/page_app_bar.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:gap/gap.dart';
-import 'package:island/accounts/widgets/account/account_name.dart';
 import 'package:island/accounts/widgets/account/account_picker.dart';
 import 'package:island/chat/screens/chat_search_screen.dart';
 import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
+import 'package:island/core/api/columns_api.dart';
+import 'package:island/core/api/content_api.dart';
 import 'package:island/core/api/search_api.dart';
 import 'package:island/core/theme.dart';
+import 'package:island/discovery/pods/explore_content_pods.dart';
+import 'package:island/discovery/pods/search_pods.dart';
 import 'package:island/discovery/utils/search_navigation.dart';
-import 'package:island/discovery/widgets/explore_card.dart';
-import 'package:island/discovery/widgets/pill_app_bar.dart';
-import 'package:island/posts/widgets/compose/post_shared.dart';
-import 'package:island/shared/widgets/content/cloud_files.dart';
-import 'package:island/route.gr.dart';
-import 'package:island/shared/widgets/alert.dart';
-import 'package:island/shared/widgets/empty_state.dart';
-import 'package:island/shared/widgets/extended_refresh_indicator.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:styled_widget/styled_widget.dart';
-import 'package:network_sdk/network_sdk.dart';
+import 'package:island/discovery/widgets/explore_theme.dart';
 import 'package:island/posts/screens/publisher_profile.dart';
+import 'package:island/route.gr.dart';
+import 'package:island/shared/widgets/app_scaffold.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:network_sdk/network_sdk.dart';
 
-const kSearchPostListId = 'search';
+const double _kResultGap = 10;
 
-/// Service-side content/file search. One family entry keeps the page's page
-/// number and debounced query together.
-final contentSearchProvider = FutureProvider.autoDispose
-    .family<ApiPage<SearchHit>, ({String query, int page})>((ref, query) {
+/// Existing `/search` endpoint, narrowed by the scopes it can express.
+final searchContentResultsProvider = FutureProvider.autoDispose
+    .family<ApiPage<SearchHit>, ({String query, SearchScope scope})>((
+      ref,
+      key,
+    ) {
       final session = ref.watch(lkmApiSessionProvider);
       return session.run(
-        () => SearchApi(session.client).search(query.query, page: query.page),
+        () => SearchApi(
+          session.client,
+        ).search(key.query, contentType: key.scope.contentType, limit: 30),
       );
     });
 
-/// Step between two floating result cards, matching the explore feed.
-const _kResultGap = kExploreCardGap;
-
-/// The band this page's pill actually occupies, measured from the top of the
-/// viewport.
-///
-/// [kPillAppBarHeight] is only the capsule and its top gutter; the bar also
-/// carries the status-bar inset, and the scaffold here draws it over the body
-/// (`extendBodyBehindAppBar`). A section that reserved only the constant would
-/// start its first result that many pixels *under* the capsule.
-double _pillBand(BuildContext context) => MediaQuery.paddingOf(context).top;
-
-enum SearchScope { local, remote }
+/// Accounts already have a dedicated search endpoint; publishers use the
+/// organization search endpoint. Both are merged into one account tab.
+final searchAccountResultsProvider = FutureProvider.autoDispose
+    .family<({List<SnAccount> accounts, List<SnPublisher> publishers}), String>(
+      (ref, query) async {
+        final session = ref.watch(lkmApiSessionProvider);
+        final results = await Future.wait<dynamic>([
+          ref.watch(searchAccountsProvider(query: query).future),
+          session.run(
+            () => session.client.getList(
+              '/sphere/organizations/search',
+              query: {'query': query},
+              parseItem: SnPublisher.fromJson,
+            ),
+          ),
+        ]);
+        return (
+          accounts: results[0] as List<SnAccount>,
+          publishers: results[1] as List<SnPublisher>,
+        );
+      },
+    );
 
 @RoutePage()
-class UniversalSearchScreen extends HookConsumerWidget {
+class UniversalSearchScreen extends ConsumerStatefulWidget {
   const UniversalSearchScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selectedTab = ref.watch(searchTabProvider);
-    final searchQuery = useState<String>('');
-    final debouncedSearchQuery = useState<String>('');
-    final searchController = useTextEditingController();
-    final searchFocusNode = useFocusNode();
-    final debounceTimer = useRef<Timer?>(null);
-    // Filter panel visibility, driven solely by the app bar action so it can
-    // stay in sync across the sections that expose filters.
-    final filtersVisible = useState(false);
-    // Which section the results below the bar are drawn from. The sections
-    // show the same kinds of rows, so they swap in place instead of sliding
-    // in a new page.
-    final activeTab = useState(selectedTab);
-    const debounce = Duration(milliseconds: 450);
-    final fade = useValueNotifier(0.0);
-    final statusTop = MediaQuery.paddingOf(context).top;
+  ConsumerState<UniversalSearchScreen> createState() =>
+      _UniversalSearchScreenState();
+}
 
-    // The field borrows the body face rather than a bare `TextStyle`, so the
-    // input keeps the app's letterforms, height and colour roles while only
-    // tightening the size to sit inside the pill.
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final fieldTextStyle = theme.textTheme.bodyMedium?.copyWith(fontSize: 14);
-    final fieldHintStyle = theme.textTheme.bodyMedium?.copyWith(
-      fontSize: 14,
-      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.72),
+class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+  final ValueNotifier<bool> _filtersVisible = ValueNotifier(false);
+  Timer? _debounce;
+  String _query = '';
+  bool _tagMode = false;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    _focusNode.dispose();
+    _filtersVisible.dispose();
+    super.dispose();
+  }
+
+  void _applyQuery(String raw, {bool addHistory = false}) {
+    final trimmed = raw.trim();
+    final isTag = trimmed.startsWith('#');
+    var effective = trimmed;
+    if (isTag) {
+      effective = trimmed.replaceFirst(RegExp(r'^#+\s*'), '').trim();
+      if (effective.isNotEmpty &&
+          ref.read(searchScopeProvider) != SearchScope.all) {
+        ref.read(searchScopeProvider.notifier).select(SearchScope.all);
+      }
+    }
+    if (addHistory && trimmed.isNotEmpty) {
+      ref.read(searchHistoryProvider.notifier).add(trimmed);
+    }
+    setState(() {
+      _query = effective;
+      _tagMode = isTag && effective.isNotEmpty;
+    });
+  }
+
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    if (value.trim().isEmpty) {
+      _applyQuery('');
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 450), () {
+      if (mounted) _applyQuery(value);
+    });
+  }
+
+  void _onSubmitted(String value) {
+    _debounce?.cancel();
+    final trimmed = value.trim();
+    if (trimmed.startsWith('#') &&
+        trimmed.replaceFirst(RegExp(r'^#+\s*'), '').trim().isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('在 # 后输入标签名称')));
+      return;
+    }
+    _applyQuery(value, addHistory: trimmed.isNotEmpty);
+    _focusNode.unfocus();
+  }
+
+  void _selectScope(SearchScope scope) {
+    if (_tagMode) {
+      final stripped = _controller.text.replaceFirst(RegExp(r'^#+\s*'), '');
+      _controller.value = TextEditingValue(
+        text: stripped,
+        selection: TextSelection.collapsed(offset: stripped.length),
+      );
+      setState(() => _tagMode = false);
+      _applyQuery(stripped);
+    }
+    ref.read(searchScopeProvider.notifier).select(scope);
+  }
+
+  void _submitFromLanding(String raw) {
+    _controller.value = TextEditingValue(
+      text: raw,
+      selection: TextSelection.collapsed(offset: raw.length),
     );
-    // Narrow bars drop the picker's caret instead of its label: the scope
-    // stays readable, while the field keeps the width the caret would have
-    // taken. Mirrors the way GroovyBox tightens its scope control on phones.
-    final compactScope = MediaQuery.sizeOf(context).width < 460;
+    _applyQuery(raw, addHistory: true);
+    _focusNode.unfocus();
+  }
 
-    // A query handed over by an outside entry point (the command palette) lands
-    // in the field and runs straight away.
-    final querySeed = ref.watch(searchQuerySeedProvider);
-    useEffect(() {
-      if (querySeed == null || querySeed.trim().isEmpty) return null;
-      searchController.text = querySeed;
-      searchQuery.value = querySeed;
-      debouncedSearchQuery.value = querySeed;
-      // Consuming the seed writes to a provider, which is not allowed while the
-      // tree is building — the hook effect runs mid-build, so defer it.
-      final seeds = ref.read(searchQuerySeedProvider.notifier);
-      WidgetsBinding.instance.addPostFrameCallback((_) => seeds.clear());
-      return null;
-    }, [querySeed]);
+  void _returnToOrigin() {
+    final origin = ref.read(searchReturnTabProvider);
+    if (origin == null) return;
+    ref.read(searchReturnTabProvider.notifier).clear();
+    _debounce?.cancel();
+    _controller.clear();
+    setState(() {
+      _query = '';
+      _tagMode = false;
+    });
+    final tabsRouter = TabsRouterScope.of(context, watch: false)?.controller;
+    tabsRouter?.setActiveIndex(origin);
+  }
 
-    useEffect(() {
-      if (searchQuery.value.isEmpty) {
-        debounceTimer.value?.cancel();
-        debouncedSearchQuery.value = '';
-        return null;
-      }
+  void _clearToLanding() {
+    _debounce?.cancel();
+    _controller.clear();
+    setState(() {
+      _query = '';
+      _tagMode = false;
+    });
+    _focusNode.unfocus();
+  }
 
-      debounceTimer.value?.cancel();
-      debounceTimer.value = Timer(debounce, () {
-        debouncedSearchQuery.value = searchQuery.value;
-      });
+  void _handleHeaderBack() {
+    if (ref.read(searchReturnTabProvider) != null) {
+      _returnToOrigin();
+      return;
+    }
+    _clearToLanding();
+    final tabsRouter = TabsRouterScope.of(context, watch: false)?.controller;
+    if (tabsRouter != null) {
+      final exploreIndex = tabsRouter.stackData.indexWhere(
+        (data) => data.name == ExploreRoute.name,
+      );
+      if (exploreIndex >= 0) tabsRouter.setActiveIndex(exploreIndex);
+    }
+  }
 
-      return () {
-        debounceTimer.value?.cancel();
-      };
-    }, [searchQuery.value]);
-
-    // Follow section requests from outside the page (chat list, posts...).
-    useEffect(() {
-      if (activeTab.value != selectedTab) activeTab.value = selectedTab;
-      return null;
-    }, [selectedTab]);
-
-    // The workbench header's search box switches to this tab and asks for the
-    // caret. auto_route only stops excluding the tab from focus a build after
-    // the switch, so retry for a few frames until the field actually takes it.
-    final focusRequest = ref.watch(searchFocusRequestProvider);
-    useEffect(() {
-      if (focusRequest == 0) return null;
-      var attempts = 0;
-      void tryFocus() {
-        if (searchFocusNode.hasFocus) return;
-        searchFocusNode.requestFocus();
-        if (searchFocusNode.hasFocus) return;
-        if (++attempts < 10 && searchFocusNode.context != null) {
-          WidgetsBinding.instance.scheduleFrame();
-          WidgetsBinding.instance.addPostFrameCallback((_) => tryFocus());
-        }
-      }
-
-      WidgetsBinding.instance.addPostFrameCallback((_) => tryFocus());
-      return null;
-    }, [focusRequest]);
-
-    // The sections below the bar; each is handed the page's live notifiers, so
-    // switching swaps which one the viewport shows without rebuilding the
-    // bar or re-running the query.
-    Widget buildResults(SearchTab tab) => switch (tab) {
-      SearchTab.posts => _PostsSearchTab(
-        searchQuery: debouncedSearchQuery,
-        filtersVisible: filtersVisible,
-      ),
-      SearchTab.accounts => _AccountSearchTab(
-        searchQuery: debouncedSearchQuery,
-      ),
-      SearchTab.messages => ChatMessageSearchView(
-        searchQuery: debouncedSearchQuery,
-        filtersVisible: filtersVisible,
+  Widget _buildResults(SearchScope scope) {
+    return switch (scope) {
+      SearchScope.all ||
+      SearchScope.post ||
+      SearchScope.article ||
+      SearchScope.file => _ContentResults(query: _query, scope: scope),
+      SearchScope.board ||
+      SearchScope.project ||
+      SearchScope.column => _DirectoryResults(query: _query, scope: scope),
+      SearchScope.account => _AccountResults(query: _query),
+      SearchScope.info => _InfoResults(
+        query: _query,
+        filtersVisible: _filtersVisible,
       ),
     };
+  }
 
-    // `extendBodyBehindAppBar` puts the results under the pill, which is what
-    // lets them slide beneath it and fade its surface in; the background comes
-    // from [AppBackground], the same one the old scaffold wrapper painted.
-    //
-    // The pill's band is *not* reserved here: a fixed gap above the sections
-    // would stop their rows at the capsule instead of letting them run under
-    // it, and the glass would have nothing to refract. Each section reserves
-    // the band as its own first sliver/padding instead, so the first result
-    // starts below the pill and everything after it slides underneath.
-    return AppBackground(
-      isRoot: true,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: true,
-        // The results fade the bar's surface in as they slide under it, the same
-        // way the explore feed drives its own header.
-        body: NotificationListener<ScrollNotification>(
-          onNotification: (notification) => updatePillFade(notification, fade),
-          child: buildResults(activeTab.value),
-        ),
-        appBar: PillAppBar(
-          fade: fade,
-          statusTop: statusTop,
-          child: Row(
+  String get _searchHint => switch (ref.read(searchScopeProvider)) {
+    SearchScope.all => '搜索板块、帖子、文章、项目…',
+    final scope => '搜索${scope.label}…',
+  };
+
+  Widget _buildSearchBar(BuildContext context, {required bool desktop}) {
+    final compactScope = MediaQuery.sizeOf(context).width < 460;
+    final scope = ref.read(searchScopeProvider);
+    return Container(
+      height: desktop ? 64 : 58,
+      padding: EdgeInsets.all(desktop ? 8 : 7),
+      decoration: BoxDecoration(
+        color: ExplorePalette.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: ExplorePalette.cardBorder),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x140F2B21),
+            blurRadius: 26,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          _SearchScopeButton(
+            scope: scope,
+            compact: compactScope,
+            onSelected: _selectScope,
+          ),
+          Container(width: 1, height: 22, color: ExplorePalette.line),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              key: const ValueKey('universal-search-bar'),
+              controller: _controller,
+              focusNode: _focusNode,
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(
+                color: ExplorePalette.ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+              decoration: InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                filled: false,
+                hintText: _searchHint,
+                hintStyle: const TextStyle(
+                  color: ExplorePalette.faint,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              onTapOutside: (_) => _focusNode.unfocus(),
+              onChanged: (value) {
+                setState(() {});
+                _onChanged(value);
+              },
+              onSubmitted: _onSubmitted,
+            ),
+          ),
+          if (_controller.text.isNotEmpty)
+            IconButton(
+              key: const ValueKey('search-clear'),
+              tooltip: '清空',
+              onPressed: () {
+                _debounce?.cancel();
+                _controller.clear();
+                _applyQuery('');
+                _focusNode.requestFocus();
+              },
+              icon: const Icon(
+                Symbols.close,
+                size: 17,
+                color: ExplorePalette.muted,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+            ),
+          const SizedBox(width: 6),
+          if (desktop)
+            FilledButton.icon(
+              key: const ValueKey('universal-search-submit'),
+              onPressed: () => _onSubmitted(_controller.text),
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Symbols.arrow_forward, size: 16),
+              label: const Text('搜索'),
+              style: FilledButton.styleFrom(
+                backgroundColor: ExplorePalette.brand,
+                foregroundColor: const Color(0xFFF6FFF0),
+                minimumSize: const Size(0, 46),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          else
+            IconButton(
+              key: const ValueKey('universal-search-submit'),
+              onPressed: () => _onSubmitted(_controller.text),
+              tooltip: '搜索',
+              icon: const Icon(Symbols.arrow_forward, size: 20),
+              style: IconButton.styleFrom(
+                backgroundColor: ExplorePalette.brand,
+                foregroundColor: const Color(0xFFD8F08F),
+                minimumSize: const Size(44, 44),
+                fixedSize: const Size(44, 44),
+                shape: const CircleBorder(),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildResultsHeader(
+    BuildContext context, {
+    required bool desktop,
+    required bool showFilter,
+  }) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 32 : 16,
+        desktop ? 16 : 8,
+        desktop ? 32 : 16,
+        0,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1198),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // The same leading the explore bar uses, so both root tabs open
-              // the drawer from the same spot.
-              const SolDrawerButton(),
-              const Gap(SolSpace.sm),
-              Expanded(
-                child: SearchBar(
-                  backgroundColor: WidgetStatePropertyAll(Colors.transparent),
-                  overlayColor: WidgetStatePropertyAll(Colors.transparent),
-                  // The bar floats on the pill's glass, so it must contribute
-                  // no surface of its own — Material's default 6dp elevation
-                  // would otherwise paint a shadow inside the capsule.
-                  elevation: const WidgetStatePropertyAll(0.0),
-                  shadowColor: const WidgetStatePropertyAll(Colors.transparent),
-                  side: const WidgetStatePropertyAll(BorderSide.none),
-                  shape: const WidgetStatePropertyAll(StadiumBorder()),
-                  controller: searchController,
-                  focusNode: searchFocusNode,
-                  // The same control height the explore pill's row uses, so the
-                  // two bars line up when switching pages.
-                  constraints: const BoxConstraints(
-                    minHeight: SolSpace.control,
-                  ),
-                  // Only the trailing edge is inset: the leading slot holds the
-                  // section picker, which carries the explore picker's own
-                  // inset so it lands on the same x as the bar it mirrors.
-                  padding: const WidgetStatePropertyAll(
-                    EdgeInsets.only(right: SolSpace.sm),
-                  ),
-                  hintText: 'search'.tr(),
-                  hintStyle: WidgetStatePropertyAll(fieldHintStyle),
-                  textStyle: WidgetStatePropertyAll(fieldTextStyle),
-                  onTapOutside: (_) => searchFocusNode.unfocus(),
-                  trailing: [
-                    // The clear action grows out of the field instead of
-                    // popping in on the first keystroke; the width animates
-                    // with it so the text does not jump sideways.
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.centerRight,
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 160),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: (child, animation) =>
-                            ScaleTransition(
-                              scale: animation,
-                              child: FadeTransition(
-                                opacity: animation,
-                                child: child,
-                              ),
-                            ),
-                        child: searchQuery.value.isEmpty
-                            ? const SizedBox.shrink(
-                                key: ValueKey('search-clear-hidden'),
-                              )
-                            : IconButton(
-                                key: const ValueKey('search-clear-visible'),
-                                tooltip: 'clear'.tr(),
-                                onPressed: () {
-                                  debounceTimer.value?.cancel();
-                                  searchController.clear();
-                                  searchQuery.value = '';
-                                  debouncedSearchQuery.value = '';
-                                  // Clearing is preparation for the next query,
-                                  // not a dismissal: keep the caret and the
-                                  // keyboard where they are.
-                                  searchFocusNode.requestFocus();
-                                },
-                                icon: Icon(
-                                  Symbols.close,
-                                  size: 18,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints.tightFor(
-                                  width: 32,
-                                  height: 32,
-                                ),
-                                style: IconButton.styleFrom(
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                visualDensity: VisualDensity.compact,
-                              ),
+              InkWell(
+                key: const ValueKey('search-back-to-landing'),
+                onTap: _clearToLanding,
+                borderRadius: BorderRadius.circular(6),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Symbols.arrow_back,
+                        size: 15,
+                        color: ExplorePalette.ink2,
                       ),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    searchQuery.value = value;
-                  },
-                  onSubmitted: (value) {
-                    debounceTimer.value?.cancel();
-                    searchQuery.value = value;
-                    debouncedSearchQuery.value = value;
-                    searchFocusNode.unfocus();
-                  },
-                  // The section picker takes the search icon's slot, so the
-                  // result kind is chosen at the field itself rather than from
-                  // a second row of tabs under the bar.
-                  leading: _SearchSectionButton(
-                    tab: activeTab.value,
-                    compact: compactScope,
-                    onSelected: (tab) {
-                      activeTab.value = tab;
-                      ref.read(searchTabProvider.notifier).select(tab);
-                    },
+                      SizedBox(width: 5),
+                      Text(
+                        '返回发现',
+                        style: TextStyle(
+                          color: ExplorePalette.ink2,
+                          fontSize: 12.4,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              ValueListenableBuilder<bool>(
-                valueListenable: filtersVisible,
-                builder: (context, visible, _) {
-                  final supported = activeTab.value == SearchTab.messages;
-                  return IconButton(
-                    onPressed: supported
-                        ? () => filtersVisible.value = !filtersVisible.value
-                        : null,
-                    icon: Icon(
-                      visible ? Symbols.filter_list_off : Symbols.filter_list,
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFA8C65C),
+                      shape: BoxShape.circle,
                     ),
-                    tooltip: visible ? 'hideFilters'.tr() : 'showFilters'.tr(),
-                  );
-                },
+                  ),
+                  const SizedBox(width: 7),
+                  const Text(
+                    'SEARCH RESULTS',
+                    style: TextStyle(
+                      color: ExplorePalette.muted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _tagMode ? '标签 #$_query 的相关内容' : '“$_query”的搜索结果',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: ExplorePalette.ink,
+                        fontSize: desktop ? 28 : 23,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
+                        height: 1.25,
+                      ),
+                    ),
+                  ),
+                  if (showFilter)
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _filtersVisible,
+                      builder: (context, visible, _) => TextButton.icon(
+                        onPressed: () => _filtersVisible.value = !visible,
+                        icon: Icon(
+                          visible
+                              ? Symbols.filter_list_off
+                              : Symbols.filter_list,
+                          size: 16,
+                        ),
+                        label: Text(visible ? '隐藏筛选' : '筛选'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: ExplorePalette.brand600,
+                          textStyle: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _tagMode ? '按标签关键词匹配相关内容' : '按关键词匹配相关内容',
+                style: const TextStyle(
+                  color: ExplorePalette.muted,
+                  fontSize: 12.2,
+                ),
               ),
             ],
           ),
@@ -325,47 +453,193 @@ class UniversalSearchScreen extends HookConsumerWidget {
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedScope = ref.watch(searchScopeProvider);
+    final effectiveScope = _tagMode ? SearchScope.all : selectedScope;
+    final desktop = MediaQuery.sizeOf(context).width >= 760;
+    final statusTop = MediaQuery.paddingOf(context).top;
+
+    ref.listen<String?>(searchQuerySeedProvider, (previous, next) {
+      if (next == null || next.trim().isEmpty) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _controller.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+        _applyQuery(next);
+        ref.read(searchQuerySeedProvider.notifier).clear();
+      });
+    });
+
+    ref.listen<int>(searchFocusRequestProvider, (previous, next) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        var attempts = 0;
+        void tryFocus() {
+          if (!mounted || _focusNode.hasFocus) return;
+          _focusNode.requestFocus();
+          if (_focusNode.hasFocus) return;
+          if (++attempts < 10 && _focusNode.context != null) {
+            WidgetsBinding.instance.scheduleFrame();
+            WidgetsBinding.instance.addPostFrameCallback((_) => tryFocus());
+          }
+        }
+
+        tryFocus();
+      });
+    });
+
+    final showFilter = _query.isNotEmpty && effectiveScope == SearchScope.info;
+    final searchBar = _buildSearchBar(context, desktop: desktop);
+    final header = _MobileSearchHeader(
+      statusTop: statusTop,
+      onBack: _handleHeaderBack,
+    );
+    final resultsHeader = _buildResultsHeader(
+      context,
+      desktop: desktop,
+      showFilter: showFilter,
+    );
+
+    final Widget content;
+    if (_query.isEmpty) {
+      content = desktop
+          ? _SearchLandingView(
+              onSearch: _submitFromLanding,
+              searchBar: searchBar,
+              topPadding: 20,
+            )
+          : Column(
+              children: [
+                header,
+                Expanded(
+                  child: _SearchLandingView(
+                    onSearch: _submitFromLanding,
+                    searchBar: searchBar,
+                    topPadding: 8,
+                  ),
+                ),
+              ],
+            );
+    } else {
+      content = Column(
+        children: [
+          if (desktop) ...[
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1198),
+                  child: searchBar,
+                ),
+              ),
+            ),
+            resultsHeader,
+            const SizedBox(height: 6),
+          ] else ...[
+            header,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: searchBar,
+            ),
+            resultsHeader,
+            const SizedBox(height: 4),
+          ],
+          if (_tagMode)
+            _TagSearchBanner(query: _query)
+          else
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: desktop ? 32 : 16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1198),
+                  child: _SearchScopeTabs(
+                    scope: selectedScope,
+                    onSelected: _selectScope,
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 2),
+          Expanded(child: _buildResults(effectiveScope)),
+        ],
+      );
+    }
+
+    return AppBackground(
+      isRoot: true,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(top: false, child: content),
+      ),
+    );
+  }
 }
 
-/// Section picker for the search bar's leading slot.
-///
-/// Shows the active section's icon and label where the search icon used to
-/// sit, so the result kind is chosen at the field itself: the trigger paints
-/// no surface of its own and floats directly on the bar's pill. It reads the
-/// same `null`-free [SearchTab] vocabulary the rest of the page uses.
-///
-/// [compact] drops the caret on narrow bars, where the field needs the width
-/// for the query itself; the label stays, so the scope is still readable and
-/// the menu still opens under it.
-class _SearchSectionButton extends StatelessWidget {
-  final SearchTab tab;
-  final ValueChanged<SearchTab> onSelected;
-  final bool compact;
+class _MobileSearchHeader extends StatelessWidget {
+  const _MobileSearchHeader({required this.statusTop, required this.onBack});
 
-  const _SearchSectionButton({
-    required this.tab,
+  final double statusTop;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(8, statusTop + 8, 16, 8),
+      child: Row(
+        children: [
+          InkWell(
+            key: const ValueKey('search-header-back'),
+            onTap: onBack,
+            customBorder: const CircleBorder(),
+            child: const SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(
+                Symbols.arrow_back,
+                size: 21,
+                color: ExplorePalette.ink,
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+          const Text(
+            '搜索',
+            style: TextStyle(
+              color: ExplorePalette.ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchScopeButton extends StatelessWidget {
+  const _SearchScopeButton({
+    required this.scope,
     required this.onSelected,
     this.compact = false,
   });
+
+  final SearchScope scope;
+  final ValueChanged<SearchScope> onSelected;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final selected = _searchSections.firstWhere(
-      (section) => section.tab == tab,
-      orElse: () => _searchSections.first,
-    );
-    final label = selected.label.tr();
-    // Set at the field's own size and weight: the scope belongs beside the
-    // query, not above it in hierarchy. A caret marks the trigger as a menu.
     final labelStyle = theme.textTheme.bodyMedium?.copyWith(
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.1,
-      color: colorScheme.onSurface,
+      fontSize: 13.5,
+      fontWeight: FontWeight.w700,
+      color: ExplorePalette.ink,
     );
-    final icon = Icon(selected.icon, size: 20, color: colorScheme.onSurface);
 
     return MenuAnchor(
       animated: true,
@@ -377,386 +651,2182 @@ class _SearchSectionButton extends StatelessWidget {
           RoundedRectangleBorder(borderRadius: SolRadius.menuRadius),
         ),
       ),
-      builder: (context, controller, child) {
-        return InkWell(
-          borderRadius: SolRadius.pillRadius,
-          onTap: () =>
-              controller.isOpen ? controller.close() : controller.open(),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: SolSpace.sm,
-              vertical: SolSpace.xs,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: SolSpace.sm,
-              children: [
-                icon,
-                Text(label, style: labelStyle),
-                if (!compact)
-                  Icon(
-                    Symbols.expand_more,
-                    size: 16,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-              ],
-            ),
+      builder: (context, controller, child) => InkWell(
+        key: const ValueKey('universal-search-scope'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => controller.isOpen ? controller.close() : controller.open(),
+        child: Container(
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F4EC),
+            borderRadius: BorderRadius.circular(14),
           ),
-        );
-      },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 5,
+            children: [
+              Icon(scope.icon, size: 17, color: ExplorePalette.ink),
+              Text(scope.label, style: labelStyle),
+              const Icon(
+                Symbols.expand_more,
+                size: 16,
+                color: ExplorePalette.muted,
+              ),
+            ],
+          ),
+        ),
+      ),
       menuChildren: [
-        for (final section in _searchSections)
+        for (final option in SearchScope.values)
           MenuItemButton(
-            leadingIcon: Icon(section.icon, size: 20),
-            trailingIcon: tab == section.tab
+            leadingIcon: Icon(option.icon, size: 20),
+            trailingIcon: scope == option
                 ? const Icon(Symbols.check, size: 18)
                 : null,
-            onPressed: () => onSelected(section.tab),
-            child: Text(section.label.tr()),
+            onPressed: () => onSelected(option),
+            child: Text(option.label),
           ),
       ],
     );
   }
 }
 
-class _SearchSection {
-  final SearchTab tab;
-  final String label;
-  final IconData icon;
+class _SearchScopeTabs extends StatelessWidget {
+  const _SearchScopeTabs({required this.scope, required this.onSelected});
 
-  const _SearchSection({
-    required this.tab,
-    required this.label,
-    required this.icon,
-  });
-}
-
-const _searchSections = <_SearchSection>[
-  _SearchSection(tab: SearchTab.posts, label: 'posts', icon: Symbols.article),
-  _SearchSection(
-    tab: SearchTab.accounts,
-    label: 'accounts',
-    icon: Symbols.person,
-  ),
-  _SearchSection(
-    tab: SearchTab.messages,
-    label: 'messages',
-    icon: Symbols.chat,
-  ),
-];
-
-class _PostsSearchTab extends HookConsumerWidget {
-  final ValueNotifier<String> searchQuery;
-  final ValueNotifier<bool> filtersVisible;
-
-  const _PostsSearchTab({
-    required this.searchQuery,
-    required this.filtersVisible,
-  });
+  final SearchScope scope;
+  final ValueChanged<SearchScope> onSelected;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final query = searchQuery.value.trim();
-    final band = _pillBand(context) + _kResultGap;
-    if (query.isEmpty) {
-      return CustomScrollView(
-        slivers: [
-          SliverGap(band),
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: EmptyState(
-              icon: Symbols.search,
-              title: 'feedSearchHint'.tr(),
-              description: 'feedSearchEmpty'.tr(),
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: ExplorePalette.line, width: 1),
+        ),
+      ),
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.mouse,
+            PointerDeviceKind.trackpad,
+            PointerDeviceKind.stylus,
+            PointerDeviceKind.invertedStylus,
+          },
+        ),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const ClampingScrollPhysics(),
+          child: Row(
+            children: [
+              for (final option in SearchScope.values)
+                Padding(
+                  padding: const EdgeInsets.only(right: 24),
+                  child: InkWell(
+                    key: ValueKey('search-scope-tab-${option.id}'),
+                    onTap: () => onSelected(option),
+                    child: Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: option == scope
+                                ? ExplorePalette.brand600
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        option.label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: option == scope
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: option == scope
+                              ? ExplorePalette.brand600
+                              : ExplorePalette.muted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TagSearchBanner extends StatelessWidget {
+  const _TagSearchBanner({required this.query});
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: ExplorePalette.limeSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0x2286A340)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: ExplorePalette.brand600,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Text(
+              '#',
+              style: TextStyle(
+                color: ExplorePalette.lime,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                height: 1,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '已按井号识别为标签搜索：#$query',
+              style: const TextStyle(
+                color: Color(0xFF526C29),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Landing view
+// ---------------------------------------------------------------------------
+
+class _RankingEntry {
+  const _RankingEntry({
+    required this.title,
+    required this.subtitle,
+    required this.query,
+  });
+
+  final String title;
+  final String subtitle;
+  final String query;
+}
+
+class _RankingBoardData {
+  const _RankingBoardData({
+    required this.title,
+    required this.kicker,
+    required this.summary,
+    required this.footer,
+    required this.updated,
+    required this.entries,
+    required this.colors,
+    required this.accent,
+  });
+
+  final String title;
+  final String kicker;
+  final String summary;
+  final String footer;
+  final String updated;
+  final List<_RankingEntry> entries;
+  final List<Color> colors;
+  final Color accent;
+}
+
+class _ActivePerson {
+  const _ActivePerson({
+    required this.name,
+    required this.meta,
+    required this.stat,
+    required this.color,
+  });
+
+  final String name;
+  final String meta;
+  final String stat;
+  final Color color;
+}
+
+class _SearchLandingView extends ConsumerStatefulWidget {
+  const _SearchLandingView({
+    required this.onSearch,
+    required this.searchBar,
+    required this.topPadding,
+  });
+
+  final ValueChanged<String> onSearch;
+  final Widget searchBar;
+  final double topPadding;
+
+  @override
+  ConsumerState<_SearchLandingView> createState() => _SearchLandingViewState();
+}
+
+class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
+  static const _rankingBasePage = 3000;
+  final PageController _rankingController = PageController(
+    initialPage: _rankingBasePage,
+  );
+  int _rankingIndex = 0;
+
+  @override
+  void dispose() {
+    _rankingController.dispose();
+    super.dispose();
+  }
+
+  void _goToRanking(int index, {bool animate = true}) {
+    final target = index.clamp(0, 2);
+    final current = _rankingController.page?.round() ?? _rankingBasePage;
+    var delta = (target - current % 3 + 3) % 3;
+    if (delta == 2) delta = -1;
+    final page = current + delta;
+    if (animate) {
+      _rankingController.animateToPage(
+        page,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _rankingController.jumpToPage(page);
+    }
+    setState(() => _rankingIndex = target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hotAsync = ref.watch(searchHotTopicsProvider);
+    final auxAsync = ref.watch(searchLandingAuxProvider);
+    final history = ref.watch(searchHistoryProvider);
+    final followedBoards =
+        ref.watch(exploreFollowedBoardsProvider).value ??
+        const <LkmFollowBoard>[];
+    final hotItems = hotAsync.value ?? const <LkmContentItem>[];
+    final aux = auxAsync.value;
+    final columns = aux?.columns ?? const <ColumnSummary>[];
+
+    final rankings = <_RankingBoardData>[
+      _RankingBoardData(
+        title: '本周热议',
+        kicker: 'TRENDING NOW',
+        summary: '大家这一周都在聊什么',
+        footer: '本周 10 条热榜 · 来自社区讨论',
+        updated: '根据互动热度排序',
+        entries: hotItems
+            .take(10)
+            .map(
+              (item) => _RankingEntry(
+                title: item.title,
+                subtitle:
+                    '${_typeLabelForContent(item.contentType)} · ${item.likeCount} 赞 · ${item.commentCount} 条讨论',
+                query: item.title,
+              ),
+            )
+            .toList(growable: false),
+        colors: const [Color(0xFFFBF3E8), Color(0xFFF4E4D4)],
+        accent: const Color(0xFFAD512F),
+      ),
+      _RankingBoardData(
+        title: '优秀专栏',
+        kicker: "EDITOR'S PICKS",
+        summary: '被认真写下，也被认真阅读',
+        footer: '${columns.length.clamp(0, 10)} 个精选专栏',
+        updated: '按订阅与更新展示',
+        entries: columns
+            .take(10)
+            .map(
+              (column) => _RankingEntry(
+                title: column.title,
+                subtitle:
+                    '${column.authorName.isEmpty ? '专栏作者' : column.authorName} · ${column.articleCount} 篇 · ${column.followerCount} 订阅',
+                query: column.title,
+              ),
+            )
+            .toList(growable: false),
+        colors: const [Color(0xFFF2EEF9), Color(0xFFE9E1F4)],
+        accent: const Color(0xFF5C448E),
+      ),
+      _RankingBoardData(
+        title: '精品榜',
+        kicker: 'BEST OF LKM',
+        summary: '值得花时间慢慢读的好内容',
+        footer: '编辑精选 · 优质长内容',
+        updated: '按点赞与阅读综合排序',
+        entries: _premiumItems(hotItems)
+            .map(
+              (item) => _RankingEntry(
+                title: item.title,
+                subtitle:
+                    '${_typeLabelForContent(item.contentType)} · ${item.likeCount} 赞 · ${item.viewCount} 阅读',
+                query: item.title,
+              ),
+            )
+            .toList(growable: false),
+        colors: const [Color(0xFFEDF4E7), Color(0xFFE3EEDA)],
+        accent: const Color(0xFF2C6A4C),
+      ),
+    ];
+
+    final interest = _interestTerms(hotItems, followedBoards);
+    final people = _activePeople(hotItems);
+    final isDesktop = MediaQuery.sizeOf(context).width >= 980;
+    final horizontal = isDesktop ? 32.0 : 16.0;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            horizontal,
+            widget.topPadding,
+            horizontal,
+            32,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1198),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SearchHero(),
+                  SizedBox(height: isDesktop ? 16 : 14),
+                  widget.searchBar,
+                  SizedBox(height: isDesktop ? 20 : 16),
+                  _HistoryRow(
+                    history: history,
+                    onSearch: widget.onSearch,
+                    onRemove: (value) =>
+                        ref.read(searchHistoryProvider.notifier).remove(value),
+                    onClear: () =>
+                        ref.read(searchHistoryProvider.notifier).clear(),
+                  ),
+                  const SizedBox(height: 10),
+                  _InterestRecommendations(
+                    terms: interest,
+                    desktop: isDesktop,
+                    onSearch: widget.onSearch,
+                  ),
+                  SizedBox(height: isDesktop ? 22 : 22),
+                  if (isDesktop)
+                    SizedBox(
+                      height: 500,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _RankingBoard(
+                              rankings: rankings,
+                              index: _rankingIndex,
+                              controller: _rankingController,
+                              desktop: true,
+                              loading: hotAsync.isLoading || auxAsync.isLoading,
+                              onSelectRanking: (index) => _goToRanking(index),
+                              onPageChanged: (page) =>
+                                  setState(() => _rankingIndex = page % 3),
+                              onSearch: widget.onSearch,
+                            ),
+                          ),
+                          const SizedBox(width: 20),
+                          SizedBox(
+                            width: 322,
+                            child: _ActivePeoplePanel(people: people),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    _RankingBoard(
+                      rankings: rankings,
+                      index: _rankingIndex,
+                      controller: _rankingController,
+                      desktop: false,
+                      loading: hotAsync.isLoading || auxAsync.isLoading,
+                      onSelectRanking: (index) => _goToRanking(index),
+                      onPageChanged: (page) =>
+                          setState(() => _rankingIndex = page % 3),
+                      onSearch: widget.onSearch,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+List<LkmContentItem> _premiumItems(List<LkmContentItem> items) {
+  final preferred = items
+      .where(
+        (item) =>
+            item.contentType == 'article' ||
+            item.contentType == 'blog_post' ||
+            item.contentType == 'column_post',
+      )
+      .toList();
+  preferred.sort(
+    (a, b) => (b.likeCount * 2 + b.viewCount ~/ 40 + b.commentCount * 3)
+        .compareTo(a.likeCount * 2 + a.viewCount ~/ 40 + a.commentCount * 3),
+  );
+  final result = [...preferred];
+  for (final item in items) {
+    if (result.length >= 10) break;
+    if (!result.any((existing) => existing.id == item.id)) result.add(item);
+  }
+  return result.take(10).toList(growable: false);
+}
+
+List<String> _interestTerms(
+  List<LkmContentItem> items,
+  List<LkmFollowBoard> followedBoards,
+) {
+  final result = <String>[];
+  void add(String value) {
+    final cleaned = value.trim().replaceFirst(RegExp(r'^#+'), '').trim();
+    if (cleaned.isEmpty || result.contains(cleaned)) return;
+    result.add(cleaned);
+  }
+
+  for (final board in followedBoards) {
+    add(board.title);
+  }
+  for (final item in items) {
+    add(item.title);
+    for (final tag in item.tags) {
+      add(tag);
+    }
+    if (result.length >= 6) break;
+  }
+  for (final fallback in const [
+    'AI 智能体',
+    '线性代数 期末',
+    '独立开发',
+    '考研英语经验',
+    '论文阅读方法',
+    '大学通识课',
+  ]) {
+    add(fallback);
+  }
+  return result.take(6).toList(growable: false);
+}
+
+List<_ActivePerson> _activePeople(List<LkmContentItem> items) {
+  final scores = <String, int>{};
+  final counts = <String, int>{};
+  final fields = <String, String>{};
+  const colors = [
+    Color(0xFF2E7C60),
+    Color(0xFFB9713D),
+    Color(0xFF5A6FAE),
+    Color(0xFF7861A8),
+    Color(0xFF3A8F87),
+  ];
+  for (final item in items) {
+    final name = item.authorName.trim();
+    if (name.isEmpty) continue;
+    scores[name] =
+        (scores[name] ?? 0) + item.likeCount * 2 + item.commentCount * 3;
+    counts[name] = (counts[name] ?? 0) + 1;
+    fields.putIfAbsent(name, () => _typeLabelForContent(item.contentType));
+  }
+  final sorted = scores.keys.toList()
+    ..sort((a, b) => scores[b]!.compareTo(scores[a]!));
+  return [
+    for (var i = 0; i < sorted.length && i < 5; i++)
+      _ActivePerson(
+        name: sorted[i],
+        meta: '${fields[sorted[i]] ?? '内容'} · 社区创作者',
+        stat: '${counts[sorted[i]]} 条内容',
+        color: colors[i % colors.length],
+      ),
+  ];
+}
+
+class _SearchHero extends StatelessWidget {
+  const _SearchHero();
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 760;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: const BoxDecoration(
+                color: Color(0xFFA8C65C),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Text(
+              'SEARCH · 发现',
+              style: TextStyle(
+                color: ExplorePalette.muted,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.4,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text.rich(
+          TextSpan(
+            children: [
+              const TextSpan(text: '搜索，也是一次'),
+              TextSpan(
+                text: '发现',
+                style: const TextStyle(
+                  backgroundColor: ExplorePalette.lime,
+                  color: ExplorePalette.ink,
+                ),
+              ),
+              const TextSpan(text: '。'),
+            ],
+          ),
+          style: TextStyle(
+            color: ExplorePalette.ink,
+            fontSize: compact ? 28 : 38,
+            fontWeight: FontWeight.w800,
+            letterSpacing: compact ? -1 : -1.3,
+            height: 1.2,
+          ),
+        ),
+        const SizedBox(height: 7),
+        const Text(
+          '一个关键词，搜遍板块、帖子、文章、项目、专栏与更多内容；还没想好，就从榜单开始。',
+          style: TextStyle(
+            color: ExplorePalette.text,
+            fontSize: 13.5,
+            height: 1.65,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({
+    required this.history,
+    required this.onSearch,
+    required this.onRemove,
+    required this.onClear,
+  });
+
+  final List<String> history;
+  final ValueChanged<String> onSearch;
+  final ValueChanged<String> onRemove;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Symbols.history, size: 15, color: ExplorePalette.muted),
+              SizedBox(width: 5),
+              Text(
+                '搜索历史',
+                style: TextStyle(
+                  color: ExplorePalette.ink2,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: history.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    '暂无搜索记录',
+                    style: TextStyle(
+                      color: ExplorePalette.faint,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                )
+              : Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final item in history)
+                      _HistoryChip(
+                        label: item,
+                        onTap: () => onSearch(item),
+                        onRemove: () => onRemove(item),
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(width: 8),
+        TextButton.icon(
+          onPressed: history.isEmpty ? null : onClear,
+          style: TextButton.styleFrom(
+            foregroundColor: ExplorePalette.coral,
+            disabledForegroundColor: ExplorePalette.faint,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            minimumSize: const Size(0, 30),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: const Icon(Symbols.delete_outline, size: 14),
+          label: const Text('清空', style: TextStyle(fontSize: 11)),
+        ),
+      ],
+    );
+  }
+}
+
+class _HistoryChip extends StatelessWidget {
+  const _HistoryChip({
+    required this.label,
+    required this.onTap,
+    required this.onRemove,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 30,
+      decoration: BoxDecoration(
+        color: ExplorePalette.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: ExplorePalette.lineSoft),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 11, right: 2),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: ExplorePalette.ink2,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+          InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: onRemove,
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(Symbols.close, size: 12, color: ExplorePalette.faint),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InterestRecommendations extends StatelessWidget {
+  const _InterestRecommendations({
+    required this.terms,
+    required this.desktop,
+    required this.onSearch,
+  });
+
+  final List<String> terms;
+  final bool desktop;
+  final ValueChanged<String> onSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    if (desktop) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Symbols.auto_awesome, size: 15, color: Color(0xFF77932F)),
+                SizedBox(width: 5),
+                Text(
+                  '兴趣推荐',
+                  style: TextStyle(
+                    color: ExplorePalette.ink2,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (var i = 0; i < terms.length; i++)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () => onSearch(terms[i]),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 30),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: i == 0
+                            ? ExplorePalette.limeSoft
+                            : ExplorePalette.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: i == 0
+                              ? const Color(0x2E86A340)
+                              : ExplorePalette.line,
+                        ),
+                      ),
+                      child: Text(
+                        terms[i],
+                        style: TextStyle(
+                          color: i == 0
+                              ? const Color(0xFF405527)
+                              : ExplorePalette.ink2,
+                          fontSize: 11.8,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              '根据你的关注与阅读偏好生成',
+              style: TextStyle(color: ExplorePalette.faint, fontSize: 10.3),
             ),
           ),
         ],
       );
     }
 
-    return Padding(
-      padding: EdgeInsets.only(top: band),
-      child: ApiPageList<SearchHit>(
-        provider: (page) => contentSearchProvider((query: query, page: page)),
-        itemBuilder: (context, hit) {
-          final isFile = hit.contentType == 'library_file';
-          final meta = [
-            hit.contentType,
-            if (hit.authorName.isNotEmpty) hit.authorName,
-            if (hit.excerpt.isNotEmpty) hit.excerpt,
-          ].join(' · ');
-          return SearchResultCard(
-            child: ListTile(
-              leading: Icon(
-                isFile ? Symbols.folder_open : Symbols.article,
-                size: 22,
-              ),
-              title: Text(
-                hit.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                meta,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: const Icon(Symbols.chevron_right),
-              onTap: () => context.router.push(
-                isFile
-                    ? FileDetailRoute(id: hit.id)
-                    : ContentDetailRoute(id: hit.id),
+    // Phones use a plain two-column list with no chip surfaces.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Symbols.auto_awesome, size: 15, color: Color(0xFF77932F)),
+            SizedBox(width: 5),
+            Text(
+              '兴趣推荐',
+              style: TextStyle(
+                color: ExplorePalette.ink2,
+                fontSize: 11.8,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          );
-        },
+          ],
+        ),
+        const SizedBox(height: 4),
+        for (var i = 0; i < terms.length; i += 2)
+          Row(
+            children: [
+              Expanded(
+                child: _PlainInterestButton(
+                  label: terms[i],
+                  onTap: () => onSearch(terms[i]),
+                ),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: i + 1 < terms.length
+                    ? _PlainInterestButton(
+                        label: terms[i + 1],
+                        onTap: () => onSearch(terms[i + 1]),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _PlainInterestButton extends StatelessWidget {
+  const _PlainInterestButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 36,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: ExplorePalette.ink,
+              fontSize: 12.8,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-class _AccountSearchTab extends HookConsumerWidget {
-  final ValueNotifier<String> searchQuery;
+class _RankingBoard extends StatelessWidget {
+  const _RankingBoard({
+    required this.rankings,
+    required this.index,
+    required this.controller,
+    required this.desktop,
+    required this.loading,
+    required this.onSelectRanking,
+    required this.onPageChanged,
+    required this.onSearch,
+  });
 
-  const _AccountSearchTab({required this.searchQuery});
+  final List<_RankingBoardData> rankings;
+  final int index;
+  final PageController controller;
+  final bool desktop;
+  final bool loading;
+  final ValueChanged<int> onSelectRanking;
+  final ValueChanged<int> onPageChanged;
+  final ValueChanged<String> onSearch;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final accountResults = useState<List<SnAccount>>([]);
-    final publisherResults = useState<List<SnPublisher>>([]);
-    final isSearching = useState(false);
-    final requestToken = useRef(0);
-
-    Future<void> performSearch(String query) async {
-      final normalizedQuery = query.trim();
-      final token = ++requestToken.value;
-
-      if (normalizedQuery.isEmpty) {
-        accountResults.value = [];
-        publisherResults.value = [];
-        isSearching.value = false;
-        return;
-      }
-
-      isSearching.value = true;
-      try {
-        final session = ref.read(lkmApiSessionProvider);
-        final results = await Future.wait<dynamic>([
-          ref.read(searchAccountsProvider(query: normalizedQuery).future),
-          session.client.getList(
-            '/sphere/organizations/search',
-            query: {'query': normalizedQuery},
-            parseItem: SnPublisher.fromJson,
+  Widget build(BuildContext context) {
+    final header = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'CURATED FOR YOU',
+                style: TextStyle(
+                  color: ExplorePalette.muted,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '发现榜单',
+                style: TextStyle(
+                  color: ExplorePalette.ink,
+                  fontSize: desktop ? 20 : 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
+              ),
+            ],
           ),
-        ]);
+        ),
+        Text(
+          '${(index + 1).toString().padLeft(2, '0')} / 03',
+          style: const TextStyle(
+            color: ExplorePalette.muted,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(width: 7),
+        _RoundArrowButton(
+          icon: Symbols.chevron_left,
+          onPressed: () => onSelectRanking((index - 1 + 3) % 3),
+        ),
+        const SizedBox(width: 7),
+        _RoundArrowButton(
+          icon: Symbols.chevron_right,
+          onPressed: () => onSelectRanking((index + 1) % 3),
+        ),
+      ],
+    );
 
-        if (token == requestToken.value) {
-          accountResults.value = results[0] as List<SnAccount>;
-          publisherResults.value = results[1] as List<SnPublisher>;
-        }
-      } catch (err) {
-        if (token == requestToken.value) {
-          showErrorAlert(err);
-        }
-      } finally {
-        if (token == requestToken.value) {
-          isSearching.value = false;
-        }
-      }
-    }
-
-    // Listen to debounced search query changes and update the list.
-    useEffect(() {
-      performSearch(searchQuery.value);
-      return null;
-    }, [searchQuery.value]);
-
-    // Combine and display results - accounts first, then publishers.
-    final allResults = [
-      ...accountResults.value.map(
-        (account) => {'type': 'account', 'data': account},
-      ),
-      ...publisherResults.value.map(
-        (publisher) => {'type': 'publisher', 'data': publisher},
-      ),
-    ];
-
-    return ExtendedRefreshIndicator(
-      onRefresh: () => performSearch(searchQuery.value),
-      child: CustomScrollView(
-        slivers: [
-          SliverGap(_pillBand(context) + _kResultGap),
-          if (isSearching.value)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (allResults.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                key: const Key('accountSearchEmpty'),
-                icon: searchQuery.value.isEmpty
-                    ? Symbols.search
-                    : Symbols.search_off,
-                title: searchQuery.value.isEmpty
-                    ? 'searchUsersEmpty'.tr()
-                    : 'searchUsersNoResults'.tr(),
-                description: searchQuery.value.isEmpty
-                    ? 'searchAccountsHint'.tr()
-                    : 'tryDifferentKeywords'.tr(),
+    final tabs = desktop
+        ? Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE7EBE2),
+                borderRadius: BorderRadius.circular(13),
               ),
-            )
-          else
-            SliverPadding(
-              // The feed's gutter, with the last card clear of the tab shell's
-              // bottom bar.
-              padding: EdgeInsets.only(
-                left: SolSpace.md,
-                right: SolSpace.md,
-                bottom: MediaQuery.paddingOf(context).bottom + _kResultGap,
-              ),
-              sliver: SliverList.separated(
-                itemCount: allResults.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: _kResultGap),
-                itemBuilder: (context, index) {
-                  final result = allResults[index];
-                  if (result['type'] == 'publisher') {
-                    final publisher = result['data'] as SnPublisher;
-                    return SearchResultCard(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.only(
-                          left: 16,
-                          right: 12,
-                        ),
-                        onTap: () {
-                          openPublisherProfile(context, publisher);
-                        },
-                        leading: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            ProfilePictureWidget(
-                              file: publisher.picture,
-                              fallbackName: publisher.nick,
-                              borderRadius: publisher.type == 0 ? null : 6,
-                            ),
-                            Positioned(
-                              right: -2,
-                              bottom: -2,
-                              child: Container(
-                                width: 16,
-                                height: 16,
-                                decoration: BoxDecoration(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.primaryContainer,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.surface,
-                                    width: 1.5,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < rankings.length; i++)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(9),
+                      onTap: () => onSelectRanking(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        height: 32,
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 15),
+                        decoration: BoxDecoration(
+                          color: i == index
+                              ? ExplorePalette.surface
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9),
+                          boxShadow: i == index
+                              ? const [
+                                  BoxShadow(
+                                    color: Color(0x1414231C),
+                                    blurRadius: 8,
+                                    offset: Offset(0, 2),
                                   ),
-                                ),
-                                child: publisher.account != null
-                                    ? ProfilePictureWidget(
-                                        file:
-                                            publisher.account?.profile.picture,
-                                        fallbackName: publisher.account?.nick,
-                                      )
-                                    : Icon(
-                                        publisher.type == 0
-                                            ? Symbols.person
-                                            : Symbols.corporate_fare,
-                                        size: 10,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onPrimaryContainer,
-                                      ),
-                              ),
-                            ),
-                          ],
+                                ]
+                              : null,
                         ),
-                        title: Text(
-                          publisher.nick.isNotEmpty
-                              ? publisher.nick
-                              : publisher.name,
-                          style: Theme.of(context).textTheme.titleMedium,
+                        child: Text(
+                          switch (i) {
+                            0 => '本周热议',
+                            1 => '优秀专栏',
+                            _ => '精品榜',
+                          },
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: i == index
+                                ? ExplorePalette.ink
+                                : ExplorePalette.muted,
+                          ),
                         ),
-                        subtitle: Text(
-                          publisher.bio,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        trailing: const Icon(
-                          Symbols.chevron_right,
-                        ).padding(right: 12),
                       ),
-                    );
-                  } else {
-                    final account = result['data'] as SnAccount;
-                    return SearchResultCard(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.only(
-                          left: 16,
-                          right: 12,
-                        ),
-                        onTap: () {
-                          context.router.push(
-                            AccountProfileRoute(name: account.name),
-                          );
-                        },
-                        leading: Stack(
-                          children: [
-                            ProfilePictureWidget(
-                              file: account.profile.picture,
-                              fallbackName: account.nick,
-                            ),
-                          ],
-                        ),
-                        title: AccountName(
-                          account: account,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        subtitle: Text(
-                          account.profile.bio,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        trailing: const Icon(
-                          Symbols.chevron_right,
-                        ).padding(right: 12),
-                      ),
-                    );
-                  }
-                },
+                    ),
+                ],
               ),
             ),
+          )
+        : const SizedBox.shrink();
+
+    final pages = SizedBox(
+      height: desktop ? null : 706,
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.mouse,
+            PointerDeviceKind.trackpad,
+            PointerDeviceKind.stylus,
+            PointerDeviceKind.invertedStylus,
+          },
+        ),
+        child: PageView.builder(
+          controller: controller,
+          physics: desktop
+              ? const NeverScrollableScrollPhysics()
+              : const PageScrollPhysics(),
+          onPageChanged: onPageChanged,
+          itemBuilder: (context, page) {
+            final data = rankings[page % rankings.length];
+            return Padding(
+              padding: EdgeInsets.only(top: 10, bottom: desktop ? 0 : 4),
+              child: _RankingCard(
+                data: data,
+                desktop: desktop,
+                loading: loading && data.entries.isEmpty,
+                onSearch: onSearch,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        tabs,
+        if (desktop) Expanded(child: pages) else pages,
+        if (!desktop)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < rankings.length; i++)
+                      GestureDetector(
+                        onTap: () => onSelectRanking(i),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: i == index ? 20 : 6,
+                          height: 6,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: i == index
+                                ? ExplorePalette.brand600
+                                : const Color(0xFFC7D0C8),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Symbols.chevron_left,
+                      size: 13,
+                      color: ExplorePalette.faint,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      '左右滑动，切换榜单',
+                      style: TextStyle(
+                        color: ExplorePalette.faint,
+                        fontSize: 10.2,
+                      ),
+                    ),
+                    SizedBox(width: 4),
+                    Icon(
+                      Symbols.chevron_right,
+                      size: 13,
+                      color: ExplorePalette.faint,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _RoundArrowButton extends StatelessWidget {
+  const _RoundArrowButton({required this.icon, required this.onPressed});
+
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      customBorder: const CircleBorder(),
+      onTap: onPressed,
+      child: Ink(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: ExplorePalette.surface,
+          shape: BoxShape.circle,
+          border: Border.all(color: ExplorePalette.line),
+        ),
+        child: Icon(icon, size: 17, color: ExplorePalette.ink2),
+      ),
+    );
+  }
+}
+
+class _RankingCard extends StatelessWidget {
+  const _RankingCard({
+    required this.data,
+    required this.desktop,
+    required this.loading,
+    required this.onSearch,
+  });
+
+  final _RankingBoardData data;
+  final bool desktop;
+  final bool loading;
+  final ValueChanged<String> onSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = data.entries.take(10).toList(growable: false);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: data.colors,
+        ),
+        border: const Border.fromBorderSide(
+          BorderSide(color: Color(0x0B14231C)),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned(
+            top: desktop ? 22 : 24,
+            right: 14,
+            child: Text(
+              (data.kicker == 'TRENDING NOW'
+                  ? '01'
+                  : data.kicker == "EDITOR'S PICKS"
+                  ? '02'
+                  : '03'),
+              style: TextStyle(
+                color: data.accent.withValues(alpha: 0.11),
+                fontSize: desktop ? 112 : 88,
+                fontWeight: FontWeight.w800,
+                fontStyle: FontStyle.italic,
+                letterSpacing: -8,
+                height: 0.82,
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              desktop ? 22 : 18,
+              desktop ? 20 : 18,
+              desktop ? 22 : 18,
+              desktop ? 15 : 14,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  data.kicker,
+                  style: TextStyle(
+                    color: data.accent,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  data.title,
+                  style: TextStyle(
+                    color: ExplorePalette.ink,
+                    fontSize: desktop ? 28 : 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  data.summary,
+                  style: const TextStyle(
+                    color: Color(0xB834453C),
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Expanded(
+                  child: loading
+                      ? const Center(
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : entries.isEmpty
+                      ? const Center(
+                          child: Text(
+                            '暂时没有可展示的内容',
+                            style: TextStyle(
+                              color: ExplorePalette.muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        )
+                      : desktop
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (var row = 0; row < 5; row++)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: row * 2 < entries.length
+                                        ? _row(
+                                            entries[row * 2],
+                                            row * 2,
+                                            data.accent,
+                                            true,
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                  const SizedBox(width: 18),
+                                  Expanded(
+                                    child: row * 2 + 1 < entries.length
+                                        ? _row(
+                                            entries[row * 2 + 1],
+                                            row * 2 + 1,
+                                            data.accent,
+                                            true,
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < entries.length; i++)
+                              _row(entries[i], i, data.accent, false),
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(Symbols.auto_awesome, size: 13, color: data.accent),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        data.footer,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0x9934453C),
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      data.updated,
+                      style: TextStyle(
+                        color: data.accent,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(_RankingEntry entry, int index, Color accent, bool desktop) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => onSearch(entry.query),
+      child: Container(
+        height: desktop ? 44 : 53,
+        padding: EdgeInsets.symmetric(horizontal: desktop ? 4 : 2),
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: ExplorePalette.lineSoft.withValues(
+                alpha: desktop && index < 2 ? 0 : 1,
+              ),
+            ),
+          ),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: desktop ? 30 : 32,
+              child: Text(
+                (index + 1).toString().padLeft(2, '0'),
+                style: TextStyle(
+                  color: accent,
+                  fontSize: desktop ? 20 : 20,
+                  fontWeight: FontWeight.w700,
+                  fontStyle: FontStyle.italic,
+                  height: 1,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: ExplorePalette.ink,
+                      fontSize: desktop ? 13 : 12.8,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    entry.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0x9934453C),
+                      fontSize: 10.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActivePeoplePanel extends StatelessWidget {
+  const _ActivePeoplePanel({required this.people});
+
+  final List<_ActivePerson> people;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 500,
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+      decoration: BoxDecoration(
+        color: ExplorePalette.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: ExplorePalette.line),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D162E23),
+            blurRadius: 44,
+            offset: Offset(0, 18),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '活跃人员',
+            style: TextStyle(
+              color: ExplorePalette.ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 5),
+          const Text(
+            '本周在社区里持续分享的人',
+            style: TextStyle(color: ExplorePalette.muted, fontSize: 11.2),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: people.isEmpty
+                ? const Center(
+                    child: Text(
+                      '暂无活跃成员数据',
+                      style: TextStyle(
+                        color: ExplorePalette.faint,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      for (var i = 0; i < people.length; i++)
+                        Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: i == people.length - 1
+                                    ? Colors.transparent
+                                    : ExplorePalette.lineSoft,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 19,
+                                backgroundColor: people[i].color,
+                                child: Text(
+                                  people[i].name.characters.first,
+                                  style: const TextStyle(
+                                    color: Color(0xFFFFFDF5),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      people[i].name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: ExplorePalette.ink,
+                                        fontSize: 13.2,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      people[i].meta,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: ExplorePalette.muted,
+                                        fontSize: 10.7,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                people[i].stat,
+                                style: const TextStyle(
+                                  color: ExplorePalette.faint,
+                                  fontSize: 10.7,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          const Row(
+            children: [
+              Icon(
+                Symbols.auto_awesome,
+                size: 13,
+                color: ExplorePalette.brand600,
+              ),
+              SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  '根据社区内容作者活跃情况展示',
+                  style: TextStyle(color: ExplorePalette.faint, fontSize: 10.5),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-/// One account or publisher hit: its own floating card.
-///
-/// Both results draw the same row, so they share the explore feed's card
-/// surface instead of sitting in a divider-separated list.
-class SearchResultCard extends StatelessWidget {
-  final Widget child;
+// ---------------------------------------------------------------------------
+// Results
+// ---------------------------------------------------------------------------
 
-  const SearchResultCard({super.key, required this.child});
+class _ContentResults extends ConsumerWidget {
+  const _ContentResults({required this.query, required this.scope});
+
+  final String query;
+  final SearchScope scope;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(
+      searchContentResultsProvider((query: query, scope: scope)),
+    );
+    return async.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => _ErrorState(
+        message: '搜索失败，请稍后重试',
+        onRetry: () => ref.invalidate(
+          searchContentResultsProvider((query: query, scope: scope)),
+        ),
+      ),
+      data: (page) {
+        if (page.items.isEmpty) {
+          return const _EmptyResults(
+            title: '没有找到相关内容',
+            description: '换一个关键词，或者调整搜索范围试试。',
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+          itemCount: page.items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: _kResultGap),
+          itemBuilder: (context, index) => Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 980),
+              child: _ContentResultCard(hit: page.items[index]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ContentResultCard extends StatelessWidget {
+  const _ContentResultCard({required this.hit});
+
+  final SearchHit hit;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: PostRowSurface(child: child),
+    final isFile = hit.contentType == 'library_file';
+    final label = _typeLabelForContent(hit.contentType);
+    final accent = _colorForContentType(hit.contentType);
+    final meta = [
+      if (hit.authorName.isNotEmpty) hit.authorName,
+      if (hit.excerpt.isNotEmpty) hit.excerpt,
+    ].join(' · ');
+
+    return Material(
+      color: ExplorePalette.surface,
+      borderRadius: BorderRadius.circular(19),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(19),
+        onTap: () => context.router.push(
+          isFile ? FileDetailRoute(id: hit.id) : ContentDetailRoute(id: hit.id),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _iconForContentType(hit.contentType),
+                          size: 12,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 10.2,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (hit.viewCount > 0) ...[
+                    const Icon(
+                      Symbols.visibility,
+                      size: 13,
+                      color: ExplorePalette.faint,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      '${hit.viewCount}',
+                      style: const TextStyle(
+                        color: ExplorePalette.faint,
+                        fontSize: 10.6,
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (hit.likeCount > 0) ...[
+                    const Icon(
+                      Symbols.favorite,
+                      size: 13,
+                      color: ExplorePalette.faint,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      '${hit.likeCount}',
+                      style: const TextStyle(
+                        color: ExplorePalette.faint,
+                        fontSize: 10.6,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                hit.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: ExplorePalette.ink,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.45,
+                ),
+              ),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: 5),
+                Text(
+                  meta,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: ExplorePalette.text,
+                    fontSize: 12.4,
+                    height: 1.65,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
 }
+
+class _DirectoryResults extends ConsumerWidget {
+  const _DirectoryResults({required this.query, required this.scope});
+
+  final String query;
+  final SearchScope scope;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(searchLandingAuxProvider);
+    return async.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => _ErrorState(
+        message: '加载失败，请稍后重试',
+        onRetry: () => ref.invalidate(searchLandingAuxProvider),
+      ),
+      data: (aux) {
+        final needle = query.toLowerCase();
+        final results = <_DirectoryResult>[];
+        if (scope == SearchScope.board) {
+          for (final board in aux.boards) {
+            final text = '${board.title} ${board.description ?? ''}'
+                .toLowerCase();
+            if (!text.contains(needle)) continue;
+            results.add(
+              _DirectoryResult(
+                title: board.title,
+                subtitle: board.description ?? '进入板块查看讨论',
+                icon: Symbols.grid_view,
+                color: const Color(0xFF2C6B60),
+                onTap: () => context.router.push(
+                  BoardDetailRoute(id: board.id, title: board.title),
+                ),
+              ),
+            );
+          }
+        } else if (scope == SearchScope.project) {
+          for (final project in aux.projects) {
+            final text =
+                '${project.title} ${project.summary} ${project.description} ${project.tags.join(' ')}'
+                    .toLowerCase();
+            if (!text.contains(needle)) continue;
+            results.add(
+              _DirectoryResult(
+                title: project.title,
+                subtitle: project.summary.isNotEmpty
+                    ? project.summary
+                    : project.description,
+                icon: Symbols.rocket_launch,
+                color: const Color(0xFFA35D30),
+                trailing: '${project.progress}%',
+                onTap: () =>
+                    context.router.push(ProjectDetailRoute(id: project.id)),
+              ),
+            );
+          }
+        } else {
+          for (final column in aux.columns) {
+            final text =
+                '${column.title} ${column.description} ${column.authorName} ${column.tags.join(' ')}'
+                    .toLowerCase();
+            if (!text.contains(needle)) continue;
+            results.add(
+              _DirectoryResult(
+                title: column.title,
+                subtitle:
+                    '${column.authorName.isEmpty ? '专栏作者' : column.authorName} · ${column.description}',
+                icon: Symbols.menu_book,
+                color: const Color(0xFF5C448E),
+                trailing: '${column.followerCount} 订阅',
+                onTap: () => context.router.push(
+                  ColumnDetailRoute(id: column.id, title: column.title),
+                ),
+              ),
+            );
+          }
+        }
+        if (results.isEmpty) {
+          return _EmptyResults(
+            title: '没有找到相关${scope.label}',
+            description: '这个范围目前在前端现有列表里筛选，换一个关键词试试。',
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+          itemCount: results.length,
+          separatorBuilder: (_, _) => const SizedBox(height: _kResultGap),
+          itemBuilder: (context, index) => Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 980),
+              child: _DirectoryResultCard(result: results[index]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DirectoryResult {
+  const _DirectoryResult({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  final String? trailing;
+}
+
+class _DirectoryResultCard extends StatelessWidget {
+  const _DirectoryResultCard({required this.result});
+
+  final _DirectoryResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: ExplorePalette.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: result.onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: result.color.withValues(alpha: 0.11),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(result.icon, size: 20, color: result.color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      result.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: ExplorePalette.ink,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      result.subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: ExplorePalette.text,
+                        fontSize: 12.2,
+                        height: 1.55,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (result.trailing != null) ...[
+                const SizedBox(width: 10),
+                Text(
+                  result.trailing!,
+                  style: const TextStyle(
+                    color: ExplorePalette.muted,
+                    fontSize: 10.8,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountResults extends ConsumerWidget {
+  const _AccountResults({required this.query});
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(searchAccountResultsProvider(query));
+    return async.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => _ErrorState(
+        message: '搜索账号失败，请稍后重试',
+        onRetry: () => ref.invalidate(searchAccountResultsProvider(query)),
+      ),
+      data: (data) {
+        final rows = <_AccountResult>[
+          for (final account in data.accounts)
+            _AccountResult(
+              title: account.nick.isNotEmpty ? account.nick : account.name,
+              subtitle: account.profile.bio,
+              avatarText: _initial(
+                account.nick.isNotEmpty ? account.nick : account.name,
+              ),
+              color: const Color(0xFF2E7C60),
+              onTap: () =>
+                  context.router.push(AccountProfileRoute(name: account.name)),
+            ),
+          for (final publisher in data.publishers)
+            _AccountResult(
+              title: publisher.nick.isNotEmpty
+                  ? publisher.nick
+                  : publisher.name,
+              subtitle: publisher.bio,
+              avatarText: _initial(
+                publisher.nick.isNotEmpty ? publisher.nick : publisher.name,
+              ),
+              color: const Color(0xFF5A6FAE),
+              onTap: () => openPublisherProfile(context, publisher),
+            ),
+        ];
+        if (rows.isEmpty) {
+          return const _EmptyResults(
+            title: '没有找到相关账号',
+            description: '换一个关键词，或者切换回其他搜索范围。',
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+          itemCount: rows.length,
+          separatorBuilder: (_, _) => const SizedBox(height: _kResultGap),
+          itemBuilder: (context, index) => Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 980),
+              child: _AccountResultCard(result: rows[index]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AccountResult {
+  const _AccountResult({
+    required this.title,
+    required this.subtitle,
+    required this.avatarText,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String avatarText;
+  final Color color;
+  final VoidCallback onTap;
+}
+
+class _AccountResultCard extends StatelessWidget {
+  const _AccountResultCard({required this.result});
+
+  final _AccountResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: ExplorePalette.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: result.onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: result.color,
+                child: Text(
+                  result.avatarText,
+                  style: const TextStyle(
+                    color: Color(0xFFFFFDF5),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      result.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: ExplorePalette.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (result.subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        result.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: ExplorePalette.muted,
+                          fontSize: 11.6,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoResults extends StatefulWidget {
+  const _InfoResults({required this.query, required this.filtersVisible});
+
+  final String query;
+  final ValueNotifier<bool> filtersVisible;
+
+  @override
+  State<_InfoResults> createState() => _InfoResultsState();
+}
+
+class _InfoResultsState extends State<_InfoResults> {
+  late final ValueNotifier<String> _query;
+
+  @override
+  void initState() {
+    super.initState();
+    _query = ValueNotifier(widget.query);
+  }
+
+  @override
+  void didUpdateWidget(covariant _InfoResults oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.query != oldWidget.query) _query.value = widget.query;
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.removePadding(
+      context: context,
+      removeTop: true,
+      child: ChatMessageSearchView(
+        searchQuery: _query,
+        filtersVisible: widget.filtersVisible,
+      ),
+    );
+  }
+}
+
+class _EmptyResults extends StatelessWidget {
+  const _EmptyResults({required this.title, required this.description});
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Symbols.search_off,
+              size: 38,
+              color: ExplorePalette.faint,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: const TextStyle(
+                color: ExplorePalette.ink2,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: ExplorePalette.muted,
+                fontSize: 12,
+                height: 1.6,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Symbols.cloud_off, size: 36, color: ExplorePalette.faint),
+          const SizedBox(height: 10),
+          Text(
+            message,
+            style: const TextStyle(color: ExplorePalette.muted, fontSize: 12.5),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(onPressed: onRetry, child: const Text('重新加载')),
+        ],
+      ),
+    );
+  }
+}
+
+String _initial(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return '?';
+  return trimmed.characters.first;
+}
+
+String _typeLabelForContent(String contentType) => switch (contentType) {
+  'discussion' => '帖子',
+  'article' => '文章',
+  'column_post' => '专栏',
+  'blog_post' => '文章',
+  'qa' => '问答',
+  'library_file' => '文件',
+  _ => '内容',
+};
+
+Color _colorForContentType(String contentType) => switch (contentType) {
+  'discussion' => const Color(0xFF5E7928),
+  'article' || 'blog_post' || 'qa' => const Color(0xFF256D5A),
+  'column_post' => ExplorePalette.violet,
+  'library_file' => const Color(0xFF4670A8),
+  _ => ExplorePalette.brand600,
+};
+
+IconData _iconForContentType(String contentType) => switch (contentType) {
+  'discussion' => Symbols.forum,
+  'article' || 'qa' => Symbols.article,
+  'column_post' => Symbols.menu_book,
+  'library_file' => Symbols.folder_open,
+  _ => Symbols.article,
+};

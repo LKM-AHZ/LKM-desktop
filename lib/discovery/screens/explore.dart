@@ -8,14 +8,23 @@ import 'package:island/accounts/widgets/account/friends_overview.dart'
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/content_api.dart';
 import 'package:island/core/api/timeline_api.dart';
+import 'package:island/core/config.dart';
 import 'package:island/core/services/responsive.dart';
+import 'package:island/discovery/models/explore_algorithm.dart';
+import 'package:island/discovery/models/explore_taxonomy.dart';
 import 'package:island/discovery/pods/explore_content_pods.dart';
+import 'package:island/discovery/utils/explore_ranking.dart';
 import 'package:island/discovery/utils/search_navigation.dart';
+import 'package:island/discovery/widgets/explore_algorithm_controls.dart';
+import 'package:island/discovery/widgets/explore_create_fab.dart';
 import 'package:island/discovery/widgets/explore_editorial.dart';
+import 'package:island/discovery/widgets/explore_filter_sheet.dart';
 import 'package:island/discovery/widgets/explore_post_tile.dart';
 import 'package:island/discovery/widgets/explore_rail.dart';
 import 'package:island/discovery/widgets/explore_theme.dart';
+import 'package:island/discovery/widgets/explore_taxonomy_dialog.dart';
 import 'package:island/notifications/pods/notification.dart';
+import 'package:island/core/navigation/conditional_bottom_nav.dart';
 import 'package:island/posts/screens/post_detail.dart'
     show contentBoardsProvider;
 import 'package:island/route.gr.dart';
@@ -166,10 +175,17 @@ class ExploreScreen extends ConsumerStatefulWidget {
 
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final _feedScroll = ScrollController();
-  final _selectedBoardIds = <String>{};
+  final _selectedCategoryIds = <String>{};
+  final _followedCategoryIds = {...exploreTaxonomy.hotIds.take(6)};
   final _selectedTags = <String>{};
+  final _enabledCommonTags = {...exploreTaxonomy.commonTags};
+  final _enabledSecondaryTags = {...exploreTaxonomy.allSecondaryTags};
+  final _enabledTopicTags = {...exploreTaxonomy.allTopicTags};
+  final _customCommonTags = <String>{};
   bool _guestDismissed = false;
   String? _section; // null=全部, 'subscriptions', 'friends'
+
+  static const _tagGroups = ['common', 'secondary', 'hot'];
 
   @override
   void initState() {
@@ -197,9 +213,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     context.router.push(ContentDetailRoute(id: item.id));
   }
 
-  void _toggleBoard(String id) {
+  void _toggleCategory(String id) {
     setState(() {
-      if (!_selectedBoardIds.add(id)) _selectedBoardIds.remove(id);
+      if (!_selectedCategoryIds.add(id)) _selectedCategoryIds.remove(id);
     });
   }
 
@@ -209,34 +225,87 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     });
   }
 
+  void _toggleFollowCategory(String id) {
+    setState(() {
+      if (!_followedCategoryIds.add(id)) {
+        _followedCategoryIds.remove(id);
+        _selectedCategoryIds.remove(id);
+      }
+    });
+  }
+
+  void _togglePreference(String group, String tag) {
+    setState(() {
+      final Set<String> target;
+      if (group == _tagGroups[0]) {
+        target = _enabledCommonTags;
+      } else if (group == _tagGroups[1]) {
+        target = _enabledSecondaryTags;
+      } else {
+        target = _enabledTopicTags;
+      }
+      if (!target.add(tag)) target.remove(tag);
+    });
+  }
+
+  void _addCustomCommonTag(String tag) {
+    setState(() {
+      _customCommonTags.add(tag);
+      _enabledCommonTags.add(tag);
+    });
+  }
+
   void _clearFilters() {
     setState(() {
-      _selectedBoardIds.clear();
+      _selectedCategoryIds.clear();
       _selectedTags.clear();
     });
   }
 
-  Future<void> _showFilterSheet({
-    required List<LkmBoard> boards,
-    required List<String> quickTags,
-  }) async {
-    final followed =
-        ref.read(exploreFollowedBoardsProvider).value ??
-        const <LkmFollowBoard>[];
+  void _setAlgorithm(ExploreAlgorithm algorithm) {
+    final settings = ref.read(appSettingsProvider).exploreSettings;
+    if (settings.mode == algorithm.storageValue) return;
+    ref
+        .read(appSettingsProvider.notifier)
+        .setExploreSettings(settings.copyWith(mode: algorithm.storageValue));
+  }
+
+  Future<void> _showTaxonomy(ExploreTaxonomyTab initialTab) async {
+    await showExploreTaxonomyDialog(
+      context,
+      initialTab: initialTab,
+      followedCategoryIds: _followedCategoryIds,
+      enabledCommonTags: _enabledCommonTags,
+      enabledSecondaryTags: _enabledSecondaryTags,
+      enabledTopicTags: _enabledTopicTags,
+      customCommonTags: _customCommonTags,
+      onToggleFollow: _toggleFollowCategory,
+      onTogglePreference: _togglePreference,
+      onAddCustomCommon: _addCustomCommonTag,
+    );
+  }
+
+  Future<void> _showFilterSheet() async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ExploreFilterSheet(
-        boards: boards,
-        followed: followed,
-        quickTags: quickTags,
-        initialBoardIds: {..._selectedBoardIds},
+      builder: (_) => ExploreFilterSheet(
+        initialCategoryIds: {..._selectedCategoryIds},
+        followedCategoryIds: {..._followedCategoryIds},
+        enabledCommonTags: {..._enabledCommonTags},
+        enabledSecondaryTags: {..._enabledSecondaryTags},
+        enabledTopicTags: {..._enabledTopicTags},
+        customCommonTags: {..._customCommonTags},
         initialTags: {..._selectedTags},
-        onToggleBoard: _toggleBoard,
+        onToggleCategory: _toggleCategory,
         onToggleTag: _toggleTag,
         onClear: _clearFilters,
+        onOpenTaxonomy: () {
+          Navigator.of(context).pop();
+          _showTaxonomy(ExploreTaxonomyTab.categories);
+        },
       ),
     );
   }
@@ -264,11 +333,24 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               .map((f) => f.account.id)
               .toSet()
         : const <String>{};
+    final algorithm = ExploreAlgorithm.fromStorage(
+      ref.watch(
+        appSettingsProvider.select((settings) => settings.exploreSettings.mode),
+      ),
+    );
+    final preferences = ref.watch(sharedPreferencesProvider);
 
     final hasQuickFilters =
-        _selectedBoardIds.isNotEmpty || _selectedTags.isNotEmpty;
+        _selectedCategoryIds.isNotEmpty || _selectedTags.isNotEmpty;
     final hasAnyFilter = hasQuickFilters || (_section != null && signedIn);
 
+    final categoriesByItem = <String, Set<String>>{
+      for (final item in items)
+        item.id: exploreTaxonomy.categoryIdsForItem(
+          item,
+          boardTitles: boardTitles,
+        ),
+    };
     var visible = items;
     if (signedIn && _section == 'subscriptions') {
       visible = visible
@@ -279,9 +361,13 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           .where((it) => it.authorId != null && friendIds.contains(it.authorId))
           .toList(growable: false);
     }
-    if (_selectedBoardIds.isNotEmpty) {
+    if (_selectedCategoryIds.isNotEmpty) {
       visible = visible
-          .where((it) => _selectedBoardIds.contains(it.boardId))
+          .where(
+            (it) => (categoriesByItem[it.id] ?? const <String>{}).any(
+              _selectedCategoryIds.contains,
+            ),
+          )
           .toList(growable: false);
     }
     if (_selectedTags.isNotEmpty) {
@@ -289,43 +375,63 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           .where((it) => it.tags.any(_selectedTags.contains))
           .toList(growable: false);
     }
+    visible = rankExploreItems(
+      visible,
+      algorithm: algorithm,
+      followedBoardIds: followedIds,
+    );
 
-    final quickTags = _deriveQuickTags(items);
-    final activeCount = _selectedBoardIds.length + _selectedTags.length;
+    final activeCount = _selectedCategoryIds.length + _selectedTags.length;
 
     if (!wide) {
       return AppScaffold(
         isNoBackground: true,
         body: LayoutBuilder(
-          builder: (context, constraints) => Stack(
-            children: [
-              Positioned.fill(
-                child: ColoredBox(
-                  color: ExplorePalette.bg,
-                  child: _buildFeedScroll(
-                    context,
-                    mobile: true,
-                    signedIn: signedIn,
-                    state: state,
-                    feedAsync: feedAsync,
-                    items: items,
-                    visible: visible,
-                    boards: boards,
-                    boardTitles: boardTitles,
-                    quickTags: quickTags,
-                    activeCount: activeCount,
-                    hasQuickFilters: hasQuickFilters,
-                    hasAnyFilter: hasAnyFilter,
+          builder: (context, constraints) {
+            final bottomClearance = MediaQuery.paddingOf(context).bottom;
+            final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+            final fabHeight = (constraints.maxHeight - bottomClearance).clamp(
+              0.0,
+              double.infinity,
+            );
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: ExplorePalette.bg,
+                    child: _buildFeedScroll(
+                      context,
+                      mobile: true,
+                      signedIn: signedIn,
+                      state: state,
+                      feedAsync: feedAsync,
+                      items: items,
+                      visible: visible,
+                      boards: boards,
+                      boardTitles: boardTitles,
+                      activeCount: activeCount,
+                      hasQuickFilters: hasQuickFilters,
+                      hasAnyFilter: hasAnyFilter,
+                    ),
                   ),
                 ),
-              ),
-              if (signedIn)
-                _DraggableCreateFab(
-                  bounds: Size(constraints.maxWidth, constraints.maxHeight),
-                  onPick: _openCreateContent,
+                ValueListenableBuilder<bool>(
+                  valueListenable: bottomNavCollapsed,
+                  builder: (context, reading, _) => ExploreCreateFab(
+                    bounds: Size(constraints.maxWidth, fabHeight.toDouble()),
+                    reading: reading,
+                    readingBounds: Size(
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                    ),
+                    readingBottomInset: safeBottom + 12,
+                    preferences: preferences,
+                    onPick: _openCreateContent,
+                  ),
                 ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
       );
     }
@@ -355,7 +461,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         visible: visible,
                         boards: boards,
                         boardTitles: boardTitles,
-                        quickTags: quickTags,
                         activeCount: activeCount,
                         hasQuickFilters: hasQuickFilters,
                         hasAnyFilter: hasAnyFilter,
@@ -375,12 +480,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         : ExploreRail(
                             items: items,
                             boardTitles: boardTitles,
-                            selectedBoardIds: _selectedBoardIds,
+                            selectedCategoryIds: _selectedCategoryIds,
+                            followedCategoryIds: _followedCategoryIds,
                             selectedTags: _selectedTags,
-                            onToggleBoard: _toggleBoard,
+                            enabledCommonTags: _enabledCommonTags,
+                            enabledSecondaryTags: _enabledSecondaryTags,
+                            enabledTopicTags: _enabledTopicTags,
+                            customCommonTags: _customCommonTags,
+                            onToggleCategory: _toggleCategory,
                             onToggleTag: _toggleTag,
+                            onFollowCategory: _toggleFollowCategory,
                             onClearFilters: _clearFilters,
                             onOpenItem: _openItem,
+                            onOpenTaxonomy: _showTaxonomy,
                             onCollapse: () => ref
                                 .read(exploreRailCollapsedProvider.notifier)
                                 .set(true),
@@ -398,33 +510,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         ),
       ),
     );
-  }
-
-  /// feed 内各板块的条目数，供分类条排序。
-  Map<String, int> boardCounts(List<LkmContentItem> items) {
-    final counts = <String, int>{};
-    for (final item in items) {
-      final id = item.boardId;
-      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
-    }
-    return counts;
-  }
-
-  List<String> _deriveQuickTags(List<LkmContentItem> items) {
-    final counts = <String, int>{};
-    for (final item in items) {
-      for (final tag in item.tags) {
-        final value = tag.trim();
-        if (value.isEmpty) continue;
-        counts[value] = (counts[value] ?? 0) + 1;
-      }
-    }
-    final ranked = counts.entries.toList()
-      ..sort((a, b) {
-        final byCount = b.value.compareTo(a.value);
-        return byCount != 0 ? byCount : a.key.compareTo(b.key);
-      });
-    return ranked.map((e) => e.key).take(10).toList(growable: false);
   }
 
   LkmContentItem? _pickHero(List<LkmContentItem> items) {
@@ -455,12 +540,16 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     required List<LkmContentItem> visible,
     required List<LkmBoard> boards,
     required Map<String, String> boardTitles,
-    required List<String> quickTags,
     required int activeCount,
     required bool hasQuickFilters,
     required bool hasAnyFilter,
   }) {
     final horizontal = mobile ? 20.0 : 32.0;
+    final algorithm = ExploreAlgorithm.fromStorage(
+      ref.watch(
+        appSettingsProvider.select((settings) => settings.exploreSettings.mode),
+      ),
+    );
     final hero = (!hasAnyFilter && (_section == null || !signedIn))
         ? _pickHero(items)
         : null;
@@ -490,30 +579,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           signedIn: signedIn,
           section: _section,
           activeCount: activeCount,
+          algorithm: algorithm,
+          onAlgorithmSelected: _setAlgorithm,
           onSection: (value) => setState(() => _section = value),
-          onFilter: () =>
-              _showFilterSheet(boards: boards, quickTags: quickTags),
-          onClear: _clearFilters,
-        ),
-        SizedBox(height: mobile ? 10 : 12),
-        _CategoryStrip(
-          mobile: mobile,
-          boards: boards,
-          boardCounts: boardCounts(items),
-          tags: quickTags,
-          selectedBoardIds: _selectedBoardIds,
-          selectedTags: _selectedTags,
-          onToggleBoard: _toggleBoard,
-          onToggleTag: _toggleTag,
+          onFilter: _showFilterSheet,
           onClear: _clearFilters,
         ),
         if (hasQuickFilters) ...[
           const SizedBox(height: 12),
           _ActiveFilters(
-            boardIds: _selectedBoardIds,
+            categoryIds: _selectedCategoryIds,
             tags: _selectedTags,
-            boardTitles: boardTitles,
-            onRemoveBoard: _toggleBoard,
+            onRemoveCategory: _toggleCategory,
             onRemoveTag: _toggleTag,
             onClear: _clearFilters,
           ),
@@ -540,6 +617,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         SizedBox(height: mobile ? 14 : 17),
         _FeedHeading(
           mobile: mobile,
+          title: switch (algorithm) {
+            ExploreAlgorithm.personalized => '为你推荐',
+            ExploreAlgorithm.top => '热门讨论',
+            ExploreAlgorithm.latest => '最新讨论',
+          },
           countLabel: hasAnyFilter
               ? '· ${visible.length} 条结果'
               : (state != null ? '· ${state.total} 条' : ''),
@@ -625,6 +707,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 
   Future<void> _openCreateContent(CreateContentKind kind) async {
+    if (!ref.read(lkmApiSessionProvider).isSignedIn) {
+      await _showGuestAuthDialog();
+      return;
+    }
     switch (kind) {
       case CreateContentKind.post:
         await context.router.push(PostComposeRoute());
@@ -637,108 +723,35 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         break;
     }
   }
-}
 
-/// Long-press draggable create action used on narrow layouts.
-///
-/// A quick tap opens the same three create choices through a bottom sheet.
-/// Holding for the long-press threshold lets the button follow the pointer;
-/// releasing snaps it to the nearest horizontal edge while keeping its height.
-class _DraggableCreateFab extends StatefulWidget {
-  const _DraggableCreateFab({required this.bounds, required this.onPick});
-
-  final Size bounds;
-  final ValueChanged<CreateContentKind> onPick;
-
-  @override
-  State<_DraggableCreateFab> createState() => _DraggableCreateFabState();
-}
-
-class _DraggableCreateFabState extends State<_DraggableCreateFab> {
-  static const _size = 58.0;
-  static const _edge = 18.0;
-  static const _topSafe = 56.0;
-  Offset? _position;
-  Offset _dragStart = Offset.zero;
-  bool _dragging = false;
-
-  double get _maxX =>
-      (widget.bounds.width - _size - _edge).clamp(_edge, 10000).toDouble();
-  double get _maxY =>
-      (widget.bounds.height - _size - _edge).clamp(_topSafe, 10000).toDouble();
-
-  Offset _defaultPosition() => Offset(_maxX, _maxY);
-
-  Offset _clamped(Offset value) => Offset(
-    value.dx.clamp(_edge, _maxX).toDouble(),
-    value.dy.clamp(_topSafe, _maxY).toDouble(),
-  );
-
-  void _snap(Offset current) {
-    final x = current.dx + _size / 2 < widget.bounds.width / 2 ? _edge : _maxX;
-    setState(() {
-      _dragging = false;
-      _position = _clamped(Offset(x, current.dy));
-    });
-  }
-
-  Future<void> _showChoices() async {
-    final kind = await showCreateContentSheet(context);
-    if (kind != null && mounted) widget.onPick(kind);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final position = _clamped(_position ?? _defaultPosition());
-    return AnimatedPositioned(
-      duration: _dragging ? Duration.zero : const Duration(milliseconds: 340),
-      curve: Curves.easeOutCubic,
-      left: position.dx,
-      top: position.dy,
-      width: _size,
-      height: _size,
-      child: Semantics(
-        button: true,
-        label: '新建内容，长按可拖动',
-        child: GestureDetector(
-          key: const ValueKey('explore-create-fab'),
-          behavior: HitTestBehavior.opaque,
-          onTap: _showChoices,
-          onLongPressStart: (details) {
-            setState(() {
-              _dragging = true;
-              _position = position;
-              _dragStart = position;
-            });
-          },
-          onLongPressMoveUpdate: (details) {
-            setState(() {
-              _position = _clamped(_dragStart + details.offsetFromOrigin);
-            });
-          },
-          onLongPressEnd: (details) {
-            final current = _position ?? _defaultPosition();
-            _snap(current);
-          },
-          child: AnimatedScale(
-            duration: const Duration(milliseconds: 160),
-            scale: _dragging ? 1.07 : 1,
-            child: Material(
-              elevation: 0,
-              shadowColor: Colors.transparent,
-              color: _dragging
-                  ? ExplorePalette.brand700
-                  : ExplorePalette.brand600,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: const Center(
-                child: Icon(Symbols.add, color: Color(0xFFD8F08F), size: 27),
-              ),
-            ),
+  Future<void> _showGuestAuthDialog() async {
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('登录后使用完整功能'),
+        content: const Text('注册或登录后，就可以发帖、发文章和发布博客。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('暂不'),
           ),
-        ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('register'),
+            child: const Text('注册'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop('login'),
+            child: const Text('登录'),
+          ),
+        ],
       ),
     );
+    if (!mounted || action == null) return;
+    if (action == 'register') {
+      await context.router.push(const RegisterRoute());
+    } else {
+      await context.router.push(LoginRoute());
+    }
   }
 }
 
@@ -1046,6 +1059,8 @@ class _TabsRow extends StatelessWidget {
     required this.signedIn,
     required this.section,
     required this.activeCount,
+    required this.algorithm,
+    required this.onAlgorithmSelected,
     required this.onSection,
     required this.onFilter,
     required this.onClear,
@@ -1055,6 +1070,8 @@ class _TabsRow extends StatelessWidget {
   final bool signedIn;
   final String? section;
   final int activeCount;
+  final ExploreAlgorithm algorithm;
+  final ValueChanged<ExploreAlgorithm> onAlgorithmSelected;
   final ValueChanged<String?> onSection;
   final VoidCallback onFilter;
   final VoidCallback onClear;
@@ -1094,7 +1111,7 @@ class _TabsRow extends StatelessWidget {
         ],
       ),
     );
-    final filter = Material(
+    final filterButton = Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
@@ -1150,6 +1167,12 @@ class _TabsRow extends StatelessWidget {
         ),
       ),
     );
+    final filter = mobile
+        ? filterButton
+        : ExploreAlgorithmMenuButton(
+            selected: algorithm,
+            onSelected: onAlgorithmSelected,
+          );
 
     return Row(
       children: [
@@ -1179,168 +1202,6 @@ class _TabsRow extends StatelessWidget {
           ),
         filter,
       ],
-    );
-  }
-}
-
-/// 页内分类/标签体系：板块（分类）与快速标签的横向滑动条。
-///
-/// 独立的横向滚动控制器；点选即过滤信息流，与筛选弹层共用同一组选中状态。
-class _CategoryStrip extends StatelessWidget {
-  const _CategoryStrip({
-    required this.mobile,
-    required this.boards,
-    required this.boardCounts,
-    required this.tags,
-    required this.selectedBoardIds,
-    required this.selectedTags,
-    required this.onToggleBoard,
-    required this.onToggleTag,
-    required this.onClear,
-  });
-
-  final bool mobile;
-  final List<LkmBoard> boards;
-  final Map<String, int> boardCounts;
-  final List<String> tags;
-  final Set<String> selectedBoardIds;
-  final Set<String> selectedTags;
-  final ValueChanged<String> onToggleBoard;
-  final ValueChanged<String> onToggleTag;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final ranked =
-        boards
-            .where((b) => b.isPublic && b.isActive && b.parentId == null)
-            .toList()
-          ..sort((a, b) {
-            final byCount = (boardCounts[b.id] ?? 0).compareTo(
-              boardCounts[a.id] ?? 0,
-            );
-            if (byCount != 0) return byCount;
-            return a.title.compareTo(b.title);
-          });
-    final noFilter = selectedBoardIds.isEmpty && selectedTags.isEmpty;
-    final chips = <Widget>[
-      _CategoryChip(
-        label: '全部',
-        active: noFilter,
-        compact: mobile,
-        accent: ExplorePalette.brand600,
-        onTap: onClear,
-      ),
-      for (final board in ranked.take(8))
-        _CategoryChip(
-          label: board.title,
-          count: boardCounts[board.id],
-          active: selectedBoardIds.contains(board.id),
-          compact: mobile,
-          accent: ExplorePalette.brand600,
-          onTap: () => onToggleBoard(board.id),
-        ),
-      for (final tag in tags.take(8))
-        _CategoryChip(
-          label: '#$tag',
-          active: selectedTags.contains(tag),
-          compact: mobile,
-          accent: ExplorePalette.violet,
-          onTap: () => onToggleTag(tag),
-        ),
-    ];
-
-    return SizedBox(
-      height: mobile ? 34 : 38,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        padding: EdgeInsets.only(right: 8),
-        itemCount: chips.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 7),
-        itemBuilder: (_, index) => Center(child: chips[index]),
-      ),
-    );
-  }
-}
-
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({
-    required this.label,
-    required this.active,
-    required this.compact,
-    required this.accent,
-    required this.onTap,
-    this.count,
-  });
-
-  final String label;
-  final bool active;
-  final bool compact;
-  final Color accent;
-  final VoidCallback onTap;
-  final int? count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: active
-          ? accent.withValues(alpha: .12)
-          : Colors.white.withValues(alpha: .75),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(999),
-        side: BorderSide(color: active ? accent : const Color(0x1714231C)),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (active) ...[
-                Container(
-                  width: 5,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: accent,
-                  ),
-                ),
-                const SizedBox(width: 5),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: active
-                      ? accent
-                      : (label == '全部'
-                            ? ExplorePalette.ink2
-                            : const Color(0xFF5F7067)),
-                  fontSize: compact ? 11.8 : 12.3,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-              if (count != null && count! > 0) ...[
-                const SizedBox(width: 4),
-                Text(
-                  '$count',
-                  style: TextStyle(
-                    color: active
-                        ? accent.withValues(alpha: .8)
-                        : ExplorePalette.faint,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1461,18 +1322,16 @@ class _Tab extends StatelessWidget {
 
 class _ActiveFilters extends StatelessWidget {
   const _ActiveFilters({
-    required this.boardIds,
+    required this.categoryIds,
     required this.tags,
-    required this.boardTitles,
-    required this.onRemoveBoard,
+    required this.onRemoveCategory,
     required this.onRemoveTag,
     required this.onClear,
   });
 
-  final Set<String> boardIds;
+  final Set<String> categoryIds;
   final Set<String> tags;
-  final Map<String, String> boardTitles;
-  final ValueChanged<String> onRemoveBoard;
+  final ValueChanged<String> onRemoveCategory;
   final ValueChanged<String> onRemoveTag;
   final VoidCallback onClear;
 
@@ -1487,13 +1346,13 @@ class _ActiveFilters extends StatelessWidget {
           '当前筛选',
           style: TextStyle(color: ExplorePalette.muted, fontSize: 11.3),
         ),
-        for (final id in boardIds)
+        for (final id in categoryIds)
           _FilterPill(
-            label: '板块 · ${boardTitles[id] ?? id}',
+            label: '分类 · ${exploreTaxonomy.titleFor(id)}',
             color: ExplorePalette.brand600,
             background: ExplorePalette.brand50,
             border: const Color(0xFFD9E9DC),
-            onRemove: () => onRemoveBoard(id),
+            onRemove: () => onRemoveCategory(id),
           ),
         for (final tag in tags)
           _FilterPill(
@@ -1580,11 +1439,13 @@ class _FilterPill extends StatelessWidget {
 class _FeedHeading extends StatelessWidget {
   const _FeedHeading({
     required this.mobile,
+    required this.title,
     required this.countLabel,
     required this.onRefresh,
   });
 
   final bool mobile;
+  final String title;
   final String countLabel;
   final VoidCallback onRefresh;
 
@@ -1593,7 +1454,7 @@ class _FeedHeading extends StatelessWidget {
     return Row(
       children: [
         Text(
-          '最新讨论',
+          title,
           style: TextStyle(
             color: ExplorePalette.ink,
             fontSize: mobile ? 16.5 : 16,
@@ -1955,457 +1816,6 @@ class _FeedFooter extends StatelessWidget {
         '已经看完全部讨论',
         style: const TextStyle(color: ExplorePalette.faint, fontSize: 11.5),
       ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Mobile / filter sheet
-// ---------------------------------------------------------------------------
-
-class _ExploreFilterSheet extends StatefulWidget {
-  const _ExploreFilterSheet({
-    required this.boards,
-    required this.followed,
-    required this.quickTags,
-    required this.initialBoardIds,
-    required this.initialTags,
-    required this.onToggleBoard,
-    required this.onToggleTag,
-    required this.onClear,
-  });
-
-  final List<LkmBoard> boards;
-  final List<LkmFollowBoard> followed;
-  final List<String> quickTags;
-  final Set<String> initialBoardIds;
-  final Set<String> initialTags;
-  final ValueChanged<String> onToggleBoard;
-  final ValueChanged<String> onToggleTag;
-  final VoidCallback onClear;
-
-  @override
-  State<_ExploreFilterSheet> createState() => _ExploreFilterSheetState();
-}
-
-class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
-  late final Set<String> _boards = {...widget.initialBoardIds};
-  late final Set<String> _tags = {...widget.initialTags};
-
-  @override
-  Widget build(BuildContext context) {
-    final followedBoardIds = widget.followed.map((e) => e.boardId).toSet();
-    final knownBoardIds = {for (final b in widget.boards) b.id};
-    final selectableBoards = widget.followed.isNotEmpty
-        ? widget.followed.map((b) => (id: b.boardId, title: b.title)).toList()
-        : widget.boards
-              .where(
-                (b) =>
-                    b.isPublic &&
-                    b.isActive &&
-                    b.parentId == null &&
-                    !followedBoardIds.contains(b.id) &&
-                    knownBoardIds.contains(b.id),
-              )
-              .take(6)
-              .map((b) => (id: b.id, title: b.title))
-              .toList();
-    final tags = <String>[
-      ...widget.quickTags,
-      for (final t in _tags)
-        if (!widget.quickTags.contains(t)) t,
-    ];
-    final activeCount = _boards.length + _tags.length;
-    final bottom = MediaQuery.paddingOf(context).bottom;
-
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .86,
-      ),
-      padding: EdgeInsets.fromLTRB(20, 9, 20, bottom + 16),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFCF8),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(27)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x73061A12),
-            blurRadius: 48,
-            offset: Offset(0, -18),
-          ),
-        ],
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD4DCD4),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '筛选信息流',
-                        style: TextStyle(
-                          color: ExplorePalette.ink,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      SizedBox(height: 5),
-                      Text(
-                        '勾选想看的板块或标签，帖子流会实时更新',
-                        style: TextStyle(
-                          color: ExplorePalette.muted,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                InkWell(
-                  onTap: () => Navigator.of(context).pop(),
-                  customBorder: const CircleBorder(),
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Color(0xFFEEF2EA),
-                    ),
-                    child: const Icon(
-                      Symbols.close,
-                      size: 17,
-                      color: ExplorePalette.muted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Icon(
-                  Symbols.category,
-                  size: 16,
-                  color: ExplorePalette.brand600,
-                ),
-                const SizedBox(width: 6),
-                const Expanded(
-                  child: Text(
-                    '我关注的板块',
-                    style: TextStyle(
-                      color: ExplorePalette.ink,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Text(
-                  '已选 ${_boards.length}',
-                  style: const TextStyle(
-                    color: ExplorePalette.faint,
-                    fontSize: 10.5,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            const Text(
-              '勾选后只展示这些板块的讨论 · 可多选',
-              style: TextStyle(color: ExplorePalette.muted, fontSize: 10.5),
-            ),
-            const SizedBox(height: 10),
-            if (selectableBoards.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  '登录后可以在这里勾选你关注的板块。',
-                  style: TextStyle(color: ExplorePalette.muted, fontSize: 11.5),
-                ),
-              )
-            else
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = (constraints.maxWidth - 8) / 2;
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final board in selectableBoards)
-                        SizedBox(
-                          width: width,
-                          child: _SheetBoardTile(
-                            title: board.title,
-                            checked: _boards.contains(board.id),
-                            onTap: () {
-                              setState(() {
-                                if (!_boards.add(board.id)) {
-                                  _boards.remove(board.id);
-                                }
-                              });
-                              widget.onToggleBoard(board.id);
-                            },
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            const SizedBox(height: 14),
-            Container(height: 1, color: ExplorePalette.line),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                const Icon(Symbols.tag, size: 16, color: ExplorePalette.violet),
-                const SizedBox(width: 6),
-                const Expanded(
-                  child: Text(
-                    '快速标签',
-                    style: TextStyle(
-                      color: ExplorePalette.ink,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Text(
-                  '已选 ${_tags.length}',
-                  style: const TextStyle(
-                    color: ExplorePalette.faint,
-                    fontSize: 10.5,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            const Text(
-              '勾选后只看带这些标签的帖子 · 与板块同时勾选时取交集',
-              style: TextStyle(color: ExplorePalette.muted, fontSize: 10.5),
-            ),
-            const SizedBox(height: 10),
-            if (tags.isEmpty)
-              const Text(
-                '等到有带标签的讨论出现，这里会列出热门话题。',
-                style: TextStyle(color: ExplorePalette.muted, fontSize: 11.5),
-              )
-            else
-              Wrap(
-                spacing: 7,
-                runSpacing: 7,
-                children: [
-                  for (final tag in tags)
-                    _SheetTagChip(
-                      label: tag,
-                      checked: _tags.contains(tag),
-                      onTap: () {
-                        setState(() {
-                          if (!_tags.add(tag)) _tags.remove(tag);
-                        });
-                        widget.onToggleTag(tag);
-                      },
-                    ),
-                ],
-              ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                OutlinedButton(
-                  onPressed: () {
-                    setState(() {
-                      _boards.clear();
-                      _tags.clear();
-                    });
-                    widget.onClear();
-                  },
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text('清除全部'),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                      backgroundColor: ExplorePalette.brand,
-                      foregroundColor: const Color(0xFFF6FFF0),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      activeCount > 0 ? '查看筛选结果' : '查看全部讨论',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetBoardTile extends StatelessWidget {
-  const _SheetBoardTile({
-    required this.title,
-    required this.checked,
-    required this.onTap,
-  });
-
-  final String title;
-  final bool checked;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: checked ? ExplorePalette.brand50 : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: checked ? const Color(0xFFB9D8C5) : const Color(0x1714231C),
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          height: 42,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            child: Row(
-              children: [
-                _SheetCheck(
-                  checked: checked,
-                  color: ExplorePalette.brand,
-                  size: 17,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: checked
-                          ? ExplorePalette.brand
-                          : const Color(0xFF42564B),
-                      fontSize: 11.8,
-                      fontWeight: checked ? FontWeight.w700 : FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetTagChip extends StatelessWidget {
-  const _SheetTagChip({
-    required this.label,
-    required this.checked,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool checked;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: checked ? const Color(0xFFF0EBF9) : const Color(0xFFFAF9FC),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(
-          color: checked ? const Color(0xFFC9BAE6) : const Color(0xFFE6E0F1),
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _SheetCheck(
-                checked: checked,
-                color: ExplorePalette.violet,
-                size: 16,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                '#$label',
-                style: TextStyle(
-                  color: checked
-                      ? const Color(0xFF59428F)
-                      : const Color(0xFF615873),
-                  fontSize: 11.5,
-                  fontWeight: checked ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetCheck extends StatelessWidget {
-  const _SheetCheck({
-    required this.checked,
-    required this.color,
-    required this.size,
-  });
-
-  final bool checked;
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: checked ? color : Colors.white,
-        borderRadius: BorderRadius.circular(size * .32),
-        border: Border.all(
-          color: checked ? color : const Color(0xFFCFC7DF),
-          width: 1.3,
-        ),
-      ),
-      child: checked
-          ? Icon(Symbols.check, size: size - 5, color: Colors.white)
-          : null,
     );
   }
 }

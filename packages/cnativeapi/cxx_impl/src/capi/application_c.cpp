@@ -2,19 +2,9 @@
 // Any manual changes WILL BE LOST when this file is regenerated.
 
 #include "application_c.h"
-
-#include <cstdio>
-#include <memory>
-#include <new>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
-
-#include "string_utils_c.h"
-#include "user_data.h"
 #include "event_delivery.h"
-#include "../foundation/handle_table.h"
+#define NATIVEAPI_CAPI_HAS_EVENT_DELIVERY 1
+#include "capi_helpers.h"
 #include "../foundation/event_request.h"
 #include "event_request_c.h"
 #include "../window.h"
@@ -23,275 +13,165 @@
 #include "menu_c.h"
 #include "../application.h"
 
+void native_frontmost_application_free(native_frontmost_application_t* value) {
+  if (!value) return;
+  free_c_str(value->identifier);
+  value->identifier = nullptr;
+  free_c_str(value->name);
+  value->name = nullptr;
+}
+
 int native_application_run(void) {
-  try {
-    return nativeapi::Application::GetInstance().Run();
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_run");
-    return 0;
-  }
+  return nativeapi::capi::Call<int>("native_application_run", 0, [&]() -> int { return nativeapi::Application::GetInstance().Run(); });
 }
 
 int native_application_run_with_window(native_window_t window) {
-  try {
+  return nativeapi::capi::Call<int>("native_application_run_with_window", 0, [&]() -> int {
     auto window_cpp = nativeapi::HandleTable::GetInstance().Resolve<nativeapi::Window>(window);
     return nativeapi::Application::GetInstance().Run(window_cpp);
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_run_with_window");
-    return 0;
-  }
+  });
 }
 
 void native_application_quit(int exit_code) {
-  try {
-    nativeapi::Application::GetInstance().Quit(exit_code);
-    return;
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_quit");
-    return;
-  }
+  nativeapi::capi::CallVoid("native_application_quit", [&]() { nativeapi::Application::GetInstance().Quit(exit_code); });
 }
 
 bool native_application_is_running(void) {
-  try {
-    return nativeapi::Application::GetInstance().IsRunning();
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_is_running");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_is_running", false, [&]() -> bool { return nativeapi::Application::GetInstance().IsRunning(); });
 }
 
 bool native_application_is_single_instance(void) {
-  try {
-    return nativeapi::Application::GetInstance().IsSingleInstance();
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_is_single_instance");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_is_single_instance", false, [&]() -> bool { return nativeapi::Application::GetInstance().IsSingleInstance(); });
 }
 
 bool native_application_request_single_instance_lock(const char* identifier, native_string_list_t arguments) {
-  try {
+  return nativeapi::capi::Call<bool>("native_application_request_single_instance_lock", false, [&]() -> bool {
     std::vector<std::string> arguments_cpp;
     for (long i = 0; i < arguments.count; ++i) {
       arguments_cpp.emplace_back(arguments.items[i] ? arguments.items[i] : "");
     }
     return nativeapi::Application::GetInstance().RequestSingleInstanceLock(std::string(identifier ? identifier : ""), arguments_cpp);
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_request_single_instance_lock");
-    return false;
-  }
+  });
 }
 
 bool native_application_has_single_instance_lock(void) {
-  try {
-    return nativeapi::Application::GetInstance().HasSingleInstanceLock();
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_has_single_instance_lock");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_has_single_instance_lock", false, [&]() -> bool { return nativeapi::Application::GetInstance().HasSingleInstanceLock(); });
 }
 
 void native_application_release_single_instance_lock(void) {
-  try {
-    nativeapi::Application::GetInstance().ReleaseSingleInstanceLock();
-    return;
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_release_single_instance_lock");
-    return;
-  }
+  nativeapi::capi::CallVoid("native_application_release_single_instance_lock", [&]() { nativeapi::Application::GetInstance().ReleaseSingleInstanceLock(); });
 }
 
 bool native_application_show(void) {
-  try {
-    return nativeapi::Application::GetInstance().Show();
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_show");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_show", false, [&]() -> bool { return nativeapi::Application::GetInstance().Show(); });
 }
 
 bool native_application_hide(void) {
-  try {
-    return nativeapi::Application::GetInstance().Hide();
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_hide");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_hide", false, [&]() -> bool { return nativeapi::Application::GetInstance().Hide(); });
 }
 
 bool native_application_is_visible(void) {
-  try {
-    return nativeapi::Application::GetInstance().IsVisible();
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_is_visible");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_is_visible", false, [&]() -> bool { return nativeapi::Application::GetInstance().IsVisible(); });
 }
 
 bool native_application_set_icon(const char* icon_path) {
-  try {
-    return nativeapi::Application::GetInstance().SetIcon(std::string(icon_path ? icon_path : ""));
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_set_icon");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_set_icon", false, [&]() -> bool { return nativeapi::Application::GetInstance().SetIcon(std::string(icon_path ? icon_path : "")); });
+}
+
+bool native_application_set_terminate_after_last_window_closed(bool is_enabled) {
+  return nativeapi::capi::Call<bool>("native_application_set_terminate_after_last_window_closed", false, [&]() -> bool { return nativeapi::Application::GetInstance().SetTerminateAfterLastWindowClosed(is_enabled); });
+}
+
+bool native_application_should_terminate_after_last_window_closed(void) {
+  return nativeapi::capi::Call<bool>("native_application_should_terminate_after_last_window_closed", false, [&]() -> bool { return nativeapi::Application::GetInstance().ShouldTerminateAfterLastWindowClosed(); });
+}
+
+bool native_application_is_active(void) {
+  return nativeapi::capi::Call<bool>("native_application_is_active", false, [&]() -> bool { return nativeapi::Application::GetInstance().IsActive(); });
+}
+
+bool native_application_deactivate(void) {
+  return nativeapi::capi::Call<bool>("native_application_deactivate", false, [&]() -> bool { return nativeapi::Application::GetInstance().Deactivate(); });
 }
 
 bool native_application_set_dock_icon_visible(bool visible) {
-  try {
-    return nativeapi::Application::GetInstance().SetDockIconVisible(visible);
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_set_dock_icon_visible");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_set_dock_icon_visible", false, [&]() -> bool { return nativeapi::Application::GetInstance().SetDockIconVisible(visible); });
 }
 
 bool native_application_set_progress_bar(double progress) {
-  try {
-    return nativeapi::Application::GetInstance().SetProgressBar(progress);
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_set_progress_bar");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_set_progress_bar", false, [&]() -> bool { return nativeapi::Application::GetInstance().SetProgressBar(progress); });
 }
 
 bool native_application_set_badge_label(const char* label) {
-  try {
-    return nativeapi::Application::GetInstance().SetBadgeLabel(std::string(label ? label : ""));
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_set_badge_label");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_set_badge_label", false, [&]() -> bool { return nativeapi::Application::GetInstance().SetBadgeLabel(std::string(label ? label : "")); });
 }
 
 bool native_application_set_brightness(native_brightness_t brightness) {
-  try {
-    return nativeapi::Application::GetInstance().SetBrightness(to_cpp_brightness(brightness));
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_set_brightness");
-    return false;
-  }
+  return nativeapi::capi::Call<bool>("native_application_set_brightness", false, [&]() -> bool { return nativeapi::Application::GetInstance().SetBrightness(to_cpp_brightness(brightness)); });
 }
 
 native_brightness_t native_application_get_system_brightness(void) {
-  try {
-    return to_c_brightness(nativeapi::Application::GetInstance().GetSystemBrightness());
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_get_system_brightness");
-    return (native_brightness_t)NATIVE_BRIGHTNESS_SYSTEM;
-  }
+  return nativeapi::capi::Call<native_brightness_t>("native_application_get_system_brightness", static_cast<native_brightness_t>(0), [&]() -> native_brightness_t { return to_c_brightness(nativeapi::Application::GetInstance().GetSystemBrightness()); });
 }
 
 bool native_application_set_menu_bar(native_menu_t menu) {
-  try {
+  return nativeapi::capi::Call<bool>("native_application_set_menu_bar", false, [&]() -> bool {
     auto menu_cpp = nativeapi::HandleTable::GetInstance().Resolve<nativeapi::Menu>(menu);
     return nativeapi::Application::GetInstance().SetMenuBar(menu_cpp);
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_set_menu_bar");
-    return false;
-  }
+  });
 }
 
 native_window_t native_application_get_primary_window(void) {
-  try {
-    return nativeapi::HandleTable::GetInstance().Insert(nativeapi::Application::GetInstance().GetPrimaryWindow());
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_get_primary_window");
-    return 0;
-  }
+  return nativeapi::capi::Call<native_window_t>("native_application_get_primary_window", 0, [&]() -> native_window_t { return nativeapi::capi::Insert(nativeapi::Application::GetInstance().GetPrimaryWindow()); });
 }
 
 void native_application_set_primary_window(native_window_t window) {
-  try {
+  nativeapi::capi::CallVoid("native_application_set_primary_window", [&]() {
     auto window_cpp = nativeapi::HandleTable::GetInstance().Resolve<nativeapi::Window>(window);
     nativeapi::Application::GetInstance().SetPrimaryWindow(window_cpp);
-    return;
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_set_primary_window");
-    return;
-  }
+  });
 }
 
 native_window_list_t native_application_get_all_windows(void) {
-  try {
-    const auto items = nativeapi::Application::GetInstance().GetAllWindows();
-    native_window_list_t list = {};
-    if (items.empty()) {
-      return list;
-    }
-    list.windows = new (std::nothrow) native_window_t[items.size()];
-    if (!list.windows) {
-      return list;
-    }
-    for (size_t i = 0; i < items.size(); ++i) {
-      list.windows[i] = nativeapi::HandleTable::GetInstance().Insert(items[i]);
-    }
-    list.count = static_cast<long>(items.size());
-    return list;
-  } catch (...) {
-    fprintf(stderr, "[nativeapi] %s: unexpected exception\n", "native_application_get_all_windows");
-    native_window_list_t empty = {};
-    return empty;
-  }
+  return nativeapi::capi::Call<native_window_list_t>("native_application_get_all_windows", native_window_list_t{}, [&]() -> native_window_list_t { return nativeapi::capi::MakeSharedHandleList<native_window_list_t, native_window_t, &native_window_list_t::windows>(nativeapi::Application::GetInstance().GetAllWindows()); });
+}
+
+native_frontmost_application_t native_application_get_frontmost_application(void) {
+  return nativeapi::capi::Call<native_frontmost_application_t>("native_application_get_frontmost_application", native_frontmost_application_t{}, [&]() -> native_frontmost_application_t { return to_c_frontmost_application(nativeapi::Application::GetInstance().GetFrontmostApplication()); });
+}
+
+void native_application_set_log_level(native_log_level_t level) {
+  nativeapi::capi::CallVoid("native_application_set_log_level", [&]() { nativeapi::Application::GetInstance().SetLogLevel(to_cpp_log_level(level)); });
+}
+
+native_log_level_t native_application_get_log_level(void) {
+  return nativeapi::capi::Call<native_log_level_t>("native_application_get_log_level", static_cast<native_log_level_t>(NATIVE_LOG_LEVEL_OFF), [&]() -> native_log_level_t { return to_c_log_level(nativeapi::Application::GetInstance().GetLogLevel()); });
+}
+
+bool native_application_set_log_file(const char* path) {
+  return nativeapi::capi::Call<bool>("native_application_set_log_file", false, [&]() -> bool { return nativeapi::Application::GetInstance().SetLogFile(std::string(path ? path : "")); });
+}
+
+char* native_application_get_log_file(void) {
+  return nativeapi::capi::Call<char*>("native_application_get_log_file", nullptr, [&]() -> char* { return to_c_str(nativeapi::Application::GetInstance().GetLogFile()); });
 }
 
 native_listener_id_t native_application_add_listener(native_application_event_callback_t callback, void* user_data, native_release_user_data_t release_user_data) {
   auto holder = nativeapi::capi::UserData::Make(user_data, release_user_data);
-  if (!callback) {
-    return 0;
-  }
-  try {
-    return static_cast<native_listener_id_t>(nativeapi::Application::GetInstance().AddListener<nativeapi::ApplicationEvent>(
-        [callback, holder](const nativeapi::ApplicationEvent& event) {
-          if (holder->revoked()) return;
-          native_application_event_t c_event = {};
-          if (!to_c_application_event(event, &c_event)) {
-            return;
-          }
-          callback(&c_event, holder->get());
-          free_c_application_event(&c_event);
-        }));
-  } catch (...) {
-    return 0;
-  }
+  return nativeapi::capi::AddSyncListener<nativeapi::ApplicationEvent, native_application_event_t, to_c_application_event, free_c_application_event>(nativeapi::Application::GetInstance(), callback, std::move(holder));
 }
 
 native_listener_id_t native_application_add_listener_async(native_application_event_callback_t_async callback, void* user_data, native_release_user_data_t release_user_data) {
   auto holder = nativeapi::capi::UserData::Make(user_data, release_user_data);
-  if (!callback) return 0;
-  try {
-    auto registration = std::make_shared<nativeapi::capi::EventDeliveryRegistration>(holder);
-    return static_cast<native_listener_id_t>(nativeapi::detail::EventListenerDispatch::AddListener<nativeapi::ApplicationEvent>(nativeapi::Application::GetInstance(),
-        [callback, registration](const nativeapi::ApplicationEvent& event) {
-          if (registration->context->holder->revoked()) return;
-          std::shared_ptr<nativeapi::EventRequest> request;
-          if (const auto* typed = dynamic_cast<const nativeapi::ApplicationQuitRequestedEvent*>(&event)) request = typed->GetRequest();
-          auto vote = request && request->IsCancelable() ? request->Defer() : nullptr;
-          native_event_delivery_t delivery = 0;
-          try {
-            auto payload = std::shared_ptr<native_application_event_t>(new native_application_event_t{}, [](native_application_event_t* value) { free_c_application_event(value); delete value; });
-            if (!to_c_application_event(event, payload.get())) { if (request) request->Cancel(); return; }
-            auto* event_pointer = payload.get();
-            auto lease = std::make_shared<nativeapi::capi::EventDelivery>(registration->context, std::move(payload), std::move(vote));
-            delivery = nativeapi::HandleTable::GetInstance().Insert(lease);
-            callback(event_pointer, delivery, registration->context->holder->get());
-          } catch (...) {
-            if (request) request->Cancel();
-            if (delivery) native_event_delivery_complete(delivery, false);
-          }
-        }, registration->context->active));
-  } catch (...) {
-    return 0;
-  }
+  return nativeapi::capi::AddAsyncListener<nativeapi::ApplicationEvent, native_application_event_t, to_c_application_event, free_c_application_event>(nativeapi::Application::GetInstance(), callback, std::move(holder), [](const nativeapi::ApplicationEvent& event) -> std::shared_ptr<nativeapi::EventRequest> {
+    std::shared_ptr<nativeapi::EventRequest> request;
+    if (const auto* typed = dynamic_cast<const nativeapi::ApplicationQuitRequestedEvent*>(&event)) request = typed->GetRequest();
+    return request;
+  });
 }
 
 bool native_application_remove_listener(native_listener_id_t listener_id) {
-  try {
-    return nativeapi::Application::GetInstance().RemoveListener(static_cast<size_t>(listener_id));
-  } catch (...) {
-    return false;
-  }
+  return nativeapi::capi::RemoveListener(nativeapi::Application::GetInstance(), listener_id);
 }
 
 bool to_c_application_event(const nativeapi::ApplicationEvent& event, native_application_event_t* out) {
@@ -333,6 +213,22 @@ bool to_c_application_event(const nativeapi::ApplicationEvent& event, native_app
     out->type = NATIVE_APPLICATION_EVENT_TYPE_SECOND_INSTANCE;
     out->data.second_instance.arguments = to_c_string_list(typed->GetArguments());
     out->data.second_instance.working_directory = to_c_str(typed->GetWorkingDirectory());
+    return true;
+  }
+  if (const auto* typed = dynamic_cast<const nativeapi::ApplicationReopenedEvent*>(&event)) {
+    out->type = NATIVE_APPLICATION_EVENT_TYPE_REOPENED;
+    out->data.reopened.has_visible_windows = typed->GetHasVisibleWindows();
+    return true;
+  }
+  if (const auto* typed = dynamic_cast<const nativeapi::ApplicationSystemShutdownEvent*>(&event)) {
+    out->type = NATIVE_APPLICATION_EVENT_TYPE_SYSTEM_SHUTDOWN;
+    out->data.system_shutdown.shutdown_reason = to_c_system_shutdown_reason(typed->GetShutdownReason());
+    return true;
+  }
+  if (const auto* typed = dynamic_cast<const nativeapi::ApplicationSystemSessionChangedEvent*>(&event)) {
+    out->type = NATIVE_APPLICATION_EVENT_TYPE_SYSTEM_SESSION_CHANGED;
+    out->data.system_session_changed.session_change_reason = to_c_system_session_change_reason(typed->GetSessionChangeReason());
+    out->data.system_session_changed.session_id = typed->GetSessionId();
     return true;
   }
   return false;

@@ -1201,14 +1201,6 @@ class _VideoScrubBarState extends State<_VideoScrubBar> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         shape: BoxShape.circle,
-                        boxShadow: expanded
-                            ? const [
-                                BoxShadow(
-                                  color: Color(0x66000000),
-                                  blurRadius: 6,
-                                ),
-                              ]
-                            : null,
                       ),
                     ),
                   ),

@@ -70,7 +70,7 @@ class ComposeAttachments extends ConsumerWidget {
               return Transform.scale(
                 scale: scale,
                 child: Material(
-                  elevation: 6 * t,
+                  elevation: 0,
                   color: Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                   child: child,
@@ -82,7 +82,9 @@ class ComposeAttachments extends ConsumerWidget {
         },
         itemBuilder: (context, idx) {
           final tile = Padding(
-            padding: EdgeInsets.only(right: idx < attachments.length - 1 ? 12 : 0),
+            padding: EdgeInsets.only(
+              right: idx < attachments.length - 1 ? 12 : 0,
+            ),
             child: SizedBox(
               width: 160,
               height: 160,

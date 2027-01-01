@@ -234,10 +234,7 @@ class _ExploreTimelineEventsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'exploreTimelineEvents'.tr(),
-            style: theme.textTheme.titleSmall,
-          ),
+          Text('exploreTimelineEvents'.tr(), style: theme.textTheme.titleSmall),
           const Gap(2),
           Text(
             'exploreTimelineEventsDescription'.tr(),

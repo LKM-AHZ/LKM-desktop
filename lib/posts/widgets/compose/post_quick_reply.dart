@@ -229,16 +229,7 @@ class _GlassReplySurface extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.shadow.withValues(alpha: 0.12),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: BoxDecoration(borderRadius: radius),
       child: Stack(
         fit: StackFit.passthrough,
         children: [
