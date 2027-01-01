@@ -17,6 +17,11 @@ class SearchHit {
     this.slug,
     this.authorId,
     this.publishedAt,
+    this.description = '',
+    this.tags = const [],
+    this.progress,
+    this.articleCount,
+    this.followerCount,
   });
 
   final String id;
@@ -32,6 +37,13 @@ class SearchHit {
   final int viewCount;
   final DateTime? publishedAt;
   final DateTime createdAt;
+
+  /// Directory-hit extras (board/project/column); empty on content hits.
+  final String description;
+  final List<String> tags;
+  final int? progress;
+  final int? articleCount;
+  final int? followerCount;
 
   factory SearchHit.fromJson(Map<String, dynamic> json) {
     final created = DateTime.tryParse('${json['created_at'] ?? ''}');
@@ -51,8 +63,18 @@ class SearchHit {
         '${json['published_at'] ?? ''}',
       )?.toLocal(),
       createdAt: (created ?? DateTime.fromMillisecondsSinceEpoch(0)).toLocal(),
+      description: '${json['description'] ?? ''}',
+      tags: json['tags'] is List
+          ? (json['tags'] as List).whereType<String>().toList(growable: false)
+          : const <String>[],
+      progress: _asNullableInt(json['progress']),
+      articleCount: _asNullableInt(json['article_count']),
+      followerCount: _asNullableInt(json['follower_count']),
     );
   }
+
+  static int? _asNullableInt(Object? value) =>
+      value is num ? value.toInt() : null;
 
   static int _asInt(Object? value) => value is num ? value.toInt() : 0;
 }

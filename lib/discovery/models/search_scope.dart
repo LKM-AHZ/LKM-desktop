@@ -20,23 +20,19 @@ enum SearchScope {
   final String label;
   final IconData icon;
 
-  /// Backend content type for the scopes the existing `/search` endpoint can
-  /// filter. The remaining scopes are resolved from their own list endpoints
-  /// on the client until a unified endpoint exists.
+  /// Backend content type for the scopes the unified `/search` endpoint can
+  /// filter. Accounts and chat info have dedicated endpoints and stay null.
   String? get contentType => switch (this) {
     SearchScope.post => 'discussion',
     SearchScope.article => 'article',
     SearchScope.file => 'library_file',
+    SearchScope.board => 'board',
+    SearchScope.project => 'project',
+    SearchScope.column => 'column',
     _ => null,
   };
 
-  bool get isContentScope => switch (this) {
-    SearchScope.all ||
-    SearchScope.post ||
-    SearchScope.article ||
-    SearchScope.file => true,
-    _ => false,
-  };
+  bool get isContentScope => contentType != null || this == SearchScope.all;
 
   static SearchScope fromId(String? id) {
     for (final scope in SearchScope.values) {

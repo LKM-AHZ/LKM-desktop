@@ -21,6 +21,13 @@ void main() {
     expect(SearchScope.article.contentType, 'article');
     expect(SearchScope.file.contentType, 'library_file');
     expect(SearchScope.all.contentType, isNull);
+    // 目录型范围走统一 /search 的服务端检索（PR #3 曾在前端本地过滤列表）。
+    expect(SearchScope.board.contentType, 'board');
+    expect(SearchScope.project.contentType, 'project');
+    expect(SearchScope.column.contentType, 'column');
+    expect(SearchScope.board.isContentScope, isTrue);
+    expect(SearchScope.project.isContentScope, isTrue);
+    expect(SearchScope.column.isContentScope, isTrue);
     expect(SearchScope.board.isContentScope, isFalse);
     expect(SearchScope.info.isContentScope, isFalse);
   });

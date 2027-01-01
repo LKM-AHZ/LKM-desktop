@@ -56,21 +56,14 @@ class SearchHistoryNotifier extends Notifier<List<String>> {
   }
 }
 
-int _engagementScore(LkmContentItem item) =>
-    item.likeCount * 2 + item.commentCount * 3;
-
-/// Top content for the compact search suggestions ("本周热议"). There is no
-/// server ranking endpoint for this yet, so the first content page is ranked
-/// by engagement on the client.
+/// Top content for the compact search suggestions ("本周热议"), ranked by the
+/// server (like×2 + comment×3 within the last week).
 final searchHotTopicsProvider =
     FutureProvider.autoDispose<List<LkmContentItem>>((ref) async {
       final session = ref.watch(lkmApiSessionProvider);
-      final page = await session.run(
-        () => ref.watch(contentApiProvider).items(pageSize: 20),
+      return session.run(
+        () => ref.watch(contentApiProvider).hotTopics(days: 7, limit: 10),
       );
-      final sorted = [...page.items]
-        ..sort((a, b) => _engagementScore(b).compareTo(_engagementScore(a)));
-      return sorted.take(10).toList(growable: false);
     });
 
 class SearchLandingAux {

@@ -2356,78 +2356,27 @@ class _DirectoryResults extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(searchLandingAuxProvider);
+    // 板块/项目/专栏走统一 /search 的服务端检索（全库范围），
+    // 不再对列表第一页做本地字符串过滤。
+    final async = ref.watch(
+      searchContentResultsProvider((query: query, scope: scope)),
+    );
     return async.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) => _ErrorState(
         message: '加载失败，请稍后重试',
-        onRetry: () => ref.invalidate(searchLandingAuxProvider),
+        onRetry: () => ref.invalidate(
+          searchContentResultsProvider((query: query, scope: scope)),
+        ),
       ),
-      data: (aux) {
-        final needle = query.toLowerCase();
-        final results = <_DirectoryResult>[];
-        if (scope == SearchScope.board) {
-          for (final board in aux.boards) {
-            final text = '${board.title} ${board.description ?? ''}'
-                .toLowerCase();
-            if (!text.contains(needle)) continue;
-            results.add(
-              _DirectoryResult(
-                title: board.title,
-                subtitle: board.description ?? '进入板块查看讨论',
-                icon: Symbols.grid_view,
-                color: const Color(0xFF2C6B60),
-                onTap: () => context.router.push(
-                  BoardDetailRoute(id: board.id, title: board.title),
-                ),
-              ),
-            );
-          }
-        } else if (scope == SearchScope.project) {
-          for (final project in aux.projects) {
-            final text =
-                '${project.title} ${project.summary} ${project.description} ${project.tags.join(' ')}'
-                    .toLowerCase();
-            if (!text.contains(needle)) continue;
-            results.add(
-              _DirectoryResult(
-                title: project.title,
-                subtitle: project.summary.isNotEmpty
-                    ? project.summary
-                    : project.description,
-                icon: Symbols.rocket_launch,
-                color: const Color(0xFFA35D30),
-                trailing: '${project.progress}%',
-                onTap: () =>
-                    context.router.push(ProjectDetailRoute(id: project.id)),
-              ),
-            );
-          }
-        } else {
-          for (final column in aux.columns) {
-            final text =
-                '${column.title} ${column.description} ${column.authorName} ${column.tags.join(' ')}'
-                    .toLowerCase();
-            if (!text.contains(needle)) continue;
-            results.add(
-              _DirectoryResult(
-                title: column.title,
-                subtitle:
-                    '${column.authorName.isEmpty ? '专栏作者' : column.authorName} · ${column.description}',
-                icon: Symbols.menu_book,
-                color: const Color(0xFF5C448E),
-                trailing: '${column.followerCount} 订阅',
-                onTap: () => context.router.push(
-                  ColumnDetailRoute(id: column.id, title: column.title),
-                ),
-              ),
-            );
-          }
-        }
+      data: (page) {
+        final results = [
+          for (final hit in page.items) _directoryResult(context, hit),
+        ];
         if (results.isEmpty) {
           return _EmptyResults(
             title: '没有找到相关${scope.label}',
-            description: '这个范围目前在前端现有列表里筛选，换一个关键词试试。',
+            description: '换个关键词，或到${scope.label}列表页浏览。',
           );
         }
         return ListView.separated(
@@ -2443,6 +2392,47 @@ class _DirectoryResults extends ConsumerWidget {
         );
       },
     );
+  }
+
+  _DirectoryResult _directoryResult(BuildContext context, SearchHit hit) {
+    switch (scope) {
+      case SearchScope.board:
+        return _DirectoryResult(
+          title: hit.title,
+          subtitle: hit.description.isNotEmpty ? hit.description : '进入板块查看讨论',
+          icon: Symbols.grid_view,
+          color: const Color(0xFF2C6B60),
+          onTap: () => context.router.push(
+            BoardDetailRoute(id: hit.id, title: hit.title),
+          ),
+        );
+      case SearchScope.project:
+        final subtitle = hit.excerpt.isNotEmpty ? hit.excerpt : hit.description;
+        return _DirectoryResult(
+          title: hit.title,
+          subtitle: subtitle.isNotEmpty ? subtitle : '查看项目详情',
+          icon: Symbols.rocket_launch,
+          color: const Color(0xFFA35D30),
+          trailing: hit.progress != null ? '${hit.progress}%' : null,
+          onTap: () => context.router.push(ProjectDetailRoute(id: hit.id)),
+        );
+      default:
+        final author = hit.authorName.isEmpty ? '专栏作者' : hit.authorName;
+        return _DirectoryResult(
+          title: hit.title,
+          subtitle: hit.description.isNotEmpty
+              ? '$author · ${hit.description}'
+              : author,
+          icon: Symbols.menu_book,
+          color: const Color(0xFF5C448E),
+          trailing: hit.followerCount != null
+              ? '${hit.followerCount} 订阅'
+              : null,
+          onTap: () => context.router.push(
+            ColumnDetailRoute(id: hit.id, title: hit.title),
+          ),
+        );
+    }
   }
 }
 

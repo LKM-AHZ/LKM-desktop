@@ -28,6 +28,12 @@ class _FakeContent implements ContentApi {
   final List<String> writes = [];
 
   @override
+  Future<List<LkmContentItem>> hotTopics({
+    int days = 7,
+    int limit = 10,
+  }) async => const <LkmContentItem>[];
+
+  @override
   Future<LkmContentItem?> item(String id) async => null;
 
   @override

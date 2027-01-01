@@ -35,6 +35,12 @@ const String _viewerStateQuery =
 const String _boardsQuery =
     'query Boards { boards { id slug title description parentId status isPublic } }';
 
+/// Server-side hot topics ranking (like×2 + comment×3 within `days`), the
+/// single source of truth for the compact search landing "本周热议".
+const String _hotTopicsQuery =
+    'query ContentHotTopics(\$days: Int!, \$limit: Int!) { '
+    'contentHotTopics(days: \$days, limit: \$limit) { $_itemFields } }';
+
 /// The GraphQL endpoint lives at the server root, not under `/api/v1`.
 String graphqlUrlFor(ApiClient client) {
   final base = client.baseUrl;
@@ -457,6 +463,20 @@ class ContentApi {
       page: asInt(raw['page']) == 0 ? page : asInt(raw['page']),
       pages: asInt(raw['pages']) == 0 ? page : asInt(raw['pages']),
     );
+  }
+
+  /// Server-ranked hot topics; falls back to an empty list on failure.
+  Future<List<LkmContentItem>> hotTopics({int days = 7, int limit = 10}) async {
+    final data = await _graphql(_hotTopicsQuery, {
+      'days': days,
+      'limit': limit,
+    });
+    final raw = data['contentHotTopics'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => LkmContentItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList(growable: false);
   }
 
   Future<LkmCommentPage> comments(
