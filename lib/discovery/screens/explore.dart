@@ -24,6 +24,7 @@ import 'package:island/discovery/widgets/explore_rail.dart';
 import 'package:island/discovery/widgets/explore_theme.dart';
 import 'package:island/discovery/widgets/explore_taxonomy_dialog.dart';
 import 'package:island/notifications/pods/notification.dart';
+import 'package:island/core/navigation/conditional_bottom_nav.dart';
 import 'package:island/posts/screens/post_detail.dart'
     show contentBoardsProvider;
 import 'package:island/route.gr.dart';
@@ -375,6 +376,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         body: LayoutBuilder(
           builder: (context, constraints) {
             final bottomClearance = MediaQuery.paddingOf(context).bottom;
+            final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
             final fabHeight = (constraints.maxHeight - bottomClearance).clamp(
               0.0,
               double.infinity,
@@ -400,10 +402,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     ),
                   ),
                 ),
-                ExploreCreateFab(
-                  bounds: Size(constraints.maxWidth, fabHeight.toDouble()),
-                  preferences: preferences,
-                  onPick: _openCreateContent,
+                ValueListenableBuilder<bool>(
+                  valueListenable: bottomNavCollapsed,
+                  builder: (context, reading, _) => ExploreCreateFab(
+                    bounds: Size(constraints.maxWidth, fabHeight.toDouble()),
+                    reading: reading,
+                    readingBounds: Size(
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                    ),
+                    readingBottomInset: safeBottom + 12,
+                    preferences: preferences,
+                    onPick: _openCreateContent,
+                  ),
                 ),
               ],
             );

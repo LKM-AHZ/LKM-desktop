@@ -7,16 +7,13 @@ const double _barHeight = 72.0;
 const Key _bodyKey = Key('body');
 const Key _barChildKey = Key('bar-child');
 
-/// How far the bar has slid out of its slot: 0 is fully visible, 1 is fully
-/// gone. The bar slides down, so this is its vertical translation fraction.
+/// How far the bar has retracted into the left circle: 0 is fully visible,
+/// 1 is fully collapsed. The bar shrinks horizontally from the left edge.
 double _barOffset(WidgetTester tester) {
-  final slide = tester.widget<SlideTransition>(
-    find.descendant(
-      of: find.byType(ScrollHideBottomNav),
-      matching: find.byType(SlideTransition),
-    ),
+  final transform = tester.widget<Transform>(
+    find.byKey(const ValueKey('scroll-hide-bottom-nav-bar')),
   );
-  return slide.position.value.dy;
+  return 1.0 - transform.transform.storage[0];
 }
 
 /// The bottom inset the scaffold hands to its body. Under `extendBody: true`
@@ -33,6 +30,7 @@ Widget _app(
   bool withBar = true,
   double hideThreshold = kBottomNavHideScrollThreshold,
   Duration hideDuration = kBottomNavHideDuration,
+  Widget? collapsedChild,
 }) {
   return MaterialApp(
     home: Scaffold(
@@ -44,6 +42,7 @@ Widget _app(
               resetToken: resetToken,
               hideThreshold: hideThreshold,
               hideDuration: hideDuration,
+              collapsedChild: collapsedChild,
               child: const SizedBox(
                 key: _barChildKey,
                 height: _barHeight,
@@ -106,6 +105,42 @@ void main() {
     // tree, so the slot height above stays exact.
     expect(tester.getSize(find.byKey(_barChildKey)).height, _barHeight);
   });
+
+  testWidgets(
+    'a collapsed child fades in while parked and tap reveals the bar',
+    (tester) async {
+      const collapsedKey = Key('collapsed-child');
+      await tester.pumpWidget(
+        _app(
+          _tallList(),
+          collapsedChild: Container(
+            key: collapsedKey,
+            width: 42,
+            height: 42,
+            color: const Color(0xFFFFFFFF),
+          ),
+        ),
+      );
+      Opacity collapsedOpacity() => tester.widget<Opacity>(
+        find
+            .ancestor(
+              of: find.byKey(collapsedKey),
+              matching: find.byType(Opacity),
+            )
+            .first,
+      );
+      expect(collapsedOpacity().opacity, 0);
+
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(_barOffset(tester), 1.0);
+      expect(collapsedOpacity().opacity, 1.0);
+
+      await tester.tap(find.byKey(collapsedKey));
+      await tester.pumpAndSettle();
+      expect(_barOffset(tester), 0.0);
+    },
+  );
 
   testWidgets('only the outermost vertical viewport drives the bar', (
     tester,
@@ -304,7 +339,7 @@ void main() {
     expect(_barOffset(tester), 1.0);
   });
 
-  testWidgets('the bar slides out of its slot without fading or blurring', (
+  testWidgets('the bar shrinks toward the left circle without blurring', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -314,8 +349,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // Mid-way the bar is translated down within its clipped slot; it never
-    // fades or blurs in place.
+    // Mid-way the bar is horizontally squeezed into the left circle; it never
+    // blurs in place.
     final midway = _barOffset(tester);
     expect(midway, greaterThan(0.0));
     expect(midway, lessThan(1.0));

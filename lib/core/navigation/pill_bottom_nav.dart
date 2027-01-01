@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:island/core/theme.dart';
-import 'package:island/shared/widgets/pill_surface.dart';
+import 'package:island/shared/widgets/pill_surface.dart'
+    show kPillSideGutter;
 
 /// Vertical gutter below the floating tab bar.
 ///
@@ -21,16 +22,11 @@ const double kBottomNavGutter = SolSpace.md;
 /// SolWatt's `MobileBottomNavBar.bottomClearance`).
 const double kBottomNavPillInset = kBottomNavGutter;
 
-/// Bottom bar floated as a capsule over the page, matching the header pills.
+/// Transparent bottom bar floated over the page.
 ///
-/// [PillSurface] always fully surfaced: unlike a header, which fades in only
-/// once content has slid under it, a persistent control has to stay legible
-/// over whatever the page paints beneath it.
-///
-/// The home-indicator inset is spent *outside* the capsule — the bar's own
-/// `SafeArea` is muted and the inset folded into the pill's bottom margin —
-/// so the capsule floats clear of the system chrome instead of growing a
-/// slab of dead surface below its controls.
+/// Only the destination icons are painted; the slot keeps the same height as
+/// the old capsule so `extendBody` still gives pages the same bottom
+/// clearance. The home-indicator inset is spent outside the icon row.
 class PillBottomNav extends StatelessWidget {
   final Widget child;
 
@@ -41,18 +37,13 @@ class PillBottomNav extends StatelessWidget {
     // `viewPadding` rather than `padding`: the slot must reserve the device
     // inset even when an ancestor has already folded a bar height into it.
     final safeArea = MediaQuery.viewPaddingOf(context).bottom;
-    return PillSurface(
-      t: 1,
-      margin: EdgeInsets.fromLTRB(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
         kPillSideGutter,
         0,
         kPillSideGutter,
         kBottomNavGutter + safeArea,
       ),
-      radius: SolRadius.pillRadius,
-      // Wider than a header's inset: the bar's end destinations need room to
-      // breathe inside the capsule's end caps.
-      contentPadding: const EdgeInsets.symmetric(horizontal: SolSpace.lg),
       child: MediaQuery.removePadding(
         context: context,
         removeBottom: true,
@@ -78,9 +69,8 @@ class PillNavigationDestination {
 
 /// Icon-only destinations for [PillBottomNav].
 ///
-/// The selected destination paints a full-height stadium that fills almost
-/// the whole slot, so the selection reads as a pill of its own rather than a
-/// small dot behind the icon.
+/// Only the glyphs are painted: the selected destination is marked by its
+/// filled icon and brand colour, with no capsule or pill background.
 class PillNavigationBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
@@ -136,29 +126,19 @@ class _PillNavDestination extends StatelessWidget {
       label: destination.label,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          decoration: BoxDecoration(
-            color: selected ? scheme.secondaryContainer : Colors.transparent,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
             borderRadius: SolRadius.pillRadius,
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: SolRadius.pillRadius,
-              onTap: onTap,
-              child: Center(
-                child: IconTheme.merge(
-                  data: IconThemeData(
-                    size: 22,
-                    fill: selected ? 1 : 0,
-                    color: selected
-                        ? scheme.onSecondaryContainer
-                        : scheme.onSurfaceVariant,
-                  ),
-                  child: destination.iconBuilder(selected),
+            onTap: onTap,
+            child: Center(
+              child: IconTheme.merge(
+                data: IconThemeData(
+                  size: 22,
+                  fill: selected ? 1 : 0,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
                 ),
+                child: destination.iconBuilder(selected),
               ),
             ),
           ),

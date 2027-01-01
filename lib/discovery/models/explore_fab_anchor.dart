@@ -16,7 +16,7 @@ class ExploreFabAnchor {
   const ExploreFabAnchor({required this.side, required this.verticalFraction});
 
   static const storageKey = 'explore_create_fab_anchor_v1';
-  static const size = 58.0;
+  static const size = 42.0;
   static const edge = 18.0;
   static const topSafe = 56.0;
 

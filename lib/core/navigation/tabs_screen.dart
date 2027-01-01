@@ -21,6 +21,7 @@ import 'package:island/core/navigation/workbench_sidebar.dart';
 import 'package:island/core/theme/workbench_theme.dart';
 import 'package:island/core/services/responsive.dart';
 import 'package:island/shared/widgets/content/cloud_files.dart';
+import 'package:island/shared/widgets/pill_surface.dart' show kPillSideGutter;
 import 'package:island/core/navigation/pill_bottom_nav.dart';
 import 'package:island/core/navigation/conditional_bottom_nav.dart';
 import 'package:island/core/navigation/navigation_rail_scope.dart';
@@ -793,6 +794,7 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
       bottomNavigationBar: ConditionalBottomNav(
         routes: bottomNavRoutes,
         hideOnScroll: hideBottomNavOnScroll,
+        collapsedChild: _CollapsedBottomNavIcon(destination: activeDestination),
         // The drawer's only entry point is the app bar's leading slot, so the
         // tab bar no longer carries a leading menu destination.
         child: pillBar,
@@ -805,4 +807,46 @@ class _TabsScreenContentState extends ConsumerState<_TabsScreenContent>
 
 class _OpenNavigationIntent extends Intent {
   const _OpenNavigationIntent();
+}
+
+/// The small circle that replaces the icon-only bar after a downward scroll.
+/// It shows the active page's own icon so the reader still knows where they
+/// are, and tapping it brings the full icon row back.
+class _CollapsedBottomNavIcon extends StatelessWidget {
+  const _CollapsedBottomNavIcon({required this.destination});
+
+  final TabDestination destination;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: '${destination.label} · 展开导航',
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: kPillSideGutter + 2,
+          bottom: MediaQuery.viewPaddingOf(context).bottom + 12,
+        ),
+        child: Container(
+          key: const ValueKey('bottom-nav-collapsed-icon'),
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: scheme.surface.withValues(alpha: .94),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: .55),
+            ),
+          ),
+          child: Center(
+            child: IconTheme.merge(
+              data: IconThemeData(size: 20, fill: 1, color: scheme.primary),
+              child: destination.iconBuilder(true),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

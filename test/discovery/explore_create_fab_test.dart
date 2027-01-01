@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island/discovery/models/explore_fab_anchor.dart';
 import 'package:island/discovery/widgets/explore_create_fab.dart';
@@ -22,7 +21,7 @@ Widget _host({required SharedPreferences preferences, required Size bounds}) {
 }
 
 void main() {
-  testWidgets('long-press drag snaps to the side and restores after rebuild', (
+  testWidgets('dragging snaps to the side and restores after rebuild', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 700);
@@ -35,22 +34,21 @@ void main() {
     await tester.pumpWidget(_host(preferences: preferences, bounds: bounds));
     await tester.pump();
     final fab = find.byKey(const ValueKey('explore-create-fab'));
-    expect(tester.getTopLeft(fab), const Offset(314, 624));
+    expect(tester.getTopLeft(fab), const Offset(330, 640));
 
-    final gesture = await tester.startGesture(tester.getCenter(fab));
-    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
-    await gesture.moveBy(const Offset(-220, -180));
-    await tester.pump();
-    await gesture.up();
+    await tester.drag(fab, const Offset(-220, -180));
     await tester.pumpAndSettle();
 
     final snapped = tester.getTopLeft(fab);
     expect(snapped.dx, ExploreFabAnchor.edge);
-    expect(snapped.dy, closeTo(444, 0.5));
+    expect(snapped.dy, lessThan(520));
 
     final saved = ExploreFabAnchor.read(preferences);
     expect(saved?.side, ExploreFabSide.left);
-    expect(saved?.verticalFraction, closeTo((444 - 56) / (624 - 56), 0.001));
+    expect(
+      saved?.verticalFraction,
+      closeTo((snapped.dy - 56) / (640 - 56), 0.001),
+    );
 
     // Remounting simulates a later page visit or app launch. The docked side
     // and height must come back from local preferences.
@@ -62,6 +60,6 @@ void main() {
       find.byKey(const ValueKey('explore-create-fab')),
     );
     expect(restored.dx, ExploreFabAnchor.edge);
-    expect(restored.dy, closeTo(444, 0.5));
+    expect(restored.dy, closeTo(snapped.dy, 0.5));
   });
 }

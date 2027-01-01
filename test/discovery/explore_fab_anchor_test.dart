@@ -14,7 +14,7 @@ void main() {
       expect(ExploreFabAnchor.read(preferences), isNull);
       expect(
         ExploreFabAnchor.defaultAnchor.resolve(const Size(390, 700)),
-        const Offset(314, 624),
+        const Offset(330, 640),
       );
 
       const saved = ExploreFabAnchor(
@@ -49,7 +49,7 @@ void main() {
       const Size(390, 700),
     );
     expect(right.side, ExploreFabSide.right);
-    expect(right.resolve(const Size(900, 700)).dx, 824);
+    expect(right.resolve(const Size(900, 700)).dx, 840);
   });
 
   test('ignores malformed local data and uses safe clamps', () async {
@@ -66,6 +66,6 @@ void main() {
     expect(anchor.side, ExploreFabSide.left);
     expect(anchor.verticalFraction, 1);
     expect(anchor.resolve(const Size(390, 700)).dx, ExploreFabAnchor.edge);
-    expect(anchor.resolve(const Size(390, 700)).dy, 624);
+    expect(anchor.resolve(const Size(390, 700)).dy, 640);
   });
 }
