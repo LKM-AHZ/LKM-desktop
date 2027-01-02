@@ -27,6 +27,13 @@ abstract interface class ContentEditorController {
   void flushPendingChanges();
   void setMarkdown(String markdown);
   void insertText(String text);
+
+  /// Undo/redo affordances, exposed by the toolbars both editors show.
+  bool get canUndo;
+  bool get canRedo;
+  void undo();
+  void redo();
+
   void dispose();
 
   Widget buildEditor({

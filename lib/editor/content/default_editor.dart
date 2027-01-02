@@ -113,6 +113,14 @@ class _IslandAdapter implements ContentEditorController {
   @override
   void insertText(String text) => _controller.insertText(text);
   @override
+  bool get canUndo => !_editorState.undoManager.undoStack.isEmpty;
+  @override
+  bool get canRedo => !_editorState.undoManager.redoStack.isEmpty;
+  @override
+  void undo() => _editorState.undoManager.undo();
+  @override
+  void redo() => _editorState.undoManager.redo();
+  @override
   void dispose() => _controller.dispose();
 
   @override

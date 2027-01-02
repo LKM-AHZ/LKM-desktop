@@ -426,6 +426,40 @@ class _BlockEditorState extends State<BlockEditor> {
     super.dispose();
   }
 
+  /// A floating-toolbar toggle for one LKM inline attribute (highlight,
+  /// spoiler), styled and keyed like the built-in format items.
+  ToolbarItem _inlineFormatItem({
+    required String id,
+    required IconData icon,
+    required String attributeKey,
+  }) => ToolbarItem(
+    id: 'editor.lkm.$id',
+    group: 2,
+    isActive: onlyShowInTextType,
+    builder: (context, editorState, highlightColor, iconColor, tooltipBuilder) {
+      final selection = editorState.selection!;
+      final active = editorState
+          .getNodesInSelection(selection)
+          .allSatisfyInSelection(
+            selection,
+            (delta) =>
+                delta.isNotEmpty &&
+                delta.everyAttributes((attr) => attr[attributeKey] == true),
+          );
+      return SVGIconItemWidget(
+        iconBuilder: Icon(
+          icon,
+          size: 18,
+          color: active ? highlightColor : iconColor,
+        ),
+        isHighlight: active,
+        highlightColor: highlightColor,
+        iconColor: iconColor,
+        onPressed: () => editorState.toggleAttribute(attributeKey),
+      );
+    },
+  );
+
   BlockComponentConfiguration _configuration() {
     final placeholder = widget.controller.config.placeholder;
     return BlockComponentConfiguration(
@@ -562,6 +596,28 @@ class _BlockEditorState extends State<BlockEditor> {
     _pasteCommand = buildPasteCommand(
       onPaste: widget.controller.config.onPaste,
     );
+    // Matches the post editor's Ctrl/Cmd+Shift+I: pick an image through the
+    // host's picker instead of Island Editor's URL prompt.
+    final onPickImage = widget.controller.config.onPickImage;
+    final imageShortcut = onPickImage == null
+        ? null
+        : CommandShortcutEvent(
+            key: 'insert host image',
+            command: 'ctrl+shift+i',
+            macOSCommand: 'cmd+shift+i',
+            getDescription: () => 'Insert image',
+            handler: (editorState) {
+              if (editorState.selection == null) {
+                return KeyEventResult.ignored;
+              }
+              unawaited(() async {
+                final url = await onPickImage();
+                if (url == null || url.isEmpty) return;
+                await editorState.insertImageBlock(url);
+              }());
+              return KeyEventResult.handled;
+            },
+          );
     // Escape reaches the editor's own command before the host's sheet-level
     // listener ever sees it, so the host's close is wired here rather than at
     // the sheet.
@@ -579,6 +635,7 @@ class _BlockEditorState extends State<BlockEditor> {
           );
     return [
       _pasteCommand,
+      if (imageShortcut != null) imageShortcut,
       if (escapeOverride != null) escapeOverride,
       ...standardCommandShortcutEvents.where(
         (event) =>
@@ -682,6 +739,17 @@ class _BlockEditorState extends State<BlockEditor> {
               paragraphItem,
               ...headingItems,
               ...markdownFormatItems,
+              // The LKM inline marks, matching the post editor's toolbar.
+              _inlineFormatItem(
+                id: 'highlight',
+                icon: Icons.border_color_outlined,
+                attributeKey: InlineKeys.highlight,
+              ),
+              _inlineFormatItem(
+                id: 'spoiler',
+                icon: Icons.visibility_off_outlined,
+                attributeKey: InlineKeys.spoiler,
+              ),
               quoteItem,
               bulletedListItem,
               numberedListItem,

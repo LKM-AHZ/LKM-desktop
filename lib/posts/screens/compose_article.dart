@@ -862,7 +862,7 @@ class _ArticleFloatingToolbar extends ConsumerWidget {
     Widget toolbarButton(
       IconData icon,
       String tooltip,
-      VoidCallback onPressed,
+      VoidCallback? onPressed,
     ) {
       return IconButton(
         onPressed: onPressed,
@@ -877,6 +877,34 @@ class _ArticleFloatingToolbar extends ConsumerWidget {
         ),
       );
     }
+
+    // Undo/redo for the block editor, matching the post editor's toolbar
+    // buttons; hidden until the editor controller exists.
+    final undoRedo = ValueListenableBuilder<bool>(
+      valueListenable: state.editorLoaded,
+      builder: (context, loaded, _) {
+        final controller = state.editorController;
+        if (!loaded || controller == null) return const SizedBox.shrink();
+        return ListenableBuilder(
+          listenable: controller.contentChanged,
+          builder: (context, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              toolbarButton(
+                Symbols.undo,
+                'editorUndo'.tr(),
+                controller.canUndo ? controller.undo : null,
+              ),
+              toolbarButton(
+                Symbols.redo,
+                'editorRedo'.tr(),
+                controller.canRedo ? controller.redo : null,
+              ),
+            ],
+          ),
+        );
+      },
+    );
 
     final insertMenu = SizedBox(
       width: 38,
@@ -930,6 +958,7 @@ class _ArticleFloatingToolbar extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                undoRedo,
                 toolbarButton(Symbols.image, 'addPhoto'.tr(), pickImage),
                 toolbarButton(
                   Symbols.attach_file,
