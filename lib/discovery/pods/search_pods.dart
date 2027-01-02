@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island/core/api/api_client.dart';
 import 'package:island/core/api/api_providers.dart';
 import 'package:island/core/api/columns_api.dart';
 import 'package:island/core/api/content_api.dart';
 import 'package:island/core/api/projects_api.dart';
+import 'package:island/core/api/search_api.dart';
 import 'package:island/core/config.dart';
 import 'package:island/hub/pods/hub_pod.dart';
 
@@ -113,3 +115,98 @@ final searchLandingAuxProvider = FutureProvider.autoDispose<SearchLandingAux>((
     boards: results[2] as List<LkmBoard>,
   );
 });
+
+// ———————— 服务端口径：聚合计数 / 标签统计 / 榜单 / 联想 ————————
+
+/// Per-scope hit counts for the scope tab strip; null on failure (tabs fall
+/// back to plain labels).
+final searchCountsProvider = FutureProvider.autoDispose
+    .family<SearchCounts?, String>((ref, query) async {
+      if (query.trim().isEmpty) return null;
+      final session = ref.watch(lkmApiSessionProvider);
+      return _safeFetch(
+        () => session.run(() => ref.read(searchApiProvider).counts(query)),
+        null,
+      );
+    });
+
+/// Tag stats for the `#tag` search banner; null on failure.
+final searchTagStatsProvider = FutureProvider.autoDispose
+    .family<SearchTagStats?, String>((ref, tag) async {
+      if (tag.trim().isEmpty) return null;
+      final session = ref.watch(lkmApiSessionProvider);
+      return _safeFetch(
+        () => session.run(() => ref.read(searchApiProvider).tagStats(tag)),
+        null,
+      );
+    });
+
+/// Strict tag-member search results (`GET /search?tag=`).
+final tagSearchResultsProvider = FutureProvider.autoDispose
+    .family<ApiPage<SearchHit>, String>((ref, tag) {
+      final session = ref.watch(lkmApiSessionProvider);
+      return session.run(
+        () => ref.read(searchApiProvider).searchByTag(tag, limit: 30),
+      );
+    });
+
+/// 优秀专栏榜：关注数 → 点赞数 → 创建时间（服务端口径）。
+final featuredColumnsProvider = FutureProvider.autoDispose<List<SearchHit>>((
+  ref,
+) async {
+  final session = ref.watch(lkmApiSessionProvider);
+  return _safeFetch(
+    () => session.run(
+      () => ref.read(searchApiProvider).featuredColumns(limit: 10),
+    ),
+    const <SearchHit>[],
+  );
+});
+
+/// 精品榜：赞×2+评×3+浏览÷10（服务端口径）。
+final premiumContentProvider = FutureProvider.autoDispose<List<SearchHit>>((
+  ref,
+) async {
+  final session = ref.watch(lkmApiSessionProvider);
+  return _safeFetch(
+    () => session.run(
+      () => ref.read(searchApiProvider).premiumContent(limit: 10),
+    ),
+    const <SearchHit>[],
+  );
+});
+
+/// 活跃人员榜：窗口内作者发布与互动贡献（服务端口径）。
+final activePeopleProvider =
+    FutureProvider.autoDispose<List<SearchActivePerson>>((ref) async {
+      final session = ref.watch(lkmApiSessionProvider);
+      return _safeFetch(
+        () => session.run(
+          () => ref.read(searchApiProvider).activePeople(limit: 5),
+        ),
+        const <SearchActivePerson>[],
+      );
+    });
+
+/// 兴趣推荐内容源：关注板块内最新内容（匿名/无关注回落近 7 天精品口径）。
+final searchRecommendationsProvider =
+    FutureProvider.autoDispose<List<SearchHit>>((ref) async {
+      final session = ref.watch(lkmApiSessionProvider);
+      return _safeFetch(
+        () => session.run(
+          () => ref.read(searchApiProvider).recommendations(limit: 6),
+        ),
+        const <SearchHit>[],
+      );
+    });
+
+/// Type-ahead suggestions while typing (debounced by the search screen).
+final searchSuggestionsProvider = FutureProvider.autoDispose
+    .family<List<SearchSuggestion>, String>((ref, query) async {
+      if (query.trim().isEmpty) return const <SearchSuggestion>[];
+      final session = ref.watch(lkmApiSessionProvider);
+      return _safeFetch(
+        () => session.run(() => ref.read(searchApiProvider).suggest(query)),
+        const <SearchSuggestion>[],
+      );
+    });

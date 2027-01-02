@@ -7,6 +7,7 @@ import 'package:island/core/api/content_api.dart';
 import 'package:island/core/api/files_api.dart';
 import 'package:island/core/api/quota_api.dart';
 import 'package:island/core/api/review_api.dart';
+import 'package:island/core/api/search_api.dart';
 import 'package:island/core/config.dart';
 import 'package:island/core/mock/mock_config.dart';
 import 'package:island/core/services/udid.dart';
@@ -86,6 +87,11 @@ final filesApiProvider = Provider<FilesApi>((ref) {
 /// Forum content reads/writes (items, comments, likes, reports).
 final contentApiProvider = Provider<ContentApi>((ref) {
   return ContentApi(ref.watch(lkmApiSessionProvider).client);
+});
+
+/// Unified `/search` endpoints (results, counts, tag search, rankings, suggest).
+final searchApiProvider = Provider<SearchApi>((ref) {
+  return SearchApi(ref.watch(lkmApiSessionProvider).client);
 });
 
 /// Per-resource quota reads (`GET /quotas/me`).

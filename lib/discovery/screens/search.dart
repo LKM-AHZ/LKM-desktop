@@ -549,8 +549,8 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
             const SizedBox(height: 4),
           ],
           if (_tagMode)
-            _TagSearchBanner(query: _query)
-          else
+            _TagSearchBanner(query: _query, onTag: _submitFromLanding)
+          else ...[
             Padding(
               padding: EdgeInsets.symmetric(horizontal: desktop ? 32 : 16),
               child: Center(
@@ -559,12 +559,19 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                   child: _SearchScopeTabs(
                     scope: selectedScope,
                     onSelected: _selectScope,
+                    query: _query,
                   ),
                 ),
               ),
             ),
+            _SuggestionRow(query: _query, onTag: _submitFromLanding),
+          ],
           const SizedBox(height: 2),
-          Expanded(child: _buildResults(effectiveScope)),
+          Expanded(
+            child: _tagMode
+                ? _TagResults(query: _query)
+                : _buildResults(effectiveScope),
+          ),
         ],
       );
     }
@@ -692,14 +699,37 @@ class _SearchScopeButton extends StatelessWidget {
   }
 }
 
-class _SearchScopeTabs extends StatelessWidget {
-  const _SearchScopeTabs({required this.scope, required this.onSelected});
+class _SearchScopeTabs extends ConsumerWidget {
+  const _SearchScopeTabs({
+    required this.scope,
+    required this.onSelected,
+    required this.query,
+  });
 
   final SearchScope scope;
   final ValueChanged<SearchScope> onSelected;
 
+  /// Non-empty query enables the per-scope hit counts from `/search/counts`.
+  final String query;
+
+  /// Server-countable hit count per scope; null scopes (account/info) keep
+  /// plain labels — counts live behind dedicated endpoints.
+  int? _countFor(SearchScope option, SearchCounts counts) => switch (option) {
+    SearchScope.all => counts.all,
+    SearchScope.board => counts.board,
+    SearchScope.post => counts.byType('discussion'),
+    SearchScope.article => counts.byType('article'),
+    SearchScope.project => counts.project,
+    SearchScope.column => counts.column,
+    SearchScope.file => counts.libraryFile,
+    _ => null,
+  };
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final counts = query.isEmpty
+        ? null
+        : ref.watch(searchCountsProvider(query)).value;
     return Container(
       height: 44,
       width: double.infinity,
@@ -742,17 +772,39 @@ class _SearchScopeTabs extends StatelessWidget {
                           ),
                         ),
                       ),
-                      child: Text(
-                        option.label,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: option == scope
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                          color: option == scope
-                              ? ExplorePalette.brand600
-                              : ExplorePalette.muted,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            option.label,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: option == scope
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              color: option == scope
+                                  ? ExplorePalette.brand600
+                                  : ExplorePalette.muted,
+                            ),
+                          ),
+                          if (counts != null)
+                            ...switch (_countFor(option, counts)) {
+                              null => const <Widget>[],
+                              final int value => <Widget>[
+                                const SizedBox(width: 4),
+                                Text(
+                                  value > 999 ? '999+' : '$value',
+                                  style: TextStyle(
+                                    fontSize: 10.2,
+                                    fontWeight: FontWeight.w700,
+                                    color: option == scope
+                                        ? ExplorePalette.brand600
+                                        : ExplorePalette.faint,
+                                  ),
+                                ),
+                              ],
+                            },
+                        ],
                       ),
                     ),
                   ),
@@ -765,13 +817,18 @@ class _SearchScopeTabs extends StatelessWidget {
   }
 }
 
-class _TagSearchBanner extends StatelessWidget {
-  const _TagSearchBanner({required this.query});
+class _TagSearchBanner extends ConsumerWidget {
+  const _TagSearchBanner({required this.query, required this.onTag});
 
   final String query;
 
+  /// Tapping a related tag switches to that tag's search.
+  final ValueChanged<String> onTag;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stats = ref.watch(searchTagStatsProvider(query)).value;
+    final related = stats?.relatedTags ?? const <SearchTagCount>[];
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(20, 8, 20, 4),
@@ -803,16 +860,192 @@ class _TagSearchBanner extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              '已按井号识别为标签搜索：#$query',
-              style: const TextStyle(
-                color: Color(0xFF526C29),
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  stats == null
+                      ? '已按井号识别为标签搜索：#$query'
+                      : '标签 #${stats.tag} · ${stats.contentCount} 条相关内容',
+                  style: const TextStyle(
+                    color: Color(0xFF526C29),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (related.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final item in related.take(6))
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => onTag('#${item.tag}'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0x1486A340),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '#${item.tag} ${item.count}',
+                              style: const TextStyle(
+                                color: Color(0xFF405527),
+                                fontSize: 10.6,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Strict tag search results for `#tag` queries.
+class _TagResults extends ConsumerWidget {
+  const _TagResults({required this.query});
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(tagSearchResultsProvider(query));
+    return async.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => _ErrorState(
+        message: '标签检索失败，请稍后重试',
+        onRetry: () => ref.invalidate(tagSearchResultsProvider(query)),
+      ),
+      data: (page) {
+        if (page.items.isEmpty) {
+          return _EmptyResults(
+            title: '没有带 #$query 标签的内容',
+            description: '试试去掉井号用关键词搜索，或浏览相关标签。',
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+          itemCount: page.items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: _kResultGap),
+          itemBuilder: (context, index) => Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 980),
+              child: _ContentResultCard(hit: page.items[index]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Type-ahead suggestions (content titles + tag candidates) shown under the
+/// scope tabs while typing. Tapping a tag suggestion switches to tag search;
+/// tapping a content suggestion opens the detail page.
+class _SuggestionRow extends ConsumerWidget {
+  const _SuggestionRow({required this.query, required this.onTag});
+
+  final String query;
+  final ValueChanged<String> onTag;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (query.isEmpty) return const SizedBox.shrink();
+    final async = ref.watch(searchSuggestionsProvider(query));
+    final suggestions = async.value ?? const <SearchSuggestion>[];
+    if (suggestions.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        MediaQuery.sizeOf(context).width >= 760 ? 32 : 16,
+        6,
+        MediaQuery.sizeOf(context).width >= 760 ? 32 : 16,
+        0,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1198),
+          child: Row(
+            children: [
+              const Icon(
+                Symbols.tips_and_updates,
+                size: 14,
+                color: ExplorePalette.faint,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final suggestion in suggestions.take(8))
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: InkWell(
+                            key: ValueKey('search-suggest-${suggestion.text}'),
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () {
+                              if (suggestion.isTag) {
+                                onTag('#${suggestion.text}');
+                                return;
+                              }
+                              final id = suggestion.contentId;
+                              if (id != null && id.isNotEmpty) {
+                                context.router.push(ContentDetailRoute(id: id));
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: suggestion.isTag
+                                    ? ExplorePalette.limeSoft
+                                    : ExplorePalette.surface,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: suggestion.isTag
+                                      ? const Color(0x2286A340)
+                                      : ExplorePalette.line,
+                                ),
+                              ),
+                              child: Text(
+                                suggestion.isTag
+                                    ? '#${suggestion.text}'
+                                    : '${suggestion.text} · ${_typeLabelForContent(suggestion.hint)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: suggestion.isTag
+                                      ? const Color(0xFF405527)
+                                      : ExplorePalette.ink2,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -920,13 +1153,26 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
   Widget build(BuildContext context) {
     final hotAsync = ref.watch(searchHotTopicsProvider);
     final auxAsync = ref.watch(searchLandingAuxProvider);
+    final featuredAsync = ref.watch(featuredColumnsProvider);
+    final premiumAsync = ref.watch(premiumContentProvider);
+    final peopleAsync = ref.watch(activePeopleProvider);
+    final recsAsync = ref.watch(searchRecommendationsProvider);
     final history = ref.watch(searchHistoryProvider);
     final followedBoards =
         ref.watch(exploreFollowedBoardsProvider).value ??
         const <LkmFollowBoard>[];
     final hotItems = hotAsync.value ?? const <LkmContentItem>[];
     final aux = auxAsync.value;
-    final columns = aux?.columns ?? const <ColumnSummary>[];
+
+    // 榜单一律服务端口径；端点失败（safeFetch 空列表）时回落本地推导，避免空窗。
+    final featuredHits = featuredAsync.value ?? const <SearchHit>[];
+    final premiumHits = premiumAsync.value ?? const <SearchHit>[];
+    final recItems = recsAsync.value ?? const <SearchHit>[];
+    final columns = featuredHits.isNotEmpty
+        ? featuredHits
+        : (aux?.columns ?? const <ColumnSummary>[])
+              .map(_columnSummaryToHit)
+              .toList();
 
     final rankings = <_RankingBoardData>[
       _RankingBoardData(
@@ -961,7 +1207,7 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
               (column) => _RankingEntry(
                 title: column.title,
                 subtitle:
-                    '${column.authorName.isEmpty ? '专栏作者' : column.authorName} · ${column.articleCount} 篇 · ${column.followerCount} 订阅',
+                    '${column.authorName.isEmpty ? '专栏作者' : column.authorName} · ${column.articleCount ?? 0} 篇 · ${column.followerCount ?? 0} 订阅',
                 query: column.title,
               ),
             )
@@ -975,13 +1221,13 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
         summary: '值得花时间慢慢读的好内容',
         footer: '编辑精选 · 优质长内容',
         updated: '按点赞与阅读综合排序',
-        entries: _premiumItems(hotItems)
+        entries: premiumHits
             .map(
-              (item) => _RankingEntry(
-                title: item.title,
+              (hit) => _RankingEntry(
+                title: hit.title,
                 subtitle:
-                    '${_typeLabelForContent(item.contentType)} · ${item.likeCount} 赞 · ${item.viewCount} 阅读',
-                query: item.title,
+                    '${_typeLabelForContent(hit.contentType)} · ${hit.likeCount} 赞 · ${hit.viewCount} 阅读',
+                query: hit.title,
               ),
             )
             .toList(growable: false),
@@ -990,8 +1236,16 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
       ),
     ];
 
-    final interest = _interestTerms(hotItems, followedBoards);
-    final people = _activePeople(hotItems);
+    final interest = _interestTerms(
+      recItems.isNotEmpty
+          ? recItems.map((hit) => (title: hit.title, tags: hit.tags))
+          : hotItems.map((item) => (title: item.title, tags: item.tags)),
+      followedBoards,
+    );
+    final serverPeople = peopleAsync.value ?? const <SearchActivePerson>[];
+    final people = serverPeople.isEmpty
+        ? _activePeople(hotItems)
+        : _serverPeople(serverPeople);
     final isDesktop = MediaQuery.sizeOf(context).width >= 980;
     final horizontal = isDesktop ? 32.0 : 16.0;
 
@@ -1041,7 +1295,10 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
                               index: _rankingIndex,
                               controller: _rankingController,
                               desktop: true,
-                              loading: hotAsync.isLoading || auxAsync.isLoading,
+                              loading:
+                                  hotAsync.isLoading ||
+                                  featuredAsync.isLoading ||
+                                  premiumAsync.isLoading,
                               onSelectRanking: (index) => _goToRanking(index),
                               onPageChanged: (page) =>
                                   setState(() => _rankingIndex = page % 3),
@@ -1062,7 +1319,10 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
                       index: _rankingIndex,
                       controller: _rankingController,
                       desktop: false,
-                      loading: hotAsync.isLoading || auxAsync.isLoading,
+                      loading:
+                          hotAsync.isLoading ||
+                          featuredAsync.isLoading ||
+                          premiumAsync.isLoading,
                       onSelectRanking: (index) => _goToRanking(index),
                       onPageChanged: (page) =>
                           setState(() => _rankingIndex = page % 3),
@@ -1078,29 +1338,46 @@ class _SearchLandingViewState extends ConsumerState<_SearchLandingView> {
   }
 }
 
-List<LkmContentItem> _premiumItems(List<LkmContentItem> items) {
-  final preferred = items
-      .where(
-        (item) =>
-            item.contentType == 'article' ||
-            item.contentType == 'blog_post' ||
-            item.contentType == 'column_post',
-      )
-      .toList();
-  preferred.sort(
-    (a, b) => (b.likeCount * 2 + b.viewCount ~/ 40 + b.commentCount * 3)
-        .compareTo(a.likeCount * 2 + a.viewCount ~/ 40 + a.commentCount * 3),
-  );
-  final result = [...preferred];
-  for (final item in items) {
-    if (result.length >= 10) break;
-    if (!result.any((existing) => existing.id == item.id)) result.add(item);
-  }
-  return result.take(10).toList(growable: false);
+/// Maps a `ColumnSummary` (directory list fallback) into a directory `SearchHit`
+/// so the 优秀专栏 ranking has one entry shape.
+SearchHit _columnSummaryToHit(ColumnSummary column) => SearchHit(
+  id: column.id,
+  contentType: 'column',
+  title: column.title,
+  excerpt: column.description,
+  authorName: column.authorName,
+  likeCount: column.likeCount,
+  commentCount: 0,
+  viewCount: 0,
+  createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+  description: column.description,
+  tags: column.tags,
+  articleCount: column.articleCount,
+  followerCount: column.followerCount,
+);
+
+/// Maps server-side active people into the panel row shape.
+List<_ActivePerson> _serverPeople(List<SearchActivePerson> people) {
+  const colors = [
+    Color(0xFF2E7C60),
+    Color(0xFFB9713D),
+    Color(0xFF5A6FAE),
+    Color(0xFF7861A8),
+    Color(0xFF3A8F87),
+  ];
+  return [
+    for (var i = 0; i < people.length && i < 5; i++)
+      _ActivePerson(
+        name: people[i].name,
+        meta: '社区创作者',
+        stat: '${people[i].contentCount} 条内容',
+        color: colors[i % colors.length],
+      ),
+  ];
 }
 
 List<String> _interestTerms(
-  List<LkmContentItem> items,
+  Iterable<({String title, List<String> tags})> items,
   List<LkmFollowBoard> followedBoards,
 ) {
   final result = <String>[];
